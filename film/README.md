@@ -67,10 +67,11 @@ Compositions (`remotion/Root.tsx`): `HowToCore`, `HowToA1`…`HowToA15`, `HowToA
 
 ## Media not in git
 
-Raw takes (about 7 GB), cut footage (`public/footage/`, about 180 MB), rendered films (`out/`)
-and the original voice files are too big for git. They live on Ali's machine in
-`~/Desktop/aloudli-film`; ask for a shared-drive copy. To re-render the existing films without
-refilming, put `public/footage/` back in place. New takes are written to `raw/` and `public/footage/`.
+Raw takes (`raw/`, about 7 GB), cut footage (`public/footage/`, about 180 MB), rendered films
+(`out/`) and the original voice files are too big for git. They are kept locally in this same
+folder and git ignores them (see `film/.gitignore`), so they never reach GitHub or the server.
+Ali has the full set; ask for a shared-drive copy. To re-render the existing films without
+refilming, put `public/footage/` in place. New takes are written to `raw/` and `public/footage/`.
 
 ## Rules
 
