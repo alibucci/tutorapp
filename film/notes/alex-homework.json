@@ -1,0 +1,164 @@
+{
+  "focus": "Tell me what you did yesterday: went, ate, saw, ran.",
+  "exercises": [
+    {
+      "kind": "choose",
+      "title": "Help Iron Man with Yesterday's Mission",
+      "topic": "Irregular past tense forms: went, ate, saw, ran",
+      "rounds": [
+        {
+          "sentence": "Yesterday, Iron Man ___ to the lab.",
+          "options": [
+            "goed",
+            "went",
+            "go"
+          ],
+          "answer": 1,
+          "why": "Yesterday is over, so: went."
+        },
+        {
+          "sentence": "At lunch, she ___ a big pizza.",
+          "options": [
+            "eated",
+            "ate",
+            "eat"
+          ],
+          "answer": 1,
+          "why": "It already happened, so: ate."
+        },
+        {
+          "sentence": "In the park, they ___ a superhero.",
+          "options": [
+            "seed",
+            "saw",
+            "see"
+          ],
+          "answer": 1,
+          "why": "It's done, so: saw."
+        },
+        {
+          "sentence": "The dog ___ very fast after the ball.",
+          "options": [
+            "runned",
+            "run",
+            "ran"
+          ],
+          "answer": 2,
+          "why": "It happened, so: ran."
+        }
+      ]
+    },
+    {
+      "kind": "build",
+      "title": "Build the Mission Story",
+      "topic": "Irregular past tense forms: went, ate, saw, ran",
+      "rounds": [
+        {
+          "answer": [
+            "I",
+            "went",
+            "to",
+            "the",
+            "shop",
+            "yesterday"
+          ],
+          "why": "First who, then what they did, then where."
+        },
+        {
+          "answer": [
+            "She",
+            "ate",
+            "an",
+            "apple"
+          ],
+          "why": "Who first, then what they did, then what."
+        },
+        {
+          "answer": [
+            "They",
+            "saw",
+            "a",
+            "bird",
+            "in",
+            "the",
+            "tree"
+          ],
+          "why": "Who, then what they did, then where."
+        },
+        {
+          "answer": [
+            "He",
+            "ran",
+            "to",
+            "the",
+            "bus",
+            "stop"
+          ],
+          "why": "Who, then what they did, then where."
+        }
+      ]
+    },
+    {
+      "kind": "catch",
+      "title": "Catch the Mission Words",
+      "topic": "Irregular past tense forms: went, ate, saw, ran",
+      "rule": "Catch the things that already happened.",
+      "rounds": [
+        {
+          "word": "went",
+          "keep": true
+        },
+        {
+          "word": "goed",
+          "keep": false
+        },
+        {
+          "word": "ate",
+          "keep": true
+        },
+        {
+          "word": "eated",
+          "keep": false
+        },
+        {
+          "word": "saw",
+          "keep": true
+        },
+        {
+          "word": "seed",
+          "keep": false
+        },
+        {
+          "word": "ran",
+          "keep": true
+        },
+        {
+          "word": "runned",
+          "keep": false
+        }
+      ]
+    }
+  ],
+  "sentAt": "2026-11-13T13:46:31.905Z",
+  "style": {
+    "id": "custom",
+    "name": "Superhero city",
+    "imageStyle": "Bright comic-book style city rooftops at golden sunset, bold black ink outlines, flat blocks of red, blue and yellow, halftone dot shading, simple caped hero silhouettes leaping between buildings, dramatic light rays and puffy clouds, hand-drawn energetic look",
+    "words": {
+      "start": "To the rescue!",
+      "step": "Mission",
+      "done": "The city is safe!",
+      "reward": "power stars",
+      "submit": "Power up!",
+      "cheer": "You are a hero!",
+      "heading": "Hero HQ"
+    },
+    "palette": {
+      "ground": "#1b2a6b",
+      "panel": "#fdf6e3",
+      "ink": "#16213e",
+      "accent": "#e63946",
+      "accentInk": "#111111"
+    }
+  }
+}

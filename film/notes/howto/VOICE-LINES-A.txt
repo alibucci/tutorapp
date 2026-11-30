@@ -1,0 +1,36 @@
+Озвучка для доп. глав A1–A15: по одному файлу на главу.
+Тот же голос и та же скорость (1x), что и в C1–C12.
+Сохраните каждый файл в ~/Desktop/aloudli-film/public/vo/ под именем из скобок (mp3 или wav).
+Паузы в начале и в конце не страшны: я их обрежу.
+
+[A1.mp3]  Teaching a group? Tick Group lesson and choose who is in the room. After the debrief, say who said what, and Aloudlee makes each child their own lesson, summary and homework.
+
+[A2.mp3]  Started under the wrong student? Move the lesson, and Aloudlee writes everything again for the right child.
+
+[A3.mp3]  Want extra practice on something specific? Describe it in your own words, like adding and taking away up to twenty. Aloudlee builds the games in the student's own look.
+
+[A4.mp3]  Change a student's profile at any time. A short-tasks switch, a game or a plain look, and a new theme from their description. It applies to the next homework; homework already sent stays as it was.
+
+[A5.mp3]  Adults get a plain screen with no game, tasks like listen and repeat, role-play and topic words, and no parent message.
+
+[A6.mp3]  Adults can check their pronunciation. They switch it on themselves, the recording is never kept, and you see the score and what to work on.
+
+[A7.mp3]  Want a picture in the homework? Upload your own, and Aloudlee adds picture questions for the student.
+
+[A8.mp3]  Not happy with the games? Build different ones. Sent too soon? Take it back. And if you want a second go, let Alex do it again.
+
+[A9.mp3]  Give each family a sign-in, one for the student and parent together. Or share private links with no password.
+
+[A10.mp3] Once a week, draft a note for the parent. Edit it, then approve it so the family can read it when they sign in.
+
+[A11.mp3] Get a notice when a student finishes, in Telegram or by email. Confirm your address once, and the notices start.
+
+[A12.mp3] When you stop teaching someone, archive them. Their links and sign-in close, nothing is deleted, and you can restore them any time.
+
+[A13.mp3] Before the first lesson, tell Aloudlee about the student in a minute. You get their topics, practice games and a note home without waiting.
+
+[A14.mp3] Teaching in the room? Put your phone near you. Only speech close to your phone is written down, and audio is never saved.
+
+[A15.mp3] If a call drops or your phone sleeps, Aloudlee saves the transcript as you go. Continue recording, or finish and go straight to the debrief.
+
+("Aloudlee" написано так, чтобы голос правильно произнёс Aloudli. Если ваш голос и так читает верно, пишите Aloudli.)

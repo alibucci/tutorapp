@@ -1,0 +1,20 @@
+{
+  "name": "aloudli-film",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "studio": "remotion studio remotion/index.ts",
+    "render:poc": "remotion render remotion/index.ts PocScenes6to8 out/poc-scenes-6-8.mp4"
+  },
+  "devDependencies": {
+    "@remotion/cli": "^4.0.543",
+    "@remotion/media": "^4.0.543",
+    "@remotion/media-utils": "^4.0.543",
+    "@types/react": "^19.3.0",
+    "playwright": "^1.65.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "remotion": "^4.0.543",
+    "typescript": "^7.0.2"
+  }
+}

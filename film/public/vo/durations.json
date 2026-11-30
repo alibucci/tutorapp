@@ -1,0 +1,118 @@
+{
+  "A1": {
+    "file": "vo/A1.wav",
+    "seconds": 11.35
+  },
+  "A10": {
+    "file": "vo/A10.wav",
+    "seconds": 7.2
+  },
+  "A11": {
+    "file": "vo/A11.wav",
+    "seconds": 7.62
+  },
+  "A12": {
+    "file": "vo/A12.wav",
+    "seconds": 8.2
+  },
+  "A13": {
+    "file": "vo/A13.wav",
+    "seconds": 8.02
+  },
+  "A14": {
+    "file": "vo/A14.wav",
+    "seconds": 7.48
+  },
+  "A15": {
+    "file": "vo/A15.wav",
+    "seconds": 8.78
+  },
+  "A2": {
+    "file": "vo/A2.wav",
+    "seconds": 5.71
+  },
+  "A3": {
+    "file": "vo/A3.wav",
+    "seconds": 10.45
+  },
+  "A4": {
+    "file": "vo/A4.wav",
+    "seconds": 12.87
+  },
+  "A5": {
+    "file": "vo/A5.wav",
+    "seconds": 7.73
+  },
+  "A6": {
+    "file": "vo/A6.wav",
+    "seconds": 8.28
+  },
+  "A7": {
+    "file": "vo/A7.wav",
+    "seconds": 5.08
+  },
+  "A8": {
+    "file": "vo/A8.wav",
+    "seconds": 8.34
+  },
+  "A9": {
+    "file": "vo/A9.wav",
+    "seconds": 6.45
+  },
+  "C1": {
+    "file": "vo/C1.wav",
+    "seconds": 4.97
+  },
+  "C10": {
+    "file": "vo/C10.wav",
+    "seconds": 8.31
+  },
+  "C11": {
+    "file": "vo/C11.wav",
+    "seconds": 4.36
+  },
+  "C12": {
+    "file": "vo/C12.wav",
+    "seconds": 3.04
+  },
+  "C2": {
+    "file": "vo/C2.wav",
+    "seconds": 8.47
+  },
+  "C3": {
+    "file": "vo/C3.wav",
+    "seconds": 5.29
+  },
+  "C4": {
+    "file": "vo/C4.wav",
+    "seconds": 10.17
+  },
+  "C5": {
+    "file": "vo/C5.wav",
+    "seconds": 9.39
+  },
+  "C6": {
+    "file": "vo/C6.wav",
+    "seconds": 6.75
+  },
+  "C7": {
+    "file": "vo/C7.wav",
+    "seconds": 11.01
+  },
+  "C8": {
+    "file": "vo/C8.wav",
+    "seconds": 6.32
+  },
+  "C9": {
+    "file": "vo/C9.wav",
+    "seconds": 4.37
+  },
+  "T3": {
+    "file": "vo/T3.wav",
+    "seconds": 3.59
+  },
+  "T4": {
+    "file": "vo/T4.wav",
+    "seconds": 2.74
+  }
+}

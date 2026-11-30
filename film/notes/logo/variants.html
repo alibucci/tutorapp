@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>aloudli logo options</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Kalam:wght@700&family=Patrick+Hand&family=Gochi+Hand&family=Pacifico&family=Nanum+Pen+Script&family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  :root { --accent:#0f7b63; --deep:#0a5c4a; --ink:#12151b; --muted:#5b6270; --bg:#f5f6f8; --line:#e4e7ec; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:Figtree, system-ui, sans-serif; padding:40px 24px 80px; }
+  h1 { font-size:28px; margin:0 0 6px; }
+  .lead { color:var(--muted); margin:0 0 32px; max-width:760px; line-height:1.5; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(520px,1fr)); gap:24px; max-width:1640px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:18px; overflow:hidden; }
+  .head { display:flex; justify-content:space-between; align-items:baseline; padding:16px 20px 0; }
+  .num { font-weight:800; font-size:22px; color:var(--accent); }
+  .name { color:var(--muted); font-size:14px; }
+  .hero { display:flex; align-items:center; gap:22px; padding:34px 28px 26px; }
+  .dark { background:radial-gradient(600px 300px at 50% 40%, #17977a, var(--accent) 45%, var(--deep)); display:flex; align-items:center; justify-content:center; gap:20px; padding:30px; }
+  .row { display:flex; align-items:center; gap:22px; padding:16px 20px 20px; border-top:1px solid var(--line); flex-wrap:wrap; }
+  .header { flex:1; min-width:260px; display:flex; align-items:center; justify-content:space-between; background:#fff; border:1px solid var(--line); border-radius:10px; padding:10px 14px; }
+  .btn { background:var(--accent); color:#fff; font-size:12px; font-weight:600; border-radius:8px; padding:7px 10px; }
+  .fav { display:flex; gap:10px; align-items:center; color:var(--muted); font-size:12px; }
+  .tab { display:flex; align-items:center; gap:6px; background:#e9ebef; border-radius:8px 8px 0 0; padding:6px 10px; font-size:12px; color:#333; }
+  .mark { display:grid; place-items:center; color:#fff; background:var(--accent); flex-shrink:0; line-height:1; overflow:hidden; }
+  .onDark .mark { background:#fff; color:var(--accent); }
+  .word { line-height:1; white-space:nowrap; }
+  .onDark .word { color:#fff; }
+  .note { padding:0 20px 18px; color:var(--muted); font-size:14px; line-height:1.45; }
+  svg.u { display:block; }
+</style>
+</head>
+<body>
+<h1>aloudli: handwritten logo options</h1>
+<p class="lead">Six directions. Each card shows the logo large, on the brand green, in the site header at its real size, and as a browser-tab icon. The interface stays in Figtree; only the logo is handwritten. Pick a number, or say what to mix ("4's letters with 1's underline").</p>
+<div class="grid" id="grid"></div>
+<script>
+const V = [
+  { n: 1, name: "Caveat Bold, a quick pen", font: "Caveat", w: 700, size: 92, mark: "a", markFont: "Caveat", radius: 0.3, underline: true,
+    note: "Like a tutor's note in the margin. Warm and readable; the underline is the pen stroke under the word." },
+  { n: 2, name: "Kalam Bold, school handwriting", font: "Kalam", w: 700, size: 74, mark: "A", markFont: "Kalam", radius: 0.3,
+    note: "Clear, upright, the way a teacher writes on a whiteboard. Reads well at small sizes." },
+  { n: 3, name: "Patrick Hand, neat print", font: "Patrick Hand", w: 400, size: 84, mark: "a", markFont: "Patrick Hand", radius: 0.5,
+    note: "The calmest of the six: handwritten but tidy. Round icon." },
+  { n: 4, name: "Gochi Hand, marker", font: "Gochi Hand", w: 400, size: 84, mark: "a", markFont: "Gochi Hand", radius: 0.3, underline: true,
+    note: "A felt-tip marker, more playful. Fits the children's side; still fine for tutors." },
+  { n: 5, name: "Pacifico, round script", font: "Pacifico", w: 400, size: 68, mark: "a", markFont: "Pacifico", radius: 0.5, markScale: 0.5, markLift: 0.16,
+    note: "Joined-up and friendly, the most 'brand-like'. Weakest at icon size." },
+  { n: 6, name: "Nanum Pen, thin pen", font: "Nanum Pen Script", w: 400, size: 104, mark: "a", markFont: "Nanum Pen Script", radius: 0.3, underline: true,
+    note: "A fine pen, light and personal. Needs the large sizes; thin at 16 px." },
+];
+const underline = (w) => `<svg class="u" width="${w}" height="16" viewBox="0 0 200 16" preserveAspectRatio="none"><path d="M4 11 C 50 4, 120 3, 196 8" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round"/></svg>`;
+function logo(v, s, dark) {
+  const mk = Math.round(s * 1.05);
+  return `<div class="${dark ? "onDark" : ""}" style="display:flex;align-items:center;gap:${Math.round(s * 0.28)}px">
+    <div class="mark" style="width:${mk}px;height:${mk}px;border-radius:${Math.round(mk * v.radius)}px;font-family:'${v.markFont}';font-weight:${v.w};font-size:${Math.round(mk * (v.markScale ?? 0.78))}px;padding-bottom:${Math.round(mk * (v.markLift ?? 0.06))}px">${v.mark}</div>
+    <div>
+      <div class="word" style="font-family:'${v.font}';font-weight:${v.w};font-size:${s}px;color:${dark ? "#fff" : "var(--ink)"}">aloudli</div>
+      ${v.underline ? `<div style="color:${dark ? "#bfe9dc" : "var(--accent)"};margin-top:${-Math.round(s * 0.08)}px">${underline(Math.round(s * 2.6))}</div>` : ""}
+    </div>
+  </div>`;
+}
+document.getElementById("grid").innerHTML = V.map((v) => `
+  <section class="card">
+    <div class="head"><span class="num">${v.n}</span><span class="name">${v.name}</span></div>
+    <div class="hero">${logo(v, v.size, false)}</div>
+    <div class="dark">${logo(v, Math.round(v.size * 0.8), true)}</div>
+    <div class="row">
+      <div class="header">${logo(v, Math.round(v.size * 0.3), false)}<span class="btn">New lesson</span></div>
+      <div class="fav"><span class="tab">${`<div class="mark" style="width:16px;height:16px;border-radius:${Math.round(16 * v.radius)}px;font-family:'${v.markFont}';font-weight:${v.w};font-size:13px">${v.mark}</div>`} aloudli</span>
+        <div class="mark" style="width:48px;height:48px;border-radius:${Math.round(48 * v.radius)}px;font-family:'${v.markFont}';font-weight:${v.w};font-size:38px">${v.mark}</div></div>
+    </div>
+    <p class="note">${v.note}</p>
+  </section>`).join("");
+</script>
+</body>
+</html>

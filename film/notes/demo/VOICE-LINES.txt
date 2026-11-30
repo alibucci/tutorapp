@@ -1,0 +1,25 @@
+Озвучка для 85-секундного демо-ролика (сценарий v1.1).
+Тот же голос и та же скорость, что в C1–C12 how-to. Спокойно, без спешки.
+Сохраните в ~/Desktop/aloudli-film/public/vo/ под именем из скобок (mp3 или wav).
+Если "Aloudli" звучит неправильно, пишите "Aloudlee".
+
+=== НУЖНО ЗАПИСАТЬ ===
+
+[D2.mp3]  Start with the student. Tell Aloudli who they are, once.
+
+[D3.mp3]  A six-year-old, an eleven-year-old, a restaurant owner. They shouldn't get the same homework. With Aloudli, they don't.
+
+[D4.mp3]  Teach the way you always do, online or in the room. Aloudli captures the lesson.
+
+[D5.mp3]  Then one minute: what really mattered?
+
+[D7.mp3]  Then it builds the homework from today's mistakes, in a world they love. You preview it, change what you like, and send.
+
+[D8.mp3]  They play it on their own, at home.
+
+[D9.mp3]  And you see how it went.
+
+=== УЖЕ ЕСТЬ (не записывать) ===
+Сцена 6  = начало C5 (до "Not quite right?")
+Сцена 10 = C12
+Сцена 1  = без голоса, только музыка.

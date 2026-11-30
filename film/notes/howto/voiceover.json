@@ -1,0 +1,21 @@
+{
+  "source": "Aloudli - Tutor How-To Video, Full Script (v1.1), section 8. Words verbatim; only 'Aloudli' may be respelled for the voice.",
+  "lines": {
+    "C1": "Your administrator gives you a sign-in. Use it, and change the password the first time.",
+    "C2": "Add a student. Their age, level and goal, and a line about what they love. Aloudli builds the homework theme from it.",
+    "C3": "Start a lesson, pick the student, check the microphone, and teach the way you always do.",
+    "C4": "Then the debrief. Five short questions, spoken or typed: what you covered, what was hard, what improved, what matters, and what comes next.",
+    "C5": "Aloudli turns it into a clear summary. What you covered. What was hard. Where to start next time. Not quite right? Regenerate it.",
+    "C6": "It also suggests how Alex's topics have moved. You choose what to keep, and nothing changes until you apply it.",
+    "C7": "Now the homework. Aloudli builds the games from today's mistakes, in a look made for this student. Add a tip in the child's own words, and preview exactly what they will see.",
+    "C8": "Send it. When Alex has finished, you see how it went, game by game, and every answer.",
+    "C9": "Alex plays it on their own, at home, in a world they like.",
+    "C10": "Then a message for the parent, in Chinese for WeChat. Read it, change it if you like, and copy it. You always send it yourself.",
+    "C11": "Your home screen shows what needs you next, and what the children have been doing.",
+    "C12": "Aloudli. Make every lesson count."
+  },
+  "tutorSpeech": {
+    "C3": "Remember, yesterday we say went, not goed.",
+    "C4": "Alex still says goed instead of went."
+  }
+}

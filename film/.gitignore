@@ -1,0 +1,21 @@
+# Heavy or private - shared outside git (see README "Media not in git")
+node_modules/
+raw/
+out/
+build/
+public/footage/
+public/stills/demo/email-raw.png
+notes/howto/frames/
+notes/howto/strips/
+notes/howto/peek/
+notes/howto/vo-check/
+notes/howto/vo-src/
+notes/howto/asr/
+*.log
+*.err
+notes/demo/last-bundle.txt
+# Per machine / secrets
+.env
+notes/demo-account.json
+notes/render-browser.json
+rectest.png

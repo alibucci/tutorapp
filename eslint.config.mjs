@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Video-making tools for the team, not part of the app (own package.json).
+    "film/**",
   ]),
 ]);
 
