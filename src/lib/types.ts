@@ -975,10 +975,15 @@ export type Slide = {
 
 export type SlideStep = { title?: string; text?: string; say?: string };
 
-export const SHEET_KINDS = ["wordcards", "worksheet", "coloring", "match", "wordsearch", "reading"] as const;
+export const SHEET_KINDS = ["wordcards", "worksheet", "coloring", "match", "wordsearch", "order", "reading"] as const;
 export type SheetKind = (typeof SHEET_KINDS)[number];
 /** What a card prints when the tutor has not chosen: the three it always had. */
 export const DEFAULT_SHEETS: SheetKind[] = ["wordcards", "worksheet", "coloring"];
+/**
+ * What a Bible story prints: made by code from the story card as written,
+ * never by the model - the same rule as its slides.
+ */
+export const STORY_SHEETS: SheetKind[] = ["order", "reading"];
 
 /** One printable A4 page. */
 export type Sheet = {
@@ -1001,6 +1006,8 @@ export type Sheet = {
   grid?: string[];
   /** Reading: the short text to read. */
   text?: string;
+  /** Reading, for a story: the answers to circle under each question. */
+  choices?: string[][];
 };
 
 /** A search to run, not a checked video: the tutor watches it first. */

@@ -1,4 +1,4 @@
-import { DEFAULT_SHEETS, SHEET_KINDS, type PlanCard, type Sheet, type SheetKind, type VideoIdea } from "./types";
+import { DEFAULT_SHEETS, SHEET_KINDS, STORY_SHEETS, type PlanCard, type Sheet, type SheetKind, type VideoIdea } from "./types";
 
 /**
  * Plan helpers with nothing server-side in them, for the pages in the
@@ -44,16 +44,22 @@ export const SHEET_LABEL: Record<SheetKind, { name: string; what: string }> = {
   coloring: { name: "Colouring page", what: "one thing from the lesson to colour in" },
   match: { name: "Match the word and the picture", what: "draw a line from each word to its picture" },
   wordsearch: { name: "Find the words", what: "the lesson's words hidden in a grid of letters" },
+  order: { name: "Put the story in order", what: "what happened, to number 1, 2, 3" },
   reading: { name: "Read and answer", what: "a tiny text and three questions" },
 };
 
-/** The kinds this card prints: the tutor's ticks, or the three it always had. */
-export function chosenKinds(card: Pick<PlanCard, "sheetKinds">): SheetKind[] {
-  return card.sheetKinds ?? DEFAULT_SHEETS;
+/** The kinds a card can print at all: a story has its own. */
+export function sheetKindsFor(card: Pick<PlanCard, "story">): SheetKind[] {
+  return card.story ? STORY_SHEETS : SHEET_KINDS.filter((k) => k !== "order");
+}
+
+/** The kinds this card prints: the tutor's ticks, or the ones it always had. */
+export function chosenKinds(card: Pick<PlanCard, "sheetKinds" | "story">): SheetKind[] {
+  return card.sheetKinds ?? (card.story ? STORY_SHEETS : DEFAULT_SHEETS);
 }
 
 /** The sheets to print, in print order, only the ticked kinds. */
-export function sheetsToPrint(card: Pick<PlanCard, "sheetKinds">, sheets: Sheet[]): Sheet[] {
+export function sheetsToPrint(card: Pick<PlanCard, "sheetKinds" | "story">, sheets: Sheet[]): Sheet[] {
   const on = chosenKinds(card);
   return SHEET_KINDS.filter((k) => on.includes(k)).flatMap((k) => sheets.filter((s) => s.kind === k));
 }

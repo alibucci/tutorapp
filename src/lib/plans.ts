@@ -357,7 +357,8 @@ export async function startRedraw(plan: LessonPlan, card: PlanCard, slideId: str
 
 /**
  * A Bible story card: slides told from the card and checked by code, with the
- * ready-made drawings. No sheets of the model's, no videos, no pictures drawn.
+ * ready-made drawings. No sheets of the model's, no videos, no pictures drawn:
+ * its sheets are made from the card by code when shown (withStorySheets).
  * Only while the track is open for every child the plan is for.
  */
 async function buildStoryCard(plan: LessonPlan, card: PlanCard, students: Student[]): Promise<void> {

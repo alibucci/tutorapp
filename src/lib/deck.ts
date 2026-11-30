@@ -129,6 +129,9 @@ color:#fff;font-size:22px;line-height:44px;text-align:center;opacity:.55}.exit:h
 .find span::before{content:"";display:inline-block;width:5mm;height:5mm;border:2px solid #000;margin-right:3mm;vertical-align:middle}
 .read{font-size:20pt;line-height:1.6;border:2px solid #000;border-radius:4mm;padding:6mm;margin-bottom:10mm}
 .q{font-size:17pt;margin:0 0 4mm}.q+.write{border-bottom:2px solid #888;height:10mm;margin-bottom:8mm}
+.pick{display:flex;flex-wrap:wrap;gap:4mm 12mm;font-size:17pt;margin:0 0 9mm 8mm}.pick span{padding:1mm 3mm}
+.ord{display:flex;align-items:center;gap:6mm;font-size:20pt;line-height:1.4;margin:0 0 9mm}
+.ord .box{flex:none;width:14mm;height:14mm;border:2px solid #000;border-radius:2mm}
 </style>
 </head>
 <body>
@@ -315,9 +318,30 @@ function renderSheet(sheet: Sheet, input: DeckInput): string {
       .map((r) => `<tr>${[...r].map((ch) => `<td>${esc(ch)}</td>`).join("")}</tr>`)
       .join("")}</table><div class="find">${sheet.items.map((w) => `<span>${esc(w)}</span>`).join("")}</div></section>`;
   }
+  if (sheet.kind === "order") {
+    return `<section class="sheet">${head}<p class="hint-line">What happened first? Write 1, 2, 3 in the boxes.</p>${sheet.items
+      .map((line) => `<p class="ord"><span class="box"></span>${esc(line)}</p>`)
+      .join("")}${
+      sheet.answers?.length
+        ? `<div class="answers">For the tutor: ${sheet.items
+            .map((line, n) => ({ line, at: Number(sheet.answers![n]) }))
+            .sort((a, b) => a.at - b.at)
+            .map((x) => `${x.at}. ${esc(x.line)}`)
+            .join(" &nbsp; ")}</div>`
+        : ""
+    }</section>`;
+  }
   if (sheet.kind === "reading") {
-    return `<section class="sheet">${head}<div class="read">${esc(sheet.text ?? "")}</div>${sheet.items
-      .map((q, n) => `<p class="q">${n + 1}. ${esc(q)}</p><div class="write"></div>`)
+    // A story's questions come with answers to circle: a beginner can read
+    // them long before writing one.
+    const under = (n: number) =>
+      sheet.choices?.[n]?.length
+        ? `<p class="pick">${sheet.choices[n].map((c) => `<span>${esc(c)}</span>`).join("")}</p>`
+        : `<div class="write"></div>`;
+    return `<section class="sheet">${head}<div class="read">${esc(sheet.text ?? "")}</div>${
+      sheet.choices?.length ? `<p class="hint-line">Circle the answer.</p>` : ""
+    }${sheet.items
+      .map((q, n) => `<p class="q">${n + 1}. ${esc(q)}</p>${under(n)}`)
       .join("")}${
       sheet.answers?.length
         ? `<div class="answers">For the tutor: ${sheet.answers.map((a, n) => `${n + 1}. ${esc(a)}`).join(" &nbsp; ")}</div>`

@@ -4,7 +4,7 @@ import { PROGRAMME, cardById, christianityOpenTo, forbiddenIn, missingFacts, mod
 import { MODEL_FAST, complete } from "./llm";
 import { updateStudent } from "./store";
 import type { StoryCard } from "@/content/christianity/genesis";
-import type { ModuleState, Slide, Student } from "./types";
+import type { ModuleState, PlanCard, Sheet, Slide, Student } from "./types";
 
 /**
  * The Christianity track for live lessons: a Bible story told by the tutor
@@ -197,4 +197,60 @@ export async function recordLiveStory(students: Student[], card: StoryCard): Pro
       return { modules: { ...s.modules, christianity: next } };
     });
   }
+}
+
+/** The same order every time for the same words, so a reprint matches. */
+function settled<T>(items: T[], key: (item: T) => string): T[] {
+  const h = (s: string) => {
+    let n = 2166136261;
+    for (const ch of s) n = Math.imul(n ^ ch.charCodeAt(0), 16777619) >>> 0;
+    return n;
+  };
+  const out = [...items].sort((a, b) => h(key(a)) - h(key(b)));
+  // Never the right order by chance: that would be no task at all.
+  if (out.length > 1 && out.every((x, i) => x === items[i])) out.push(out.shift()!);
+  return out;
+}
+
+/**
+ * The printed sheets for a Bible story, made here from what is already checked:
+ * the order of events and the questions as the card has them, and the story
+ * as the slides tell it (each part passed the fact and word checks, or was
+ * written by the tutor). Nothing on them comes from the model on its own.
+ */
+export function storySheets(card: StoryCard, slides: Slide[]): Sheet[] {
+  const sheets: Sheet[] = [];
+  if (card.sequence.length >= 2) {
+    const shown = settled(card.sequence, (s) => s);
+    sheets.push({
+      id: `story-order-${card.id}`,
+      kind: "order",
+      title: `${card.title} - what happened first?`,
+      items: shown,
+      answers: shown.map((s) => String(card.sequence.indexOf(s) + 1)),
+    });
+  }
+  const told = slides
+    .filter((s) => s.part === "words" && s.text?.trim())
+    .map((s) => s.text!.trim())
+    .join(" ");
+  if (told && card.questions.length) {
+    sheets.push({
+      id: `story-reading-${card.id}`,
+      kind: "reading",
+      title: `${card.title} - read and answer`,
+      text: told,
+      items: card.questions.map((q) => q.question),
+      answers: card.questions.map((q) => q.answer),
+      choices: card.questions.map((q) => settled([q.answer, ...q.wrong], (o) => q.question + o)),
+    });
+  }
+  return sheets;
+}
+
+/** A story card with its sheets, made fresh from its slides as they are now. */
+export function withStorySheets(card: PlanCard): PlanCard {
+  const story = card.story && card.materials ? storyFor(card.story.storyId) : undefined;
+  if (!story || !card.materials) return card;
+  return { ...card, materials: { ...card.materials, sheets: storySheets(story, card.materials.slides) } };
 }

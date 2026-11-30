@@ -10,6 +10,7 @@ import { MicPicker } from "@/components/MicPicker";
 import { useClipTranscriber } from "@/hooks/useClipTranscriber";
 import { useTutorRecorder } from "@/hooks/useTutorRecorder";
 import { useWakeLock } from "@/hooks/useWakeLock";
+import { hiddenStopsCapture } from "@/lib/capture";
 import { INTERRUPTION_LABEL, type Lesson, type TranscriptSegment } from "@/lib/types";
 import { clearLive, deleteEnd, listPieces, markLive, saveEnd } from "@/lib/offlineAudio";
 
@@ -41,15 +42,34 @@ function readDraft(id: string): TranscriptSegment[] {
 /**
  * The plan's slides beside the recording: opened in their own window by
  * "Start lesson", and here to open again if that window was closed or blocked.
+ *
+ * On a phone or tablet another tab would take the microphone away from the
+ * recording, so the slides open over this page instead and the recording
+ * runs on underneath them.
  */
 export function LessonMaterials({ planId, cardId }: { planId: string; cardId: string }) {
   const deck = `/api/plans/${planId}/cards/${cardId}/deck`;
+  const [overlay, setOverlay] = useState(false);
   return (
     <section className="card card-pad flex flex-wrap items-center gap-3">
       <span className="t-small font-medium mr-auto">Slides and your notes</span>
-      <button className="btn btn-primary btn-sm" onClick={() => window.open(deck, "aloudli-slides")}>
+      <button
+        className="btn btn-primary btn-sm"
+        onClick={() => (hiddenStopsCapture() ? setOverlay(true) : window.open(deck, "aloudli-slides"))}
+      >
         Open the slides
       </button>
+      {overlay && (
+        <div className="fixed inset-0 z-50 flex flex-col bg-[var(--surface)]" role="dialog" aria-label="Slides">
+          <div className="flex items-center gap-3 px-3 py-2 border-b border-[var(--border)]">
+            <span className="t-caption t-muted mr-auto">The recording carries on while the slides are open.</span>
+            <button className="btn btn-primary btn-sm" onClick={() => setOverlay(false)}>
+              Back to the recording
+            </button>
+          </div>
+          <iframe src={deck} title="Slides" className="flex-1 w-full border-0" allow="fullscreen" />
+        </div>
+      )}
       <a href={`${deck}?print=1`} target="_blank" rel="noopener" className="btn btn-quiet btn-sm">
         Print sheets
       </a>
@@ -205,20 +225,21 @@ export function LessonRecorder({ lesson, autoStart = false }: { lesson: Lesson; 
     clipsRef.current = { open: openClip, cut: cutClip };
   });
 
+  // Checked on every reading from the audio thread (about 24 a second), not on
+  // a timer: behind the slides' window the page is in the background, where a
+  // browser lets a timer run as rarely as once a minute - and the pieces would
+  // grow to a minute long. The audio thread's readings keep coming.
   useEffect(() => {
     if (!recording || !transcribes) return;
-    const id = window.setInterval(() => {
-      const start = clipStartRef.current;
-      if (start === null) return;
-      const length = lessonMs() - start;
-      // The gate closing is a pause in speech: a clean place to cut.
-      if (length >= MAX_CLIP_MS || (length >= MIN_CLIP_MS && !gateOpenRef.current)) {
-        void clipsRef.current.cut();
-        clipsRef.current.open();
-      }
-    }, 200);
-    return () => window.clearInterval(id);
-  }, [recording, transcribes]);
+    const start = clipStartRef.current;
+    if (start === null) return;
+    const length = lessonMs() - start;
+    // The gate closing is a pause in speech: a clean place to cut.
+    if (length >= MAX_CLIP_MS || (length >= MIN_CLIP_MS && !rec.gateOpen)) {
+      void clipsRef.current.cut();
+      clipsRef.current.open();
+    }
+  }, [rec.elapsedMs, rec.gateOpen, recording, transcribes]);
 
   // --- keeping a running lesson safe ---------------------------------------
 

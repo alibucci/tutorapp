@@ -3,8 +3,9 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { api } from "@/lib/api";
-import { PART_LABEL, SHEET_LABEL, chosenKinds, packFresh, videoSearchUrl } from "@/lib/planShared";
-import { SHEET_KINDS, SLIDE_PARTS, type PlanCard, type SheetKind, type Slide, type SlidePart } from "@/lib/types";
+import { hiddenStopsCapture } from "@/lib/capture";
+import { PART_LABEL, SHEET_LABEL, chosenKinds, packFresh, sheetKindsFor, videoSearchUrl } from "@/lib/planShared";
+import { SLIDE_PARTS, type PlanCard, type SheetKind, type Slide, type SlidePart } from "@/lib/types";
 import { useRefreshWhile } from "./PlanBoard";
 
 type Draft = Omit<Slide, "id" | "editedAt"> & { id?: string; key: string; removeImage?: boolean };
@@ -124,7 +125,7 @@ export function CardEditor({
                 : undefined
             }
           />
-          {!card.story && materials.sheets.length > 0 && (
+          {materials.sheets.length > 0 && (
             <SheetPicker
               card={card}
               planId={planId}
@@ -304,7 +305,9 @@ function StartLesson({ planId, card, start }: { planId: string; card: PlanCard; 
   async function go() {
     setBusy(true);
     setError(null);
-    const slides = window.open("", "aloudli-slides");
+    // On a phone or tablet the slides open over the recording instead: a tab
+    // of their own would take the microphone away from it.
+    const slides = hiddenStopsCapture() ? null : window.open("", "aloudli-slides");
     try {
       let lessonId = start.openLessonId;
       if (!lessonId) {
@@ -357,7 +360,7 @@ function StartLesson({ planId, card, start }: { planId: string; card: PlanCard; 
       <p className="t-small t-muted">
         {start.started
           ? "This lesson was started and not finished. Carry on: the slides open and the recording picks up where it stopped."
-          : "The slides open in their own window and the recording starts. Finish the lesson there and the debrief opens."}
+          : "The recording starts and the slides open beside it. Finish the lesson on the recording page and the debrief opens."}
       </p>
       {error && <p className="note note-warn">{error}</p>}
     </div>
@@ -687,7 +690,7 @@ function SheetPicker({
       <h2 className="font-semibold">Sheets to print</h2>
       <p className="t-small t-muted">Tick the ones you want for this lesson. Each is one A4 page.</p>
       <ul className="stack-sm">
-        {SHEET_KINDS.map((k) => (
+        {sheetKindsFor(card).map((k) => (
           <li key={k}>
             <label className="flex items-start gap-2 cursor-pointer">
               <input

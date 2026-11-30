@@ -6,6 +6,7 @@ import path from "path";
 import { wordSearch } from "./lessonPlan";
 import { sheetsToPrint } from "./planShared";
 import { readPlanImage } from "./store";
+import { withStorySheets } from "./storySlides";
 import type { LessonPlan, PlanCard, Sheet } from "./types";
 
 const TYPES: Record<string, string> = { jpg: "image/jpeg", png: "image/png", webp: "image/webp" };
@@ -53,9 +54,11 @@ export async function deckFor(plan: LessonPlan, card: PlanCard, pack: boolean): 
 
 /**
  * The ticked sheets, in print order. A card made before the word search
- * existed gets one from its words here: it needs no model.
+ * existed gets one from its words here: it needs no model. A Bible story's
+ * are made here from its card and slides, every time.
  */
 export function printable(card: PlanCard): Sheet[] {
+  if (card.story) card = withStorySheets(card);
   const sheets = card.materials?.sheets ?? [];
   const search = sheets.some((s) => s.kind === "wordsearch") || card.story ? null : wordSearch(card.topic, card.words);
   return sheetsToPrint(card, search ? [...sheets, search] : sheets);

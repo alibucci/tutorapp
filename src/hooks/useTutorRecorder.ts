@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { hiddenStopsCapture } from "@/lib/capture";
 import type { CaptureInterruption } from "@/lib/types";
 
 export type GateOptions = {
@@ -245,13 +246,19 @@ export function useTutorRecorder(options: Options = {}) {
     setState("stopped");
   }, []);
 
-  // A hidden page means the screen went off or the tutor switched apps. The
-  // tutor cannot see the gate indicator, and on iOS the capture is about to be
-  // torn down anyway - so stop cleanly here rather than record something we
-  // cannot vouch for. Everything captured so far is kept; resuming is one tap.
+  // On a phone or tablet a hidden page means the screen went off or the tutor
+  // switched apps, and the capture is about to be torn down - so stop cleanly
+  // here rather than record something we cannot vouch for. Everything
+  // captured so far is kept; resuming is one tap.
+  //
+  // On a computer a hidden page is the slides' window in front of this one,
+  // and the microphone carries on: pausing there cut lessons off the moment
+  // the tutor started presenting. A real loss of the mic still shows up
+  // through the track and audio-context events above.
   useEffect(() => {
     function onVisibility() {
       if (document.visibilityState !== "hidden") return;
+      if (!hiddenStopsCapture()) return;
       if (recorderRef.current?.state !== "recording") return;
       noteInterruption("page-hidden");
       pause("screen-off");
