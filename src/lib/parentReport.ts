@@ -2,6 +2,7 @@ import { randomUUID } from "crypto";
 import { z } from "zod";
 import { MODEL, complete } from "./llm";
 import { describeForFamily, forWeeklyNote } from "./learningOutputs";
+import { NAME_STAND_IN, maskName, unmaskNameDeep } from "./redact";
 import type { Lesson, ParentReport, Student } from "./types";
 
 /** The lessons handed in are already this week's (lessonsInWeek): count all of their homework. */
@@ -162,13 +163,18 @@ export async function draftParentReport(
 ): Promise<ParentReport> {
   const parsed = await complete({
     system: SYSTEM,
-    user: [
-      `Child: ${student.name}`,
-      `Week: ${start} to ${end}`,
-      `Lessons this week: ${lessons.length}`,
-      "",
-      renderWeek(lessons, student),
-    ].join("\n"),
+    // The child's name stays in the app (F01-T12): a stand-in goes to the
+    // model and the real name is put back in the draft.
+    user: maskName(
+      [
+        `Child: ${NAME_STAND_IN}`,
+        `Week: ${start} to ${end}`,
+        `Lessons this week: ${lessons.length}`,
+        "",
+        renderWeek(lessons, student),
+      ].join("\n"),
+      student.name,
+    ),
     schema: BodySchema,
     schemaName: "ParentReportBody",
     maxTokens: 8000,
@@ -181,7 +187,7 @@ export async function draftParentReport(
     weekStart: start,
     weekEnd: end,
     lessonIds: lessons.map((l) => l.id),
-    body: parsed,
+    body: unmaskNameDeep(parsed, student.name),
     generatedAt: new Date().toISOString(),
     model: MODEL,
     editedByTutor: false,

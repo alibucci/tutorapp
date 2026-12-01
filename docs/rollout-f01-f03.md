@@ -97,7 +97,7 @@ The PRs stack (#3 on #2, #4 on #3), so they merge in that order. Release from
 
    ```bash
    APP_DIR=/opt/tutorapp        # the app folder on the server; set it in every shell below
-   current="$(readlink -f "$APP_DIR/current")""
+   current="$(readlink -f "$APP_DIR/current")"
    sudo mkdir -p "$APP_DIR/kept"
    sudo cp -a "$current" "$APP_DIR/kept/"
    ```

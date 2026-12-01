@@ -51,7 +51,7 @@ export async function ProfileTab({ student, session, lessons }: { student: Stude
         <ProfilePanel
           // Saved values in the key: a save from elsewhere starts the form again.
           // Not the learning programme's: saving that must not reset this form.
-          key={JSON.stringify(about)}
+          key={`about:${JSON.stringify(about)}`}
           studentId={student.id}
           studentName={student.name}
           profile={student.profile}
@@ -61,7 +61,7 @@ export async function ProfileTab({ student, session, lessons }: { student: Stude
         />
 
         <LearningPanel
-          key={JSON.stringify({ programme, parentWish })}
+          key={`programme:${JSON.stringify({ programme, parentWish })}`}
           studentId={student.id}
           learning={programme}
           parentWish={parentWish}

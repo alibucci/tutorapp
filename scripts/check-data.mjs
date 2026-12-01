@@ -29,7 +29,7 @@ import { RULES_VERSION, assessSkill, mistakeType } from "../src/lib/evidence.ts"
 import { blueprintPlaces } from "../src/lib/lessonCheck.ts";
 import { describeBlueprint, reviewLines } from "../src/lib/blueprint.ts";
 import { cardPoints } from "../src/lib/coverage.ts";
-import { forFamily, forFamilyLesson } from "../src/lib/familyView.ts";
+import { LESSON_FIELDS, STUDENT_FIELDS, forFamily, forFamilyLesson } from "../src/lib/familyView.ts";
 import { membershipOf } from "../src/lib/groupContext.ts";
 import { homeworkDone, resultScore } from "../src/lib/homework.ts";
 import { describeLearner, learnerFacts } from "../src/lib/learnerContext.ts";
@@ -160,8 +160,9 @@ const AGREES = {
 
 /** Profile fields the family pages are given (familyView.ts PROFILE_KEPT). */
 const FAMILY_PROFILE = new Set(["age", "level", "look", "shortTasks"]);
-/** Student fields that are the tutor's alone (familyView.ts). */
-const TUTOR_ONLY = ["login", "recordingConsent", "brief", "pilot", "teaching", "redo", "memoryLog", "suggestions"];
+/** Student and lesson fields that are the tutor's alone (familyView.ts). */
+const TUTOR_ONLY = Object.keys(STUDENT_FIELDS).filter((k) => STUDENT_FIELDS[k] === "tutor");
+const TUTOR_ONLY_LESSON = Object.keys(LESSON_FIELDS).filter((k) => LESSON_FIELDS[k] === "tutor");
 const PROFILE_FIELDS = new Set([
   "age", "level", "goal", "about", "shortTasks", "look", "parentWish",
   "nativeLanguage", "interests", "background", "tutorNotes", "changed", "learning",
@@ -254,7 +255,7 @@ export async function checkData(dir, opts = {}) {
 
     const failed = [];
     const family = attempt(failed, "forFamilyLesson", () => forFamilyLesson(l));
-    if (family && (family.transcript?.length || family.debrief?.length || family.summary || family.planCheck || family.request)) {
+    if (family && (family.transcript?.length || family.debrief?.length || TUTOR_ONLY_LESSON.some((k) => family[k] !== undefined) || family.review?.reason)) {
       add("privacy", "family-view-leak", `lessons/${id}`);
     }
     attempt(failed, "homeworkDone", () => homeworkDone(l.homework));
@@ -365,7 +366,14 @@ export async function checkData(dir, opts = {}) {
       const leaked =
         TUTOR_ONLY.some((k) => family[k] !== undefined) ||
         Object.keys(family.profile ?? {}).some((k) => !FAMILY_PROFILE.has(k)) ||
-        (isArr(family.skills) && family.skills.some((k) => k?.removed !== undefined));
+        Boolean(family.customStyle?.madeFrom) ||
+        (isArr(family.skills) &&
+          family.skills.some(
+            (k) =>
+              k?.removed !== undefined ||
+              (isArr(k?.mistakes) && k.mistakes.some((m) => m?.typedBy !== undefined)) ||
+              (isArr(k?.evidence) && k.evidence.some((e) => e?.by !== undefined || (e?.source === "tutor" && e?.note !== undefined))),
+          ));
       if (leaked) add("privacy", "family-view-leak", `students/${id}`);
     }
     failedReaders("students", id, failed);
