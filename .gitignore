@@ -50,5 +50,8 @@ backups/
 # local MCP servers
 .mcp.json
 
+# founder-specific local instructions, never shared
+CLAUDE.local.md
+
 # Agent worktrees
 .claude/worktrees/
