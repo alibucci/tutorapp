@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
+import { isActivityPoint } from "@/lib/coverage";
 import type { PlanCheck } from "@/lib/types";
 
 /**
@@ -31,7 +32,8 @@ export function PlanCheckPanel({
   if (!check) {
     return <p className="note note-quiet">Checking the lesson against its plan…</p>;
   }
-  const rest = [...check.missed, ...check.partial, ...(check.unclear ?? [])];
+  // An activity is this lesson's only: it is not carried (carryOver).
+  const rest = [...check.missed, ...check.partial, ...(check.unclear ?? [])].filter((p) => !isActivityPoint(p));
 
   async function answer(carry: boolean) {
     setBusy(true);

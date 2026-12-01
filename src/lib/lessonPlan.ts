@@ -1,12 +1,24 @@
 import { randomUUID } from "crypto";
 import { z } from "zod";
 import { MODEL_FAST, complete } from "./llm";
+import {
+  BlueprintSchema,
+  cleanBlueprint,
+  describeBlueprint,
+  describeConcepts,
+  describePrevious,
+  needsProduction,
+  reviewLines,
+  slidesMax,
+  stageLine,
+} from "./blueprint";
 import { cleanReview, describeMemory } from "./planMemory";
 import { describeLearners, type Learner } from "./learnerContext";
 import { PREFERENCE_RULES } from "./profile";
 import { describeTeaching, withTeaching, type Teaching } from "./teaching";
 import {
   SLIDE_PARTS,
+  type LessonBlueprint,
   type LessonMaterials,
   type PlanCard,
   type Sheet,
@@ -57,11 +69,6 @@ ${PREFERENCE_RULES}
 
 /** The children's practice record for a prompt, or "" when none has one. */
 const memoryOf = (learners: Learner[]) => describeMemory(learners.map((l) => l.memory));
-
-/** Slides for a lesson of this length. */
-export function slideCount(minutes: number): number {
-  return minutes <= 30 ? 8 : minutes <= 45 ? 11 : 14;
-}
 
 // ---------------------------------------------------------------------------
 // Shared rules
@@ -191,7 +198,8 @@ function cleanWords(words: string[]): string[] {
 // ---------------------------------------------------------------------------
 
 const SlideSchema = z.object({
-  part: z.enum(SLIDE_PARTS),
+  activity: z.string().max(40).catch("").describe("The id of the activity in the lesson's design this slide is for"),
+  part: z.enum(SLIDE_PARTS).describe("A label for what the slide does, not a place in a fixed order"),
   title: z.string().min(1).max(60).describe("Big words on the screen"),
   text: z.string().max(200).describe("A short line under the title, or empty"),
   say: z.string().max(80).describe("A word or phrase the Listen button reads aloud, or empty"),
@@ -223,11 +231,6 @@ const MaterialsSchema = z.object({
   topic: z.string().min(2).max(60),
   words: z.array(WORD).min(3).max(6),
   goal: z.string().min(5).max(140),
-  review: z
-    .array(z.string().max(160))
-    .max(4)
-    .catch([])
-    .describe('The review points worked in, one line each, e.g. "Warm-up: past tense - went, saw, ate (came back in homework)"; empty if none'),
   slides: z.array(SlideSchema).min(1),
   videos: z.array(VideoSchema).max(4),
   worksheet: z
