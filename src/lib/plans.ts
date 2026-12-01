@@ -2,7 +2,8 @@ import { randomUUID } from "crypto";
 import { after } from "next/server";
 import { getSession, type Session } from "./auth";
 import { interestsOf } from "./exercises";
-import { asMaterials, buildMaterials, rebuildSlide, suggestMonth, type Learner } from "./lessonPlan";
+import { keepHistory } from "./blueprint";
+import { asMaterials, buildBlueprint, buildMaterials, rebuildSlide, suggestMonth, type Learner } from "./lessonPlan";
 import {
   getGroup,
   getPlan,
@@ -168,8 +169,12 @@ function once(key: string, plan: Pick<LessonPlan, "tutorId" | "studentId">, run:
   jobs.set(key, job);
 }
 
-/** A marker older than this was left by a server that restarted mid-job. */
-const STALE_MS = 6 * 60_000;
+/**
+ * A marker older than this was left by a server that restarted mid-job. A
+ * build is two model calls (the design, then the slides), each of which may
+ * wait for a slow model and then ask the fallback.
+ */
+const STALE_MS = 9 * 60_000;
 
 export function isBuilding(card: PlanCard): boolean {
   return Boolean(card.building && Date.now() - Date.parse(card.building.since) < STALE_MS);
@@ -215,8 +220,12 @@ export async function startMonth(plan: LessonPlan, count: number): Promise<Lesso
 }
 
 /**
- * Write a card's materials, after the request has answered. A rebuild keeps
- * the slides the tutor changed by hand where they are.
+ * Write a card's materials, after the request has answered: its blueprint
+ * first (one model call), then the slides and sheets written from it (a
+ * second). A rebuild keeps the slides the tutor changed by hand where they
+ * are, and the blueprint it replaces in the card's history. An approved
+ * blueprint is not designed again unless the tutor asks for something new:
+ * only its materials are rewritten.
  */
 export async function startBuild(
   planId: string,
@@ -224,7 +233,7 @@ export async function startBuild(
   opts: { wish?: string; keepEdited?: boolean } = {},
 ): Promise<PlanCard | null> {
   const marked = await updateCard(planId, cardId, () => ({
-    building: { since: new Date().toISOString(), step: "Writing the slides" },
+    building: { since: new Date().toISOString(), step: "Planning the lesson" },
     buildError: undefined,
   }));
   if (!marked) return null;
@@ -243,21 +252,36 @@ export async function startBuild(
         const keep = opts.keepEdited === false
           ? []
           : current.flatMap((slide, index) => (slide.editedAt ? [{ index, slide }] : []));
+        const learners = await learnersOf(students);
+        const teaching = await teachingOf(plan.tutorId, students);
+        const approved = Boolean(card.blueprint?.approvedAt && !opts.wish && card.blueprint.minutes === plan.durationMinutes);
+        const design = approved
+          ? { blueprint: card.blueprint!, topic: card.topic, words: card.words, goal: card.goal }
+          : await buildBlueprint({
+              learners,
+              minutes: plan.durationMinutes,
+              card,
+              parentWishes: legacyPlanWishes(plan.parentWishes, students.map((s) => s.profile)),
+              had: (await topicsHad(plan, students)).filter((t) => t !== card.topic),
+              wish: opts.wish,
+              previous: card.blueprint,
+              teaching,
+            });
+        await updateCard(planId, cardId, () => ({ building: { since: new Date().toISOString(), step: "Writing the slides" } }));
         const built = await buildMaterials({
-          learners: await learnersOf(students),
+          learners,
           minutes: plan.durationMinutes,
-          card,
-          parentWishes: legacyPlanWishes(plan.parentWishes, students.map((s) => s.profile)),
-          had: (await topicsHad(plan, students)).filter((t) => t !== card.topic),
+          card: { ...card, topic: design.topic, words: design.words, goal: design.goal },
+          blueprint: design.blueprint,
           wish: opts.wish,
           keep,
           current: opts.wish ? current : undefined,
-          teaching: await teachingOf(plan.tutorId, students),
+          teaching,
         });
         const old = card.materials;
         const drawing = picturesOn();
         const ages = students.map((x) => x.profile?.age).filter((n): n is number => typeof n === "number");
-        await updateCard(planId, cardId, () => ({
+        await updateCard(planId, cardId, (now) => ({
           audience: { ages, ...(students[0]?.profile?.level && { level: students[0].profile.level }) },
           visibility: "private",
           topic: built.topic,
@@ -267,6 +291,11 @@ export async function startBuild(
           // results as they are now.
           review: built.review.length ? built.review : undefined,
           materials: asMaterials(built, opts.wish),
+          // The design the materials were written from; the one it replaces is kept.
+          ...(!approved && {
+            blueprint: design.blueprint,
+            blueprintHistory: keepHistory(now.blueprintHistory, now.blueprint),
+          }),
           // The slides are there and usable; pictures follow where drawing is on.
           building: drawing ? { since: new Date().toISOString(), step: "Drawing pictures" } : undefined,
         }));
@@ -296,6 +325,7 @@ export async function remakeSlide(plan: LessonPlan, card: PlanCard, slideId: str
     index,
     wish,
     teaching: await teachingOf(plan.tutorId, students),
+    blueprint: card.blueprint,
   });
   return updateCard(plan.id, card.id, (now) =>
     now.materials

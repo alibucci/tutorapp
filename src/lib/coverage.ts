@@ -30,6 +30,76 @@ export type LessonContext = {
 /** How planPoints (lessonContext.ts) names a word to learn. */
 export const wordPoint = (word: string) => `the word "${word}"`;
 
+/** How a blueprint activity is named as a plan point. */
+export const activityPoint = (title: string) => `the activity "${title}"`;
+
+/**
+ * An activity point is about this lesson only: whether it took place is kept
+ * on the check (byRef), not carried to the next card or counted as a topic had.
+ */
+export const isActivityPoint = (text: string) => /^the activity ".*"$/.test(text);
+
+/** One thing the plan asked for, with its blueprint id when it has one. */
+export type PlanPoint = { text: string; ref?: string; kind: "goal" | "objective" | "activity" | "word" | "carried" | "story" };
+
+/**
+ * What a card asked for, as points to tick, without the store. A card with a
+ * blueprint is checked by its objectives and core activities, each with its
+ * stable id, so what was planned and what was taught meet on the same
+ * reference; its one-line goal is left out, since the objectives say it in
+ * full. A card without one gives exactly the points it always gave. Bible
+ * story facts come in from the caller (lessonContext.ts), who reads them.
+ */
+export function cardPoints(
+  card: Pick<PlanCard, "goal" | "words" | "carried" | "blueprint">,
+  story?: { facts: string[] },
+): PlanPoint[] {
+  if (story) {
+    return [
+      ...story.facts.filter(Boolean).map((text) => ({ text, kind: "story" as const })),
+      ...(card.goal ? [{ text: card.goal, kind: "goal" as const }] : []),
+    ];
+  }
+  const words = card.words.map((w) => ({ text: wordPoint(w), kind: "word" as const }));
+  const carried = (card.carried ?? []).map((text) => ({ text, kind: "carried" as const }));
+  const bp = card.blueprint;
+  if (!bp?.objectives.length) {
+    return [...(card.goal ? [{ text: card.goal, kind: "goal" as const }] : []), ...words, ...carried];
+  }
+  const points: PlanPoint[] = [
+    ...bp.objectives.map((o) => ({ text: o.text, ref: o.id, kind: "objective" as const })),
+    ...bp.activities
+      .filter((a) => !a.optional)
+      .map((a) => ({ text: activityPoint(a.title), ref: a.id, kind: "activity" as const })),
+    ...words,
+    ...carried,
+  ];
+  // The same words twice would be ticked twice: the first keeps its id.
+  return points.filter((p, i) => points.findIndex((q) => q.text === p.text) === i);
+}
+
+/**
+ * The check's verdicts by blueprint id. Built from the points the check was
+ * asked about, so an id stands only for what was in the plan.
+ */
+export function verdictsByRef(
+  points: PlanPoint[],
+  check: Pick<PlanCheck, "done" | "partial" | "missed" | "unclear">,
+): NonNullable<PlanCheck["byRef"]> | undefined {
+  const out: NonNullable<PlanCheck["byRef"]> = {};
+  for (const p of points) {
+    if (!p.ref) continue;
+    out[p.ref] = check.done.includes(p.text)
+      ? "done"
+      : check.partial.includes(p.text)
+        ? "partial"
+        : check.missed.includes(p.text)
+          ? "missed"
+          : "unclear";
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
 /**
  * Sort the plan's points by what the check said. The check's own lists are
  * the record; a point it never mentions - no check yet, or a card edited

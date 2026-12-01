@@ -4,8 +4,8 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { api } from "@/lib/api";
 import { hiddenStopsCapture } from "@/lib/capture";
-import { PART_LABEL, SHEET_LABEL, chosenKinds, packFresh, sheetKindsFor, videoSearchUrl } from "@/lib/planShared";
-import { SLIDE_PARTS, type PlanCard, type SheetKind, type Slide, type SlidePart } from "@/lib/types";
+import { ACTIVITY_LABEL, PART_LABEL, SHEET_LABEL, chosenKinds, packFresh, sheetKindsFor, videoSearchUrl } from "@/lib/planShared";
+import { SLIDE_PARTS, type LessonBlueprint, type PlanCard, type SheetKind, type Slide, type SlidePart } from "@/lib/types";
 import { useRefreshWhile } from "./PlanBoard";
 
 type Draft = Omit<Slide, "id" | "editedAt"> & { id?: string; key: string; removeImage?: boolean };
@@ -109,6 +109,7 @@ export function CardEditor({
               }
             />
           )}
+          {card.blueprint && !card.story && <Blueprint blueprint={card.blueprint} />}
           <SlidesEditor
             // Reset from the server when the words change (a rewrite, a save),
             // not when a picture lands: unsaved typing must survive that.
@@ -202,6 +203,79 @@ function Basics({
           {busy ? "Saving…" : "Save"}
         </button>
       )}
+    </section>
+  );
+}
+
+/**
+ * The lesson's plan as the last build designed it: what it sets out to teach
+ * and the activities, with their minutes, that the slides were written from.
+ * Read only for now; changing the outline before the slides is a later step.
+ * Planned, not taught: what happened is the plan check after the lesson.
+ */
+function Blueprint({ blueprint: bp }: { blueprint: LessonBlueprint }) {
+  const number = new Map(bp.objectives.map((o, i) => [o.id, i + 1]));
+  const core = bp.activities.filter((a) => !a.optional);
+  const planned = core.reduce((n, a) => n + a.minutes, 0);
+  return (
+    <section className="card card-pad stack-sm">
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="font-semibold">Lesson plan</h2>
+        <span className="t-small t-muted">
+          {planned} of {bp.minutes} minutes in activities{bp.version > 1 ? ` · version ${bp.version}` : ""}
+        </span>
+      </div>
+      {bp.approach && <p className="t-small t-muted">{bp.approach}</p>}
+      <div>
+        <span className="label">By the end they can</span>
+        <ol className="list-decimal pl-5 t-small">
+          {bp.objectives.map((o) => (
+            <li key={o.id}>
+              {o.text}
+              {o.review && <span className="tag tag-info ml-2">Review</span>}
+            </li>
+          ))}
+        </ol>
+      </div>
+      {bp.prerequisites.length > 0 && (
+        <p className="t-small">
+          <span className="t-muted">Should know already: </span>
+          {bp.prerequisites.join("; ")}
+        </p>
+      )}
+      <div>
+        <span className="label">Activities</span>
+        <ul className="stack-sm">
+          {bp.activities.map((a) => (
+            <li key={a.id}>
+              <details>
+                <summary className="cursor-pointer t-small">
+                  <span className="font-semibold">{a.minutes} min</span> · {a.title}{" "}
+                  <span className="t-muted">
+                    ({ACTIVITY_LABEL[a.type] ?? a.type}; for {a.objectives.map((id) => number.get(id)).filter(Boolean).join(", ")})
+                  </span>
+                  {a.optional && <span className="tag tag-quiet ml-2">If there is time</span>}
+                </summary>
+                <div className="stack-sm t-small pl-4 pt-1">
+                  <p>{a.instructions}</p>
+                  {a.differentiation && <p><span className="t-muted">Support and stretch: </span>{a.differentiation}</p>}
+                  {a.check && <p><span className="t-muted">Check: </span>{a.check}</p>}
+                  {a.ifShort && <p><span className="t-muted">If short of time: </span>{a.ifShort}</p>}
+                  {a.materials.length > 0 && <p><span className="t-muted">Needs: </span>{a.materials.join(", ")}</p>}
+                </div>
+              </details>
+            </li>
+          ))}
+        </ul>
+      </div>
+      {bp.issues?.length ? (
+        <ul className="hint list-disc pl-5">
+          {bp.issues.map((i) => (
+            <li key={i}>{i}</li>
+          ))}
+        </ul>
+      ) : null}
+      <span className="hint">Minutes are a guide, not a promise. Rebuild the lesson to plan it again.</span>
     </section>
   );
 }

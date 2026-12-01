@@ -1157,7 +1157,11 @@ export type StudentGroup = {
 // Lesson plans and their materials
 // ---------------------------------------------------------------------------
 
-/** The five parts every lesson is built from, in this order. */
+/**
+ * What a slide does, as a label on screen. A lesson built from a blueprint
+ * uses them in whatever order its activities need; older lessons had all
+ * five, in this order.
+ */
 export const SLIDE_PARTS = ["warmup", "words", "activity", "speaking", "wrapup"] as const;
 export type SlidePart = (typeof SLIDE_PARTS)[number];
 
@@ -1186,6 +1190,8 @@ export type Slide = {
    * reveals this on top of it.
    */
   harder?: SlideStep;
+  /** The blueprint activity this slide is for (BlueprintActivity.id). Absent on older lessons. */
+  activityId?: string;
   /** Changed by the tutor by hand: a rebuild keeps it as it is. */
   editedAt?: string;
 };
@@ -1232,6 +1238,95 @@ export type VideoIdea = { platform: "YouTube" | "Bilibili"; query: string; what:
 
 export type PlanCardStatus = "planned" | "done" | "moved";
 
+// ---------------------------------------------------------------------------
+// The lesson blueprint (F03 LD-02): what a lesson sets out to teach and how
+// ---------------------------------------------------------------------------
+
+/** Ways of teaching an activity can take (F03 LD-03). None is required. */
+export const ACTIVITY_TYPES = [
+  "explanation",
+  "guided_discovery",
+  "demonstration",
+  "conversation",
+  "storytelling",
+  "role_play",
+  "game",
+  "problem_solving",
+  "discussion",
+  "independent_practice",
+  "review",
+] as const;
+export type ActivityType = (typeof ACTIVITY_TYPES)[number];
+
+/** What an activity asks of the learner: pick it out, produce it, or use it on their own. */
+export type PracticeLevel = Exclude<AssessmentType, "observation">;
+
+export type BlueprintObjective = {
+  /** Stable across rebuilds: the plan check and later lessons refer to it. */
+  id: string;
+  /** What the learners will be able to do: "Ask and answer about last weekend with went, saw, ate". */
+  text: string;
+  /** The skill it builds, by name: "Past simple". */
+  skill?: string;
+  /** The taxonomy concept (taxonomy.ts) when the skill is one on the list; never guessed. */
+  concept?: string;
+  domain?: Domain;
+  /** Going back over something from the practice record, not new learning. */
+  review?: boolean;
+};
+
+export type BlueprintActivity = {
+  /** Stable across rebuilds, like an objective's. */
+  id: string;
+  type: ActivityType;
+  title: string;
+  /** A planned estimate, explanation, answers and feedback included. Guidance, not a promise. */
+  minutes: number;
+  /** The objectives it serves, by id: at least one. */
+  objectives: string[];
+  /** For the tutor: what to do and say. */
+  instructions: string;
+  /** What it needs: "slides", "word cards", "a ball". */
+  materials: string[];
+  /** Support for whoever needs it, a step up for whoever is ready. */
+  differentiation?: string;
+  /** How the tutor sees it was understood. */
+  check?: string;
+  practice?: PracticeLevel;
+  /** An extension: only if there is time. Not counted in the lesson's minutes. */
+  optional?: boolean;
+  /** How to shorten or skip it if time runs short. */
+  ifShort?: string;
+};
+
+/**
+ * One lesson's design, made before its slides and kept on the card. It is
+ * what was planned, never evidence that anything was taught or learnt: that
+ * comes only from the lesson itself (the plan check, the tutor's notes).
+ */
+export type LessonBlueprint = {
+  /** 1 for the first, one up on every rebuild. */
+  version: number;
+  /** The lesson length it was planned for. */
+  minutes: number;
+  /** One line: why this way of teaching suits these learners. */
+  approach: string;
+  objectives: BlueprintObjective[];
+  /** Skills the lesson works on, by name. */
+  skills: string[];
+  /** What the learners should know already. */
+  prerequisites: string[];
+  /** In teaching order; extensions (optional) included where they would go. */
+  activities: BlueprintActivity[];
+  /** What the app's checks changed or could not fix, in plain words, for the tutor. */
+  issues?: string[];
+  madeAt: string;
+  /** The tutor's wish this version was made with. */
+  wish?: string;
+  /** Reserved for outline review (F03-T05): an approved blueprint is never replaced silently. */
+  approvedAt?: string;
+};
+
 export type LessonMaterials = {
   slides: Slide[];
   sheets: Sheet[];
@@ -1270,6 +1365,13 @@ export type PlanCard = {
   reviewSkipped?: string[];
   /** The tutor wants no review in this lesson: a rebuild leaves it out. */
   reviewOff?: boolean;
+  /**
+   * The lesson's design, made first on every build; the materials are written
+   * from it. Absent on cards built before it existed, which work as before.
+   */
+  blueprint?: LessonBlueprint;
+  /** Earlier versions, oldest first: a rebuild keeps the one it replaces. */
+  blueprintHistory?: LessonBlueprint[];
   materials?: LessonMaterials;
   /** Materials being made in the background. */
   building?: { since: string; step: string };
@@ -1333,6 +1435,12 @@ export type PlanCheck = {
    * checks from before it existed, which counted such points as missed.
    */
   unclear?: string[];
+  /**
+   * The same verdicts by blueprint id (objective or activity), for a card
+   * built with a blueprint: what was planned against what was taught, by
+   * stable reference. Taught only - never that anything was learnt.
+   */
+  byRef?: Record<string, "done" | "partial" | "missed" | "unclear">;
   at: string;
   /** The tutor's answer on carrying the rest to the next card. */
   carried?: "yes" | "no";
