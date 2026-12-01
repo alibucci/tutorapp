@@ -1,0 +1,23 @@
+{
+  "id": "plan-05",
+  "tutorId": "tutor-b",
+  "studentId": "stu-06",
+  "parentWishes": "Practise reading aloud every lesson. Then talk about the pictures in the book and write two short sentences about them. Then talk about the pictures in the book and write two short sentences about them. Then talk about the pictures in the book and write two short sentences about them.",
+  "durationMinutes": 45,
+  "cards": [
+    {
+      "id": "card-051",
+      "topic": "Farm animals",
+      "words": [
+        "cow",
+        "sheep",
+        "ship"
+      ],
+      "goal": "Name farm animals",
+      "source": "ai",
+      "status": "planned",
+      "updatedAt": "2026-11-01T08:00:00.000Z"
+    }
+  ],
+  "createdAt": "2026-10-20T08:00:00.000Z"
+}

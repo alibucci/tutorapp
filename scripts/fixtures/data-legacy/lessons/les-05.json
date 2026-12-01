@@ -1,0 +1,34 @@
+{
+  "id": "les-05",
+  "title": "Fixture lesson les-05",
+  "studentId": "stu-02",
+  "mode": "online",
+  "language": "en-US",
+  "capture": "tutor",
+  "createdAt": "2026-11-10T09:00:00.000Z",
+  "interruptions": [],
+  "transcript": [],
+  "debrief": [],
+  "debriefTranscript": [],
+  "groupId": "les-04",
+  "summary": {
+    "covered": [
+      "past tense"
+    ],
+    "struggles": [
+      {
+        "what": "irregular verbs",
+        "evidence": "said goed"
+      }
+    ],
+    "improvements": [],
+    "teachingSignals": [],
+    "whatMatters": "Past tense in stories",
+    "nextLesson": [
+      "more stories"
+    ],
+    "homeworkFocus": "Tell what you did",
+    "generatedAt": "2026-11-02T11:00:00.000Z",
+    "model": "fixture-model"
+  }
+}

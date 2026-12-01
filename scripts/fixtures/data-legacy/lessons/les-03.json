@@ -1,0 +1,28 @@
+{
+  "id": "les-03",
+  "title": "Fixture lesson les-03",
+  "studentId": "stu-01",
+  "mode": "online",
+  "language": "en-US",
+  "capture": "tutor",
+  "createdAt": "2026-11-08T09:00:00.000Z",
+  "interruptions": [],
+  "transcript": [],
+  "debrief": [],
+  "debriefTranscript": [],
+  "kind": "practice",
+  "request": "More past tense",
+  "homework": {
+    "focus": "Past tense",
+    "sentAt": "2026-11-08T12:00:00.000Z",
+    "results": [
+      {
+        "kind": "build",
+        "topic": "Past simple",
+        "right": 1,
+        "total": 4,
+        "finishedAt": "2026-11-09T16:00:00.000Z"
+      }
+    ]
+  }
+}
