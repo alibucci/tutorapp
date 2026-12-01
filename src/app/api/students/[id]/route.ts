@@ -4,7 +4,7 @@ import { z } from "zod";
 import { studentFor } from "@/lib/access";
 import { isGameStyle } from "@/lib/gameStyles";
 import { leaveGroups } from "@/lib/groups";
-import { LEARNING_MAX, cleanLearning, readProfile } from "@/lib/profile";
+import { LEARNING_MAX, cleanLearning, mergeProfileForm, readParentWish, readProfile, stampProfile } from "@/lib/profile";
 import { themeFor } from "@/lib/themeFor";
 import { accessKey, updateStudent } from "@/lib/store";
 import type { Student, StudentProfile } from "@/lib/types";
@@ -20,6 +20,9 @@ const LearningIn = z
     include: text(LEARNING_MAX.include),
     avoid: text(LEARNING_MAX.avoid),
     requirements: text(LEARNING_MAX.requirements),
+    preferences: text(LEARNING_MAX.preferences),
+    instructions: text(LEARNING_MAX.instructions),
+    workload: text(LEARNING_MAX.workload),
     difficulty: z.enum(["easier", "level", "stretch"]).optional(),
     approval: z.boolean().optional(),
   })
@@ -58,6 +61,8 @@ export async function PATCH(request: Request, { params }: Params) {
     profile?: unknown;
     /** The learning programme, saved on its own: the profile form never sends it. */
     learning?: unknown;
+    /** What the parents require: saved with the programme, kept on the profile. */
+    parentWish?: unknown;
     /** Make the learner's own theme again from the description. */
     remakeTheme?: boolean;
   }>(request, LIMIT.small);
@@ -99,16 +104,11 @@ export async function PATCH(request: Request, { params }: Params) {
     return NextResponse.json({ error: "Check the age, level and goal." }, { status: 400 });
   }
   if (form) {
-    // The profile is replaced whole, so a form that does not know about the
-    // parent's wish (a tab opened before it existed) would wipe it. Only a
-    // form that sends the field, empty or not, may change it. The learning
-    // programme is never the profile form's to change.
+    // The profile is replaced whole, so a form that does not know about a
+    // field (a tab opened before it existed) would wipe it. Only a form that
+    // sends the field, empty or not, may change it (mergeProfileForm).
     const sent = body.profile as Record<string, unknown>;
-    profileFor = (current) => ({
-      ...form,
-      ...(current?.parentWish && !("parentWish" in sent) && { parentWish: current.parentWish }),
-      ...(current?.learning && { learning: current.learning }),
-    });
+    profileFor = (current) => mergeProfileForm(form, sent, current);
   }
 
   if (body.learning !== undefined) {
@@ -123,6 +123,21 @@ export async function PATCH(request: Request, { params }: Params) {
       const next: StudentProfile = { ...(before ? before(current) : current) };
       delete next.learning;
       return learning ? { ...next, learning } : next;
+    };
+  }
+
+  // The parents' requirement sits with the programme in the editor, as a
+  // mandatory line, but is kept where it always was: on the profile.
+  if (body.parentWish !== undefined) {
+    if (typeof body.parentWish !== "string") {
+      return NextResponse.json({ error: "Check what the parents require." }, { status: 400 });
+    }
+    const wish = readParentWish(body.parentWish);
+    const before = profileFor;
+    profileFor = (current) => {
+      const next: StudentProfile = { ...(before ? before(current) : current) };
+      delete next.parentWish;
+      return wish ? { ...next, parentWish: wish } : next;
     };
   }
 
@@ -153,9 +168,10 @@ export async function PATCH(request: Request, { params }: Params) {
       Boolean(about) &&
       (!style || style === "custom"));
 
+  // Every profile save says when and by which account: the session, never the form.
   const saved = await updateStudent(id, (current) => ({
     ...patch,
-    ...(profileFor && { profile: profileFor(current.profile) }),
+    ...(profileFor && { profile: stampProfile(profileFor(current.profile), found.session.id) }),
   }));
   // An archived child leaves their saved groups; the tutor is told which.
   if (saved && patch.archivedAt) {

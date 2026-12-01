@@ -16,12 +16,15 @@ export function ProfilePanel({
   studentId,
   studentName,
   profile,
+  changedNote,
   themeName,
   ownTheme,
 }: {
   studentId: string;
   studentName: string;
   profile?: StudentProfile;
+  /** When the profile or programme was last saved, and by whom, in words. */
+  changedNote?: string;
   themeName: string;
   /** Whether the theme in use is the one made for this learner. */
   ownTheme: boolean;
@@ -61,9 +64,11 @@ export function ProfilePanel({
       <div>
         <h2 className="font-semibold">About {studentName}</h2>
         <p className="t-small t-muted mt-1">
-          The homework fits itself to this. Change it whenever you like - only
-          new homework changes.
+          The homework fits itself to this. Only the name is needed: fill in
+          the rest when you know it, and change it whenever you like - only new
+          homework changes.
         </p>
+        {changedNote && <p className="t-caption t-muted mt-1">{changedNote}</p>}
       </div>
 
       <ProfileFields draft={draft} onChange={setDraft} />

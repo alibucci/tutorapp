@@ -671,12 +671,27 @@ export type StudentProfile = {
   /** Overrides the look the age would pick. */
   look?: "game" | "plain";
   /**
-   * What the parent asked for, in the tutor's words: "wants more speaking".
-   * Read by the message to the parent and, as one line of the learning
-   * programme (describePreferences in profile.ts), by everything that writes
-   * lessons and homework. Neither the parent nor the child is shown it.
+   * What the parents require, in the tutor's words: "wants more speaking".
+   * Typed by the tutor, so it is confirmed, and mandatory in the programme
+   * (preferenceLines in profile.ts). The one place it is kept: a lesson
+   * plan's own `parentWishes` is only read for plans made before this.
+   * Read by the message to the parent too. Neither the parent nor the child
+   * is shown it.
    */
   parentWish?: string;
+  /** Their first language: "Mandarin". */
+  nativeLanguage?: string;
+  /** What they are into, in the tutor's words: "football, drawing dragons". */
+  interests?: string;
+  /** School, earlier English, exams: "Year 4, international school". */
+  background?: string;
+  /**
+   * The tutor's private notes. The models that write lessons and homework
+   * may read them; nothing a parent or the child sees ever shows them.
+   */
+  tutorNotes?: string;
+  /** When the profile or programme was last saved, and by which account. */
+  changed?: { at: string; by: string };
   /**
    * What the learning programme is for and about, set once so the tutor never
    * repeats the parents' wishes at each generation. Absent on older records,
@@ -690,18 +705,29 @@ export type StudentProfile = {
 /** How far from the learner's level the content may move: one step at most. */
 export type LearningDifficulty = "easier" | "level" | "stretch";
 
-/** Every field optional: an empty programme is simply not mentioned to the model. */
+/**
+ * Every field optional: an empty programme is simply not mentioned to the
+ * model. Curriculum, requirements and avoid are mandatory, like the
+ * profile's parentWish; the rest are ordinary preferences (PROGRAMME in
+ * profile.ts says which is which).
+ */
 export type LearningPrefs = {
   /** "Conversational English, vocabulary, grammar and sentence building". */
   objectives?: string;
-  /** What the content is about, e.g. "Bible stories" - whatever the game theme. */
+  /** Mandatory: what the content is about, e.g. "Bible stories" - whatever the game theme. */
   curriculum?: string;
   /** Topics to work in. */
   include?: string;
-  /** Topics never to use: a hard limit. */
+  /** Mandatory: topics never to use, a hard limit. */
   avoid?: string;
-  /** "Homework uses only material covered in lessons". */
+  /** Mandatory: "Homework uses only material covered in lessons". */
   requirements?: string;
+  /** How they like to learn: "pictures help; likes to speak more than write". */
+  preferences?: string;
+  /** The tutor's standing instructions for this learner: "always start with a warm-up chat". */
+  instructions?: string;
+  /** What was agreed about the amount of work: "10 minutes of homework, no more". */
+  workload?: string;
   /** Absent means "level". */
   difficulty?: LearningDifficulty;
   /**
@@ -1215,7 +1241,12 @@ export type LessonPlan = {
   tutorId: string;
   studentId?: string;
   groupId?: string;
-  /** What the parents want, which is not always what the child likes. */
+  /**
+   * What the parents wanted, typed on plans made before each child's profile
+   * kept it (StudentProfile.parentWish). Never written any more, only
+   * cleared; read while no child on the plan has one on their profile
+   * (legacyPlanWishes in profile.ts).
+   */
   parentWishes?: string;
   durationMinutes: 30 | 45 | 60;
   cards: PlanCard[];

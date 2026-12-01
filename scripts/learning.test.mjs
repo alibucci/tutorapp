@@ -5,7 +5,14 @@
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cleanLearning, describePreferences, preferenceLines } from "../src/lib/profile.ts";
+import {
+  LEARNING_MAX,
+  PREFERENCE_RULES,
+  PROGRAMME,
+  cleanLearning,
+  describePreferences,
+  preferenceLines,
+} from "../src/lib/profile.ts";
 import { contextOf, describeLessonContext, slidesOnCovered, sortPoints, wordPoint } from "../src/lib/coverage.ts";
 
 // ------------------------------------------------------------ preferences
@@ -19,37 +26,57 @@ test("nothing set says nothing: the prompt stays as it always was", () => {
   assert.equal(describePreferences({ parentWish: "   " }), "");
 });
 
-test("every field set reads as one short block, avoid marked as a hard limit", () => {
+test("every field set reads as one short block, mandatory lines first and marked", () => {
   const text = describePreferences({
     parentWish: "wants more speaking",
+    about: "loves Minecraft",
+    interests: "football",
+    tutorNotes: "shy at first",
     learning: {
       objectives: "Conversational English, vocabulary, grammar and sentence building",
       curriculum: "Bible stories",
       include: "animals",
       avoid: "Halloween",
       requirements: "Homework uses only what was covered in lessons",
+      preferences: "pictures help",
+      instructions: "start with a short chat",
+      workload: "10 minutes, no more",
       difficulty: "stretch",
       approval: true,
     },
   });
   const lines = text.split("\n");
-  assert.equal(lines[0], "The learning programme the family and tutor chose:");
-  assert.ok(text.includes("- Objectives: Conversational English"));
-  assert.ok(text.includes("- Curriculum focus: Bible stories"));
-  assert.ok(text.includes("- Topics to include: animals"));
-  assert.ok(text.includes("- Topics to AVOID (a hard limit): Halloween"));
-  assert.ok(text.includes("- Content requirements: Homework uses only"));
-  assert.ok(text.includes("- Difficulty: one step above their level"));
-  assert.ok(text.includes("- The parents asked for: wants more speaking"));
-  // Whether the tutor approves practice is not the model's business.
-  assert.ok(!/approv/i.test(text));
-  assert.equal(lines.length, 8);
+  assert.deepEqual(lines, [
+    "The learning programme the family and tutor chose:",
+    "- MANDATORY - Topics to AVOID (a hard limit): Halloween",
+    "- MANDATORY - Content requirements: Homework uses only what was covered in lessons",
+    "- MANDATORY - Curriculum: Bible stories",
+    "- MANDATORY - What the parents require (confirmed by the tutor): wants more speaking",
+    "- Objectives: Conversational English, vocabulary, grammar and sentence building",
+    "- The tutor's instructions for this learner: start with a short chat",
+    "- Topics to include: animals",
+    "- How they like to learn: pictures help",
+    "- Workload agreed: 10 minutes, no more",
+    "- Difficulty: one step above their level, as a stretch - never more than one step",
+  ]);
+  // Whether the tutor approves practice is not the model's business, and the
+  // profile's facts (interests, notes) are the learner block's, not the programme's.
+  assert.ok(!/approv|Minecraft|football|shy/i.test(text));
 });
 
-test("the parent's wish alone is a programme too", () => {
+test("mandatory and ordinary come from one list, which the prompt follows", () => {
+  const mandatory = PROGRAMME.filter((p) => p.mandatory).map((p) => p.key);
+  assert.deepEqual(mandatory, ["avoid", "requirements", "curriculum", "parentWish"]);
+  // Every box the form can save has a place in the list.
+  for (const key of Object.keys(LEARNING_MAX)) assert.ok(PROGRAMME.some((p) => p.key === key), key);
+  assert.ok(PREFERENCE_RULES.includes("MANDATORY"));
+  assert.ok(PREFERENCE_RULES.includes("Interests make examples and stories relevant"));
+});
+
+test("the parent's requirement alone is a programme too, and mandatory", () => {
   assert.equal(
     describePreferences({ parentWish: "more reading" }),
-    "The learning programme the family and tutor chose:\n- The parents asked for: more reading",
+    "The learning programme the family and tutor chose:\n- MANDATORY - What the parents require (confirmed by the tutor): more reading",
   );
 });
 
@@ -59,7 +86,7 @@ test("the game theme is not part of the programme", () => {
 
 test("preferenceLines has no heading, for a group to put together", () => {
   assert.deepEqual(preferenceLines({ learning: { difficulty: "easier", avoid: "spiders" } }), [
-    "- Topics to AVOID (a hard limit): spiders",
+    "- MANDATORY - Topics to AVOID (a hard limit): spiders",
     "- Difficulty: one step easier than their level - never more than one step",
   ]);
 });

@@ -11,14 +11,19 @@ import type { EnglishLevel, LearningGoal, StudentProfile } from "./types";
  * Now the facts are read here, once, and each kind of writing takes the part
  * it needs:
  *
- * - a lesson (lessonPlan.ts): age, level, goal, short tasks, interests, the
- *   programme and the practice record - never a name, since cards are reused;
+ * - a lesson (lessonPlan.ts): age, level, goal, short tasks, interests,
+ *   background, the programme and the practice record - never a name, since
+ *   cards are reused;
  * - homework, extra practice, Smart Review, the theme (exercises.ts,
  *   themeGen.ts): the learner by name, with the tutor's note, level and goal.
  *
- * The programme's own order still holds: topics to avoid are hard limits,
- * then content requirements, then the curriculum, then wishes
- * (PREFERENCE_RULES in profile.ts). Pure, so the tests run it as it is.
+ * The tutor's private notes go to the models that write lessons and
+ * homework, each time with the instruction never to show them: what the
+ * models write reaches the family. The theme does not get them.
+ *
+ * The programme's own order still holds: mandatory lines first, topics to
+ * avoid the strongest of them, then preferences (PREFERENCE_RULES in
+ * profile.ts). Pure, so the tests run it as it is.
  */
 
 /** One answer everywhere when nobody gave an age. */
@@ -31,8 +36,15 @@ export type LearnerFacts = {
   goal?: LearningGoal;
   /** The tutor's own line about them. */
   about?: string;
-  /** What they said they like, from the intro notes. */
+  /** Their interests, as the tutor keeps them on the profile. */
+  interests?: string;
+  /** What they said they like, from the intro lesson notes. */
   likes?: string;
+  nativeLanguage?: string;
+  /** School, earlier English, exams. */
+  background?: string;
+  /** The tutor's private notes: for the model, never for the family. */
+  notes?: string;
   shortTasks: boolean;
   /** The learning programme as lines, hard limits marked (preferenceLines). */
   programme: string[];
@@ -45,7 +57,11 @@ export function learnerFacts(profile: StudentProfile | undefined, likes = ""): L
     ...(p.level && { level: p.level }),
     ...(p.goal && { goal: p.goal }),
     ...(p.about?.trim() && { about: p.about.trim() }),
+    ...(p.interests?.trim() && { interests: p.interests.trim() }),
     ...(likes.trim() && { likes: likes.trim() }),
+    ...(p.nativeLanguage?.trim() && { nativeLanguage: p.nativeLanguage.trim() }),
+    ...(p.background?.trim() && { background: p.background.trim() }),
+    ...(p.tutorNotes?.trim() && { notes: p.tutorNotes.trim() }),
     shortTasks: Boolean(p.shortTasks),
     programme: preferenceLines(profile),
   };
@@ -104,6 +120,9 @@ export function goalFocus(goal: LearningGoal | undefined): string {
   return goal ? GOAL_FOCUS[goal] : "";
 }
 
+/** Said with every private note, so it holds wherever the note goes. */
+const PRIVATE = "for you only - never quote, mention or hint at them in anything the learner or family sees";
+
 // ---------------------------------------------------------------------------
 // One learner, by name: homework, practice, theme
 // ---------------------------------------------------------------------------
@@ -117,16 +136,32 @@ export function describeOneLearner(name: string, facts: LearnerFacts): string {
     facts.age ? `Age: ${facts.age}` : `Age: not given (assume a child of about ${AGE_UNKNOWN})`,
     level ? `English level: ${level}` : "",
     goal ? `Goal: ${goal}` : "",
+    facts.nativeLanguage ? `First language: ${facts.nativeLanguage}` : "",
+    facts.background ? `Background: ${facts.background}` : "",
     facts.about ? `The tutor about them: ${facts.about}` : "",
+    facts.interests ? `Interests: ${facts.interests}` : "",
+    facts.likes ? `From the intro lesson notes, they like: ${facts.likes}` : "",
     facts.shortTasks ? "Keep everything short: few rounds, short sentences." : "",
+    facts.notes ? `The tutor's private notes (${PRIVATE}): ${facts.notes}` : "",
   ]
     .filter(Boolean)
     .join("\n");
 }
 
-/** The learner by name, straight from their profile. */
-export function describeLearner(name: string, profile: StudentProfile | undefined): string {
-  return describeOneLearner(name, learnerFacts(profile));
+/**
+ * The learner by name, straight from their profile, with what they said they
+ * like in the intro lesson where the caller has it. The theme is made without
+ * the private notes: it only decides how homework looks.
+ */
+export function describeLearner(
+  name: string,
+  profile: StudentProfile | undefined,
+  likes = "",
+  { privateNotes = true }: { privateNotes?: boolean } = {},
+): string {
+  const facts = learnerFacts(profile, likes);
+  if (!privateNotes) delete facts.notes;
+  return describeOneLearner(name, facts);
 }
 
 // ---------------------------------------------------------------------------
@@ -134,8 +169,8 @@ export function describeLearner(name: string, profile: StudentProfile | undefine
 // ---------------------------------------------------------------------------
 
 /** A learner as the planner sees them. Never a name. */
-export type Learner = Omit<LearnerFacts, "about" | "likes" | "programme"> & {
-  /** The tutor's line about them and what they said they like. */
+export type Learner = Omit<LearnerFacts, "about" | "interests" | "likes" | "programme"> & {
+  /** Their interests, the tutor's line about them and what they said they like. */
   interests: string;
   /**
    * Their learning programme as lines (preferenceLines in profile.ts), or
@@ -150,10 +185,10 @@ export type Learner = Omit<LearnerFacts, "about" | "likes" | "programme"> & {
 };
 
 export function plannerLearner(facts: LearnerFacts, memory?: ChildMemory): Learner {
-  const { about, likes, programme, ...rest } = facts;
+  const { about, interests, likes, programme, ...rest } = facts;
   return {
     ...rest,
-    interests: [about ?? "", likes ?? ""].filter(Boolean).join(" "),
+    interests: [interests, about, likes && `from the intro lesson: ${likes}`].filter(Boolean).join("; "),
     preferences: programme.join("\n"),
     ...(memory && { memory }),
   };
@@ -175,7 +210,7 @@ export function describeProgrammes(learners: Learner[]): string {
   }
   const indent = (lines: string) => lines.replace(/^/gm, "  ");
   return [
-    "The families' learning programmes, child by child. A topic any family wants avoided is avoided for the whole group; the rest is worked in where it suits the group:",
+    "The families' learning programmes, child by child. A topic any family wants avoided is avoided for the whole group; the other mandatory lines are kept to as far as a shared lesson can; the rest is worked in where it suits the group:",
     ...set.map((p) => `One child:\n${indent(p)}`),
   ].join("\n");
 }
@@ -231,7 +266,13 @@ export function describeLearners(learners: Learner[]): string {
         }`
       : "What they are into: not recorded - pick a neutral, friendly theme.",
   );
+  const background = learners
+    .map((l) => [l.nativeLanguage && `first language ${l.nativeLanguage}`, l.background].filter(Boolean).join("; "))
+    .filter(Boolean);
+  if (background.length) lines.push(`Their background:\n${background.map((b) => `- ${b}`).join("\n")}`);
   const programmes = describeProgrammes(learners);
   if (programmes) lines.push(programmes);
+  const notes = learners.map((l) => l.notes).filter(Boolean);
+  if (notes.length) lines.push(`The tutor's private notes (${PRIVATE}):\n${notes.map((n) => `- ${n}`).join("\n")}`);
   return lines.join("\n");
 }

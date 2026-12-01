@@ -16,6 +16,7 @@ import * as memoryRules from "./memory";
 import { drawForCard, dropUnused, picturesOn } from "./planImages";
 import { childMemory } from "./planMemory";
 import { learnerFacts, plannerLearner } from "./learnerContext";
+import { legacyPlanWishes } from "./profile";
 import { buildStorySlides, storyFor, storyOpen } from "./storySlides";
 import { teachingFor, type Teaching } from "./teaching";
 import { plansOpenTo } from "./tutorList";
@@ -194,7 +195,7 @@ export async function startMonth(plan: LessonPlan, count: number): Promise<Lesso
           learners: await learnersOf(students),
           count,
           minutes: fresh.durationMinutes,
-          parentWishes: fresh.parentWishes,
+          parentWishes: legacyPlanWishes(fresh.parentWishes, students.map((s) => s.profile)),
           had: await topicsHad(fresh, students),
           teaching: await teachingOf(fresh.tutorId, students),
         });
@@ -246,7 +247,7 @@ export async function startBuild(
           learners: await learnersOf(students),
           minutes: plan.durationMinutes,
           card,
-          parentWishes: plan.parentWishes,
+          parentWishes: legacyPlanWishes(plan.parentWishes, students.map((s) => s.profile)),
           had: (await topicsHad(plan, students)).filter((t) => t !== card.topic),
           wish: opts.wish,
           keep,
