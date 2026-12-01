@@ -159,8 +159,18 @@ export type Practice = {
  * One game is one activity: recorded again, it replaces itself. Two games in
  * the same homework are two activities and both are kept.
  */
-export function recordPractice(skill: Skill, p: Practice): Skill {
-  const same = (e: { lessonId: string; kind?: ExerciseKind }) => e.lessonId === p.lessonId && e.kind === p.kind;
+/**
+ * Every game of a homework kept as its own evidence (F02), rather than the
+ * homework's last game replacing the earlier ones on a skill. Off while the
+ * practice pilot runs (founders' decision, 1 Dec 2026): the pilot's mistake
+ * and repeat counts were made the old way and must stay comparable. Turn it
+ * on when the pilot ends.
+ */
+export const EVERY_GAME = false;
+
+export function recordPractice(skill: Skill, p: Practice, everyGame = EVERY_GAME): Skill {
+  // One activity is one lesson's homework while EVERY_GAME is off, one game kind of it once on.
+  const same = (e: { lessonId: string; kind?: ExerciseKind }) => e.lessonId === p.lessonId && (!everyGame || e.kind === p.kind);
   const evidence: SkillEvidence[] = [
     ...(skill.evidence ?? []).filter((e) => !(e.source !== "lesson" && same(e))),
     {

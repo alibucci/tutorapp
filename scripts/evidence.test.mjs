@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { RULES_VERSION, assessSkill, classifiedMistakes, learningState, readEvidence } from "../src/lib/evidence.ts";
-import { findSkill, memoryState, recordGame, recordLesson, recordPractice, withIds } from "../src/lib/memory.ts";
+import { EVERY_GAME, findSkill, memoryState, recordGame, recordLesson, recordPractice, withIds } from "../src/lib/memory.ts";
 import { conceptOf, conceptOfSkill, domainOf } from "../src/lib/taxonomy.ts";
 
 const T0 = "2026-11-01T10:00:00.000Z";
@@ -70,17 +70,27 @@ test("a lesson is the tutor's observation, and taught", () => {
   assert.equal(e.progression, "taught");
 });
 
-test("the same game twice is one activity; two games in one homework are two", () => {
-  let s = recordPractice(skill(), game(1, 4, { mistakes: [{ asked: "I ___ home", answered: "goed", correct: "went" }] }));
-  s = recordPractice(s, game(1, 4, { mistakes: [{ asked: "I ___ home", answered: "goed", correct: "went" }] }));
+test("the same game twice is one activity; with EVERY_GAME on, two games in one homework are two", () => {
+  const goed = { mistakes: [{ asked: "I ___ home", answered: "goed", correct: "went" }] };
+  let s = recordPractice(skill(), game(1, 4, goed), true);
+  s = recordPractice(s, game(1, 4, goed), true);
   assert.equal(s.evidence.length, 1);
   assert.equal(s.mistakes.length, 1);
-  s = recordPractice(s, game(4, 4, { kind: "speak" }));
+  s = recordPractice(s, game(4, 4, { kind: "speak" }), true);
   assert.equal(s.evidence.length, 2);
   assert.equal(s.mistakes.length, 1, "the other game's mistakes are kept");
   // Read once each, whatever is stored.
   const doubled = { ...s, evidence: [...s.evidence, ...s.evidence] };
   assert.equal(readEvidence(doubled).length, 2);
+});
+
+test("while the pilot runs (EVERY_GAME off), a homework's last game replaces its earlier ones", () => {
+  assert.equal(EVERY_GAME, false);
+  let s = recordPractice(skill(), game(1, 4, { mistakes: [{ asked: "I ___ home", answered: "goed", correct: "went" }] }));
+  s = recordPractice(s, game(4, 4, { kind: "speak" }));
+  assert.equal(s.evidence.length, 1);
+  assert.equal(s.evidence[0].kind, "speak");
+  assert.equal(s.mistakes.length, 0, "as before the change: the earlier game's mistakes go with it");
 });
 
 test("one game on two skills is one attempt on each, and says so", () => {
