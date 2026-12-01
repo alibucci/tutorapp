@@ -17,9 +17,9 @@ import type { EnglishLevel, LearningGoal, StudentProfile } from "./types";
  * - homework, extra practice, Smart Review, the theme (exercises.ts,
  *   themeGen.ts): the learner by name, with the tutor's note, level and goal.
  *
- * The tutor's private notes go to the models that write lessons and
- * homework, each time with the instruction never to show them: what the
- * models write reaches the family. The theme does not get them.
+ * The tutor's private notes are for the tutor alone: they never go to a
+ * model (founders' decision, 1 Dec 2026), so nothing a model writes can
+ * leak them to the family.
  *
  * The programme's own order still holds: mandatory lines first, topics to
  * avoid the strongest of them, then preferences (PREFERENCE_RULES in
@@ -43,8 +43,6 @@ export type LearnerFacts = {
   nativeLanguage?: string;
   /** School, earlier English, exams. */
   background?: string;
-  /** The tutor's private notes: for the model, never for the family. */
-  notes?: string;
   shortTasks: boolean;
   /** The learning programme as lines, hard limits marked (preferenceLines). */
   programme: string[];
@@ -61,7 +59,6 @@ export function learnerFacts(profile: StudentProfile | undefined, likes = ""): L
     ...(likes.trim() && { likes: likes.trim() }),
     ...(p.nativeLanguage?.trim() && { nativeLanguage: p.nativeLanguage.trim() }),
     ...(p.background?.trim() && { background: p.background.trim() }),
-    ...(p.tutorNotes?.trim() && { notes: p.tutorNotes.trim() }),
     shortTasks: Boolean(p.shortTasks),
     programme: preferenceLines(profile),
   };
@@ -121,7 +118,6 @@ export function goalFocus(goal: LearningGoal | undefined): string {
 }
 
 /** Said with every private note, so it holds wherever the note goes. */
-const PRIVATE = "for you only - never quote, mention or hint at them in anything the learner or family sees";
 
 // ---------------------------------------------------------------------------
 // One learner, by name: homework, practice, theme
@@ -142,7 +138,6 @@ export function describeOneLearner(name: string, facts: LearnerFacts): string {
     facts.interests ? `Interests: ${facts.interests}` : "",
     facts.likes ? `From the intro lesson notes, they like: ${facts.likes}` : "",
     facts.shortTasks ? "Keep everything short: few rounds, short sentences." : "",
-    facts.notes ? `The tutor's private notes (${PRIVATE}): ${facts.notes}` : "",
   ]
     .filter(Boolean)
     .join("\n");
@@ -150,18 +145,14 @@ export function describeOneLearner(name: string, facts: LearnerFacts): string {
 
 /**
  * The learner by name, straight from their profile, with what they said they
- * like in the intro lesson where the caller has it. The theme is made without
- * the private notes: it only decides how homework looks.
+ * like in the intro lesson where the caller has it.
  */
 export function describeLearner(
   name: string,
   profile: StudentProfile | undefined,
   likes = "",
-  { privateNotes = true }: { privateNotes?: boolean } = {},
 ): string {
-  const facts = learnerFacts(profile, likes);
-  if (!privateNotes) delete facts.notes;
-  return describeOneLearner(name, facts);
+  return describeOneLearner(name, learnerFacts(profile, likes));
 }
 
 // ---------------------------------------------------------------------------
@@ -272,7 +263,5 @@ export function describeLearners(learners: Learner[]): string {
   if (background.length) lines.push(`Their background:\n${background.map((b) => `- ${b}`).join("\n")}`);
   const programmes = describeProgrammes(learners);
   if (programmes) lines.push(programmes);
-  const notes = learners.map((l) => l.notes).filter(Boolean);
-  if (notes.length) lines.push(`The tutor's private notes (${PRIVATE}):\n${notes.map((n) => `- ${n}`).join("\n")}`);
   return lines.join("\n");
 }

@@ -197,9 +197,8 @@ export function ProfileFields({
               className="field"
             />
             <span className="hint">
-              Never shown to the family. The AI that writes lessons and homework
-              reads them and is told never to show them. No health details or
-              diagnoses.
+              Only you see these: never shown to the family and never sent to
+              the AI. No health details or diagnoses.
             </span>
           </label>
         </div>

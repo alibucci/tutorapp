@@ -686,8 +686,8 @@ export type StudentProfile = {
   /** School, earlier English, exams: "Year 4, international school". */
   background?: string;
   /**
-   * The tutor's private notes. The models that write lessons and homework
-   * may read them; nothing a parent or the child sees ever shows them.
+   * The tutor's private notes: for the tutor alone. Never sent to a model and
+   * never shown to the family (founders' decision, 1 Dec 2026).
    */
   tutorNotes?: string;
   /** When the profile or programme was last saved, and by which account. */

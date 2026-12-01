@@ -101,7 +101,6 @@ test("the newer profile facts reach the facts, and nothing is invented", () => {
     interests: "chess",
     nativeLanguage: "Mandarin",
     background: "Year 4",
-    notes: "shy at first",
     shortTasks: false,
     programme: [],
   });
@@ -109,7 +108,7 @@ test("the newer profile facts reach the facts, and nothing is invented", () => {
   assert.deepEqual(learnerFacts({ nativeLanguage: "", background: " " }), { shortTasks: false, programme: [] });
 });
 
-test("homework hears every fact, the private notes with the order never to show them", () => {
+test("homework hears every fact except the private notes, which stay with the tutor", () => {
   const text = describeLearner(
     "Tom",
     { age: 9, nativeLanguage: "Polish", background: "Year 4", interests: "chess", tutorNotes: "shy at first" },
@@ -119,27 +118,18 @@ test("homework hears every fact, the private notes with the order never to show 
   assert.ok(text.includes("Background: Year 4"));
   assert.ok(text.includes("Interests: chess"));
   assert.ok(text.includes("From the intro lesson notes, they like: rockets"));
-  const notes = text.split("\n").find((l) => l.includes("shy at first"));
-  assert.ok(notes.startsWith("The tutor's private notes (for you only - never quote, mention or hint at them"));
+  assert.ok(!text.includes("shy") && !/private notes/i.test(text));
 });
 
-test("the theme is made without the private notes", () => {
-  const text = describeLearner("Tom", { interests: "chess", tutorNotes: "shy at first" }, "", { privateNotes: false });
-  assert.ok(text.includes("Interests: chess"));
-  assert.ok(!text.includes("shy"));
-});
-
-test("the planner gets background and private notes without names, the notes marked private", () => {
+test("the planner gets background without names, and never the private notes", () => {
   const text = describeLearners([
     learner({ age: 8, nativeLanguage: "Mandarin", tutorNotes: "needs time to answer" }),
     learner({ age: 9, background: "two years at an English school" }),
   ]);
   assert.ok(text.includes("Their background:\n- first language Mandarin\n- two years at an English school"));
-  assert.ok(text.includes("The tutor's private notes (for you only"));
-  assert.ok(text.includes("- needs time to answer"));
-  // Nothing about either when nobody has any.
+  assert.ok(!text.includes("needs time") && !/private notes/i.test(text));
   const plain = describeLearners([learner({ age: 8 })]);
-  assert.ok(!plain.includes("background") && !plain.includes("private notes"));
+  assert.ok(!plain.includes("background"));
 });
 
 test("a group's mandatory lines are kept to as far as a shared lesson can", () => {

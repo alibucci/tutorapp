@@ -67,7 +67,7 @@ export async function makeTheme(student: Student): Promise<CustomStyle> {
   const about = student.profile?.about ?? "";
   const theme = await complete({
     system: SYSTEM,
-    user: `${describeLearner(student.name, student.profile, "", { privateNotes: false })}\n${
+    user: `${describeLearner(student.name, student.profile)}\n${
       isChild(student.profile) ? "This homework is a game for a child." : "This homework is plain, not a game."
     }`,
     schema: ThemeSchema,
