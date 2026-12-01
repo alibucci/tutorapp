@@ -1,6 +1,7 @@
 import { EmailNotices } from "@/components/EmailNotices";
 import { PasswordForm } from "@/components/PasswordForm";
 import { TelegramConnect } from "@/components/TelegramConnect";
+import { TeachingForm } from "@/components/TeachingForm";
 import { requireSession } from "@/lib/auth";
 import { canEmail } from "@/lib/email";
 import { getTutor } from "@/lib/store";
@@ -40,6 +41,19 @@ export default async function AccountPage({
         />
       )}
       {canNotify() && <TelegramConnect connectedTo={tutor?.telegram?.name} />}
+
+      {tutor && (
+        <section className="card card-pad space-y-3">
+          <h2 className="font-semibold">How you teach</h2>
+          <TeachingForm
+            // Saved values in the key: a save starts the form again from them.
+            key={JSON.stringify(tutor.teaching ?? {})}
+            scope="tutor"
+            endpoint="/api/account/teaching"
+            saved={tutor.teaching}
+          />
+        </section>
+      )}
     </div>
   );
 }

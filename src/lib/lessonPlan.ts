@@ -4,6 +4,7 @@ import { MODEL_FAST, complete } from "./llm";
 import { cleanReview, describeMemory } from "./planMemory";
 import { describeLearners, type Learner } from "./learnerContext";
 import { PREFERENCE_RULES } from "./profile";
+import { describeTeaching, withTeaching, type Teaching } from "./teaching";
 import {
   SLIDE_PARTS,
   type LessonMaterials,
@@ -21,6 +22,9 @@ import {
  * What goes to the model about the children is their ages, levels and
  * interests - never a name. The cards are meant to be reused, and a card that
  * names a child cannot be.
+ *
+ * The tutor's teaching defaults (teaching.ts) come in as their own input,
+ * `teaching`, never inside a learner: they are the tutor's, not the child's.
  */
 
 // ---------------------------------------------------------------------------
@@ -136,6 +140,7 @@ export async function suggestMonth(opts: {
   parentWishes?: string;
   /** Topics already taught or already on the board. */
   had: string[];
+  teaching?: Teaching;
 }): Promise<MonthCard[]> {
   const memory = memoryOf(opts.learners);
   const user = [
@@ -144,11 +149,12 @@ export async function suggestMonth(opts: {
     `Lessons: ${opts.count}, ${opts.minutes} minutes each.`,
     opts.parentWishes ? `The parents want: ${opts.parentWishes}` : "",
     opts.had.length ? `Already had (do not repeat):\n${opts.had.map((t) => `- ${t}`).join("\n")}` : "",
+    describeTeaching(opts.teaching, "month"),
   ]
     .filter(Boolean)
     .join("\n\n");
   const parsed = await complete({
-    system: withProgrammes(MONTH_SYSTEM + (memory ? MONTH_MEMORY : ""), opts.learners),
+    system: withTeaching(withProgrammes(MONTH_SYSTEM + (memory ? MONTH_MEMORY : ""), opts.learners), opts.teaching, "month"),
     user,
     schema: MonthSchema,
     schemaName: "MonthPlan",
@@ -371,9 +377,11 @@ export async function buildMaterials(opts: {
   card: Pick<PlanCard, "topic" | "words" | "goal" | "carried" | "reviewSkipped" | "reviewOff">;
   parentWishes?: string;
   had: string[];
+  /** This build only: never stored as a default. */
   wish?: string;
   keep?: { index: number; slide: Slide }[];
   current?: Slide[];
+  teaching?: Teaching;
 }): Promise<BuiltMaterials> {
   const total = slideCount(opts.minutes);
   const keep = (opts.keep ?? []).filter((k) => k.index < total);
@@ -408,17 +416,22 @@ export async function buildMaterials(opts: {
           .map((k) => `slide ${k.index + 1}: [${k.slide.part}] ${k.slide.title}`)
           .join("\n")}\nWrite the other ${toWrite} slides, in order, to fit around them.`
       : `Write all ${total} slides.`,
+    describeTeaching(opts.teaching, "lesson"),
     opts.wish ? `The tutor asks: ${opts.wish}` : "",
   ]
     .filter(Boolean)
     .join("\n\n");
 
   const parsed = await complete({
-    system: withProgrammes(
-      MATERIALS_SYSTEM +
-        (opts.learners.length > 1 ? MIXED_LEVELS : ONE_CHILD) +
-        (memory ? MATERIALS_MEMORY + (opts.learners.length > 1 ? MATERIALS_MEMORY_GROUP : "") : ""),
-      opts.learners,
+    system: withTeaching(
+      withProgrammes(
+        MATERIALS_SYSTEM +
+          (opts.learners.length > 1 ? MIXED_LEVELS : ONE_CHILD) +
+          (memory ? MATERIALS_MEMORY + (opts.learners.length > 1 ? MATERIALS_MEMORY_GROUP : "") : ""),
+        opts.learners,
+      ),
+      opts.teaching,
+      "lesson",
     ),
     user,
     schema: MaterialsSchema,
@@ -458,13 +471,17 @@ ${RULES}`;
 export async function buildExtraSheets(opts: {
   learners: Learner[];
   card: Pick<PlanCard, "topic" | "words" | "goal">;
+  teaching?: Teaching;
 }): Promise<Sheet[]> {
   const parsed = await complete({
-    system: withProgrammes(EXTRA_SYSTEM, opts.learners),
+    system: withTeaching(withProgrammes(EXTRA_SYSTEM, opts.learners), opts.teaching, "sheets"),
     user: [
       describeLearners(opts.learners),
       `Topic: ${opts.card.topic}. Words: ${opts.card.words.join(", ")}. Goal: ${opts.card.goal}`,
-    ].join("\n\n"),
+      describeTeaching(opts.teaching, "sheets"),
+    ]
+      .filter(Boolean)
+      .join("\n\n"),
     schema: ExtraSheetsSchema,
     schemaName: "ExtraSheets",
     maxTokens: 2000,
@@ -506,7 +523,9 @@ export async function rebuildSlide(opts: {
   card: Pick<PlanCard, "topic" | "words" | "goal">;
   slides: Slide[];
   index: number;
+  /** This rewrite only: never stored as a default. */
   wish: string;
+  teaching?: Teaching;
 }): Promise<Slide> {
   const old = opts.slides[opts.index];
   const user = [
@@ -514,10 +533,17 @@ export async function rebuildSlide(opts: {
     `Topic: ${opts.card.topic}. Words: ${opts.card.words.join(", ")}. Goal: ${opts.card.goal}`,
     `The lesson:\n${opts.slides.map((s, i) => `${i + 1}. [${s.part}] ${s.title}`).join("\n")}`,
     `Slide ${opts.index + 1} now: ${JSON.stringify({ part: old.part, title: old.title, text: old.text, say: old.say, notes: old.notes, harder: old.harder ?? null })}`,
+    describeTeaching(opts.teaching, "lesson"),
     `The tutor asks: ${opts.wish}`,
-  ].join("\n\n");
+  ]
+    .filter(Boolean)
+    .join("\n\n");
   const parsed = await complete({
-    system: withProgrammes(ONE_SLIDE_SYSTEM + (opts.learners.length > 1 ? MIXED_LEVELS : ONE_CHILD), opts.learners),
+    system: withTeaching(
+      withProgrammes(ONE_SLIDE_SYSTEM + (opts.learners.length > 1 ? MIXED_LEVELS : ONE_CHILD), opts.learners),
+      opts.teaching,
+      "lesson",
+    ),
     user,
     schema: SlideSchema,
     schemaName: "Slide",

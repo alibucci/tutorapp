@@ -7,6 +7,7 @@ import {
   getGroup,
   getPlan,
   getStudent,
+  getTutor,
   listLessons,
   listPlans,
   updatePlan,
@@ -16,6 +17,7 @@ import { drawForCard, dropUnused, picturesOn } from "./planImages";
 import { childMemory } from "./planMemory";
 import { learnerFacts, plannerLearner } from "./learnerContext";
 import { buildStorySlides, storyFor, storyOpen } from "./storySlides";
+import { teachingFor, type Teaching } from "./teaching";
 import { plansOpenTo } from "./tutorList";
 import type { LessonPlan, PlanCard, Student, StudentGroup } from "./types";
 import { withUsage } from "./usage";
@@ -75,6 +77,16 @@ export async function learnersOf(students: Student[]): Promise<Learner[]> {
       plannerLearner(learnerFacts(s.profile, await interestsOf(s)), childMemory(s.skills ?? [], { now, hide }, memoryRules)),
     ),
   );
+}
+
+/**
+ * The tutor's teaching defaults with the children's own versions applied.
+ * Read fresh at each build, so a change in the account counts from the next
+ * one. Kept apart from the learners: it is the tutor's, not the child's.
+ */
+export async function teachingOf(tutorId: string, students: Student[]): Promise<Teaching> {
+  const tutor = await getTutor(tutorId);
+  return teachingFor(tutor?.teaching, students.map((s) => s.teaching));
 }
 
 /**
@@ -184,6 +196,7 @@ export async function startMonth(plan: LessonPlan, count: number): Promise<Lesso
           minutes: fresh.durationMinutes,
           parentWishes: fresh.parentWishes,
           had: await topicsHad(fresh, students),
+          teaching: await teachingOf(fresh.tutorId, students),
         });
         await updatePlan(plan.id, (current) => ({
           cards: [
@@ -238,6 +251,7 @@ export async function startBuild(
           wish: opts.wish,
           keep,
           current: opts.wish ? current : undefined,
+          teaching: await teachingOf(plan.tutorId, students),
         });
         const old = card.materials;
         const drawing = picturesOn();
@@ -274,7 +288,14 @@ export async function remakeSlide(plan: LessonPlan, card: PlanCard, slideId: str
   const index = slides.findIndex((s) => s.id === slideId);
   if (index < 0) return null;
   const { students } = await studentsOf(plan);
-  const slide = await rebuildSlide({ learners: await learnersOf(students), card, slides, index, wish });
+  const slide = await rebuildSlide({
+    learners: await learnersOf(students),
+    card,
+    slides,
+    index,
+    wish,
+    teaching: await teachingOf(plan.tutorId, students),
+  });
   return updateCard(plan.id, card.id, (now) =>
     now.materials
       ? {
