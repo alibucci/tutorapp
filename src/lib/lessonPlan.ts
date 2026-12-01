@@ -159,10 +159,13 @@ export async function suggestMonth(opts: {
   /** Topics already taught or already on the board. */
   had: string[];
   teaching?: Teaching;
+  /** A saved group's shared objectives, in the tutor's words (F01-T09). */
+  groupObjectives?: string;
 }): Promise<MonthCard[]> {
   const memory = memoryOf(opts.learners);
   const user = [
     describeLearners(opts.learners),
+    opts.groupObjectives?.trim() ? `What the group works towards together (the tutor's words): ${opts.groupObjectives.trim()}` : "",
     memory,
     `Lessons: ${opts.count}, ${opts.minutes} minutes each.`,
     opts.parentWishes ? `The parents want (an older note on this plan - work it in where it fits): ${opts.parentWishes}` : "",
@@ -433,6 +436,8 @@ export async function buildBlueprint(opts: {
   refs?: BlueprintLearner[];
   /** What the tutor set for this lesson only. */
   brief?: LessonBrief;
+  /** A saved group's shared objectives, in the tutor's words (F01-T09). */
+  groupObjectives?: string;
 }): Promise<BlueprintResult> {
   const topic = opts.card.topic.trim();
   // The tutor said no review in this lesson: the record is not sent at all.
@@ -446,6 +451,7 @@ export async function buildBlueprint(opts: {
     describeLearners(opts.learners),
     stageLine(opts.learners),
     refs ? describeGroupLearners(opts.learners, refs, { memory: Boolean(memory) }) : "",
+    opts.groupObjectives?.trim() ? `What the group works towards together (the tutor's words): ${opts.groupObjectives.trim()}` : "",
     memory,
     memory && skipped.length
       ? `The tutor took these review points out of this lesson. Do not work them in again:\n${skipped.map((r) => `- ${r}`).join("\n")}`

@@ -206,8 +206,9 @@ export async function startMonth(plan: LessonPlan, count: number): Promise<Lesso
     once(`month:${plan.id}`, plan, async () => {
       try {
         const fresh = (await getPlan(plan.id)) ?? plan;
-        const { students } = await studentsOf(fresh);
+        const { students, group } = await studentsOf(fresh);
         const cards = await suggestMonth({
+          groupObjectives: group?.objectives,
           learners: await learnersOf(students),
           count,
           minutes: fresh.durationMinutes,
@@ -279,7 +280,7 @@ export async function startBuild(
         const plan = await getPlan(planId);
         const card = plan?.cards.find((c) => c.id === cardId);
         if (!plan || !card) return;
-        const { students } = await studentsOf(plan);
+        const { students, group } = await studentsOf(plan);
         if (card.story) {
           await buildStoryCard(plan, card, students);
           return;
@@ -309,6 +310,7 @@ export async function startBuild(
               teaching,
               refs: refsOf(students),
               brief: card.brief,
+              groupObjectives: group?.objectives,
             });
           } catch (e) {
             if (opts.outline || card.blueprint) {
