@@ -307,6 +307,7 @@ export async function createLesson(
         | "module"
         | "groupStudentIds"
         | "groupId"
+        | "studentGroupId"
         | "planCard"
         | "startedAt"
         | "endedAt"
@@ -330,6 +331,7 @@ export async function createLesson(
     ...(input.module && { module: input.module }),
     ...(input.groupStudentIds && { groupStudentIds: input.groupStudentIds }),
     ...(input.groupId && { groupId: input.groupId }),
+    ...(input.studentGroupId && { studentGroupId: input.studentGroupId }),
     ...(input.planCard && { planCard: input.planCard }),
     ...(input.startedAt && { startedAt: input.startedAt }),
     ...(input.endedAt && { endedAt: input.endedAt }),
@@ -402,7 +404,7 @@ export async function listReports(studentId?: string): Promise<ParentReport[]> {
 // --- saved groups ----------------------------------------------------------
 
 export async function createGroup(
-  input: Pick<StudentGroup, "tutorId" | "name" | "studentIds">,
+  input: Pick<StudentGroup, "tutorId" | "name" | "studentIds" | "objectives" | "membership">,
 ): Promise<StudentGroup> {
   await ensureDirs();
   const group: StudentGroup = { id: randomUUID(), ...input, createdAt: new Date().toISOString() };

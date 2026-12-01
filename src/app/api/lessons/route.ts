@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { studentFor } from "@/lib/access";
 import { getSession } from "@/lib/auth";
 import { cardForLesson, linkLesson } from "@/lib/plans";
-import { createLesson, listLessons, listStudents } from "@/lib/store";
+import { createLesson, getGroup, getPlan, listLessons, listStudents } from "@/lib/store";
 import {
   DEFAULT_LANGUAGE,
   LESSON_LANGUAGES,
@@ -41,6 +41,8 @@ export async function POST(request: Request) {
     kind?: string;
     /** Taught from a lesson plan's card. */
     planCard?: unknown;
+    /** A group lesson started from a saved group. */
+    studentGroupId?: unknown;
   }>(request, LIMIT.small);
   if (parsed instanceof Response) return parsed;
   const body = parsed;
@@ -49,7 +51,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "A title is required." }, { status: 400 });
   }
   if (Array.isArray(body.studentIds) && body.studentIds.length > 1) {
-    return createGroupLesson(body.title.trim(), body.studentIds, body.language, body.planCard);
+    return createGroupLesson(body.title.trim(), body.studentIds, body.language, body.planCard, body.studentGroupId);
   }
   if (!body.studentId) {
     return NextResponse.json({ error: "A student is required." }, { status: 400 });
@@ -92,7 +94,21 @@ export async function POST(request: Request) {
 /** A few children around one microphone is the most this is meant to read. */
 const MAX_GROUP = 6;
 
-async function createGroupLesson(title: string, studentIds: string[], language?: string, planRef?: unknown) {
+/**
+ * The saved group a group lesson belongs to, for the group's history: the one
+ * the tutor picked, or the one the plan is for. Only this tutor's group, and
+ * only when every child taking part is in it now - otherwise the lesson is
+ * not that group's, and is linked to none.
+ */
+async function savedGroupOf(tutorId: string, ids: string[], picked: unknown, planId?: string): Promise<string | undefined> {
+  const candidate = typeof picked === "string" && picked ? picked : planId ? (await getPlan(planId))?.groupId : undefined;
+  if (!candidate) return undefined;
+  const group = await getGroup(candidate);
+  if (!group || group.tutorId !== tutorId || group.archivedAt) return undefined;
+  return ids.every((id) => group.studentIds.includes(id)) ? group.id : undefined;
+}
+
+async function createGroupLesson(title: string, studentIds: string[], language?: string, planRef?: unknown, pickedGroup?: unknown) {
   const ids = [...new Set(studentIds)];
   if (ids.length < 2 || ids.length > MAX_GROUP) {
     return NextResponse.json(
@@ -112,10 +128,12 @@ async function createGroupLesson(title: string, studentIds: string[], language?:
     );
   }
   const planCard = await cardForLesson(students[0]!.tutorId, planRef, { studentIds: ids });
+  const studentGroupId = await savedGroupOf(students[0]!.tutorId, ids, pickedGroup, planCard?.planId);
   const lesson = await createLesson({
     title,
     kind: "group",
     groupStudentIds: ids,
+    ...(studentGroupId && { studentGroupId }),
     studentId: ids[0],
     // One microphone in one room: that is the only way several children's
     // voices are heard at all. Online, echo cancellation removes them.

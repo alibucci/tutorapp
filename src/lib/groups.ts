@@ -1,9 +1,16 @@
 import type { Session } from "./auth";
 import { owns } from "./access";
-import { getStudent, listGroups, updateGroup } from "./store";
+import { getStudent, listGroupLessons, listGroups, listLessons, updateGroup } from "./store";
+import {
+  groupHistory,
+  groupPlannerContext,
+  membershipAfter,
+  type GroupPlannerContext,
+} from "./groupContext";
+import { learnersOf } from "./plans";
 import type { Student, StudentGroup } from "./types";
 
-import { GROUP_MAX, GROUP_MIN, GROUP_NAME_MAX } from "./groupRules";
+import { GROUP_MAX, GROUP_MIN, GROUP_NAME_MAX, GROUP_OBJECTIVES_MAX } from "./groupRules";
 
 export { GROUP_MAX, GROUP_MIN, GROUP_NAME_MAX };
 
@@ -51,9 +58,11 @@ export async function leaveGroups(student: Student): Promise<string[]> {
   const left: string[] = [];
   for (const group of await listGroups(student.tutorId)) {
     if (!group.studentIds.includes(student.id)) continue;
-    await updateGroup(group.id, (current) => ({
-      studentIds: current.studentIds.filter((id) => id !== student.id),
-    }));
+    await updateGroup(group.id, (current) => {
+      const studentIds = current.studentIds.filter((id) => id !== student.id);
+      // The group's past keeps them: they were there until today.
+      return { studentIds, membership: membershipAfter(current, studentIds) };
+    });
     left.push(group.name);
   }
   return left;
@@ -62,4 +71,26 @@ export async function leaveGroups(student: Student): Promise<string[]> {
 /** Ready for a lesson: not archived, and still at least two children. */
 export function groupUsable(group: StudentGroup): boolean {
   return !group.archivedAt && group.studentIds.length >= GROUP_MIN;
+}
+
+/** The group's shared objectives as typed: trimmed, short, empty clears them. Null when not text. */
+export function readGroupObjectives(input: unknown): string | undefined | null {
+  if (typeof input !== "string") return null;
+  return input.trim().replace(/\s+/g, " ").slice(0, GROUP_OBJECTIVES_MAX) || undefined;
+}
+
+/**
+ * The saved group the planner is told about: its shared objectives and what
+ * was taught to it, and each child's own needs, without names and never
+ * merged (groupContext.ts). Only the children in it now: a plan is for the
+ * group as it is. Purpose-specific: nothing else of the children's records.
+ */
+export async function groupContextFor(group: StudentGroup): Promise<GroupPlannerContext> {
+  const students = (await Promise.all(group.studentIds.map((id) => getStudent(id)))).filter(
+    (s): s is Student => Boolean(s && !s.archivedAt),
+  );
+  const groupLessons = (await listGroupLessons()).filter((l) => l.studentGroupId === group.id);
+  const split = new Set(groupLessons.flatMap((l) => l.groupLessonIds ?? []));
+  const childLessons = (await listLessons()).filter((l) => split.has(l.id));
+  return groupPlannerContext(group, await learnersOf(students), groupHistory(group, groupLessons, childLessons));
 }

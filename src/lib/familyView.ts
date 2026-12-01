@@ -26,12 +26,13 @@ export function forFamily(student: Student): Student {
     teaching, // the tutor's own instructions
     redo, // the tutor's picks from the answers
     memoryLog, // who changed the learner's memory and why
+    suggestions, // the tutor's queue: unconfirmed, with quotes from lessons
     profile,
     schedule,
     skills,
     ...rest
   } = student;
-  void [login, recordingConsent, brief, pilot, teaching, redo, memoryLog];
+  void [login, recordingConsent, brief, pilot, teaching, redo, memoryLog, suggestions];
 
   const kept: StudentProfile = {};
   for (const key of PROFILE_KEPT) {

@@ -82,7 +82,7 @@ export function NewLessonForm({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...(groupReady
-            ? { title, language, studentIds: groupIds }
+            ? { title, language, studentIds: groupIds, ...(pickedGroup && { studentGroupId: pickedGroup.id }) }
             : { title, mode, language, studentId: id }),
           ...(fromPlan && { planCard: { planId: fromPlan.planId, cardId: fromPlan.cardId } }),
         }),

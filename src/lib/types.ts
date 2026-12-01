@@ -143,6 +143,13 @@ export type Lesson = {
   groupLessonIds?: string[];
   /** On a child's lesson: the group lesson it was split from. */
   groupId?: string;
+  /**
+   * On a group lesson: the saved group (StudentGroup) it was taught to, when
+   * it was started from one. The group's own history is read through this.
+   * Who actually took part is `groupStudentIds`, never the group's members
+   * today: a child who joined later was not there.
+   */
+  studentGroupId?: string;
   /** Taught from this card of a lesson plan; `storyId` when it is a Bible story. */
   planCard?: { planId: string; cardId: string; storyId?: string };
   /** What of the plan the lesson reached, read from the recording and debrief. */
@@ -598,6 +605,56 @@ export type Student = {
    * newest last (memoryPolicy.ts). Absent on older records.
    */
   memoryLog?: MemoryChange[];
+  /**
+   * Possible changes to the profile the app noticed, waiting for the tutor
+   * (suggestions.ts). A pending one is not a fact: nothing that writes for
+   * the learner reads this field. Absent on older records.
+   */
+  suggestions?: MemorySuggestion[];
+};
+
+/** What a suggestion would change on the profile. */
+export type SuggestionKind = "interest" | "level" | "focus" | "preference";
+
+/**
+ * What a suggestion rests on: one lesson (its summary), or a tracked skill
+ * whose state the evidence rules worked out.
+ */
+export type SuggestionEvidence = {
+  at: string;
+  lessonId?: string;
+  skillId?: string;
+  /** A short quote or paraphrase, for the tutor. Never sent to a model. */
+  quote?: string;
+};
+
+/**
+ * One possible change to the learner's profile, for the tutor to accept,
+ * edit and accept, or dismiss (F01 SI-09, F01-T08). Accepting goes through
+ * memoryPolicy.ts as an "accepted_suggestion"; until then it changes nothing.
+ */
+export type MemorySuggestion = {
+  id: string;
+  kind: SuggestionKind;
+  /** Kind and normalised value: the same suggestion twice has the same key. */
+  key: string;
+  /** What it would set or add: "football", "intermediate", "more speaking". */
+  proposed: string;
+  /** For the tutor: why. */
+  reason: string;
+  /** Who said it: the tutor in the debrief, the learner in the lesson, or the evidence rules. */
+  basis: "tutor" | "learner" | "rules";
+  source: "lesson_summary" | "evidence_rules";
+  evidence: SuggestionEvidence[];
+  /** A level suggestion: the level on the profile when it was raised. A different one since makes it stale. */
+  levelWas?: EnglishLevel;
+  state: "pending" | "accepted" | "dismissed";
+  createdAt: string;
+  updatedAt: string;
+  /** The tutor's last decision on it, by account. `value` is what was accepted, edited or not. */
+  resolved?: { at: string; by: string; value?: string };
+  /** Dismissed before and raised again on newer evidence: when. */
+  reraisedAt?: string;
 };
 
 /** When a pilot began, and what the tutor heard that the data cannot show. */
@@ -1145,8 +1202,10 @@ export type SentStyle = Omit<CustomStyle, "madeFrom" | "madeAt"> & {
 
 /**
  * A saved group: a name and the children in it, picked in one tap when a
- * lesson or a plan starts. Nothing else - no profile, no history of its own;
- * each child keeps theirs.
+ * lesson or a plan starts. The group has shared objectives and a history of
+ * the lessons taught to it (read from its group lessons, groupContext.ts).
+ * Each child's profile, evidence and memory stay on the child and are never
+ * kept here (F01 SI-10).
  */
 export type StudentGroup = {
   id: string;
@@ -1155,6 +1214,14 @@ export type StudentGroup = {
   name: string;
   /** 2 to 6 of this tutor's children, the same limit as a group lesson. */
   studentIds: string[];
+  /** What the group works towards together, in the tutor's words. Absent on older groups. */
+  objectives?: string;
+  /**
+   * Who was in the group when, oldest first, so a change of members never
+   * rewrites the past. Absent on older groups: their members are read as
+   * there from the group's start.
+   */
+  membership?: { studentId: string; from: string; to?: string }[];
   createdAt: string;
   archivedAt?: string;
 };

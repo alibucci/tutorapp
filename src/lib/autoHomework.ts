@@ -5,8 +5,10 @@ import { buildExercises } from "./exercises";
 import { sentStyle, styleFor } from "./gameStyles";
 import { homeworkDone, sendsItself } from "./homework";
 import { writeParentMessage } from "./parentMessage";
-import { getLesson, getStudent, updateLesson } from "./store";
+import { getLesson, getStudent, updateLesson, updateStudent } from "./store";
 import { summarizeLesson } from "./summarize";
+import { fromSignals, levelCandidate, raiseSuggestions, type ProfileSignal } from "./suggestions";
+import { learningOpenTo } from "./tutorList";
 import { ensurePlanCheck, recordCovered, runPlanCheck } from "./planCheck";
 import { markUsed, redoFor } from "./redo";
 import { withUsage } from "./usage";
@@ -77,7 +79,7 @@ async function writeSummary(id: string, lesson: Lesson, student: Student): Promi
     }
 
     // Independent of each other, so they run side by side.
-    const [summary, parentMessage] = await Promise.all([
+    const [{ profileSignals, ...summary }, parentMessage] = await Promise.all([
       summarizeLesson(working, student),
       // A tutor's edited message is theirs; regenerating must not overwrite it.
       lesson.parentMessage?.editedAt
@@ -100,10 +102,28 @@ async function writeSummary(id: string, lesson: Lesson, student: Student): Promi
           },
     );
     if (saved) await recordCovered(saved, summary.covered).catch(() => {});
+    // What the summary heard about the learner, as suggestions for the tutor.
+    // After the save and never failing it: homework does not wait on these.
+    if (saved) await raiseFromLesson(saved, profileSignals).catch((e) => console.error("[suggestions]", e));
     return { ok: true, value: saved };
   } catch (e) {
     return fail(e instanceof Error ? e.message : "Summary failed.", 502);
   }
+}
+
+/**
+ * Suggestions from one lesson: what its summary heard, and the level rule
+ * read again. Only for the tutors the learner's memory is open to, and only
+ * for the child the lesson belongs to, under that child's lock.
+ */
+async function raiseFromLesson(lesson: Lesson, signals: ProfileSignal[]) {
+  const student = await getStudent(lesson.studentId);
+  if (!student || student.archivedAt || !(await learningOpenTo(student.tutorId))) return;
+  await updateStudent(lesson.studentId, (current) => {
+    const level = levelCandidate(current);
+    const suggestions = raiseSuggestions(current, [...fromSignals(lesson, signals), ...(level ? [level] : [])]);
+    return suggestions ? { suggestions } : null;
+  });
 }
 
 // ---------------------------------------------------------------- games

@@ -6,6 +6,8 @@ import { TRANSCRIPT_CLEARED } from "@/lib/retention";
 import { updateLesson, updateStudent } from "@/lib/store";
 import { SkillChangesIn, UndoIn, actorName, applyMemoryWrite, tutorActor, type WriteResult } from "@/lib/memoryPolicy";
 import { proposeSkillChanges } from "@/lib/skills";
+import { levelCandidate, raiseSuggestions } from "@/lib/suggestions";
+import { learningOpenTo } from "@/lib/tutorList";
 import { withUsage } from "@/lib/usage";
 
 type Params = { params: Promise<{ id: string }> };
@@ -18,6 +20,11 @@ export async function POST(_request: Request, { params }: Params) {
     return NextResponse.json({ error: "No such lesson." }, { status: 404 });
   }
   const { lesson, student } = found;
+  // A group's shared lesson is filed under its first child only for access;
+  // what it holds is nobody's until it is split per child (SI-10).
+  if (lesson.kind === "group") {
+    return NextResponse.json({ error: "A group lesson is reviewed per child, after the split." }, { status: 409 });
+  }
   if (!lesson.summary) {
     return NextResponse.json(
       { error: "Generate the lesson summary first." },
@@ -64,15 +71,23 @@ export async function PUT(request: Request, { params }: Params) {
   if (raw instanceof Response) return raw;
   const parsed = SkillChangesIn.safeParse(raw);
   if (!parsed.success) return NextResponse.json({ error: "Check the changes." }, { status: 400 });
+  // Suggestions are part of the learner's memory: the same tutors see them.
+  const learning = await learningOpenTo(student.tutorId);
   // Under the student's lock: homework results write to the same skills.
   let result: WriteResult | undefined;
   const saved = await updateStudent(student.id, (current) => {
     result = applyMemoryWrite(
       current,
-      { kind: "lesson_changes", lessonId: lesson.id, changes: parsed.data.changes },
+      { kind: "lesson_changes", lessonId: lesson.id, changes: parsed.data.changes, lesson },
       tutorActor(session, "accepted"),
     );
-    return result.patch;
+    if (!result.patch || !learning) return result.patch;
+    // The tutor's word just moved some skills: the level rule may now have
+    // something to say. A suggestion only - it changes nothing by itself.
+    const after = { ...current, ...result.patch };
+    const candidate = levelCandidate(after);
+    const suggestions = candidate && raiseSuggestions(after, [candidate]);
+    return suggestions ? { ...result.patch, suggestions } : result.patch;
   });
   if (result?.outcome === "refused") return NextResponse.json({ error: result.reason }, { status: 403 });
   const skills = saved?.skills ?? [];

@@ -3,6 +3,8 @@ import type { Session } from "./auth";
 import { activityOf } from "./evidence";
 import { findSkill, mergeSkills, recordCorrection, recordGame, sortSkills, withIds, type Practice } from "./memory";
 import { applySkillChanges } from "./skills";
+import { stampProfile } from "./profile";
+import { SUGGESTION_LABEL, onProfile, profileAfterAccept, staleReason } from "./suggestions";
 import {
   ALL_EXERCISE_KINDS,
   SKILL_AREAS,
@@ -73,6 +75,11 @@ export const WRITE_POLICY = {
   schedule: "tutor",
   /** A major Learning Plan revision (F08). Declared here so the plan routes ask the same question. */
   plan_major: "tutor",
+  /**
+   * A suggestion from the queue (suggestions.ts) accepted, as it is or edited.
+   * Only a tutor accepting it ("accepted"), and only while it is pending.
+   */
+  suggestion: "tutor",
 } as const satisfies Record<string, "automatic" | "tutor">;
 
 export type WriteKind = keyof typeof WRITE_POLICY;
@@ -91,6 +98,7 @@ const TUTOR_SOURCE: Record<WriteKind, MemoryChangeSource> = {
   profile: "tutor_edit",
   schedule: "tutor_edit",
   plan_major: "tutor_edit",
+  suggestion: "accepted_suggestion",
 };
 
 /**
@@ -127,6 +135,11 @@ export function authorize(kind: WriteKind, actor: Actor): Authority {
   if (actor.kind !== "tutor") return { ok: false, reason: "Only the tutor can make this change." };
   if (actor.via === "inference") {
     return { ok: false, reason: "Worked out by the app, not decided by the tutor: it can only be a suggestion." };
+  }
+  // A suggestion becomes a change only by the tutor accepting it: a route
+  // that writes the profile directly is a profile edit, not this.
+  if (kind === "suggestion" && actor.via !== "accepted") {
+    return { ok: false, reason: "A suggestion changes the profile only when the tutor accepts it." };
   }
   return { ok: true, source: TUTOR_SOURCE[kind], by };
 }
@@ -226,7 +239,17 @@ export type MemoryWrite =
       topic: string;
       practice: Practice;
     }
-  | { kind: "lesson_changes"; lessonId: string; changes: SkillChange[] }
+  | {
+      kind: "lesson_changes";
+      lessonId: string;
+      changes: SkillChange[];
+      /**
+       * The lesson, when the caller has it: a group's shared lesson, or one
+       * that belongs to another learner, never changes this learner's skills
+       * (SI-10). Optional so a caller without it works as before.
+       */
+      lesson?: Pick<Lesson, "studentId" | "kind">;
+    }
   | { kind: "skill_correction"; skillId: string; status?: SkillStatus; note?: string; practice?: string; reason?: string }
   | { kind: "mistake_type"; skillId: string; mistake: MistakeRef; type: MistakeType | null; reason?: string }
   | { kind: "evidence_removal"; skillId: string; evidence: EvidenceRef; reason: string }
@@ -234,7 +257,9 @@ export type MemoryWrite =
   | { kind: "lesson_undo"; lessonId: string; reason: string }
   /** The route works out the new profile from the record under the lock; this logs what moved. */
   | { kind: "profile"; change: (current: Student) => Partial<Student> }
-  | { kind: "schedule"; change: (current: Student) => Partial<Student> | null };
+  | { kind: "schedule"; change: (current: Student) => Partial<Student> | null }
+  /** Accept a pending suggestion; `value` is the tutor's edited version. */
+  | { kind: "suggestion"; suggestionId: string; value?: string };
 
 export type WriteResult =
   | { outcome: "applied"; patch: Partial<Student>; change?: MemoryChange }
@@ -253,7 +278,7 @@ export function applyMemoryWrite(student: Student, write: MemoryWrite, actor: Ac
   if (!authority.ok) return { outcome: "refused", patch: null, reason: authority.reason };
   const by = authority.by;
 
-  const step = run(student, write, by, now);
+  const step = run(student, write, by, now, actor.kind === "tutor" ? actor.id : by);
   if ("refused" in step) return { outcome: "refused", patch: null, reason: step.refused };
   if ("ignored" in step) return { outcome: "ignored", patch: null, reason: step.ignored };
   if (!step.log) return { outcome: "applied", patch: step.patch };
@@ -272,7 +297,8 @@ export function applyMemoryWrite(student: Student, write: MemoryWrite, actor: Ac
   return { outcome: "applied", patch: { ...step.patch, memoryLog: appendLog(log, change) }, change };
 }
 
-function run(student: Student, write: MemoryWrite, by: string, now: string): Step {
+/** `account` is the signed-in account's id, for the profile's "changed by" stamp. */
+function run(student: Student, write: MemoryWrite, by: string, now: string, account: string): Step {
   switch (write.kind) {
     case "practice_result":
       return practiceResult(student, write);
@@ -292,6 +318,8 @@ function run(student: Student, write: MemoryWrite, by: string, now: string): Ste
       return profileChange(student, write.change(student));
     case "schedule":
       return scheduleChange(student, write.change(student));
+    case "suggestion":
+      return acceptSuggestion(student, write, account, now);
   }
 }
 
@@ -373,6 +401,11 @@ function snap(s: Skill): Snap {
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 function lessonChanges(student: Student, w: Extract<MemoryWrite, { kind: "lesson_changes" }>, now: string): Step {
+  // What was said in a group's shared lesson is the group's until it is split
+  // per child; another child's lesson is never this child's evidence.
+  if (w.lesson && (w.lesson.kind === "group" || w.lesson.studentId !== student.id)) {
+    return { refused: "This lesson is not attributed to this learner." };
+  }
   if (!w.changes.length) return { ignored: "Nothing ticked." };
   // The same changes accepted twice (a double click) are one acceptance.
   const key = `lesson:${w.lessonId}:${hash(JSON.stringify(w.changes))}`;
@@ -677,4 +710,46 @@ function scheduleChange(student: Student, patch: Partial<Student> | null): Step 
   }
   if (!Object.keys(after).length) return { patch, log: null };
   return { patch, log: { summary: `Schedule: ${Object.keys(after).join(", ")} changed`, before, after } };
+}
+
+// --- accepted suggestion: a possible change to the profile ------------------------
+
+/**
+ * The tutor accepts a suggestion (suggestions.ts), as proposed or edited.
+ * Checked against the record as it is now: only a pending suggestion, and
+ * not one the profile has moved past since it was raised. One already
+ * accepted (a double click) is ignored rather than refused.
+ */
+function acceptSuggestion(student: Student, w: Extract<MemoryWrite, { kind: "suggestion" }>, account: string, now: string): Step {
+  const list = student.suggestions ?? [];
+  const s = list.find((x) => x.id === w.suggestionId);
+  if (!s) return { refused: "No such suggestion." };
+  if (s.state === "accepted") return { ignored: "Already accepted." };
+  if (s.state !== "pending") return { refused: "Only a pending suggestion can be accepted. Bring it back first." };
+  const stale = staleReason(student, s);
+  if (stale) return { refused: stale };
+  const next = profileAfterAccept(student.profile, s, w.value);
+  if ("error" in next) return { refused: next.error };
+
+  const suggestions = list.map((x) =>
+    x.id === s.id ? { ...x, state: "accepted" as const, resolved: { at: now, by: account, value: next.value }, updatedAt: now } : x,
+  );
+  // Already on the profile (the tutor typed it meanwhile): settled, nothing else moves.
+  if (onProfile(student.profile, s.kind, next.value)) return { patch: { suggestions }, log: null };
+
+  const level = s.kind === "level";
+  const lessonId = s.evidence.find((e) => e.lessonId)?.lessonId;
+  return {
+    patch: { suggestions, profile: stampProfile(next.profile, account, now) },
+    log: {
+      key: `suggestion:${s.id}`,
+      ...(lessonId && { lessonId }),
+      skillIds: s.evidence.flatMap((e) => (e.skillId ? [e.skillId] : [])),
+      summary: `Suggestion accepted${next.value !== s.proposed ? " (edited)" : ""}: ${SUGGESTION_LABEL[s.kind].toLowerCase()}`,
+      reason: s.reason,
+      // A level is a value the log keeps; free text is named, not copied, as in a profile edit.
+      before: level ? { level: student.profile?.level ?? null } : {},
+      after: level ? { level: next.value } : { text: [next.field] },
+    },
+  };
 }
