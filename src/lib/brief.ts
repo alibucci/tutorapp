@@ -100,7 +100,7 @@ Use ONLY the facts given. Rules:
 - Plain, warm, specific. No percentages, no labels about the child.
 - Empty lists are fine where there is nothing to say.
 
-Example of the tone: "Victor completed his recent Bible story activities.
+Example of the tone: "Sam completed his recent Bible story activities.
 Story comprehension is strong in the completed Day 1: Light assignment.
 Sentence building and irregular past tense verbs require further practice.
 Suggested next lesson warm-up: short storytelling activity using previously

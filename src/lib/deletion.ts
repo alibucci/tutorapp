@@ -35,15 +35,18 @@ export function withoutLessons(student: Student, gone: ReadonlySet<string>): Par
     const lessonIds = s.lessonIds.filter((id) => !gone.has(id));
     const evidence = s.evidence?.filter((e) => !gone.has(e.lessonId));
     const mistakes = s.mistakes?.filter((m) => !gone.has(m.lessonId));
+    // Evidence the tutor took out (memoryPolicy.ts) came from a lesson too.
+    const removed = s.removed?.filter((r) => !gone.has(r.evidence?.lessonId ?? r.mistakes?.[0]?.lessonId ?? ""));
     if (
       lessonIds.length === s.lessonIds.length &&
       (evidence?.length ?? 0) === (s.evidence?.length ?? 0) &&
-      (mistakes?.length ?? 0) === (s.mistakes?.length ?? 0)
+      (mistakes?.length ?? 0) === (s.mistakes?.length ?? 0) &&
+      (removed?.length ?? 0) === (s.removed?.length ?? 0)
     ) {
       return s;
     }
     changed = true;
-    return { ...s, lessonIds, ...(evidence && { evidence }), ...(mistakes && { mistakes }) };
+    return { ...s, lessonIds, ...(evidence && { evidence }), ...(mistakes && { mistakes }), ...(removed && { removed }) };
   });
 
   const redo = student.redo
@@ -56,10 +59,15 @@ export function withoutLessons(student: Student, gone: ReadonlySet<string>): Par
   );
   if (log?.some((e, i) => e !== student.schedule!.log![i])) changed = true;
 
+  // The change log's entries about those lessons: their reasons and values came from them.
+  const memoryLog = student.memoryLog?.filter((e) => !(e.lessonId && gone.has(e.lessonId)));
+  if ((memoryLog?.length ?? 0) !== (student.memoryLog?.length ?? 0)) changed = true;
+
   const brief = Boolean(student.brief);
   if (!changed && !brief) return null;
   return {
     skills,
+    ...(student.memoryLog && { memoryLog }),
     ...(student.redo && { redo }),
     ...(student.schedule && log && { schedule: { ...student.schedule, log } }),
     ...(brief && { brief: undefined }),

@@ -25,11 +25,13 @@ export function forFamily(student: Student): Student {
     pilot, // the tutor's and parent's notes week by week
     teaching, // the tutor's own instructions
     redo, // the tutor's picks from the answers
+    memoryLog, // who changed the learner's memory and why
     profile,
     schedule,
+    skills,
     ...rest
   } = student;
-  void [login, recordingConsent, brief, pilot, teaching, redo];
+  void [login, recordingConsent, brief, pilot, teaching, redo, memoryLog];
 
   const kept: StudentProfile = {};
   for (const key of PROFILE_KEPT) {
@@ -37,6 +39,8 @@ export function forFamily(student: Student): Student {
   }
   return {
     ...rest,
+    // Evidence the tutor took out, with the tutor's reason, is not the family's.
+    skills: (skills ?? []).map(({ removed, ...s }) => (void removed, s)),
     ...(profile && { profile: kept }),
     // The week view reads the schedule's days and time; its log is the tutor's.
     ...(schedule && { schedule: { ...schedule, log: undefined } }),
@@ -54,9 +58,10 @@ export function forFamilyLesson(lesson: Lesson): Lesson {
     request, // the tutor's own words asking for extra homework
     parentMessage,
     homework,
+    skillsUndone, // the tutor's reason for undoing the lesson's skill changes
     ...rest
   } = lesson;
-  void [transcript, debrief, debriefTranscript, summary, planCheck, autoFailed, request];
+  void [transcript, debrief, debriefTranscript, summary, planCheck, autoFailed, request, skillsUndone];
 
   return {
     ...rest,

@@ -428,3 +428,41 @@ test("deletion: one lesson - drafts go, a note the parents saw keeps its text, t
   assert.deepEqual(d.groupLesson, { id: "grp-1", groupLessonIds: ["les-leo"] });
   assert.equal(groupLessonWithout(fictionalLesson({ kind: "group", groupStudentIds: ["x"] , studentId: "x"}), "stu-mia", new Set()), null);
 });
+
+// ---------------------------------------------------------------------------
+// The learning memory's own records (F01-T06/T07) are the tutor's too
+// ---------------------------------------------------------------------------
+
+const removedEntry = (lessonId) => ({
+  at: ago(2),
+  by: "tutor-a",
+  reason: "her brother played this one",
+  evidence: { at: ago(3), source: "homework", lessonId, right: 1, total: 4 },
+});
+const logEntry = (lessonId) => ({ at: ago(2), source: "correction", by: "tutor-a", studentId: "stu-mia", lessonId, reason: "wrong child in the room" });
+
+test("family view: the memory's change log, removed evidence and undo reasons are not there", () => {
+  const base = fictionalStudent();
+  const student = {
+    ...base,
+    skills: base.skills.map((s) => ({ ...s, removed: [removedEntry("les-1")] })),
+    memoryLog: [logEntry("les-1")],
+  };
+  const text = JSON.stringify(forFamily(student));
+  assert.ok(!text.includes("her brother") && !text.includes("wrong child"));
+  assert.equal(forFamily(student).skills.length, 1);
+  const lesson = forFamilyLesson(fictionalLesson({ skillsUndone: { at: ago(1), by: "tutor-a", reason: "taught to the wrong child" } }));
+  assert.equal(lesson.skillsUndone, undefined);
+});
+
+test("deleting a lesson also takes its removed evidence and change-log entries", () => {
+  const base = fictionalStudent();
+  const student = {
+    ...base,
+    skills: base.skills.map((s) => ({ ...s, removed: [removedEntry("les-1"), removedEntry("les-keep")] })),
+    memoryLog: [logEntry("les-1"), logEntry("les-keep"), { ...logEntry(undefined), lessonId: undefined }],
+  };
+  const out = withoutLessons(student, new Set(["les-1"]));
+  assert.deepEqual(out.skills[0].removed.map((r) => r.evidence.lessonId), ["les-keep"]);
+  assert.deepEqual(out.memoryLog.map((e) => e.lessonId), ["les-keep", undefined]);
+});
