@@ -110,6 +110,63 @@ async function updateRecord<T extends { id: string }>(
 /** Fields to change, or a function from the current record to them. */
 export type Change<T> = Partial<T> | ((current: T) => Partial<T> | null);
 
+/**
+ * Remove a record for good, under its lock: a change already queued finishes
+ * first, and one queued after finds nothing and writes nothing (updateRecord
+ * never creates a record). Only permanent deletion calls this (deleteRun.ts).
+ */
+async function removeRecord(dir: string, id: string): Promise<boolean> {
+  const file = recordPath(dir, id);
+  if (!file) return false;
+  return withLock(file, async () => {
+    try {
+      await fs.rm(file);
+      return true;
+    } catch {
+      return false; // already gone
+    }
+  });
+}
+
+/** Every file in a folder whose name starts with this record's id: its pictures. */
+async function removeByPrefix(dir: string, id: string): Promise<number> {
+  if (!SAFE_ID.test(id)) return 0;
+  await ensureDirs();
+  const names = (await fs.readdir(dir)).filter((n) => n.startsWith(`${id}-`));
+  await Promise.all(names.map((n) => fs.rm(path.join(dir, n), { force: true })));
+  return names.length;
+}
+
+export const removeStudentRecord = (id: string) => removeRecord(STUDENT_DIR, id);
+export const removeLessonRecord = (id: string) => removeRecord(LESSON_DIR, id);
+export const removePlanRecord = (id: string) => removeRecord(PLAN_DIR, id);
+/** A lesson's homework pictures, the chosen one and the ones not picked. */
+export const removeLessonImages = (lessonId: string) => removeByPrefix(IMAGE_DIR, lessonId);
+/** A plan's slide pictures. */
+export const removePlanImages = (planId: string) => removeByPrefix(PLAN_IMAGE_DIR, planId);
+
+/** Every lesson plan of every tutor, for permanent deletion's references. */
+export async function listAllPlans(): Promise<LessonPlan[]> {
+  return readAll<LessonPlan>(PLAN_DIR);
+}
+
+/** Every saved group of every tutor. */
+export async function listAllGroups(): Promise<StudentGroup[]> {
+  return readAll<StudentGroup>(GROUP_DIR);
+}
+
+/** An append-only line per permanent deletion: what kind, which id, by which account, how many records. */
+export async function logDeletion(entry: {
+  what: "student" | "lesson";
+  id: string;
+  by: string;
+  counts: Record<string, number>;
+}): Promise<void> {
+  const dir = path.join(DATA_DIR, "audit");
+  await fs.mkdir(dir, { recursive: true });
+  await fs.appendFile(path.join(dir, "deletions.jsonl"), `${JSON.stringify({ at: new Date().toISOString(), ...entry })}\n`);
+}
+
 async function readAll<T>(dir: string): Promise<T[]> {
   await ensureDirs();
   const files = await fs.readdir(dir);

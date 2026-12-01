@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { checkedLesson, planPoints } from "./lessonContext";
+import { isActivityPoint, verdictsByRef } from "./coverage";
+import { checkedLesson, planPointRefs } from "./lessonContext";
 import { MODEL_FAST, complete } from "./llm";
 import { studentsOf, updateCard } from "./plans";
 import { recordLiveStory, storyFor } from "./storySlides";
@@ -67,7 +68,8 @@ function render(lesson: Lesson, points: string[]): string {
 }
 
 export async function checkPlan(lesson: Lesson, card: PlanCard): Promise<PlanCheck> {
-  const points = planPoints(card);
+  const refs = planPointRefs(card);
+  const points = refs.map((p) => p.text);
   const result: PlanCheck & { unclear: string[] } = {
     done: [],
     partial: [],
@@ -92,7 +94,9 @@ export async function checkPlan(lesson: Lesson, card: PlanCard): Promise<PlanChe
     const s = status.get(i + 1) ?? "unclear";
     result[s].push(p);
   });
-  return result;
+  // A blueprint card: the same verdicts by objective and activity id.
+  const byRef = verdictsByRef(refs, result);
+  return byRef ? { ...result, byRef } : result;
 }
 
 /**
@@ -130,7 +134,9 @@ async function checkAndRecord(lessonId: string, summaryCovered: string[]): Promi
     await updateCard(plan.id, card.id, (now) => ({
       status: "done",
       lessonId,
-      covered: [...new Set([...(now.covered ?? []), ...check.done, ...check.partial, ...summaryCovered])],
+      covered: [
+        ...new Set([...(now.covered ?? []), ...[...check.done, ...check.partial].filter((p) => !isActivityPoint(p)), ...summaryCovered]),
+      ],
     }));
     // A story told in the lesson: the homework moves on with it.
     const story = storyFor(card.story?.storyId);
@@ -172,7 +178,9 @@ export async function recordCovered(lesson: Lesson, covered: string[]) {
 export async function carryOver(lesson: Lesson, accept: boolean): Promise<{ to?: string } | null> {
   if (!lesson.planCard || !lesson.planCheck || lesson.planCheck.carried) return null;
   // What nobody could confirm goes too: taught again is better than skipped.
-  const rest = [...lesson.planCheck.missed, ...lesson.planCheck.partial, ...(lesson.planCheck.unclear ?? [])];
+  const rest = [...lesson.planCheck.missed, ...lesson.planCheck.partial, ...(lesson.planCheck.unclear ?? [])].filter(
+    (p) => !isActivityPoint(p),
+  );
   let to: string | undefined;
   if (accept && rest.length) {
     const { planId, cardId } = lesson.planCard;

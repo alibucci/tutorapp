@@ -2,8 +2,10 @@ import { LIMIT, readJson } from "@/lib/http";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { studentFor } from "@/lib/access";
+import { deleteStudentForever } from "@/lib/deleteRun";
 import { isGameStyle } from "@/lib/gameStyles";
 import { leaveGroups } from "@/lib/groups";
+import { applyMemoryWrite, tutorActor } from "@/lib/memoryPolicy";
 import { LEARNING_MAX, cleanLearning, mergeProfileForm, readParentWish, readProfile, stampProfile } from "@/lib/profile";
 import { themeFor } from "@/lib/themeFor";
 import { accessKey, updateStudent } from "@/lib/store";
@@ -168,11 +170,22 @@ export async function PATCH(request: Request, { params }: Params) {
       Boolean(about) &&
       (!style || style === "custom"));
 
-  // Every profile save says when and by which account: the session, never the form.
-  const saved = await updateStudent(id, (current) => ({
-    ...patch,
-    ...(profileFor && { profile: stampProfile(profileFor(current.profile), found.session.id) }),
-  }));
+  // Every profile save says when and by which account: the session, never the
+  // form. The policy (memoryPolicy.ts) checks the tutor's authority and logs
+  // what moved - level, goal, programme - under the same lock.
+  const saved = await updateStudent(id, (current) =>
+    applyMemoryWrite(
+      current,
+      {
+        kind: "profile",
+        change: (c) => ({
+          ...patch,
+          ...(profileFor && { profile: stampProfile(profileFor(c.profile), found.session.id) }),
+        }),
+      },
+      tutorActor(found.session),
+    ).patch,
+  );
   // An archived child leaves their saved groups; the tutor is told which.
   if (saved && patch.archivedAt) {
     const leftGroups = await leaveGroups(saved);
@@ -183,4 +196,28 @@ export async function PATCH(request: Request, { params }: Params) {
     return NextResponse.json({ ...(made.student ?? saved), ...(made.error && { themeError: made.error }) });
   }
   return NextResponse.json(saved);
+}
+
+/**
+ * Delete the learner for good, with every lesson, homework, picture, weekly
+ * note and plan made for them (deleteRun.ts). Two steps, both checked here
+ * and not only on the page: the learner must be archived first, and the
+ * request must carry their name exactly as stored. It cannot be undone.
+ */
+export async function DELETE(request: Request, { params }: Params) {
+  const { id } = await params;
+  const found = await studentFor(id);
+  if (!found) {
+    return NextResponse.json({ error: "No such student." }, { status: 404 });
+  }
+  if (!found.student.archivedAt) {
+    return NextResponse.json({ error: "Archive the student first, then delete." }, { status: 409 });
+  }
+  const parsed = await readJson<{ confirm?: unknown }>(request, LIMIT.small);
+  if (parsed instanceof Response) return parsed;
+  if (typeof parsed.confirm !== "string" || parsed.confirm.trim() !== found.student.name.trim()) {
+    return NextResponse.json({ error: "Type the student's name to confirm." }, { status: 400 });
+  }
+  const counts = await deleteStudentForever(found.student, found.session);
+  return NextResponse.json({ deleted: true, counts });
 }

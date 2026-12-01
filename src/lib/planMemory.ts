@@ -1,5 +1,6 @@
+import { assessSkill } from "./evidence";
 import type * as Memory from "./memory";
-import type { MemoryState, Skill, SkillMistake } from "./types";
+import type { MemoryState, PracticeLevel, Skill, SkillMistake } from "./types";
 
 /**
  * What a child's practice says, for the lesson planner: the weak points to
@@ -11,8 +12,9 @@ import type { MemoryState, Skill, SkillMistake } from "./types";
  * counts in words ("2 of 4 right first time"), never as a percentage - a few
  * games are a sign, not proof.
  *
- * No runtime imports: memory.ts's rules are handed in, so this file runs under
- * plain node in the tests with the real rules.
+ * memory.ts's rules are handed in, so this file runs under plain node in the
+ * tests with the real rules. evidence.ts is imported directly: it has no
+ * runtime imports of its own.
  */
 
 /** The parts of memory.ts this needs. Pass the module itself. */
@@ -29,6 +31,13 @@ export type MemoryPoint = {
   results: string[];
   /** Mistakes that keep coming back, with the right form. */
   mistakes: string[];
+  /**
+   * The levels the evidence shows it done at (evidence.ts): picking it out,
+   * producing it, using it on their own. Empty when nothing shows it yet.
+   * The planner uses it to choose the practice: recognised but not yet
+   * produced asks for production, not more picking from options.
+   */
+  shown?: PracticeLevel[];
 };
 
 /**
@@ -114,6 +123,7 @@ export function childMemory(skills: Skill[], opts: { now: string; hide?: string[
         due: Boolean(s.reviewAt && s.reviewAt <= opts.now),
         results: resultsOf(s, opts.now),
         mistakes: mistakesOf(rules.recurringMistakes(s), hide),
+        shown: assessSkill(s, opts.now).shown,
       } satisfies MemoryPoint,
     }));
   const said = (p: MemoryPoint) => p.results.length + p.mistakes.length > 0;
@@ -140,11 +150,23 @@ export function childMemory(skills: Skill[], opts: { now: string; hide?: string[
 
 const isEmpty = (m?: ChildMemory) => !m || (!m.weak.length && !m.along.length && !m.solid.length);
 
-/** One line about one point: its results and mistakes, joined. */
-function pointLine(topic: string, tag: string, results: string[], mistakes: string[]): string {
+/**
+ * What the evidence shows the learner can do with it, when that says what to
+ * practise next: only a gap in production or own use is worth a word.
+ */
+export function levelsLine(shown: PracticeLevel[] | undefined): string {
+  if (!shown?.length || shown.includes("application")) return "";
+  return shown.includes("recall")
+    ? "produces it when prompted, not yet seen using it on their own"
+    : "picks it out from options, not yet seen producing it";
+}
+
+/** One line about one point: its results, mistakes and levels, joined. */
+function pointLine(topic: string, tag: string, results: string[], mistakes: string[], shown?: PracticeLevel[]): string {
   const parts = [
     results.length ? results.join("; ") : "",
     mistakes.length ? `keeps answering ${mistakes.join(", ")}` : "",
+    levelsLine(shown),
   ].filter(Boolean);
   return `- ${topic}${tag ? ` (${tag})` : ""}${parts.length ? `: ${parts.join("; ")}` : ""}`;
 }
@@ -161,16 +183,16 @@ const dueTag = (due: boolean) => (due ? "due for review" : "not due yet");
 function describeOne(m: ChildMemory): string {
   const lines = ["What this child's practice shows (lessons, homework, Smart Reviews). A few games are a sign, not proof."];
   if (m.weak.length) {
-    lines.push("Weak points - review briefly:", ...m.weak.map((p) => pointLine(p.topic, STATE_TAG[p.state] ?? "", p.results, p.mistakes)));
+    lines.push("Weak points - review briefly:", ...m.weak.map((p) => pointLine(p.topic, STATE_TAG[p.state] ?? "", p.results, p.mistakes, p.shown)));
   }
   if (m.along.length) {
-    lines.push(ALONG_HEAD, ...m.along.map((p) => pointLine(p.topic, dueTag(p.due), p.results, p.mistakes)));
+    lines.push(ALONG_HEAD, ...m.along.map((p) => pointLine(p.topic, dueTag(p.due), p.results, p.mistakes, p.shown)));
   }
   if (m.solid.length) lines.push(`Solid - do not teach again: ${m.solid.map((p) => p.topic).join("; ")}`);
   return lines.join("\n");
 }
 
-type Shared = { topic: string; children: number; due: boolean; results: string[]; mistakes: string[] };
+type Shared = { topic: string; children: number; due: boolean; results: string[]; mistakes: string[]; shown?: PracticeLevel[] };
 
 /** The same point across children: how many have it, their newest results, every mistake once. */
 function gather(lists: MemoryPoint[][], skip: Set<string>): Shared[] {
@@ -184,6 +206,8 @@ function gather(lists: MemoryPoint[][], skip: Set<string>): Shared[] {
       // One result per child is enough to see the spread in a group.
       if (p.results.length) s.results.push(p.results.at(-1)!);
       for (const x of p.mistakes) if (!s.mistakes.includes(x)) s.mistakes.push(x);
+      // What every child with the point has shown: the group practises from the lowest.
+      s.shown = s.children === 1 ? (p.shown ?? []) : (s.shown ?? []).filter((l) => (p.shown ?? []).includes(l));
       byKey.set(p.key, s);
     }
   }
@@ -208,11 +232,11 @@ function describeGroup(all: (ChildMemory | undefined)[]): string {
 
   const lines = [`What the children's practice shows (${n} children; lessons, homework, Smart Reviews). A few games are a sign, not proof.`];
   if (known.length < n) lines.push(`No practice record yet for ${n - known.length === 1 ? "one child" : `${n - known.length} children`}.`);
-  if (weak.length) lines.push("Weak points - review briefly, shared ones first:", ...weak.map((s) => pointLine(s.topic, whoTag(s.children), s.results, s.mistakes)));
+  if (weak.length) lines.push("Weak points - review briefly, shared ones first:", ...weak.map((s) => pointLine(s.topic, whoTag(s.children), s.results, s.mistakes, s.shown)));
   if (along.length) {
     lines.push(
       ALONG_HEAD,
-      ...along.map((s) => pointLine(s.topic, [whoTag(s.children), dueTag(s.due)].join(", "), s.results, s.mistakes)),
+      ...along.map((s) => pointLine(s.topic, [whoTag(s.children), dueTag(s.due)].join(", "), s.results, s.mistakes, s.shown)),
     );
   }
   if (solid.length) lines.push(`Solid for every child - do not teach again: ${solid.map((s) => s.topic).join("; ")}`);

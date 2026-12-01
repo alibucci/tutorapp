@@ -1,4 +1,4 @@
-import { contextOf, wordPoint, type LessonContext } from "./coverage";
+import { cardPoints, contextOf, type LessonContext, type PlanPoint } from "./coverage";
 import { storyFor } from "./storySlides";
 import { getLesson, getPlan } from "./store";
 import type { Lesson, PlanCard } from "./types";
@@ -13,16 +13,16 @@ import type { Lesson, PlanCard } from "./types";
 
 export type { LessonContext };
 
-/** What the plan asked for, as points to tick. */
-export function planPoints(card: Pick<PlanCard, "goal" | "words" | "carried" | "story">): string[] {
+/** What the plan asked for, as points to tick, with blueprint ids where the card has them. */
+export function planPointRefs(card: Pick<PlanCard, "goal" | "words" | "carried" | "story" | "blueprint">): PlanPoint[] {
   // A Bible story: what it has to tell, fact by fact, and today's habit.
   const story = storyFor(card.story?.storyId);
-  if (story) return [...story.facts.filter((f) => !f.frame).map((f) => f.say), card.goal].filter(Boolean);
-  return [
-    ...(card.goal ? [card.goal] : []),
-    ...card.words.map(wordPoint),
-    ...(card.carried ?? []),
-  ];
+  return cardPoints(card, story ? { facts: story.facts.filter((f) => !f.frame).map((f) => f.say) } : undefined);
+}
+
+/** What the plan asked for, as points to tick. */
+export function planPoints(card: Pick<PlanCard, "goal" | "words" | "carried" | "story" | "blueprint">): string[] {
+  return planPointRefs(card).map((p) => p.text);
 }
 
 /**
@@ -48,5 +48,8 @@ export async function lessonContext(lesson: Pick<Lesson, "id" | "planCard" | "gr
   const { planId, cardId } = holder.planCard;
   const card = (await getPlan(planId))?.cards.find((c) => c.id === cardId);
   if (!card) return null;
-  return contextOf(planPoints(card), holder.planCheck, card, holder.id !== lesson.id);
+  // Whether an activity took place says nothing homework can practise: its
+  // objectives and words do.
+  const points = planPointRefs(card).filter((p) => p.kind !== "activity").map((p) => p.text);
+  return contextOf(points, holder.planCheck, card, holder.id !== lesson.id);
 }

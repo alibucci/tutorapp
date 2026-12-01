@@ -1,10 +1,13 @@
 import { assessSkill, type Assessment } from "@/lib/evidence";
+import { skillMemory } from "@/lib/learningMemory";
 import { memoryState, recurringMistakes } from "@/lib/memory";
+import { SkillHistory } from "./SkillHistory";
 import {
   LEARNING_STATE_LABEL,
   MEMORY_STATE_LABEL,
   SKILL_AREA_LABEL,
   SKILL_STATUS_LABEL,
+  type MemoryChange,
   type MemoryState,
   type Skill,
   type SkillStatus,
@@ -34,7 +37,19 @@ function stateLine(a: Assessment): string {
   return `${LEARNING_STATE_LABEL[a.state]}${detail ? ` (${detail})` : ""}`;
 }
 
-export function SkillList({ skills, memory = false }: { skills: Skill[]; memory?: boolean }) {
+/**
+ * `correct`: on the tutor's student page, each skill opens onto where its
+ * state comes from (learningMemory.ts) and the tutor's corrections.
+ */
+export function SkillList({
+  skills,
+  memory = false,
+  correct,
+}: {
+  skills: Skill[];
+  memory?: boolean;
+  correct?: { studentId: string; log?: MemoryChange[]; editable: boolean };
+}) {
   if (!skills.length) {
     return (
       <p className="empty">
@@ -102,6 +117,7 @@ export function SkillList({ skills, memory = false }: { skills: Skill[]; memory?
                 {again.map((m) => `“${m.answered}”${m.correct ? ` → ${m.correct}` : ""}`).join(", ")}
               </p>
             )}
+            {memory && correct && <SkillHistory studentId={correct.studentId} view={skillMemory(skill, correct.log, now)} editable={correct.editable} />}
           </li>
         );
       })}

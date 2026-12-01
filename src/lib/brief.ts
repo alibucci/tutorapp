@@ -4,6 +4,7 @@ import { homeworkDone, resultScore } from "./homework";
 import { assessSkill } from "./evidence";
 import { memoryState, recurringMistakes, withIds } from "./memory";
 import { describePreferences } from "./profile";
+import { NAME_STAND_IN, maskName, unmaskNameDeep } from "./redact";
 import { withUsage } from "./usage";
 import { EXERCISE_LABEL, LEARNING_STATE_LABEL, MEMORY_STATE_LABEL, type LearningBrief, type Lesson, type Student } from "./types";
 
@@ -99,7 +100,7 @@ Use ONLY the facts given. Rules:
 - Plain, warm, specific. No percentages, no labels about the child.
 - Empty lists are fine where there is nothing to say.
 
-Example of the tone: "Victor completed his recent Bible story activities.
+Example of the tone: "Sam completed his recent Bible story activities.
 Story comprehension is strong in the completed Day 1: Light assignment.
 Sentence building and irregular past tense verbs require further practice.
 Suggested next lesson warm-up: short storytelling activity using previously
@@ -111,7 +112,9 @@ export async function writeBrief(student: Student, lessons: Lesson[]): Promise<L
   const body = await withUsage({ purpose: "weekly_brief", studentId: student.id, tutorId: student.tutorId }, () =>
     complete({
       system: SYSTEM,
-      user: `The child is called ${student.name}.\n\n${facts.text}`,
+      // The brief is the tutor's: the model gets a stand-in for the name, and
+      // the name goes back into the answer (redact.ts).
+      user: `The child is called ${NAME_STAND_IN}.\n\n${maskName(facts.text, student.name)}`,
       schema: BriefSchema,
       schemaName: "LearningBrief",
       maxTokens: 4000,
@@ -121,5 +124,10 @@ export async function writeBrief(student: Student, lessons: Lesson[]): Promise<L
       outputLanguage: "English",
     }),
   );
-  return { ...body, at: new Date().toISOString(), ...(facts.upTo && { upTo: facts.upTo }), model: MODEL };
+  return {
+    ...unmaskNameDeep(body, student.name),
+    at: new Date().toISOString(),
+    ...(facts.upTo && { upTo: facts.upTo }),
+    model: MODEL,
+  };
 }

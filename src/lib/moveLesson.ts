@@ -33,7 +33,8 @@ export function whyCannotMove(
     return `The homework has gone to ${studentName}. Take it back first, then move the lesson.`;
   }
   if (lesson.skillsAppliedAt) {
-    return `This lesson's topics are already on ${studentName}'s page, and that cannot be undone.`;
+    // Undoing them (Topics, on the lesson's review page) clears skillsAppliedAt.
+    return `This lesson's topics are already on ${studentName}'s page. Undo them under Topics first, then move the lesson.`;
   }
   if (reports.some((r) => r.approvedAt && r.lessonIds.includes(lesson.id))) {
     return `This lesson is in a weekly note ${studentName}'s parents can already read.`;

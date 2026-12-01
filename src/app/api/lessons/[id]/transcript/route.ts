@@ -42,7 +42,8 @@ export async function POST(request: Request, { params }: Params) {
 
   const lesson = await updateLesson(id, (current) => {
     const patch: Partial<typeof current> = {};
-    if (current.capture !== "tutor" && segments.length) {
+    // Not after the retention rule removed the words (retention.ts).
+    if (current.capture !== "tutor" && !current.transcriptClearedAt && segments.length) {
       const key = (s: Pick<TranscriptSegment, "t" | "text">) => `${Math.round(s.t)}|${s.text.trim()}`;
       const have = new Set(current.transcript.map(key));
       const added = segments.filter((s) => !have.has(key(s))).map((s) => ({ t: s.t, text: s.text.trim(), ...(s.tag && { tag: s.tag }) }));

@@ -6,6 +6,8 @@ import { REVIEW_MINUTES } from "@/lib/review";
 import { defaultSchedule, validTimezone } from "@/lib/schedule";
 import { getLearningPolicy, updateStudent } from "@/lib/store";
 import { learningOpenTo } from "@/lib/tutorList";
+import { applyMemoryWrite, tutorActor } from "@/lib/memoryPolicy";
+import type { Student } from "@/lib/types";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -41,7 +43,7 @@ export async function PUT(request: Request, { params }: Params) {
   const policy = await getLearningPolicy();
   // Within the agency's limit: a tutor personalises, the admin sets the ceiling.
   if (policy && b.maxPerWeek) b.maxPerWeek = Math.min(b.maxPerWeek, policy.maxPerWeekCap);
-  const saved = await updateStudent(found.student.id, (s) => {
+  const nextSchedule = (s: Student): Partial<Student> => {
     const current = s.schedule ?? defaultSchedule(now, policy);
     const next = {
       ...current,
@@ -53,6 +55,10 @@ export async function PUT(request: Request, { params }: Params) {
     if (paused === true) next.pausedAt = current.pausedAt ?? now;
     if (paused === false) delete next.pausedAt;
     return { schedule: next };
-  });
+  };
+  // A schedule change is the tutor's (memoryPolicy.ts), and is logged with what moved.
+  const saved = await updateStudent(found.student.id, (student) =>
+    applyMemoryWrite(student, { kind: "schedule", change: nextSchedule }, tutorActor(found.session)).patch,
+  );
   return NextResponse.json(saved?.schedule ?? null);
 }

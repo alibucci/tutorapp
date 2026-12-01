@@ -87,6 +87,8 @@ export async function POST(request: Request, { params }: Params) {
       visibility: "private",
       ...(fromPlan && { copiedFrom: source.id }),
       ...(source.story && { story: source.story }),
+      // The design the copied slides were written from; its history stays behind.
+      ...(source.blueprint && { blueprint: source.blueprint }),
       // Pictures are shared files: the copy points at the same ones.
       ...(source.materials && {
         materials: {

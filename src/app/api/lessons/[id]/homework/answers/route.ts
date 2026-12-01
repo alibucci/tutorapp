@@ -26,7 +26,8 @@ export async function POST(request: Request, { params }: Params) {
   const body = parsed;
 
   const found = await homeworkFor(id, body.key ?? null);
-  if (!found || found.tutor || !found.lesson.homework) {
+  // Only the child hands it in: the parent's link looks, it never answers.
+  if (!found || found.viewer !== "child" || !found.lesson.homework) {
     return NextResponse.json({ error: "No such homework." }, { status: 404 });
   }
   if (found.lesson.homework.answers) {

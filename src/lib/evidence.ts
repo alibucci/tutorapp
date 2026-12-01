@@ -77,7 +77,7 @@ export const KIND_ASSESSMENT: Record<ExerciseKind, AssessmentType> = {
  */
 export function assessmentOf(e: SkillEvidence): AssessmentType {
   if (e.assessment) return e.assessment;
-  if (e.source === "lesson") return "observation";
+  if (isObservation(e)) return "observation";
   return e.kind ? KIND_ASSESSMENT[e.kind] : "recognition";
 }
 
@@ -88,12 +88,22 @@ export function assessmentOf(e: SkillEvidence): AssessmentType {
  */
 export function assistanceOf(e: SkillEvidence): Assistance {
   if (e.assistance && e.assistance !== "unknown") return e.assistance;
-  if (e.source === "lesson" && e.status === "solid") return "independent";
+  if (isObservation(e) && e.status === "solid") return "independent";
   return "unknown";
 }
 
+/**
+ * The tutor's own word: a lesson's accepted status, or a status the tutor
+ * corrected later on the student page (memoryPolicy.ts). Both are read the
+ * same way; a correction is simply the newer observation.
+ */
+export function isObservation(e: Pick<SkillEvidence, "source">): boolean {
+  return e.source === "lesson" || e.source === "tutor";
+}
+
 /** One activity, whichever skills it was recorded on: a lesson, or one game in one homework. */
-export function activityOf(e: Pick<SkillEvidence, "source" | "lessonId" | "kind">): string {
+export function activityOf(e: Pick<SkillEvidence, "at" | "source" | "lessonId" | "kind">): string {
+  if (e.source === "tutor") return `tutor:${e.at}`;
   return e.source === "lesson" ? `lesson:${e.lessonId}` : `${e.source}:${e.lessonId}:${e.kind ?? ""}`;
 }
 
@@ -203,7 +213,7 @@ export function readEvidence(skill: Skill): Reading[] {
   const readings: Reading[] = [...latest].map(([activity, e]) => {
     const assessment = assessmentOf(e);
     const assistance = assistanceOf(e);
-    if (e.source === "lesson") {
+    if (isObservation(e)) {
       const outcome = e.status ? LESSON_OUTCOME[e.status] : null;
       return { at: e.at, activity, source: e.source, assessment, assistance, outcome, anchor: outcome !== null };
     }
@@ -290,7 +300,7 @@ export function assessSkill(skill: Skill, now = new Date().toISOString()): Asses
   const troubles = after.filter((r) => r.outcome === "difficulty").length;
 
   if (anchor) {
-    const by = anchor.source === "lesson" ? "the tutor" : "an open task";
+    const by = isObservation(anchor) ? "the tutor" : "an open task";
     if (anchor.outcome === "success" && anchor.assistance === "independent") {
       return troubles >= MIN_GAMES
         ? done("developing", `shown unaided by ${by}, but ${troubles} later games went poorly`)

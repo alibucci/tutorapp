@@ -157,6 +157,12 @@ export type Lesson = {
   transcript: TranscriptSegment[];
   debrief: DebriefAnswer[];
   debriefTranscript: TranscriptSegment[];
+  /**
+   * When the retention rule (retention.ts) emptied `transcript` and
+   * `debriefTranscript` because everything made from them was done. The
+   * summary, the debrief answers and the homework stay.
+   */
+  transcriptClearedAt?: string;
   summary?: LessonSummary;
   /** Short note for the parent, sent by the tutor over WeChat. */
   parentMessage?: ParentMessage;
@@ -169,6 +175,12 @@ export type Lesson = {
   /** Set once the tutor has accepted this lesson's changes to the student
    *  model. Nothing reaches the student before that. */
   skillsAppliedAt?: string;
+  /**
+   * The tutor took this lesson's skill changes back (memoryPolicy.ts): wrong
+   * child, wrong lesson. `skillsAppliedAt` is cleared at the same time; the
+   * change log on the student keeps what was undone.
+   */
+  skillsUndone?: { at: string; by: string; reason: string };
 };
 
 /** Why and how a Smart Review was made, and what became of it. */
@@ -274,7 +286,8 @@ export type Progression = "planned" | "presented" | "taught" | "demonstrated" | 
  */
 export type SkillEvidence = {
   at: string;
-  source: "lesson" | "homework" | "review";
+  /** "tutor": the tutor corrected the status outside a lesson (memoryPolicy.ts). */
+  source: "lesson" | "homework" | "review" | "tutor";
   lessonId: string;
   /** Homework: first-attempt rounds right out of rounds marked. */
   right?: number;
@@ -296,6 +309,8 @@ export type SkillEvidence = {
    * each skill, and this says they were one attempt, not several.
    */
   sharedWith?: string[];
+  /** On a "tutor" entry: the account that made the correction. */
+  by?: string;
 };
 
 /**
@@ -316,6 +331,22 @@ export type SkillMistake = {
   kind?: ExerciseKind;
   /** Set only by a person; otherwise worked out when read (evidence.ts). */
   type?: MistakeType;
+  /** Who set `type`, when, and why. The answer itself is never changed. */
+  typedBy?: { at: string; by: string; reason?: string };
+};
+
+/**
+ * Evidence the tutor took out: a wrong result, a lesson applied to the wrong
+ * child. Kept word for word with the reason, so the history stays true while
+ * the states are worked out without it.
+ */
+export type RemovedEvidence = {
+  at: string;
+  by: string;
+  reason: string;
+  evidence?: SkillEvidence;
+  /** The mistakes that came from the same activity, removed with it. */
+  mistakes?: SkillMistake[];
 };
 
 /**
@@ -378,6 +409,43 @@ export type Skill = {
   reviewAt?: string;
   /** Spaced-repetition step: how far apart the reviews have grown. */
   step?: number;
+  /** Evidence the tutor removed, with the reason, newest last (memoryPolicy.ts). */
+  removed?: RemovedEvidence[];
+};
+
+/**
+ * Where a change to the learner's memory or profile came from (F01 SI-08):
+ * - automatic: an attributed result recorded by the app (a homework game);
+ * - tutor_edit: the tutor changed it directly (profile, programme, schedule);
+ * - accepted_suggestion: the model proposed it and the tutor accepted it;
+ * - correction: the tutor corrected an interpretation (status, mistake type,
+ *   wrong evidence, a merge), the original results kept;
+ * - undo: the tutor took back a lesson's accepted changes.
+ */
+export type MemoryChangeSource = "automatic" | "tutor_edit" | "accepted_suggestion" | "correction" | "undo";
+
+/** One entry in a student's change log. See memoryPolicy.ts for who may write what. */
+export type MemoryChange = {
+  id: string;
+  at: string;
+  studentId: string;
+  source: MemoryChangeSource;
+  /** Which kind of write (memoryPolicy.ts WRITE_POLICY). */
+  write: string;
+  /** "tutor:<id>", "admin:<id>" or "system:<what>". Never a model. */
+  by: string;
+  /** One plain line for the tutor. */
+  summary: string;
+  lessonId?: string;
+  skillIds?: string[];
+  /** The same automatic result arriving twice has the same key: the second is ignored. */
+  key?: string;
+  reason?: string;
+  /** Only the values that changed. Free text is named, not copied. */
+  before?: Record<string, unknown>;
+  after?: Record<string, unknown>;
+  /** On an accepted lesson's changes: when the tutor undid them. */
+  undoneAt?: string;
 };
 
 /** A status change the model proposes after a lesson, pending tutor approval. */
@@ -525,6 +593,11 @@ export type Student = {
    * field (teaching.ts). Absent: the tutor's defaults apply as they are.
    */
   teaching?: TeachingPrefs;
+  /**
+   * Who changed this learner's memory and profile, when and from where,
+   * newest last (memoryPolicy.ts). Absent on older records.
+   */
+  memoryLog?: MemoryChange[];
 };
 
 /** When a pilot began, and what the tutor heard that the data cannot show. */
@@ -1090,7 +1163,11 @@ export type StudentGroup = {
 // Lesson plans and their materials
 // ---------------------------------------------------------------------------
 
-/** The five parts every lesson is built from, in this order. */
+/**
+ * What a slide does, as a label on screen. A lesson built from a blueprint
+ * uses them in whatever order its activities need; older lessons had all
+ * five, in this order.
+ */
 export const SLIDE_PARTS = ["warmup", "words", "activity", "speaking", "wrapup"] as const;
 export type SlidePart = (typeof SLIDE_PARTS)[number];
 
@@ -1119,6 +1196,8 @@ export type Slide = {
    * reveals this on top of it.
    */
   harder?: SlideStep;
+  /** The blueprint activity this slide is for (BlueprintActivity.id). Absent on older lessons. */
+  activityId?: string;
   /** Changed by the tutor by hand: a rebuild keeps it as it is. */
   editedAt?: string;
 };
@@ -1165,6 +1244,95 @@ export type VideoIdea = { platform: "YouTube" | "Bilibili"; query: string; what:
 
 export type PlanCardStatus = "planned" | "done" | "moved";
 
+// ---------------------------------------------------------------------------
+// The lesson blueprint (F03 LD-02): what a lesson sets out to teach and how
+// ---------------------------------------------------------------------------
+
+/** Ways of teaching an activity can take (F03 LD-03). None is required. */
+export const ACTIVITY_TYPES = [
+  "explanation",
+  "guided_discovery",
+  "demonstration",
+  "conversation",
+  "storytelling",
+  "role_play",
+  "game",
+  "problem_solving",
+  "discussion",
+  "independent_practice",
+  "review",
+] as const;
+export type ActivityType = (typeof ACTIVITY_TYPES)[number];
+
+/** What an activity asks of the learner: pick it out, produce it, or use it on their own. */
+export type PracticeLevel = Exclude<AssessmentType, "observation">;
+
+export type BlueprintObjective = {
+  /** Stable across rebuilds: the plan check and later lessons refer to it. */
+  id: string;
+  /** What the learners will be able to do: "Ask and answer about last weekend with went, saw, ate". */
+  text: string;
+  /** The skill it builds, by name: "Past simple". */
+  skill?: string;
+  /** The taxonomy concept (taxonomy.ts) when the skill is one on the list; never guessed. */
+  concept?: string;
+  domain?: Domain;
+  /** Going back over something from the practice record, not new learning. */
+  review?: boolean;
+};
+
+export type BlueprintActivity = {
+  /** Stable across rebuilds, like an objective's. */
+  id: string;
+  type: ActivityType;
+  title: string;
+  /** A planned estimate, explanation, answers and feedback included. Guidance, not a promise. */
+  minutes: number;
+  /** The objectives it serves, by id: at least one. */
+  objectives: string[];
+  /** For the tutor: what to do and say. */
+  instructions: string;
+  /** What it needs: "slides", "word cards", "a ball". */
+  materials: string[];
+  /** Support for whoever needs it, a step up for whoever is ready. */
+  differentiation?: string;
+  /** How the tutor sees it was understood. */
+  check?: string;
+  practice?: PracticeLevel;
+  /** An extension: only if there is time. Not counted in the lesson's minutes. */
+  optional?: boolean;
+  /** How to shorten or skip it if time runs short. */
+  ifShort?: string;
+};
+
+/**
+ * One lesson's design, made before its slides and kept on the card. It is
+ * what was planned, never evidence that anything was taught or learnt: that
+ * comes only from the lesson itself (the plan check, the tutor's notes).
+ */
+export type LessonBlueprint = {
+  /** 1 for the first, one up on every rebuild. */
+  version: number;
+  /** The lesson length it was planned for. */
+  minutes: number;
+  /** One line: why this way of teaching suits these learners. */
+  approach: string;
+  objectives: BlueprintObjective[];
+  /** Skills the lesson works on, by name. */
+  skills: string[];
+  /** What the learners should know already. */
+  prerequisites: string[];
+  /** In teaching order; extensions (optional) included where they would go. */
+  activities: BlueprintActivity[];
+  /** What the app's checks changed or could not fix, in plain words, for the tutor. */
+  issues?: string[];
+  madeAt: string;
+  /** The tutor's wish this version was made with. */
+  wish?: string;
+  /** Reserved for outline review (F03-T05): an approved blueprint is never replaced silently. */
+  approvedAt?: string;
+};
+
 export type LessonMaterials = {
   slides: Slide[];
   sheets: Sheet[];
@@ -1203,6 +1371,13 @@ export type PlanCard = {
   reviewSkipped?: string[];
   /** The tutor wants no review in this lesson: a rebuild leaves it out. */
   reviewOff?: boolean;
+  /**
+   * The lesson's design, made first on every build; the materials are written
+   * from it. Absent on cards built before it existed, which work as before.
+   */
+  blueprint?: LessonBlueprint;
+  /** Earlier versions, oldest first: a rebuild keeps the one it replaces. */
+  blueprintHistory?: LessonBlueprint[];
   materials?: LessonMaterials;
   /** Materials being made in the background. */
   building?: { since: string; step: string };
@@ -1266,6 +1441,12 @@ export type PlanCheck = {
    * checks from before it existed, which counted such points as missed.
    */
   unclear?: string[];
+  /**
+   * The same verdicts by blueprint id (objective or activity), for a card
+   * built with a blueprint: what was planned against what was taught, by
+   * stable reference. Taught only - never that anything was learnt.
+   */
+  byRef?: Record<string, "done" | "partial" | "missed" | "unclear">;
   at: string;
   /** The tutor's answer on carrying the rest to the next card. */
   carried?: "yes" | "no";

@@ -1,4 +1,4 @@
-import { DEFAULT_SHEETS, SHEET_KINDS, STORY_SHEETS, type PlanCard, type Sheet, type SheetKind, type VideoIdea } from "./types";
+import { DEFAULT_SHEETS, SHEET_KINDS, STORY_SHEETS, type ActivityType, type PlanCard, type Sheet, type SheetKind, type VideoIdea } from "./types";
 
 /**
  * Plan helpers with nothing server-side in them, for the pages in the
@@ -24,6 +24,21 @@ export const PART_LABEL: Record<string, string> = {
   activity: "Game",
   speaking: "Speaking",
   wrapup: "Wrap-up",
+};
+
+/** A blueprint activity's kind, as the tutor reads it. */
+export const ACTIVITY_LABEL: Record<ActivityType, string> = {
+  explanation: "Explanation",
+  guided_discovery: "Guided discovery",
+  demonstration: "Demonstration",
+  conversation: "Conversation",
+  storytelling: "Storytelling",
+  role_play: "Role-play",
+  game: "Game",
+  problem_solving: "Problem-solving",
+  discussion: "Discussion",
+  independent_practice: "Practice on their own",
+  review: "Review",
 };
 
 export const STATUS_LABEL: Record<PlanCard["status"], string> = {

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { gameFonts } from "@/lib/fonts";
 import { paletteVars, skinOf, styleFor, themeOf } from "@/lib/gameStyles";
 import { gameScore, homeworkDone, homeworkImageUrl } from "@/lib/homework";
+import { forFamily, forFamilyLesson } from "@/lib/familyView";
 import { listLessons } from "@/lib/store";
 import { learningOpenTo } from "@/lib/tutorList";
 import type { Lesson, Skill, Student } from "@/lib/types";
@@ -24,7 +25,7 @@ import { type StudentWeek, plannedMinutes, studentWeek } from "@/lib/week";
  * list of things they can now do, so that is what the screen shows.
  */
 export async function StudentHome({
-  student,
+  student: record,
   questHref,
   linkKey,
 }: {
@@ -34,7 +35,9 @@ export async function StudentHome({
   /** The private link's key, when the child came in by link. */
   linkKey?: string;
 }) {
-  const lessons = await listLessons(student.id);
+  // Only what the family may see is in hand from here on (familyView.ts).
+  const student = forFamily(record);
+  const lessons = (await listLessons(student.id)).map(forFamilyLesson);
   const quests = lessons.filter(
     (l) => l.homework?.sentAt,
   );

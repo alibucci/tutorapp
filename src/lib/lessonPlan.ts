@@ -1,12 +1,24 @@
 import { randomUUID } from "crypto";
 import { z } from "zod";
 import { MODEL_FAST, complete } from "./llm";
+import {
+  BlueprintSchema,
+  cleanBlueprint,
+  describeBlueprint,
+  describeConcepts,
+  describePrevious,
+  needsProduction,
+  reviewLines,
+  slidesMax,
+  stageLine,
+} from "./blueprint";
 import { cleanReview, describeMemory } from "./planMemory";
 import { describeLearners, type Learner } from "./learnerContext";
 import { PREFERENCE_RULES } from "./profile";
 import { describeTeaching, withTeaching, type Teaching } from "./teaching";
 import {
   SLIDE_PARTS,
+  type LessonBlueprint,
   type LessonMaterials,
   type PlanCard,
   type Sheet,
@@ -25,6 +37,11 @@ import {
  *
  * The tutor's teaching defaults (teaching.ts) come in as their own input,
  * `teaching`, never inside a learner: they are the tutor's, not the child's.
+ *
+ * A card is built in two steps (F03): its blueprint first - objectives and
+ * activities chosen for these learners, with minutes (blueprint.ts) - then
+ * the slides and sheets written from that blueprint. No fixed parts and no
+ * fixed slide count: the activities decide.
  */
 
 // ---------------------------------------------------------------------------
@@ -57,11 +74,6 @@ ${PREFERENCE_RULES}
 
 /** The children's practice record for a prompt, or "" when none has one. */
 const memoryOf = (learners: Learner[]) => describeMemory(learners.map((l) => l.memory));
-
-/** Slides for a lesson of this length. */
-export function slideCount(minutes: number): number {
-  return minutes <= 30 ? 8 : minutes <= 45 ? 11 : 14;
-}
 
 // ---------------------------------------------------------------------------
 // Shared rules
@@ -191,7 +203,8 @@ function cleanWords(words: string[]): string[] {
 // ---------------------------------------------------------------------------
 
 const SlideSchema = z.object({
-  part: z.enum(SLIDE_PARTS),
+  activity: z.string().max(40).catch("").describe("The id of the activity in the lesson's design this slide is for"),
+  part: z.enum(SLIDE_PARTS).describe("A label for what the slide does, not a place in a fixed order"),
   title: z.string().min(1).max(60).describe("Big words on the screen"),
   text: z.string().max(200).describe("A short line under the title, or empty"),
   say: z.string().max(80).describe("A word or phrase the Listen button reads aloud, or empty"),
@@ -223,11 +236,6 @@ const MaterialsSchema = z.object({
   topic: z.string().min(2).max(60),
   words: z.array(WORD).min(3).max(6),
   goal: z.string().min(5).max(140),
-  review: z
-    .array(z.string().max(160))
-    .max(4)
-    .catch([])
-    .describe('The review points worked in, one line each, e.g. "Warm-up: past tense - went, saw, ate (came back in homework)"; empty if none'),
   slides: z.array(SlideSchema).min(1),
   videos: z.array(VideoSchema).max(4),
   worksheet: z
@@ -272,86 +280,248 @@ function ExtraSheetsShape() {
 const ExtraSheetsSchema = z.object(ExtraSheetsShape());
 type ExtraSheets = z.infer<typeof ExtraSheetsSchema>;
 
-const MATERIALS_SYSTEM = `You prepare one live English lesson: the slides a tutor
-shows and talks through, and ideas for short videos to look up.
+// ---------------------------------------------------------------------------
+// The lesson's design: the blueprint (F03 LD-02 to LD-06)
+// ---------------------------------------------------------------------------
 
-The lesson has five parts, in this order:
-1. warmup - a friendly start that gets them talking (1 slide)
-2. words - the new words, one or two per slide, with a picture idea
-3. activity - a game or task using the words
-4. speaking - the children say things themselves, with a model sentence
-5. wrapup - what we learned, said together (1 slide)
+const BLUEPRINT_SYSTEM = `You design one live English lesson for a tutor: what it
+sets out to teach and how, before any slide is written. The slides are
+written afterwards from your design.
+
+Give:
+- objectives: 1 to 4 things the learners will be able to do by the end,
+  concrete and checkable ("ask and answer about last weekend with went, saw,
+  ate"), not topics. Each with the skill it builds and, when that skill is
+  exactly one of the listed concepts, its concept id - otherwise empty; never
+  make an id up.
+- skills: the skills the lesson works on, by name. prerequisites: what the
+  learners should know already (empty when nothing in particular).
+- activities, in teaching order. Each: a type, a short title, minutes, the
+  objectives it serves (their ids), instructions for the tutor (what to do
+  and say), the materials it needs, differentiation (how to support whoever
+  needs it and stretch whoever is ready, within the same activity), a check
+  (how the tutor sees it was understood), the practice level (recognition:
+  picks it out from options; recall: produces it when prompted; application:
+  uses it on their own) and what to do if time runs short.
+- 1 or 2 extensions (optional: true) for when there is time, placed where
+  they would go.
+- approach: one line on why this way of teaching suits these learners.
+
+How to choose:
+- Start from the objectives and the learners, not from a template. No
+  activity type is required and there is no fixed order or number of parts.
+  Choose among explanation, guided discovery, demonstration, conversation,
+  storytelling, role-play, games, problem-solving, discussion, independent
+  practice and review as they serve the objectives for these learners. For
+  example, the past tense for young beginners might use pictures, actions
+  and guided speaking; for teenagers interviews and narrating; for adults a
+  travel or workplace scenario with targeted feedback. These are
+  illustrations, not templates.
+- Pitch to the level, the age and the goal: how much is explained, how much
+  is discovered, how long each step is, how much support there is. Short
+  tasks: shorter activities and more changes.
+- Interests only where they help the learning.
+- A learning programme's MANDATORY lines are met by the design itself: the
+  curriculum and what the parents require show in the objectives or the
+  activities, and a topic to avoid appears nowhere - above the tutor's
+  defaults and above what the tutor asks for this lesson.
+- Timing: the core activities (not the extensions) fill the lesson's
+  minutes, with about half a minute between activities for changing over.
+  Each estimate includes explaining, the learners' answers and feedback -
+  young learners and beginners need more time per item. Every core activity
+  says how to shorten or skip it if time runs short. Estimates are guidance.
+- Every activity serves at least one objective; every objective has at least
+  one core activity and a check of understanding.
+- What is not known about the learners stays unknown: do not invent a
+  level, a weakness or an interest. With no practice record, assume no
+  particular weakness.
+
+${RULES}`;
+
+/** A group: one lesson, differentiated inside it (LD-06). */
+const GROUP_DESIGN = `
+
+This is a group: one set of shared objectives and one sequence. Pitch the core
+of each activity where the group can work together, not at the weakest child
+alone; say in differentiation how to support whoever needs it and how to
+stretch whoever is ready inside the same activity. Do not split it into
+separate lessons.`;
+
+/**
+ * Only when some child has a practice record: a lesson for children without
+ * one is asked without it. The plan's order leads - review is worked into the
+ * lesson, never in place of it - and the review stays marked, so the tutor
+ * can see and take out what was reviewed.
+ */
+const BLUEPRINT_MEMORY = `
+
+What the children's practice shows is given below (lessons, homework games,
+Smart Reviews). Use it like this:
+- This lesson's topic, words and goal stay: it is the next lesson in the
+  plan's order. Review is worked into it and never replaces it.
+- A weak point or a mistake that keeps coming back: a review objective
+  (review: true), worked in briefly - a quick question round with the right
+  forms said aloud, at the start or inside the practice. At most 2 review
+  objectives; the new learning gets most of the time.
+- Coming along and due for review: may come back briefly the same way.
+  Coming along and not due: no review - its results only say how hard to
+  pitch the language around it.
+- Solid: do not teach it again. It may be used as known language.
+- What the learner has shown decides the practice. Picks it out but not yet
+  produced: practise producing it (recall - say it, build it, write it).
+  Produces it when prompted but not yet seen using it on their own: use it in
+  their own sentences (application - tell, ask, role-play). No more picking
+  from options for something they already pick out.
+- Pitch to the results: where little was right first time, smaller steps and
+  more support; where they did well, one step more.
+- Results are for the tutor: no score, mark or result anywhere a learner
+  sees, and nothing in the instructions to say aloud about them.`;
+
+const BLUEPRINT_MEMORY_GROUP = `
+- A point only one child needs: keep it light, for everyone, and never single
+  that child out.`;
+
+export type BlueprintResult = {
+  blueprint: LessonBlueprint;
+  /** The card's own when it had them; else what the design chose. */
+  topic: string;
+  words: string[];
+  goal: string;
+};
+
+/**
+ * The lesson's design, first step of every build. One model call. The
+ * earlier version, when there is one, goes in so what stays keeps its ids.
+ */
+export async function buildBlueprint(opts: {
+  learners: Learner[];
+  minutes: number;
+  card: Pick<PlanCard, "topic" | "words" | "goal" | "carried" | "reviewSkipped" | "reviewOff">;
+  parentWishes?: string;
+  had: string[];
+  /** This build only: never stored as a default. */
+  wish?: string;
+  previous?: LessonBlueprint;
+  teaching?: Teaching;
+}): Promise<BlueprintResult> {
+  const topic = opts.card.topic.trim();
+  // The tutor said no review in this lesson: the record is not sent at all.
+  const memory = opts.card.reviewOff ? "" : memoryOf(opts.learners);
+  const skipped = opts.card.reviewSkipped ?? [];
+  const group = opts.learners.length > 1;
+
+  const user = [
+    describeLearners(opts.learners),
+    stageLine(opts.learners),
+    memory,
+    memory && skipped.length
+      ? `The tutor took these review points out of this lesson. Do not work them in again:\n${skipped.map((r) => `- ${r}`).join("\n")}`
+      : "",
+    `Lesson: ${opts.minutes} minutes.`,
+    topic ? `Topic: ${topic}` : "Topic: not chosen - pick one that suits these learners.",
+    opts.card.words.length ? `Words to learn: ${opts.card.words.join(", ")}` : "",
+    opts.card.goal ? `Goal: ${opts.card.goal}` : "",
+    opts.card.carried?.length ? `Not reached last time, include it: ${opts.card.carried.join("; ")}` : "",
+    opts.parentWishes ? `The parents want (an older note on this plan - work it in where it fits): ${opts.parentWishes}` : "",
+    opts.had.length ? `Topics they already had: ${opts.had.join("; ")}` : "",
+    describeConcepts(),
+    opts.previous ? describePrevious(opts.previous) : "",
+    describeTeaching(opts.teaching, "lesson"),
+    opts.wish ? `The tutor asks: ${opts.wish}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+
+  const parsed = await complete({
+    system: withTeaching(
+      withProgrammes(
+        BLUEPRINT_SYSTEM + (group ? GROUP_DESIGN : "") + (memory ? BLUEPRINT_MEMORY + (group ? BLUEPRINT_MEMORY_GROUP : "") : ""),
+        opts.learners,
+      ),
+      opts.teaching,
+      "lesson",
+    ),
+    user,
+    schema: BlueprintSchema,
+    schemaName: "LessonBlueprint",
+    maxTokens: 6000,
+    effort: "low",
+    timeoutMs: 90_000,
+    fallbackModel: MODEL_FAST,
+  });
+
+  const blueprint = cleanBlueprint(parsed, {
+    minutes: opts.minutes,
+    previous: opts.previous,
+    needsProduction: Boolean(memory) && needsProduction(opts.learners),
+    noRecord: !memory,
+    wish: opts.wish,
+  });
+  return {
+    blueprint,
+    topic: topic || parsed.topic.trim(),
+    words: opts.card.words.length ? opts.card.words : cleanWords(parsed.words),
+    goal: opts.card.goal || parsed.goal.trim(),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// The materials, written from the blueprint
+// ---------------------------------------------------------------------------
+
+const MATERIALS_SYSTEM = `You write the materials for one live English lesson
+that is already designed: the slides a tutor shows and talks through, printed
+sheets, and ideas for short videos to look up. The lesson's design -
+objectives and activities in order, with minutes - is given. Follow it: do
+not add, drop or reorder activities.
+
+Slides: write the slides each activity needs, in the activities' order, and
+give on each the id of the activity it is for. Activities need different
+numbers of slides: new words one or two per slide, a conversation or a
+role-play one prompt slide, something done away from the screen none at
+all. An extension gets a slide only if it needs one. Give each slide a label
+for what it does (part): warmup, words, activity, speaking or wrapup. It is
+a label, not a place in a fixed order. Use only as many slides as the
+activities need.
 
 A slide holds very little: a big title, at most one short line, a word or
 phrase to listen to, an emoji. The tutor's notes say what to do and what to
-ask - that is where the teaching goes, not on the slide.
+ask, from the activity's instructions, with its check where it comes - that
+is where the teaching goes, not on the slide.
 
 Printed sheets: a fill-the-gap worksheet (4 to 6 short sentences, each with
 one gap "___" that one of the lesson's words fills), a colouring page of one
 simple thing from the lesson, a match-the-word-to-the-picture list (each word
 with one emoji that shows it plainly) and a tiny text to read with 3 questions
-answered from it.
+answered from it. They practise the lesson's objectives.
 
 Videos: 2 to 4 searches the tutor can run, for both YouTube and Bilibili
 (YouTube does not open in mainland China without a VPN). These are search
 ideas, not links; the tutor checks a video before showing it.
 
-${RULES}`;
+${RULES}
+- Results from the learners' practice are for the tutor: no score, mark or
+  result on any slide or sheet.`;
 
 /**
- * A group: every child is kept busy. The slide is pitched at the weakest, and
- * the tutor can reveal a step up on top of it for the ones who are ready.
+ * A group: every child is kept busy. The slide is where the group works
+ * together, and the tutor can reveal a step up on top of it for the ones
+ * who are ready.
  */
 const MIXED_LEVELS = `
 
-This is a group, and children in a group are at different levels. On the
-words, activity and speaking slides, also give "harder": the same idea one
-step up for the stronger children - harder words on the same theme, a longer
-sentence, a question to answer instead of a word to repeat. The tutor shows
-it after the easy version, so the slide itself stays at the weakest child's
-level. Its line, if any, adds something - a question, a second sentence -
-rather than repeating its title. Warm-up and wrap-up need none (null).
-Mention the step up in the notes.`;
+This is a group, and children in a group are at different levels. On slides
+where the activity's differentiation asks for a step up, also give "harder":
+the same idea one step up for whoever is ready - harder words on the same
+theme, a longer sentence, a question to answer instead of a word to repeat.
+The tutor shows it after the first version, so the slide itself stays where
+the whole group can work. Its line, if any, adds something - a question, a
+second sentence - rather than repeating its title. Slides that only open or
+close the lesson need none (null). Mention the step up in the notes.`;
 
 const ONE_CHILD = `
 
 This is one child: give "harder" as null on every slide.`;
-
-/**
- * Only when some child has a practice record: a lesson for children without
- * one is asked exactly as before. The plan's order leads - review is worked
- * into the lesson, never in place of it - and the new learning and the review
- * stay apart, so the tutor can see and take out what was reviewed.
- */
-const MATERIALS_MEMORY = `
-
-What the children's practice shows is given below (lessons, homework games,
-Smart Reviews). Use it like this:
-- This lesson's topic, words and goal stay as they are: it is the next lesson
-  in the plan's order. Review is worked into it and never replaces it.
-- A weak point or a mistake that keeps coming back: a short review on the
-  warm-up slide - a minute or two, e.g. a quick question round with the right
-  forms said aloud - and, where it fits naturally, once more in the activity
-  or speaking. Say in the warm-up's notes that it is review, and why.
-- Coming along and due for review: bring it back briefly in the same way, if
-  it fits. Coming along and not due: no review - its results only say how
-  hard to pitch the language around it.
-- What is solid: do not teach it again. It may be used as known language in
-  examples and model sentences.
-- Pitch the lesson to the results: where little was right first time, keep
-  the new language smaller and give more support; where they did well, one
-  step more.
-- At most 2 review points; the new topic gets most of the time. Fully covered
-  material is not repeated without a reason from the results above.
-- Keep the new learning and the review apart: "goal" and "words" are only the
-  new learning. List each review point you worked in under "review", one
-  short line saying where and what, e.g. "Warm-up: past tense - went, saw,
-  ate (came back in homework)". None worked in: an empty list.
-- Results are for the tutor: no score, mark or result on any slide.`;
-
-const MATERIALS_MEMORY_GROUP = `
-- A point only one child needs: keep it light, for everyone, and never single
-  that child out.`;
 
 export type SlideDraft = Omit<Slide, "id">;
 
@@ -367,55 +537,45 @@ export type BuiltMaterials = {
 };
 
 /**
- * The materials for one card. When rebuilding, `keep` holds the slides the
- * tutor changed by hand: they stay exactly where they are, and only the
- * others are written again.
+ * The materials for one card, written from its blueprint. When rebuilding,
+ * `keep` holds the slides the tutor changed by hand: they stay exactly where
+ * they are, and only the others are written again. How many slides the
+ * lesson has is the activities' choice, up to slidesMax for its length.
  */
 export async function buildMaterials(opts: {
   learners: Learner[];
   minutes: number;
-  card: Pick<PlanCard, "topic" | "words" | "goal" | "carried" | "reviewSkipped" | "reviewOff">;
-  parentWishes?: string;
-  had: string[];
+  card: Pick<PlanCard, "topic" | "words" | "goal" | "reviewSkipped">;
+  blueprint: LessonBlueprint;
   /** This build only: never stored as a default. */
   wish?: string;
   keep?: { index: number; slide: Slide }[];
   current?: Slide[];
   teaching?: Teaching;
 }): Promise<BuiltMaterials> {
-  const total = slideCount(opts.minutes);
-  const keep = (opts.keep ?? []).filter((k) => k.index < total);
-  const toWrite = Math.max(1, total - keep.length);
+  const max = slidesMax(opts.minutes);
+  const keep = (opts.keep ?? []).filter((k) => k.index < max);
+  const room = Math.max(1, max - keep.length);
   const topic = opts.card.topic.trim();
-  // The tutor said no review in this lesson: the record is not sent at all.
-  const memory = opts.card.reviewOff ? "" : memoryOf(opts.learners);
-  const skipped = opts.card.reviewSkipped ?? [];
+  const bp = opts.blueprint;
 
   const user = [
     describeLearners(opts.learners),
-    memory,
-    memory && skipped.length
-      ? `The tutor took these review points out of this lesson. Do not work them in again:\n${skipped.map((r) => `- ${r}`).join("\n")}`
-      : "",
-    `Lesson: ${opts.minutes} minutes, ${total} slides in all.`,
+    `Lesson: ${opts.minutes} minutes. At most ${room} slides to write - fewer when the activities need fewer.`,
     topic ? `Topic: ${topic}` : "Topic: not chosen - pick one that suits these children.",
     opts.card.words.length ? `Words to learn: ${opts.card.words.join(", ")}` : "",
     opts.card.goal ? `Goal: ${opts.card.goal}` : "",
-    opts.card.carried?.length
-      ? `Not reached last time, include it: ${opts.card.carried.join("; ")}`
-      : "",
-    opts.parentWishes ? `The parents want (an older note on this plan - work it in where it fits): ${opts.parentWishes}` : "",
-    opts.had.length ? `Topics they already had: ${opts.had.join("; ")}` : "",
+    describeBlueprint(bp),
     opts.current?.length
-      ? `The lesson as it is now:\n${opts.current
-          .map((s, i) => `${i + 1}. [${s.part}] ${s.title}${s.text ? ` - ${s.text}` : ""}`)
+      ? `The slides as they are now:\n${opts.current
+          .map((s, i) => `${i + 1}. [${s.part}${s.activityId ? `, ${s.activityId}` : ""}] ${s.title}${s.text ? ` - ${s.text}` : ""}`)
           .join("\n")}`
       : "",
     keep.length
       ? `The tutor changed these slides by hand. They stay exactly where they are; do not write them again:\n${keep
           .map((k) => `slide ${k.index + 1}: [${k.slide.part}] ${k.slide.title}`)
-          .join("\n")}\nWrite the other ${toWrite} slides, in order, to fit around them.`
-      : `Write all ${total} slides.`,
+          .join("\n")}\nWrite the other slides, in order, to fit around them.`
+      : "",
     describeTeaching(opts.teaching, "lesson"),
     opts.wish ? `The tutor asks: ${opts.wish}` : "",
   ]
@@ -424,12 +584,7 @@ export async function buildMaterials(opts: {
 
   const parsed = await complete({
     system: withTeaching(
-      withProgrammes(
-        MATERIALS_SYSTEM +
-          (opts.learners.length > 1 ? MIXED_LEVELS : ONE_CHILD) +
-          (memory ? MATERIALS_MEMORY + (opts.learners.length > 1 ? MATERIALS_MEMORY_GROUP : "") : ""),
-        opts.learners,
-      ),
+      withProgrammes(MATERIALS_SYSTEM + (opts.learners.length > 1 ? MIXED_LEVELS : ONE_CHILD), opts.learners),
       opts.teaching,
       "lesson",
     ),
@@ -442,16 +597,25 @@ export async function buildMaterials(opts: {
     fallbackModel: MODEL_FAST,
   });
 
-  const written = parsed.slides.map(cleanSlide).filter((s): s is SlideDraft => s !== null);
+  const activities = new Set(bp.activities.map((a) => a.id));
+  const written = parsed.slides
+    .map((raw) => {
+      const clean = cleanSlide(raw);
+      const activityId = raw.activity.trim();
+      // A slide is tied only to an activity the design has.
+      return clean && activities.has(activityId) ? { ...clean, activityId } : clean;
+    })
+    .filter((s): s is SlideDraft => s !== null)
+    .slice(0, room);
   if (!written.length) throw new Error("The lesson came back without slides. Try again.");
-  const slides = mergeKept(written.slice(0, toWrite), keep, total);
+  const slides = mergeKept(written, keep, written.length + keep.length);
   const words = opts.card.words.length ? opts.card.words : cleanWords(parsed.words);
   return {
     topic: topic || parsed.topic.trim(),
     words,
     goal: opts.card.goal || parsed.goal.trim(),
-    // No record sent, nothing reviewed: whatever came back is not from the results.
-    review: memory ? cleanReview(parsed.review, skipped) : [],
+    // From the design's review objectives, which exist only when the record was sent.
+    review: cleanReview(reviewLines(bp), opts.card.reviewSkipped ?? []),
     slides,
     videos: cleanVideos(parsed.videos),
     sheets: makeSheets(topic || parsed.topic.trim(), words, parsed.worksheet, parsed.coloring, parsed),
@@ -526,11 +690,15 @@ export async function rebuildSlide(opts: {
   /** This rewrite only: never stored as a default. */
   wish: string;
   teaching?: Teaching;
+  /** The card's design: the slide stays within its activity. */
+  blueprint?: LessonBlueprint;
 }): Promise<Slide> {
   const old = opts.slides[opts.index];
+  const activity = opts.blueprint?.activities.find((a) => a.id === old.activityId);
   const user = [
     describeLearners(opts.learners),
     `Topic: ${opts.card.topic}. Words: ${opts.card.words.join(", ")}. Goal: ${opts.card.goal}`,
+    activity ? `The slide is for this activity - keep it in it: ${activity.title} (${activity.type}). Tutor: ${activity.instructions}` : "",
     `The lesson:\n${opts.slides.map((s, i) => `${i + 1}. [${s.part}] ${s.title}`).join("\n")}`,
     `Slide ${opts.index + 1} now: ${JSON.stringify({ part: old.part, title: old.title, text: old.text, say: old.say, notes: old.notes, harder: old.harder ?? null })}`,
     describeTeaching(opts.teaching, "lesson"),
@@ -554,7 +722,7 @@ export async function rebuildSlide(opts: {
   });
   const clean = cleanSlide({ ...parsed, part: old.part });
   if (!clean) throw new Error("The slide came back empty. Try again.");
-  return { id: old.id, ...clean };
+  return { id: old.id, ...clean, ...(old.activityId && { activityId: old.activityId }) };
 }
 
 function clip(text: string | undefined, max: number): string | undefined {

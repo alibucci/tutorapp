@@ -26,6 +26,7 @@ export function ArchiveStudent({
 }) {
   const router = useRouter();
   const [confirming, setConfirming] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -46,6 +47,24 @@ export function ArchiveStudent({
     else router.refresh();
   }
 
+  // Deleting is a second step after archiving, and asks for the name typed
+  // out: it removes everything and cannot be undone. The server checks both.
+  async function remove() {
+    setDeleting(false);
+    setBusy(true);
+    setError(null);
+    const result = await api(`/api/students/${studentId}`, {
+      method: "DELETE",
+      json: { confirm: studentName },
+    });
+    setBusy(false);
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+    router.push("/");
+  }
+
   if (archived) {
     return (
       <div className="note note-warn space-y-2">
@@ -53,10 +72,25 @@ export function ArchiveStudent({
           {studentName} is archived. Their links and sign-in do not work, and they
           are not on your list. Lessons and homework are all still here.
         </p>
-        <button onClick={() => void change(false)} disabled={busy} className="btn btn-quiet">
-          {busy ? "Restoring…" : "Restore"}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button onClick={() => void change(false)} disabled={busy} className="btn btn-quiet">
+            {busy ? "Working…" : "Restore"}
+          </button>
+          <button onClick={() => setDeleting(true)} disabled={busy} className="btn btn-quiet">
+            Delete permanently
+          </button>
+        </div>
         {error && <p>{error}</p>}
+        <ConfirmDialog
+          open={deleting}
+          title={`Delete ${studentName} for good?`}
+          body={`Everything about ${studentName} is removed: the profile, every lesson with its transcript and summary, homework and pictures, weekly notes, their lesson plan and what the app has learnt about them. It cannot be undone or restored. Messages already sent to the family stay where they were sent.`}
+          confirmLabel="Delete for good"
+          cancelLabel="Keep"
+          typeToConfirm={studentName}
+          onConfirm={() => void remove()}
+          onCancel={() => setDeleting(false)}
+        />
       </div>
     );
   }
