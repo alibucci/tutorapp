@@ -1,15 +1,14 @@
 import { assessSkill, type Assessment } from "@/lib/evidence";
 import { skillMemory } from "@/lib/learningMemory";
-import { memoryState, recurringMistakes } from "@/lib/memory";
+import { recurringMistakes } from "@/lib/memory";
 import { skillAnchor } from "@/lib/studentPage";
 import { SkillHistory } from "./SkillHistory";
 import {
   LEARNING_STATE_LABEL,
-  MEMORY_STATE_LABEL,
   SKILL_AREA_LABEL,
   SKILL_STATUS_LABEL,
+  type LearningState,
   type MemoryChange,
-  type MemoryState,
   type Skill,
   type SkillStatus,
 } from "@/lib/types";
@@ -21,21 +20,26 @@ const TAG: Record<SkillStatus, string> = {
   solid: "tag-done",
 };
 
-const MEMORY_TAG: Record<MemoryState, string> = {
-  not_assessed: "tag-quiet",
-  learning: "tag-warn",
-  needs_review: "tag-warn",
-  improving: "tag-info",
-  retained: "tag-done",
+/**
+ * One state per skill on the tutor's page: the F02 descriptive state. The
+ * older memory state still runs Smart Review's timing underneath (shown as
+ * "review due"), but two vocabularies side by side ("Improving" over
+ * "Introduced") only confused the reading.
+ */
+const STATE_TAG: Record<LearningState, string> = {
+  insufficient_evidence: "tag-quiet",
+  introduced: "tag-quiet",
+  needs_practice: "tag-warn",
+  developing: "tag-info",
+  demonstrated_strength: "tag-done",
 };
 
 const DATE = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
 
-/** The descriptive state in a few words: "Developing (shown: recognition, recall)". */
-function stateLine(a: Assessment): string {
+/** What stands behind the state, in a few words: "shown: recognition, recall; retained". */
+function stateDetail(a: Assessment): string {
   const extra = [a.shown.length ? `shown: ${a.shown.join(", ")}` : "", a.retained ? "retained" : "", a.uncertain ? "not seen recently" : ""];
-  const detail = extra.filter(Boolean).join("; ");
-  return `${LEARNING_STATE_LABEL[a.state]}${detail ? ` (${detail})` : ""}`;
+  return extra.filter(Boolean).join("; ");
 }
 
 /**
@@ -66,7 +70,6 @@ export function SkillList({
   return (
     <ul className="card rows">
       {skills.map((skill) => {
-        const state = memoryState(skill, now);
         const assessed = memory ? assessSkill(skill, now) : null;
         const practice = (skill.evidence ?? []).filter((e) => e.source !== "lesson" && (e.total ?? 0) > 0);
         const last = practice.at(-1);
@@ -87,9 +90,9 @@ export function SkillList({
                   </span>
                 )}
               </span>
-              {memory ? (
-                <span className={`tag ${MEMORY_TAG[state]}`} title={`Lesson status: ${SKILL_STATUS_LABEL[skill.status]}`}>
-                  {MEMORY_STATE_LABEL[state]}
+              {assessed ? (
+                <span className={`tag ${STATE_TAG[assessed.state]}`} title={`${assessed.why} (rules v${assessed.rulesVersion})`}>
+                  {LEARNING_STATE_LABEL[assessed.state]}
                 </span>
               ) : (
                 <span className={`tag ${TAG[skill.status]}`}>
@@ -105,10 +108,8 @@ export function SkillList({
                 {skill.practice}
               </p>
             )}
-            {assessed && (
-              <p className="t-caption mt-1.5" title={`${assessed.why} (rules v${assessed.rulesVersion})`}>
-                {stateLine(assessed)}
-              </p>
+            {assessed && stateDetail(assessed) && (
+              <p className="t-caption t-muted mt-1.5">{stateDetail(assessed)}</p>
             )}
             {memory && (
               <p className="t-caption t-muted mt-1">
