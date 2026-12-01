@@ -1,6 +1,16 @@
 import { NextResponse } from "next/server";
 import { LIMIT, readJson } from "@/lib/http";
-import { isBuilding, planFor, remakeSlide, startBuild, startRedraw, storyCardOpen } from "@/lib/plans";
+import {
+  checkLanguage,
+  isBuilding,
+  planFor,
+  remakeActivity,
+  remakeActivitySlides,
+  remakeSlide,
+  startBuild,
+  startRedraw,
+  storyCardOpen,
+} from "@/lib/plans";
 
 type Params = { params: Promise<{ id: string; cardId: string }> };
 
@@ -8,6 +18,11 @@ type Params = { params: Promise<{ id: string; cardId: string }> };
  * Write the lesson's materials again.
  * - `{ wish?, keepEdited? }`  the whole lesson, in the background. Slides the
  *   tutor changed by hand stay where they are unless keepEdited is false.
+ * - `{ outline: true, wish? }` the lesson's plan only, in the background, for
+ *   the tutor to see, edit and approve before the slides.
+ * - `{ activityId, wish? }`   one activity of the plan designed again.
+ * - `{ activityId, slides }`  that activity's slides written again.
+ * - `{ review: true }`        the optional AI read of language and level.
  * - `{ slideId, wish }`       one slide, answered straight away.
  * - `{ slideId, redraw }`     a new picture for one slide, in the background.
  */
@@ -18,16 +33,57 @@ export async function POST(request: Request, { params }: Params) {
   if (!found || !card || !(await storyCardOpen(found.plan, card))) {
     return NextResponse.json({ error: "No such lesson." }, { status: 404 });
   }
-  const body = await readJson<{ wish?: unknown; keepEdited?: unknown; slideId?: unknown; redraw?: unknown }>(
-    request,
-    LIMIT.small,
-  );
+  const body = await readJson<{
+    wish?: unknown;
+    keepEdited?: unknown;
+    slideId?: unknown;
+    redraw?: unknown;
+    outline?: unknown;
+    activityId?: unknown;
+    slides?: unknown;
+    review?: unknown;
+  }>(request, LIMIT.small);
   if (body instanceof Response) return body;
 
   // A Bible story is told from its card and checked as a whole: no slide is
-  // rewritten or drawn on its own.
-  if (card.story && typeof body.slideId === "string") {
+  // rewritten or drawn on its own, and it has no outline.
+  if (card.story && (typeof body.slideId === "string" || typeof body.activityId === "string" || body.outline || body.review)) {
     return NextResponse.json({ error: "A Bible story is rebuilt as a whole, from its card." }, { status: 409 });
+  }
+
+  // The optional model read of the language and level: one call to the fast model.
+  if (body.review === true) {
+    if (isBuilding(card)) return NextResponse.json({ error: "The lesson is being written. Wait for it." }, { status: 409 });
+    try {
+      const done = await checkLanguage(found.plan, card);
+      return NextResponse.json(done?.card ?? card);
+    } catch (e) {
+      console.error("[plans] language check", e);
+      return NextResponse.json(
+        { error: "The language check did not work just now. Nothing was changed; try again later." },
+        { status: 502 },
+      );
+    }
+  }
+
+  // One activity of the outline designed again, or its slides written again.
+  if (typeof body.activityId === "string") {
+    if (isBuilding(card)) return NextResponse.json({ error: "The lesson is being written. Wait for it." }, { status: 409 });
+    const activityWish = typeof body.wish === "string" ? body.wish.trim().slice(0, 400) : "";
+    try {
+      const done =
+        body.slides === true
+          ? await remakeActivitySlides(found.plan, card, body.activityId)
+          : await remakeActivity(found.plan, card, body.activityId, activityWish);
+      if (!done) return NextResponse.json({ error: "No such activity, or the plan changed meanwhile." }, { status: 404 });
+      return NextResponse.json(done.card);
+    } catch (e) {
+      console.error("[plans] activity", e);
+      return NextResponse.json(
+        { error: "The AI could not write that part just now. Nothing was changed; try again." },
+        { status: 502 },
+      );
+    }
   }
 
   // A new picture for one slide.
@@ -57,6 +113,8 @@ export async function POST(request: Request, { params }: Params) {
   const started = await startBuild(id, cardId, {
     ...(wish && { wish }),
     keepEdited: body.keepEdited !== false,
+    // The outline only, for the tutor to see and approve first.
+    ...(body.outline === true && { outline: true }),
   });
   return NextResponse.json(started, { status: 202 });
 }

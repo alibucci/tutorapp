@@ -3,8 +3,17 @@ import { LIMIT, readJson } from "@/lib/http";
 import { CARDS_MAX, MONTH_DEFAULT, MONTH_MAX, isSuggesting, newCard, planFor, startBuild, startMonth, studentsOf } from "@/lib/plans";
 import { nextLiveStory, storyFor, storyOpen } from "@/lib/storySlides";
 import { updatePlan } from "@/lib/store";
-import type { PlanCard } from "@/lib/types";
+import { cleanBrief } from "@/lib/blueprint";
+import type { LessonBlueprint, PlanCard } from "@/lib/types";
 import { randomUUID } from "crypto";
+
+/** A blueprint without its learner letters and the per-learner support tied to them. */
+function withoutLearners(bp: LessonBlueprint): LessonBlueprint {
+  const out = { ...bp, activities: bp.activities.map((a) => ({ ...a })) };
+  delete out.learners;
+  for (const a of out.activities) delete a.support;
+  return out;
+}
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -28,6 +37,8 @@ export async function POST(request: Request, { params }: Params) {
     duplicate?: unknown;
     copyFrom?: unknown;
     storyId?: unknown;
+    brief?: unknown;
+    outline?: unknown;
   }>(
     request,
     LIMIT.small,
@@ -87,8 +98,11 @@ export async function POST(request: Request, { params }: Params) {
       visibility: "private",
       ...(fromPlan && { copiedFrom: source.id }),
       ...(source.story && { story: source.story }),
-      // The design the copied slides were written from; its history stays behind.
-      ...(source.blueprint && { blueprint: source.blueprint }),
+      ...(source.brief && { brief: source.brief }),
+      // The design the copied slides were written from; its history stays
+      // behind. Copied to another plan, its learner letters would point at
+      // the other plan's children: they stay behind too.
+      ...(source.blueprint && { blueprint: fromPlan && fromPlan.id !== id ? withoutLearners(source.blueprint) : source.blueprint }),
       // Pictures are shared files: the copy points at the same ones.
       ...(source.materials && {
         materials: {
@@ -100,7 +114,10 @@ export async function POST(request: Request, { params }: Params) {
     });
   } else if (body.mode === "topic") {
     const topic = typeof body.topic === "string" ? body.topic.trim().slice(0, 60) : "";
-    card = newCard({ topic, source: topic ? "tutor" : "ai" });
+    // The customized way in: what the tutor sets for this lesson only.
+    const brief = cleanBrief(body.brief);
+    if (brief === null) return NextResponse.json({ error: "Check the lesson's settings." }, { status: 400 });
+    card = newCard({ topic, source: topic ? "tutor" : "ai", ...(brief && { brief }) });
   } else if (body.mode === "blank") {
     card = newCard({ topic: "New lesson" });
   } else {
@@ -113,6 +130,7 @@ export async function POST(request: Request, { params }: Params) {
     cards.splice(at, 0, card);
     return { cards };
   });
-  const started = body.mode === "topic" ? await startBuild(id, card.id) : card;
+  // "Show me the plan first": the outline only, for the tutor to approve.
+  const started = body.mode === "topic" ? await startBuild(id, card.id, { outline: body.outline === true }) : card;
   return NextResponse.json(started ?? card, { status: 201 });
 }

@@ -2,8 +2,19 @@ import { randomUUID } from "crypto";
 import { after } from "next/server";
 import { getSession, type Session } from "./auth";
 import { interestsOf } from "./exercises";
-import { keepHistory } from "./blueprint";
-import { asMaterials, buildBlueprint, buildMaterials, rebuildSlide, suggestMonth, type Learner } from "./lessonPlan";
+import { keepApproved, keepHistory, replaceActivity, spliceActivitySlides } from "./blueprint";
+import { learnerRefs } from "./differentiation";
+import {
+  asMaterials,
+  buildBlueprint,
+  buildMaterials,
+  rebuildActivity,
+  rebuildSlide,
+  reviewLanguage,
+  suggestMonth,
+  writeActivitySlides,
+  type Learner,
+} from "./lessonPlan";
 import {
   getGroup,
   getPlan,
@@ -21,7 +32,7 @@ import { legacyPlanWishes } from "./profile";
 import { buildStorySlides, storyFor, storyOpen } from "./storySlides";
 import { teachingFor, type Teaching } from "./teaching";
 import { plansOpenTo } from "./tutorList";
-import type { LessonPlan, PlanCard, Student, StudentGroup } from "./types";
+import type { LessonBlueprint, LessonPlan, PlanCard, Student, StudentGroup } from "./types";
 import { withUsage } from "./usage";
 
 /**
@@ -227,10 +238,35 @@ export async function startMonth(plan: LessonPlan, count: number): Promise<Lesso
  * blueprint is not designed again unless the tutor asks for something new:
  * only its materials are rewritten.
  */
+/** A card's lesson length: its own when the tutor set one for it, else the plan's. */
+export function lessonMinutes(plan: Pick<LessonPlan, "durationMinutes">, card: Pick<PlanCard, "brief">): number {
+  return card.brief?.minutes ?? plan.durationMinutes;
+}
+
+/** A group's learner letters, each tied to its student id here (differentiation.ts). */
+export function refsOf(students: Student[]) {
+  return learnerRefs(students.map((s) => ({ id: s.id, level: s.profile?.level })));
+}
+
+/**
+ * Write a card's materials, after the request has answered: its blueprint
+ * first (one model call), then the slides and sheets written from it (a
+ * second). A rebuild keeps the slides the tutor changed by hand where they
+ * are, and the blueprint it replaces in the card's history.
+ *
+ * - An approved blueprint is not designed again unless the tutor asks for
+ *   something new: only its materials are written (F03-T05).
+ * - `outline`: the blueprint only, for the tutor to see, edit and approve
+ *   before any slide is written. The materials, if any, are left alone; the
+ *   checks say they no longer match.
+ * - If the design step fails on a card that never had a design, the slides
+ *   are written without one, the way lessons were made before, and the card
+ *   says so. On a card that had one, nothing changes and the tutor is told.
+ */
 export async function startBuild(
   planId: string,
   cardId: string,
-  opts: { wish?: string; keepEdited?: boolean } = {},
+  opts: { wish?: string; keepEdited?: boolean; outline?: boolean } = {},
 ): Promise<PlanCard | null> {
   const marked = await updateCard(planId, cardId, () => ({
     building: { since: new Date().toISOString(), step: "Planning the lesson" },
@@ -254,29 +290,64 @@ export async function startBuild(
           : current.flatMap((slide, index) => (slide.editedAt ? [{ index, slide }] : []));
         const learners = await learnersOf(students);
         const teaching = await teachingOf(plan.tutorId, students);
-        const approved = Boolean(card.blueprint?.approvedAt && !opts.wish && card.blueprint.minutes === plan.durationMinutes);
-        const design = approved
-          ? { blueprint: card.blueprint!, topic: card.topic, words: card.words, goal: card.goal }
-          : await buildBlueprint({
+        const minutes = lessonMinutes(plan, card);
+        const approved = !opts.outline && keepApproved(card.blueprint, opts.wish);
+        let design: { blueprint?: LessonBlueprint; topic: string; words: string[]; goal: string };
+        let note: string | undefined;
+        if (approved) {
+          design = { blueprint: card.blueprint, topic: card.topic, words: card.words, goal: card.goal };
+        } else {
+          try {
+            design = await buildBlueprint({
               learners,
-              minutes: plan.durationMinutes,
+              minutes,
               card,
               parentWishes: legacyPlanWishes(plan.parentWishes, students.map((s) => s.profile)),
               had: (await topicsHad(plan, students)).filter((t) => t !== card.topic),
               wish: opts.wish,
               previous: card.blueprint,
               teaching,
+              refs: refsOf(students),
+              brief: card.brief,
             });
+          } catch (e) {
+            if (opts.outline || card.blueprint) {
+              throw new Error(`The lesson plan could not be made: ${message(e)} Your lesson is as it was.`);
+            }
+            // A first build: a lesson the older way rather than none, and said.
+            console.error(`[plans] blueprint for ${cardId}, writing without one`, e);
+            note = `The lesson plan step did not work (${message(e)}), so these slides were written without a plan, the older way. Plan the lesson again when you can.`;
+            design = { topic: card.topic, words: card.words, goal: card.goal };
+          }
+        }
+        if (opts.outline && design.blueprint) {
+          const outline = design.blueprint;
+          await updateCard(planId, cardId, (now) => ({
+            topic: design.topic,
+            words: design.words,
+            goal: design.goal,
+            blueprint: outline,
+            blueprintHistory: keepHistory(now.blueprintHistory, now.blueprint),
+            building: undefined,
+          }));
+          return;
+        }
         await updateCard(planId, cardId, () => ({ building: { since: new Date().toISOString(), step: "Writing the slides" } }));
         const built = await buildMaterials({
           learners,
-          minutes: plan.durationMinutes,
+          // An approved outline is written at its own length; a changed
+          // lesson length is shown by the checks, not designed around.
+          minutes: approved && design.blueprint ? design.blueprint.minutes : minutes,
           card: { ...card, topic: design.topic, words: design.words, goal: design.goal },
           blueprint: design.blueprint,
           wish: opts.wish,
           keep,
           current: opts.wish ? current : undefined,
           teaching,
+          brief: card.brief,
+        }).catch((e) => {
+          // Said plainly: nothing on the card changed, the plan included.
+          throw new Error(`The slides could not be written: ${message(e)} Your lesson is as it was.`);
         });
         const old = card.materials;
         const drawing = picturesOn();
@@ -290,9 +361,10 @@ export async function startBuild(
           // Replaced on every build: what this build reviewed, from the
           // results as they are now.
           review: built.review.length ? built.review : undefined,
-          materials: asMaterials(built, opts.wish),
+          materials: asMaterials(built, opts.wish, design.blueprint),
+          buildNote: note,
           // The design the materials were written from; the one it replaces is kept.
-          ...(!approved && {
+          ...(!approved && design.blueprint && {
             blueprint: design.blueprint,
             blueprintHistory: keepHistory(now.blueprintHistory, now.blueprint),
           }),
@@ -310,6 +382,60 @@ export async function startBuild(
     }),
   );
   return marked.card;
+}
+
+/**
+ * One activity of the outline designed again, in the request: a single call.
+ * Every other part stays as it was; the new version needs approving again,
+ * and the checks say the slides no longer match until they are rewritten.
+ */
+export async function remakeActivity(plan: LessonPlan, card: PlanCard, activityId: string, wish: string) {
+  const bp = card.blueprint;
+  if (!bp?.activities.some((a) => a.id === activityId)) return null;
+  const { students } = await studentsOf(plan);
+  const raw = await rebuildActivity({
+    learners: await learnersOf(students),
+    blueprint: bp,
+    activityId,
+    card,
+    ...(wish && { wish }),
+    teaching: await teachingOf(plan.tutorId, students),
+  });
+  return updateCard(plan.id, card.id, (now) => {
+    // Changed under us while the model wrote: not laid over a newer version.
+    if (now.blueprint?.version !== bp.version) return null;
+    return {
+      blueprint: replaceActivity(bp, activityId, raw),
+      blueprintHistory: keepHistory(now.blueprintHistory, now.blueprint),
+    };
+  });
+}
+
+/** The slides of one activity written again from the outline as it is, in the request. */
+export async function remakeActivitySlides(plan: LessonPlan, card: PlanCard, activityId: string) {
+  const bp = card.blueprint;
+  if (!bp?.activities.some((a) => a.id === activityId) || !card.materials) return null;
+  const { students } = await studentsOf(plan);
+  const fresh = await writeActivitySlides({
+    learners: await learnersOf(students),
+    blueprint: bp,
+    activityId,
+    card,
+    slides: card.materials.slides,
+    teaching: await teachingOf(plan.tutorId, students),
+  });
+  return updateCard(plan.id, card.id, (now) =>
+    now.materials && now.blueprint?.version === bp.version
+      ? { materials: { ...now.materials, slides: spliceActivitySlides(now.materials.slides, bp, activityId, fresh) } }
+      : null,
+  );
+}
+
+/** The optional model read of the language and level, in the request: one call to the fast model. */
+export async function checkLanguage(plan: LessonPlan, card: PlanCard) {
+  const { students } = await studentsOf(plan);
+  const review = await reviewLanguage({ learners: await learnersOf(students), card });
+  return updateCard(plan.id, card.id, () => ({ languageReview: review, updatedAt: card.updatedAt }));
 }
 
 /** One slide again, in the request: a single call, well under a minute. */

@@ -1,11 +1,13 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { LIMIT, readJson } from "@/lib/http";
+import { cleanBrief, editOutline, keepHistory } from "@/lib/blueprint";
 import { buildExtraSheets, cleanSlide } from "@/lib/lessonPlan";
-import { learnersOf, planFor, storyCardOpen, studentsOf, teachingOf, updateCard } from "@/lib/plans";
+import { approvalBlocks, checkLesson, programmeOf } from "@/lib/lessonCheck";
+import { isBuilding, learnersOf, lessonMinutes, planFor, storyCardOpen, studentsOf, teachingOf, updateCard } from "@/lib/plans";
 import { recordLiveStory, storyFor } from "@/lib/storySlides";
 import { deletePlanImage, listPlans, updatePlan } from "@/lib/store";
-import { SHEET_KINDS, SLIDE_PARTS, type PlanCard, type Sheet, type Slide } from "@/lib/types";
+import { ACTIVITY_TYPES, SHEET_KINDS, SLIDE_PARTS, type PlanCard, type Sheet, type Slide } from "@/lib/types";
 import { randomUUID } from "crypto";
 
 type Params = { params: Promise<{ id: string; cardId: string }> };
@@ -39,6 +41,32 @@ const CardIn = z.object({
   /** The review lines the tutor keeps; the ones left out are remembered as taken out. */
   review: z.array(z.string().max(200)).max(10).optional(),
   reviewOff: z.boolean().optional(),
+  /** The tutor's edit of the lesson's plan (outline review, F03-T05). */
+  outline: z
+    .object({
+      approach: z.string().max(400).optional(),
+      objectives: z.array(z.object({ id: z.string().max(80).optional(), text: z.string().max(300) })).max(8),
+      activities: z
+        .array(
+          z.object({
+            id: z.string().max(80).optional(),
+            title: z.string().max(120),
+            type: z.enum(ACTIVITY_TYPES).optional(),
+            minutes: z.number(),
+            instructions: z.string().max(1000),
+            objectives: z.array(z.string().max(80)).max(8),
+            optional: z.boolean().optional(),
+            differentiation: z.string().max(500).optional(),
+            check: z.string().max(400).optional(),
+          }),
+        )
+        .max(16),
+    })
+    .optional(),
+  /** Approve the plan as it is (after any edit in the same request), or take approval back. */
+  approve: z.boolean().optional(),
+  /** What the tutor sets for this lesson only; null clears it. */
+  brief: z.unknown().optional(),
 });
 
 /** How many taken-out review lines a card remembers: the newest. */
@@ -85,6 +113,17 @@ export async function PATCH(request: Request, { params }: Params) {
   const parsed = CardIn.safeParse(raw);
   if (!parsed.success) return NextResponse.json({ error: "Check the lesson's fields." }, { status: 400 });
   const body = parsed.data;
+  const brief = body.brief === undefined ? undefined : cleanBrief(body.brief);
+  if (brief === null) return NextResponse.json({ error: "Check the lesson's settings." }, { status: 400 });
+  if ((body.outline || body.approve !== undefined) && (!before?.blueprint || before.story)) {
+    return NextResponse.json({ error: "This lesson has no plan to change yet." }, { status: 409 });
+  }
+  if ((body.outline || body.approve) && before && isBuilding(before)) {
+    return NextResponse.json({ error: "The lesson is being written. Wait for it." }, { status: 409 });
+  }
+  // The checks approval waits on read the programme of the children the plan is for.
+  const programme = body.approve ? programmeOf((await studentsOf(found.plan)).students.map((s) => s.profile)) : undefined;
+  let blocked: string[] = [];
 
   // Ticking match or reading on a lesson made before they existed: write just
   // those two now, so the tutor does not have to rebuild the whole lesson.
@@ -150,9 +189,31 @@ export async function PATCH(request: Request, { params }: Params) {
       }
       patch.materials = { ...(patch.materials ?? card.materials), slides };
     }
+    if (body.brief !== undefined) patch.brief = brief;
+    // The plan: edited by hand (a new version, kept ids, approval taken back),
+    // then approved as it now stands if the tutor asked - unless a check says
+    // it cannot be taught as it is.
+    if (card.blueprint && (body.outline || body.approve !== undefined)) {
+      let bp = card.blueprint;
+      if (body.outline) {
+        bp = editOutline(bp, body.outline);
+        patch.blueprintHistory = keepHistory(card.blueprintHistory, card.blueprint);
+      }
+      if (body.approve) {
+        blocked = approvalBlocks(checkLesson({ ...card, ...patch, blueprint: bp }, { minutes: lessonMinutes(found.plan, { ...card, ...patch }), programme }));
+        if (!blocked.length) bp = { ...bp, approvedAt: new Date().toISOString() };
+      } else if (body.approve === false) {
+        bp = { ...bp };
+        delete bp.approvedAt;
+      }
+      patch.blueprint = bp;
+    }
     return patch;
   });
   if (!result) return NextResponse.json({ error: "No such lesson." }, { status: 404 });
+  if (blocked.length) {
+    return NextResponse.json({ error: `Saved, but not approved yet: ${blocked.join(" ")}`, card: result.card }, { status: 409 });
+  }
   // A Bible story marked taught moves the children's place in the programme,
   // the same one the homework follows.
   const story = storyFor(result.card.story?.storyId);
