@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 type Props = {
   open: boolean;
@@ -10,6 +10,11 @@ type Props = {
   cancelLabel: string;
   onConfirm: () => void;
   onCancel: () => void;
+  /**
+   * For what cannot be undone: the confirm button stays off until this exact
+   * text is typed - a second, deliberate step, not a second tap.
+   */
+  typeToConfirm?: string;
 };
 
 /**
@@ -26,8 +31,11 @@ export function ConfirmDialog({
   cancelLabel,
   onConfirm,
   onCancel,
+  typeToConfirm,
 }: Props) {
   const cancelRef = useRef<HTMLButtonElement>(null);
+  const [typed, setTyped] = useState("");
+  const ready = !typeToConfirm || typed.trim() === typeToConfirm.trim();
 
   useEffect(() => {
     if (!open) return;
@@ -58,11 +66,22 @@ export function ConfirmDialog({
       >
         <h2 className="t-subtitle">{title}</h2>
         <p className="t-small t-muted mt-2">{body}</p>
+        {typeToConfirm && (
+          <label className="mt-4 block">
+            <span className="t-small">Type &ldquo;{typeToConfirm}&rdquo; to confirm</span>
+            <input
+              value={typed}
+              onChange={(e) => setTyped(e.target.value)}
+              className="field mt-1"
+              autoComplete="off"
+            />
+          </label>
+        )}
         <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <button ref={cancelRef} onClick={onCancel} className="btn btn-quiet">
             {cancelLabel}
           </button>
-          <button onClick={onConfirm} className="btn btn-primary">
+          <button onClick={onConfirm} disabled={!ready} className="btn btn-primary">
             {confirmLabel}
           </button>
         </div>

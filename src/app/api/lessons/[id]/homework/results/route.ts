@@ -148,7 +148,9 @@ export async function POST(request: Request, { params }: Params) {
   if (parsed instanceof Response) return parsed;
 
   const found = await homeworkFor(id, parsed.key ?? null);
-  if (!found || found.tutor || !found.lesson.homework) {
+  // Only the child plays: a parent's link used to be able to replay a
+  // finished game and overwrite its latest score.
+  if (!found || found.viewer !== "child" || !found.lesson.homework) {
     return NextResponse.json({ error: "No such homework." }, { status: 404 });
   }
 

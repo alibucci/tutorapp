@@ -2,6 +2,7 @@ import { LIMIT, readJson } from "@/lib/http";
 import { NextResponse } from "next/server";
 import { lessonFor } from "@/lib/access";
 import { autoHomeworkAfter } from "@/lib/autoHomework";
+import { deleteLessonForever } from "@/lib/deleteRun";
 import { updateLesson } from "@/lib/store";
 import { z } from "zod";
 
@@ -101,6 +102,13 @@ export async function PATCH(request: Request, { params }: Params) {
   // nothing. Refuse to store it.
   if (found.lesson.capture === "tutor") delete patch.transcript;
 
+  // Removed under the retention rule: a phone that kept a copy offline must
+  // not bring the words back.
+  if (found.lesson.transcriptClearedAt) {
+    delete patch.transcript;
+    delete patch.debriefTranscript;
+  }
+
   // When the lesson started is set once. A page that pressed Start again after
   // stopping used to move it to the end of the lesson.
   if (found.lesson.startedAt) delete patch.startedAt;
@@ -111,4 +119,24 @@ export async function PATCH(request: Request, { params }: Params) {
   // the spoken debrief carry only its transcript, so they do not start this.
   if (lesson && patch.debrief?.length) autoHomeworkAfter(id);
   return NextResponse.json(lesson);
+}
+
+/**
+ * Delete one lesson for good: its transcript, debrief, summary, homework and
+ * pictures, and its traces in the learner's skills, weekly notes and plan
+ * (deleteRun.ts). The page asks first; the request must say so too.
+ */
+export async function DELETE(request: Request, { params }: Params) {
+  const { id } = await params;
+  const found = await lessonFor(id);
+  if (!found) {
+    return NextResponse.json({ error: "No such lesson." }, { status: 404 });
+  }
+  const parsed = await readJson<{ confirm?: unknown }>(request, LIMIT.small);
+  if (parsed instanceof Response) return parsed;
+  if (parsed.confirm !== true) {
+    return NextResponse.json({ error: "Confirm the deletion." }, { status: 400 });
+  }
+  const counts = await deleteLessonForever(found.lesson, found.session);
+  return NextResponse.json({ deleted: true, counts });
 }

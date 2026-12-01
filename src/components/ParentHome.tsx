@@ -1,4 +1,5 @@
 import { gameScore, homeworkDone, homeworkImageUrl, progressByTopic, resultScore } from "@/lib/homework";
+import { forFamily, forFamilyLesson } from "@/lib/familyView";
 import { listLessons, listReports } from "@/lib/store";
 import { parentTimeline, type ParentItem } from "@/lib/timeline";
 import { learningOpenTo } from "@/lib/tutorList";
@@ -27,16 +28,18 @@ const DATE = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" }
  * Older weeks collapse to a quieter card. This week is the one that matters.
  */
 export async function ParentHome({
-  student,
+  student: record,
   linkKey,
 }: {
   student: Student;
   /** The parent's private link key, when they came in by link. */
   linkKey?: string;
 }) {
+  // Only what the family may see is in hand from here on (familyView.ts).
+  const student = forFamily(record);
   const reports = (await listReports(student.id)).filter((r) => r.approvedAt);
   const [latest, ...older] = reports;
-  const lessons = await listLessons(student.id);
+  const lessons = (await listLessons(student.id)).map(forFamilyLesson);
   const homework = lessons.filter((l) => l.homework?.sentAt);
   const timeline = parentTimeline(lessons);
   // "This week" is part of continuous learning: without it the page stays as it was.
