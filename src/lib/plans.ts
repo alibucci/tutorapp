@@ -7,6 +7,7 @@ import {
   getGroup,
   getPlan,
   getStudent,
+  getTutor,
   listLessons,
   listPlans,
   updatePlan,
@@ -14,8 +15,10 @@ import {
 import * as memoryRules from "./memory";
 import { drawForCard, dropUnused, picturesOn } from "./planImages";
 import { childMemory } from "./planMemory";
-import { preferenceLines } from "./profile";
+import { learnerFacts, plannerLearner } from "./learnerContext";
+import { legacyPlanWishes } from "./profile";
 import { buildStorySlides, storyFor, storyOpen } from "./storySlides";
+import { teachingFor, type Teaching } from "./teaching";
 import { plansOpenTo } from "./tutorList";
 import type { LessonPlan, PlanCard, Student, StudentGroup } from "./types";
 import { withUsage } from "./usage";
@@ -71,15 +74,20 @@ export async function learnersOf(students: Student[]): Promise<Learner[]> {
   const now = new Date().toISOString();
   const hide = students.map((s) => s.name);
   return Promise.all(
-    students.map(async (s) => ({
-      age: s.profile?.age,
-      level: s.profile?.level,
-      interests: [s.profile?.about ?? "", await interestsOf(s)].filter(Boolean).join(" "),
-      // Lines without a heading: describeLearners puts a group's together.
-      preferences: preferenceLines(s.profile).join("\n"),
-      memory: childMemory(s.skills ?? [],{ now, hide }, memoryRules),
-    })),
+    students.map(async (s) =>
+      plannerLearner(learnerFacts(s.profile, await interestsOf(s)), childMemory(s.skills ?? [], { now, hide }, memoryRules)),
+    ),
   );
+}
+
+/**
+ * The tutor's teaching defaults with the children's own versions applied.
+ * Read fresh at each build, so a change in the account counts from the next
+ * one. Kept apart from the learners: it is the tutor's, not the child's.
+ */
+export async function teachingOf(tutorId: string, students: Student[]): Promise<Teaching> {
+  const tutor = await getTutor(tutorId);
+  return teachingFor(tutor?.teaching, students.map((s) => s.teaching));
 }
 
 /**
@@ -187,8 +195,9 @@ export async function startMonth(plan: LessonPlan, count: number): Promise<Lesso
           learners: await learnersOf(students),
           count,
           minutes: fresh.durationMinutes,
-          parentWishes: fresh.parentWishes,
+          parentWishes: legacyPlanWishes(fresh.parentWishes, students.map((s) => s.profile)),
           had: await topicsHad(fresh, students),
+          teaching: await teachingOf(fresh.tutorId, students),
         });
         await updatePlan(plan.id, (current) => ({
           cards: [
@@ -238,11 +247,12 @@ export async function startBuild(
           learners: await learnersOf(students),
           minutes: plan.durationMinutes,
           card,
-          parentWishes: plan.parentWishes,
+          parentWishes: legacyPlanWishes(plan.parentWishes, students.map((s) => s.profile)),
           had: (await topicsHad(plan, students)).filter((t) => t !== card.topic),
           wish: opts.wish,
           keep,
           current: opts.wish ? current : undefined,
+          teaching: await teachingOf(plan.tutorId, students),
         });
         const old = card.materials;
         const drawing = picturesOn();
@@ -279,7 +289,14 @@ export async function remakeSlide(plan: LessonPlan, card: PlanCard, slideId: str
   const index = slides.findIndex((s) => s.id === slideId);
   if (index < 0) return null;
   const { students } = await studentsOf(plan);
-  const slide = await rebuildSlide({ learners: await learnersOf(students), card, slides, index, wish });
+  const slide = await rebuildSlide({
+    learners: await learnersOf(students),
+    card,
+    slides,
+    index,
+    wish,
+    teaching: await teachingOf(plan.tutorId, students),
+  });
   return updateCard(plan.id, card.id, (now) =>
     now.materials
       ? {

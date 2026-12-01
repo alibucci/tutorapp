@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { MODEL_FAST, complete } from "./llm";
 import type { GameStyle } from "./gameStyles";
+import { AGE_UNKNOWN } from "./learnerContext";
 import { isChild } from "./profile";
 import type { Lesson, StudentProfile } from "./types";
 
@@ -48,7 +49,7 @@ export async function writeScene(
   const s = lesson.summary;
   const user = [
     isChild(profile)
-      ? `Learner: a child${profile?.age ? ` of ${profile.age}` : " of about 9"}`
+      ? `Learner: a child${profile?.age ? ` of ${profile.age}` : ` of about ${AGE_UNKNOWN}`}`
       : `Learner: ${profile?.age ? `${profile.age} years old` : "a teenager or adult"}. Show their grown-up world, not a cartoon for children.`,
     profile?.about ? `About them: ${profile.about}` : "",
     `Lesson topics: ${s?.covered.join("; ") || "general English"}`,

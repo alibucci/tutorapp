@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { readablePalette } from "./gameStyles";
 import { MODEL_FAST, complete } from "./llm";
-import { describeLearner, isChild } from "./profile";
+import { describeLearner } from "./learnerContext";
+import { isChild } from "./profile";
 import type { CustomStyle, Student } from "./types";
 
 /**

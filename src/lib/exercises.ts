@@ -3,8 +3,10 @@ import { z } from "zod";
 import { LESSON_CONTEXT_RULES, describeLessonContext, type LessonContext } from "./coverage";
 import { lessonContext } from "./lessonContext";
 import { MODEL, MODEL_FAST, complete } from "./llm";
-import { PREFERENCE_RULES, describeLearner, describePreferences, formatsFor, isChild } from "./profile";
-import { listLessons } from "./store";
+import { describeLearner } from "./learnerContext";
+import { PREFERENCE_RULES, describePreferences, formatsFor, isChild } from "./profile";
+import { getTutor, listLessons } from "./store";
+import { describeTeaching, homeworkShort, teachingFor, withTeaching } from "./teaching";
 import { type NumbersPlan, numbersHomework, sumFrom, type Sum } from "./sums";
 import { describeRedo } from "./redo";
 import { EXERCISE_KINDS, type EnglishKind, type Exercise, type Lesson, type RedoItem, type Student } from "./types";
@@ -449,8 +451,8 @@ ${EXERCISE_KINDS.map((k) => `- ${KIND_HINT[k]}`).join("\n")}`,
 function describeRequest(lesson: Lesson, student: Student, interests: string, redo: RedoItem[]): string {
   const preferences = describePreferences(student.profile);
   return [
-    describeLearner(student.name, student.profile),
-    interests ? `What they are into: ${interests}` : "What they are into: not recorded",
+    describeLearner(student.name, student.profile, interests),
+    ...(interests || student.profile?.interests?.trim() ? [] : ["What they are into: not recorded"]),
     ...(preferences ? ["", preferences] : []),
     "",
     `What the tutor wants practised: ${lesson.request ?? lesson.title}`,
@@ -523,8 +525,8 @@ function describeLesson(
   const preferences = describePreferences(student.profile);
 
   return [
-    describeLearner(student.name, student.profile),
-    interests ? `What they are into: ${interests}` : "What they are into: not recorded",
+    describeLearner(student.name, student.profile, interests),
+    interests || student.profile?.interests?.trim() ? "" : "What they are into: not recorded",
     preferences ? `\n${preferences}\n` : "",
     `Lesson: ${lesson.title}`,
     "",
@@ -579,7 +581,12 @@ export async function buildExercises(
   redo: RedoItem[] = [],
 ): Promise<Exercise[]> {
   const practice = lesson.kind === "practice";
-  const short = Boolean(student.profile?.shortTasks);
+  // The tutor's teaching defaults, with this learner's own version applied.
+  // Read fresh, so a change in the account counts from the next homework.
+  const teaching = teachingFor((await getTutor(student.tutorId))?.teaching, [student.teaching]);
+  // Short tasks the learner needs always hold; a "light" default cuts the
+  // homework the same way. Nothing else about its size is changed in code.
+  const short = homeworkShort(Boolean(student.profile?.shortTasks), teaching);
   const child = isChild(student.profile);
   const plan = practice ? await planRequest(lesson.request ?? lesson.title, student, short, redo) : null;
   // Sums and counting: made by code, right by construction. No model writes them.
@@ -589,7 +596,7 @@ export async function buildExercises(
     const made = numbersHomework({ ...plan.numbers, again }, plan.numbers, short);
     if (made.length) return made;
   }
-  const formats = plan ? plan.kinds : formatsFor(student.profile);
+  const formats = plan ? plan.kinds : formatsFor(short ? { ...student.profile, shortTasks: true } : student.profile);
   const usual = !practice && child && !short && formats.join() === "choose,build,catch";
   const interests = await interestsOf(student);
   // Extra homework has no lesson behind it, so no plan either.
@@ -603,10 +610,13 @@ export async function buildExercises(
   const base = practice ? systemForPractice(formats, child) : usual ? KID_SCHOOL : systemFor(formats, child);
 
   const parsed = (await complete({
-    system: [base, ...rules].join("\n\n"),
-    user: practice
-      ? describeRequest(lesson, student, interests, redo)
-      : describeLesson(lesson, student, interests, redo, context),
+    system: withTeaching([base, ...rules].join("\n\n"), teaching, "homework"),
+    user: [
+      practice ? describeRequest(lesson, student, interests, redo) : describeLesson(lesson, student, interests, redo, context),
+      describeTeaching(teaching, "homework", { shortTasks: short }),
+    ]
+      .filter(Boolean)
+      .join("\n\n"),
     schema: schemaFor(formats, short),
     schemaName: "Homework",
     maxTokens: 8000,

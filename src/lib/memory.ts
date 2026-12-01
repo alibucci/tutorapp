@@ -1,4 +1,6 @@
-import type { MemoryState, Skill, SkillEvidence, SkillMistake, SkillStatus } from "./types";
+import { KIND_ASSESSMENT } from "./evidence";
+import { conceptOf, conceptOfSkill } from "./taxonomy";
+import type { ExerciseKind, MemoryState, Skill, SkillEvidence, SkillMistake, SkillStatus } from "./types";
 
 /**
  * The learner's long-term memory: their skills, with the evidence behind each,
@@ -63,7 +65,11 @@ export function withIds(skills: Skill[]): Skill[] {
   return skills.map((s) => (s.id ? s : { ...s, id: newSkillId(s.topic, s.firstSeen) }));
 }
 
-/** The skill a name or id refers to: by id, by name, by an old name, then by meaning. */
+/**
+ * The skill a name or id refers to: by id, by name, by an old name, by
+ * meaning, then by concept - "simple past" finds the skill called "Past
+ * simple" (taxonomy.ts).
+ */
 export function findSkill(skills: Skill[], ref: string): Skill | undefined {
   if (!ref) return undefined;
   const byId = skills.find((s) => s.id === ref);
@@ -72,7 +78,10 @@ export function findSkill(skills: Skill[], ref: string): Skill | undefined {
   if (exact) return exact;
   const key = skillKey(ref);
   if (!key) return undefined;
-  return skills.find((s) => skillKey(s.topic) === key || s.aliases?.some((a) => skillKey(a) === key));
+  const byKey = skills.find((s) => skillKey(s.topic) === key || s.aliases?.some((a) => skillKey(a) === key));
+  if (byKey) return byKey;
+  const concept = conceptOf(ref);
+  return concept && skills.find((s) => conceptOfSkill(s)?.id === concept.id);
 }
 
 // ---------------------------------------------------------------------------
@@ -117,7 +126,9 @@ function firstReview(status: SkillStatus, at: string): { step: number; reviewAt:
 /** A lesson's accepted status, as evidence. Called when the tutor applies the changes. */
 export function recordLesson(skill: Skill, lessonId: string, status: SkillStatus, at: string, note?: string): Skill {
   const evidence = [...(skill.evidence ?? []).filter((e) => !(e.source === "lesson" && e.lessonId === lessonId))];
-  evidence.push({ at, source: "lesson", lessonId, status, ...(note && { note }) });
+  // The tutor's observation of a lesson that dealt with the skill: taught,
+  // whatever it showed. Whether it showed ability is read later (evidence.ts).
+  evidence.push({ at, source: "lesson", lessonId, status, ...(note && { note }), assessment: "observation", progression: "taught" });
   // A lesson resets the review clock only when it changed the picture, or
   // when nothing was scheduled yet.
   const schedule = !skill.reviewAt || skill.status !== status ? firstReview(status, at) : {};
@@ -131,22 +142,53 @@ export type Practice = {
   /** First attempt only: a replay from memory says nothing new. */
   right: number;
   total: number;
-  mistakes: Omit<SkillMistake, "at" | "lessonId">[];
+  mistakes: Omit<SkillMistake, "at" | "lessonId" | "kind">[];
+  /** The game played: with lessonId, one activity. Absent from older callers. */
+  kind?: ExerciseKind;
+  /** Rounds not marked - skipped, or nothing heard. Kept, never counted. */
+  skipped?: number;
+  /** The other skills this same game is recorded on (recordGame). */
+  sharedWith?: string[];
 };
 
 /**
  * A homework or review game that practised this skill. The review clock moves
  * only on enough marked rounds: well done pushes the next review further out,
  * badly done brings it back soon, in between keeps the same gap.
+ *
+ * One game is one activity: recorded again, it replaces itself. Two games in
+ * the same homework are two activities and both are kept.
  */
-export function recordPractice(skill: Skill, p: Practice): Skill {
+/**
+ * Every game of a homework kept as its own evidence (F02), rather than the
+ * homework's last game replacing the earlier ones on a skill. Off while the
+ * practice pilot runs (founders' decision, 1 Dec 2026): the pilot's mistake
+ * and repeat counts were made the old way and must stay comparable. Turn it
+ * on when the pilot ends.
+ */
+export const EVERY_GAME = false;
+
+export function recordPractice(skill: Skill, p: Practice, everyGame = EVERY_GAME): Skill {
+  // One activity is one lesson's homework while EVERY_GAME is off, one game kind of it once on.
+  const same = (e: { lessonId: string; kind?: ExerciseKind }) => e.lessonId === p.lessonId && (!everyGame || e.kind === p.kind);
   const evidence: SkillEvidence[] = [
-    ...(skill.evidence ?? []).filter((e) => !(e.source !== "lesson" && e.lessonId === p.lessonId)),
-    { at: p.at, source: p.source, lessonId: p.lessonId, right: p.right, total: p.total },
+    ...(skill.evidence ?? []).filter((e) => !(e.source !== "lesson" && same(e))),
+    {
+      at: p.at,
+      source: p.source,
+      lessonId: p.lessonId,
+      right: p.right,
+      total: p.total,
+      ...(p.kind && { kind: p.kind, assessment: KIND_ASSESSMENT[p.kind] }),
+      ...(p.skipped && { skipped: p.skipped }),
+      // Played at home: nobody saw whether someone helped.
+      assistance: "unknown",
+      ...(p.sharedWith?.length && { sharedWith: p.sharedWith }),
+    },
   ];
   const mistakes = [
-    ...(skill.mistakes ?? []).filter((m) => m.lessonId !== p.lessonId),
-    ...p.mistakes.map((m) => ({ ...m, at: p.at, lessonId: p.lessonId })),
+    ...(skill.mistakes ?? []).filter((m) => !same(m)),
+    ...p.mistakes.map((m) => ({ ...m, at: p.at, lessonId: p.lessonId, ...(p.kind && { kind: p.kind }) })),
   ].slice(-MISTAKES_KEPT);
 
   let step = skill.step ?? 0;
@@ -254,7 +296,11 @@ export function recordGame(skills: Skill[], skillIds: string[] | undefined, topi
   const all = withIds(skills);
   const hit = new Set(skillsOfGame(all, skillIds, topic).map((s) => s.id));
   if (!hit.size) return skills;
-  return all.map((s) => (hit.has(s.id) ? recordPractice(s, p) : s));
+  // One game on several skills: one attempt on each, and each entry names
+  // the others so nobody adds them up as separate attempts.
+  return all.map((s) =>
+    hit.has(s.id) ? recordPractice(s, { ...p, sharedWith: [...hit].filter((id): id is string => Boolean(id) && id !== s.id) }) : s,
+  );
 }
 
 // ---------------------------------------------------------------------------

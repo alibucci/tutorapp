@@ -40,6 +40,22 @@ export const ADULT_AGE = 18;
 export const ABOUT_MAX = 400;
 export const PARENT_WISH_MAX = 200;
 
+/** The rest of the profile's free text. Short: each is a line, not an essay. */
+export const PROFILE_MAX = {
+  nativeLanguage: 60,
+  interests: 300,
+  background: 300,
+  tutorNotes: 600,
+} as const;
+type ProfileText = keyof typeof PROFILE_MAX;
+const PROFILE_TEXTS = Object.keys(PROFILE_MAX) as ProfileText[];
+
+/**
+ * Fields an older form does not know about. The profile form replaces the
+ * profile whole, so these are kept unless the form sends them, empty or not.
+ */
+const KEPT_UNLESS_SENT = ["parentWish", ...PROFILE_TEXTS] as const;
+
 export function lookFor(profile: StudentProfile | undefined): "game" | "plain" {
   if (profile?.look) return profile.look;
   return (profile?.age ?? 0) >= PLAIN_FROM_AGE ? "plain" : "game";
@@ -92,24 +108,54 @@ export function readProfile(input: unknown): StudentProfile | null {
   if (typeof raw.parentWish === "string" && raw.parentWish.trim()) {
     profile.parentWish = raw.parentWish.trim().slice(0, PARENT_WISH_MAX);
   }
+  // Left out when empty: an unknown first language stays unknown, never a default.
+  for (const key of PROFILE_TEXTS) {
+    const text = raw[key];
+    if (typeof text === "string" && text.trim()) profile[key] = text.trim().slice(0, PROFILE_MAX[key]);
+  }
   return profile;
 }
 
-/** The learner, in a few lines for a model to write for. */
-export function describeLearner(name: string, profile: StudentProfile | undefined): string {
-  const p = profile ?? {};
-  const level = LEVELS.find((l) => l.id === p.level)?.label;
-  const goal = GOALS.find((g) => g.id === p.goal)?.label;
-  return [
-    `Learner: ${name}`,
-    p.age ? `Age: ${p.age}` : "Age: not given (assume a child of about 9)",
-    level ? `English level: ${level}` : "",
-    goal ? `Goal: ${goal}` : "",
-    p.about ? `The tutor about them: ${p.about}` : "",
-    p.shortTasks ? "Keep everything short: few rounds, short sentences." : "",
-  ]
-    .filter(Boolean)
-    .join("\n");
+/**
+ * The profile a form saves, from what it sent and the record as it is now.
+ * Fields the form did not send are kept (KEPT_UNLESS_SENT), and the
+ * learning programme is never the profile form's to change.
+ */
+export function mergeProfileForm(
+  form: StudentProfile,
+  sent: Record<string, unknown>,
+  current: StudentProfile | undefined,
+): StudentProfile {
+  const next: StudentProfile = { ...form };
+  for (const key of KEPT_UNLESS_SENT) {
+    const kept = current?.[key];
+    if (kept && !(key in sent)) next[key] = kept;
+  }
+  if (current?.learning) next.learning = current.learning;
+  return next;
+}
+
+/** The parents' requirement as the programme form sends it: trimmed, or none. */
+export function readParentWish(input: unknown): string | undefined {
+  return typeof input === "string" ? input.trim().slice(0, PARENT_WISH_MAX) || undefined : undefined;
+}
+
+/** Who saved the profile last, and when. The server's clock and session, never the form's. */
+export function stampProfile(profile: StudentProfile, by: string, at = new Date().toISOString()): StudentProfile {
+  return { ...profile, changed: { at, by } };
+}
+
+/**
+ * The parents' wish typed on a lesson plan before the profile kept it. Read
+ * only while no child on the plan has a parent requirement on their profile:
+ * the profile is the one place it is kept now, and an old plan still reads.
+ */
+export function legacyPlanWishes(
+  planWishes: string | undefined,
+  profiles: (StudentProfile | undefined)[],
+): string | undefined {
+  if (profiles.some((p) => p?.parentWish?.trim())) return undefined;
+  return planWishes?.trim() || undefined;
 }
 
 // ---------------------------------------------------------------------------
@@ -129,10 +175,33 @@ export const LEARNING_MAX = {
   include: 300,
   avoid: 300,
   requirements: 400,
+  preferences: 300,
+  instructions: 400,
+  workload: 200,
 } as const;
 
 type LearningText = keyof typeof LEARNING_MAX;
 const LEARNING_TEXTS = Object.keys(LEARNING_MAX) as LearningText[];
+
+/**
+ * What each part of the programme is, and whether it is mandatory: the one
+ * list that says which is which. Mandatory lines hold in everything made for
+ * the learner; the rest are preferences, worked in where they fit. Listed in
+ * the order a model reads them, the mandatory first and strongest first
+ * (PREFERENCE_RULES says how a clash is settled). The parents' requirement
+ * is kept on the profile, the rest under `learning`.
+ */
+export const PROGRAMME: { key: LearningText | "parentWish"; label: string; mandatory: boolean }[] = [
+  { key: "avoid", label: "Topics to AVOID (a hard limit)", mandatory: true },
+  { key: "requirements", label: "Content requirements", mandatory: true },
+  { key: "curriculum", label: "Curriculum", mandatory: true },
+  { key: "parentWish", label: "What the parents require (confirmed by the tutor)", mandatory: true },
+  { key: "objectives", label: "Objectives", mandatory: false },
+  { key: "instructions", label: "The tutor's instructions for this learner", mandatory: false },
+  { key: "include", label: "Topics to include", mandatory: false },
+  { key: "preferences", label: "How they like to learn", mandatory: false },
+  { key: "workload", label: "Workload agreed", mandatory: false },
+];
 
 /**
  * The programme as it is stored: trimmed, empty fields and the defaults left
@@ -157,24 +226,19 @@ const DIFFICULTY_LINE: Record<Exclude<LearningDifficulty, "level">, string> = {
 
 /**
  * The programme as lines for a model, without a heading: a group's plan puts
- * several children's lines together (lessonPlan.ts describeLearners). The
- * parent's wish is one of them - until this it reached only the message to
- * the parent. Whether the tutor approves practice first is not the model's
- * business, so it is left out.
+ * several children's lines together (lessonPlan.ts describeLearners). Each
+ * line says whether it is mandatory, so the mark survives being put together
+ * with other children's. Whether the tutor approves practice first is not
+ * the model's business, so it is left out.
  */
 export function preferenceLines(profile: StudentProfile | undefined): string[] {
   const p = profile?.learning ?? {};
   const difficulty = p.difficulty && p.difficulty !== "level" ? DIFFICULTY_LINE[p.difficulty] : "";
-  const wish = profile?.parentWish?.trim();
-  return [
-    p.objectives?.trim() ? `- Objectives: ${p.objectives.trim()}` : "",
-    p.curriculum?.trim() ? `- Curriculum focus: ${p.curriculum.trim()}` : "",
-    p.include?.trim() ? `- Topics to include: ${p.include.trim()}` : "",
-    p.avoid?.trim() ? `- Topics to AVOID (a hard limit): ${p.avoid.trim()}` : "",
-    p.requirements?.trim() ? `- Content requirements: ${p.requirements.trim()}` : "",
-    difficulty ? `- Difficulty: ${difficulty}` : "",
-    wish ? `- The parents asked for: ${wish}` : "",
-  ].filter(Boolean);
+  const lines = PROGRAMME.map(({ key, label, mandatory }) => {
+    const text = (key === "parentWish" ? profile?.parentWish : p[key])?.trim();
+    return text ? `- ${mandatory ? "MANDATORY - " : ""}${label}: ${text}` : "";
+  });
+  return [...lines, difficulty ? `- Difficulty: ${difficulty}` : ""].filter(Boolean);
 }
 
 /**
@@ -193,17 +257,25 @@ export function describePreferences(profile: StudentProfile | undefined): string
  * there is a block to read.
  */
 export const PREFERENCE_RULES = `THE LEARNING PROGRAMME (given with the learner):
+- Lines marked MANDATORY hold in everything you write for this learner. The
+  other lines are preferences: worked in where they fit, never in place of a
+  mandatory line.
 - Topics to avoid are hard limits. Never use them anywhere: not in a sentence,
   an option, an example, a name or a picture idea.
-- The curriculum focus and the topics to include guide what the content is
-  about; the content requirements say what it may be built from. Where they
-  cannot both be met, the requirements win.
+- The curriculum says what the content is about; the content requirements say
+  what it may be built from; what the parents require was confirmed by the
+  tutor. Where mandatory lines cannot all be met, topics to avoid win, then
+  the content requirements, then the curriculum, then the parents.
+- What this piece of work is for - the lesson it practises, or what the tutor
+  asks for here - comes before the preferences, for this piece only. It never
+  overrides a mandatory line; where it cannot be done without breaking one,
+  the mandatory line wins.
+- Interests make examples and stories relevant. They never replace the
+  curriculum, the objectives or the topic of the lesson, and are not forced
+  in where they do not fit.
 - Difficulty moves the level by one step at most, easier or harder.
 - The game theme - the hero, the adventure, the look - is decoration only. It
   never replaces the learning content and never decides what is taught.
-- What the lesson needs and the tutor asks for here comes first. The
-  programme and what the parents asked for are worked in where they fit -
-  except topics to avoid, which always hold.
 - A religious focus (Bible stories) is revision of what the lessons already
   told, never new teaching: use only the names, events and words the lessons
   gave, exactly as told. Never add to a story, retell one that was not taught,

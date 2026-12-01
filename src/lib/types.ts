@@ -209,20 +209,69 @@ export const SKILL_STATUS_LABEL: Record<SkillStatus, string> = {
  * What kind of thing a skill is. A lesson's topic ("Animals at the zoo") is
  * not a skill; "naming animals" is vocabulary, "it can + verb" is grammar.
  */
-export const SKILL_AREAS = ["grammar", "vocabulary", "speaking", "comprehension", "pronunciation", "curriculum", "other"] as const;
+export const SKILL_AREAS = [
+  "grammar",
+  "vocabulary",
+  "speaking",
+  "listening",
+  "reading",
+  "writing",
+  "pronunciation",
+  "comprehension",
+  "curriculum",
+  "other",
+] as const;
 export type SkillArea = (typeof SKILL_AREAS)[number];
+
+/**
+ * The seven core English domains (taxonomy.ts). Fixed: the model files a new
+ * skill under one of these, never under a domain of its own.
+ */
+export const DOMAINS = ["grammar", "vocabulary", "speaking", "listening", "reading", "writing", "pronunciation"] as const;
+export type Domain = (typeof DOMAINS)[number];
+
+/**
+ * The areas the model may give a new skill: a domain, the programme track or
+ * "other". "comprehension" stays readable on older records only - it stood
+ * for reading or listening, and a new skill says which.
+ */
+export const PROPOSABLE_AREAS = [...DOMAINS, "curriculum", "other"] as const;
 
 export const SKILL_AREA_LABEL: Record<SkillArea, string> = {
   grammar: "Grammar",
   vocabulary: "Vocabulary",
   speaking: "Speaking",
-  comprehension: "Understanding",
+  listening: "Listening",
+  reading: "Reading",
+  writing: "Writing",
   pronunciation: "Pronunciation",
+  comprehension: "Understanding",
   curriculum: "Programme",
   other: "Other",
 };
 
-/** One piece of evidence about a skill: a lesson, or a homework game. */
+/**
+ * What an activity asks of the learner (evidence.ts): picking from options,
+ * producing it without options, or using it in an open task. A lesson is the
+ * tutor's observation instead.
+ */
+export type AssessmentType = "recognition" | "recall" | "application" | "observation";
+
+/** Whether the learner had help. Unknown is never taken as independent. */
+export type Assistance = "independent" | "assisted" | "unknown";
+
+/**
+ * Separate kinds of evidence, not steps in order (F02 LE-02). A slide shown
+ * is not proof it was taught, and taught is not proof it was learnt.
+ */
+export type Progression = "planned" | "presented" | "taught" | "demonstrated" | "retained";
+
+/**
+ * One piece of evidence about a skill: a lesson, or a homework game. These
+ * fields are what happened; what it means is worked out when read
+ * (evidence.ts), so new rules never rewrite the record. The fields after
+ * `note` are newer and absent on older records.
+ */
 export type SkillEvidence = {
   at: string;
   source: "lesson" | "homework" | "review";
@@ -233,7 +282,28 @@ export type SkillEvidence = {
   /** Lesson: the status the tutor accepted, with its reason. */
   status?: SkillStatus;
   note?: string;
+  /** Homework: the game played. With lessonId, it names one activity. */
+  kind?: ExerciseKind;
+  /** Homework: rounds left unmarked (skipped, nothing heard). Never wrong. */
+  skipped?: number;
+  /** Set by code from the kind (evidence.ts); "observation" for a lesson. */
+  assessment?: AssessmentType;
+  assistance?: Assistance;
+  /** Only where it is known: a lesson that dealt with the skill is "taught". */
+  progression?: Progression;
+  /**
+   * The other skills the same activity was recorded on. It counts once on
+   * each skill, and this says they were one attempt, not several.
+   */
+  sharedWith?: string[];
 };
+
+/**
+ * Why a mistake was made, as far as anyone can tell. Code says "technical"
+ * or "knowledge_gap" only where it can (evidence.ts); "slip" is for the
+ * tutor to say. Everything else is "unclear".
+ */
+export type MistakeType = "knowledge_gap" | "slip" | "technical" | "unclear";
 
 /** A concrete thing the child got wrong, kept so practice can return to it. */
 export type SkillMistake = {
@@ -242,6 +312,10 @@ export type SkillMistake = {
   asked: string;
   answered: string;
   correct?: string;
+  /** The game it was made in. Absent on older records. */
+  kind?: ExerciseKind;
+  /** Set only by a person; otherwise worked out when read (evidence.ts). */
+  type?: MistakeType;
 };
 
 /**
@@ -256,6 +330,21 @@ export const MEMORY_STATE_LABEL: Record<MemoryState, string> = {
   needs_review: "Needs review",
   improving: "Improving",
   retained: "Retained",
+};
+
+/**
+ * The five approved descriptive states (F01 SI-07, F02 LE-05), worked out by
+ * versioned rules in evidence.ts. Shown beside MemoryState, which still
+ * decides Smart Review timing.
+ */
+export type LearningState = "insufficient_evidence" | "introduced" | "needs_practice" | "developing" | "demonstrated_strength";
+
+export const LEARNING_STATE_LABEL: Record<LearningState, string> = {
+  insufficient_evidence: "Insufficient evidence",
+  introduced: "Introduced",
+  needs_practice: "Needs practice",
+  developing: "Developing",
+  demonstrated_strength: "Demonstrated strength",
 };
 
 export type Skill = {
@@ -349,6 +438,36 @@ export type Tutor = {
   };
   /** Pictures drawn for lesson plans this month: a paid service, so capped. */
   planImages?: { month: string; count: number };
+  /**
+   * How this tutor usually teaches, set once in their account so they do not
+   * type it at every build. Absent on older records and when cleared: the
+   * prompts are then exactly what they were. See teaching.ts.
+   */
+  teaching?: TeachingPrefs;
+};
+
+/** How much homework the tutor usually gives. Absent means the usual amount. */
+export type HomeworkWorkload = "light" | "usual" | "more";
+
+/**
+ * A tutor's usual way of teaching, every field optional. The same shape
+ * overrides it for one learner (`Student.teaching`). A one-off wish at a
+ * build is neither: it is never stored here.
+ */
+export type TeachingPrefs = {
+  /** "Communicative; correct gently by saying it back the right way". */
+  approach?: string;
+  /** "Start with a song, end with a quick quiz". */
+  structure?: string;
+  /** "Role-play and movement games; few worksheets". */
+  activities?: string;
+  /** "Simple, bright pictures; real photos for older learners". */
+  visuals?: string;
+  /** The language of the tutor's own notes, e.g. "Russian". Never the content's. */
+  explanationLanguage?: string;
+  workload?: HomeworkWorkload;
+  /** Anything else, in the tutor's words. */
+  instructions?: string;
 };
 
 export type Student = {
@@ -401,6 +520,11 @@ export type Student = {
   brief?: LearningBrief;
   /** A pilot of practice between lessons being measured (pilot.ts). */
   pilot?: PilotRecord;
+  /**
+   * The tutor's teaching defaults changed for this learner only, field by
+   * field (teaching.ts). Absent: the tutor's defaults apply as they are.
+   */
+  teaching?: TeachingPrefs;
 };
 
 /** When a pilot began, and what the tutor heard that the data cannot show. */
@@ -547,12 +671,27 @@ export type StudentProfile = {
   /** Overrides the look the age would pick. */
   look?: "game" | "plain";
   /**
-   * What the parent asked for, in the tutor's words: "wants more speaking".
-   * Read by the message to the parent and, as one line of the learning
-   * programme (describePreferences in profile.ts), by everything that writes
-   * lessons and homework. Neither the parent nor the child is shown it.
+   * What the parents require, in the tutor's words: "wants more speaking".
+   * Typed by the tutor, so it is confirmed, and mandatory in the programme
+   * (preferenceLines in profile.ts). The one place it is kept: a lesson
+   * plan's own `parentWishes` is only read for plans made before this.
+   * Read by the message to the parent too. Neither the parent nor the child
+   * is shown it.
    */
   parentWish?: string;
+  /** Their first language: "Mandarin". */
+  nativeLanguage?: string;
+  /** What they are into, in the tutor's words: "football, drawing dragons". */
+  interests?: string;
+  /** School, earlier English, exams: "Year 4, international school". */
+  background?: string;
+  /**
+   * The tutor's private notes: for the tutor alone. Never sent to a model and
+   * never shown to the family (founders' decision, 1 Dec 2026).
+   */
+  tutorNotes?: string;
+  /** When the profile or programme was last saved, and by which account. */
+  changed?: { at: string; by: string };
   /**
    * What the learning programme is for and about, set once so the tutor never
    * repeats the parents' wishes at each generation. Absent on older records,
@@ -566,18 +705,29 @@ export type StudentProfile = {
 /** How far from the learner's level the content may move: one step at most. */
 export type LearningDifficulty = "easier" | "level" | "stretch";
 
-/** Every field optional: an empty programme is simply not mentioned to the model. */
+/**
+ * Every field optional: an empty programme is simply not mentioned to the
+ * model. Curriculum, requirements and avoid are mandatory, like the
+ * profile's parentWish; the rest are ordinary preferences (PROGRAMME in
+ * profile.ts says which is which).
+ */
 export type LearningPrefs = {
   /** "Conversational English, vocabulary, grammar and sentence building". */
   objectives?: string;
-  /** What the content is about, e.g. "Bible stories" - whatever the game theme. */
+  /** Mandatory: what the content is about, e.g. "Bible stories" - whatever the game theme. */
   curriculum?: string;
   /** Topics to work in. */
   include?: string;
-  /** Topics never to use: a hard limit. */
+  /** Mandatory: topics never to use, a hard limit. */
   avoid?: string;
-  /** "Homework uses only material covered in lessons". */
+  /** Mandatory: "Homework uses only material covered in lessons". */
   requirements?: string;
+  /** How they like to learn: "pictures help; likes to speak more than write". */
+  preferences?: string;
+  /** The tutor's standing instructions for this learner: "always start with a warm-up chat". */
+  instructions?: string;
+  /** What was agreed about the amount of work: "10 minutes of homework, no more". */
+  workload?: string;
   /** Absent means "level". */
   difficulty?: LearningDifficulty;
   /**
@@ -1091,7 +1241,12 @@ export type LessonPlan = {
   tutorId: string;
   studentId?: string;
   groupId?: string;
-  /** What the parents want, which is not always what the child likes. */
+  /**
+   * What the parents wanted, typed on plans made before each child's profile
+   * kept it (StudentProfile.parentWish). Never written any more, only
+   * cleared; read while no child on the plan has one on their profile
+   * (legacyPlanWishes in profile.ts).
+   */
   parentWishes?: string;
   durationMinutes: 30 | 45 | 60;
   cards: PlanCard[];

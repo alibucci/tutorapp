@@ -1,8 +1,10 @@
 import { randomUUID } from "crypto";
 import { z } from "zod";
 import { MODEL_FAST, complete } from "./llm";
-import { type ChildMemory, cleanReview, describeMemory } from "./planMemory";
-import { LEVELS, PREFERENCE_RULES } from "./profile";
+import { cleanReview, describeMemory } from "./planMemory";
+import { describeLearners, type Learner } from "./learnerContext";
+import { PREFERENCE_RULES } from "./profile";
+import { describeTeaching, withTeaching, type Teaching } from "./teaching";
 import {
   SLIDE_PARTS,
   type LessonMaterials,
@@ -20,49 +22,16 @@ import {
  * What goes to the model about the children is their ages, levels and
  * interests - never a name. The cards are meant to be reused, and a card that
  * names a child cannot be.
+ *
+ * The tutor's teaching defaults (teaching.ts) come in as their own input,
+ * `teaching`, never inside a learner: they are the tutor's, not the child's.
  */
 
 // ---------------------------------------------------------------------------
-// Who the lesson is for
+// Who the lesson is for: learnerContext.ts, shared with homework
 // ---------------------------------------------------------------------------
 
-export type Learner = {
-  age?: number;
-  level?: string;
-  /** The tutor's line about them and what they said they like. */
-  interests: string;
-  /**
-   * Their learning programme as lines (preferenceLines in profile.ts), or
-   * empty. Optional so a Learner made before it existed still describes.
-   */
-  preferences?: string;
-  /**
-   * What their practice shows (planMemory.ts): weak points, what is coming along,
-   * what is solid. Topics only, no names. Absent for a child with no record.
-   */
-  memory?: ChildMemory;
-};
-
-/**
- * The children's programmes, without names. One child, or a group whose
- * families all chose the same, gets it once. Different ones are listed child
- * by child: what any family wants avoided is avoided for the whole group -
- * a shared lesson cannot leave it out for one child only.
- */
-export function describeProgrammes(learners: Learner[]): string {
-  const each = learners.map((l) => (l.preferences ?? "").trim());
-  const set = [...new Set(each.filter(Boolean))];
-  if (!set.length) return "";
-  if (learners.length === 1) return `The learning programme the family chose:\n${set[0]}`;
-  if (set.length === 1 && each.every(Boolean)) {
-    return `The learning programme the families chose (the same for every child):\n${set[0]}`;
-  }
-  const indent = (lines: string) => lines.replace(/^/gm, "  ");
-  return [
-    "The families' learning programmes, child by child. A topic any family wants avoided is avoided for the whole group; the rest is worked in where it suits the group:",
-    ...set.map((p) => `One child:\n${indent(p)}`),
-  ].join("\n");
-}
+export type { Learner };
 
 /** Whether the plan's prompts need the programme rules at all. */
 const hasProgrammes = (learners: Learner[]) => learners.some((l) => (l.preferences ?? "").trim());
@@ -86,32 +55,6 @@ ${PREFERENCE_RULES}
   lessons to English, and use the focus only for themes the rules above allow.`;
 }
 
-/** The group as the model sees it: no names, the youngest and weakest first. */
-export function describeLearners(learners: Learner[]): string {
-  const ages = learners.map((l) => l.age).filter((a): a is number => typeof a === "number");
-  const levelIndex = (id?: string) => LEVELS.findIndex((l) => l.id === id);
-  const known = learners.map((l) => levelIndex(l.level)).filter((i) => i >= 0);
-  const weakest = known.length ? LEVELS[Math.min(...known)].label : "not given (assume A1)";
-  const lines = [
-    learners.length === 1 ? "One child." : `A group of ${learners.length} children, taught together.`,
-    ages.length
-      ? `Ages: ${ages.join(", ")}. Build for the youngest (${Math.min(...ages)}).`
-      : "Age: not given (assume about 7).",
-    `English level: ${weakest}. Every word and sentence fits A1-A2${known.length > 1 ? ", for the weakest child" : ""}.`,
-  ];
-  const interests = learners.map((l) => l.interests.trim()).filter(Boolean);
-  lines.push(
-    interests.length
-      ? `What they are into:\n${interests.map((i) => `- ${i}`).join("\n")}${
-          learners.length > 1 ? "\nUse what they share; if nothing is shared, pick a neutral theme." : ""
-        }`
-      : "What they are into: not recorded - pick a neutral, friendly theme.",
-  );
-  const programmes = describeProgrammes(learners);
-  if (programmes) lines.push(programmes);
-  return lines.join("\n");
-}
-
 /** The children's practice record for a prompt, or "" when none has one. */
 const memoryOf = (learners: Learner[]) => describeMemory(learners.map((l) => l.memory));
 
@@ -125,10 +68,10 @@ export function slideCount(minutes: number): number {
 // ---------------------------------------------------------------------------
 
 const RULES = `Rules for everything you write:
-- English only on anything the children see. Short sentences, A1-A2 words.
+- English only on anything the learners see, at the level given with them.
 - Do not invent facts. About animals, countries, nature or history, say only
   what is plainly true and well known; leave a fact out rather than guess.
-- Games and tasks a child of this age can do in a room or on a video call. No
+- Games and tasks that suit the learners' age, in a room or on a video call. No
   timers or races against the clock, no losing points or "out" for a mistake.
 - The children's interests are welcome in examples and themes. A description
   of a picture never names a brand, game, film, character or real person -
@@ -197,19 +140,21 @@ export async function suggestMonth(opts: {
   parentWishes?: string;
   /** Topics already taught or already on the board. */
   had: string[];
+  teaching?: Teaching;
 }): Promise<MonthCard[]> {
   const memory = memoryOf(opts.learners);
   const user = [
     describeLearners(opts.learners),
     memory,
     `Lessons: ${opts.count}, ${opts.minutes} minutes each.`,
-    opts.parentWishes ? `The parents want: ${opts.parentWishes}` : "",
+    opts.parentWishes ? `The parents want (an older note on this plan - work it in where it fits): ${opts.parentWishes}` : "",
     opts.had.length ? `Already had (do not repeat):\n${opts.had.map((t) => `- ${t}`).join("\n")}` : "",
+    describeTeaching(opts.teaching, "month"),
   ]
     .filter(Boolean)
     .join("\n\n");
   const parsed = await complete({
-    system: withProgrammes(MONTH_SYSTEM + (memory ? MONTH_MEMORY : ""), opts.learners),
+    system: withTeaching(withProgrammes(MONTH_SYSTEM + (memory ? MONTH_MEMORY : ""), opts.learners), opts.teaching, "month"),
     user,
     schema: MonthSchema,
     schemaName: "MonthPlan",
@@ -432,9 +377,11 @@ export async function buildMaterials(opts: {
   card: Pick<PlanCard, "topic" | "words" | "goal" | "carried" | "reviewSkipped" | "reviewOff">;
   parentWishes?: string;
   had: string[];
+  /** This build only: never stored as a default. */
   wish?: string;
   keep?: { index: number; slide: Slide }[];
   current?: Slide[];
+  teaching?: Teaching;
 }): Promise<BuiltMaterials> {
   const total = slideCount(opts.minutes);
   const keep = (opts.keep ?? []).filter((k) => k.index < total);
@@ -457,7 +404,7 @@ export async function buildMaterials(opts: {
     opts.card.carried?.length
       ? `Not reached last time, include it: ${opts.card.carried.join("; ")}`
       : "",
-    opts.parentWishes ? `The parents want: ${opts.parentWishes}` : "",
+    opts.parentWishes ? `The parents want (an older note on this plan - work it in where it fits): ${opts.parentWishes}` : "",
     opts.had.length ? `Topics they already had: ${opts.had.join("; ")}` : "",
     opts.current?.length
       ? `The lesson as it is now:\n${opts.current
@@ -469,17 +416,22 @@ export async function buildMaterials(opts: {
           .map((k) => `slide ${k.index + 1}: [${k.slide.part}] ${k.slide.title}`)
           .join("\n")}\nWrite the other ${toWrite} slides, in order, to fit around them.`
       : `Write all ${total} slides.`,
+    describeTeaching(opts.teaching, "lesson"),
     opts.wish ? `The tutor asks: ${opts.wish}` : "",
   ]
     .filter(Boolean)
     .join("\n\n");
 
   const parsed = await complete({
-    system: withProgrammes(
-      MATERIALS_SYSTEM +
-        (opts.learners.length > 1 ? MIXED_LEVELS : ONE_CHILD) +
-        (memory ? MATERIALS_MEMORY + (opts.learners.length > 1 ? MATERIALS_MEMORY_GROUP : "") : ""),
-      opts.learners,
+    system: withTeaching(
+      withProgrammes(
+        MATERIALS_SYSTEM +
+          (opts.learners.length > 1 ? MIXED_LEVELS : ONE_CHILD) +
+          (memory ? MATERIALS_MEMORY + (opts.learners.length > 1 ? MATERIALS_MEMORY_GROUP : "") : ""),
+        opts.learners,
+      ),
+      opts.teaching,
+      "lesson",
     ),
     user,
     schema: MaterialsSchema,
@@ -519,13 +471,17 @@ ${RULES}`;
 export async function buildExtraSheets(opts: {
   learners: Learner[];
   card: Pick<PlanCard, "topic" | "words" | "goal">;
+  teaching?: Teaching;
 }): Promise<Sheet[]> {
   const parsed = await complete({
-    system: withProgrammes(EXTRA_SYSTEM, opts.learners),
+    system: withTeaching(withProgrammes(EXTRA_SYSTEM, opts.learners), opts.teaching, "sheets"),
     user: [
       describeLearners(opts.learners),
       `Topic: ${opts.card.topic}. Words: ${opts.card.words.join(", ")}. Goal: ${opts.card.goal}`,
-    ].join("\n\n"),
+      describeTeaching(opts.teaching, "sheets"),
+    ]
+      .filter(Boolean)
+      .join("\n\n"),
     schema: ExtraSheetsSchema,
     schemaName: "ExtraSheets",
     maxTokens: 2000,
@@ -567,7 +523,9 @@ export async function rebuildSlide(opts: {
   card: Pick<PlanCard, "topic" | "words" | "goal">;
   slides: Slide[];
   index: number;
+  /** This rewrite only: never stored as a default. */
   wish: string;
+  teaching?: Teaching;
 }): Promise<Slide> {
   const old = opts.slides[opts.index];
   const user = [
@@ -575,10 +533,17 @@ export async function rebuildSlide(opts: {
     `Topic: ${opts.card.topic}. Words: ${opts.card.words.join(", ")}. Goal: ${opts.card.goal}`,
     `The lesson:\n${opts.slides.map((s, i) => `${i + 1}. [${s.part}] ${s.title}`).join("\n")}`,
     `Slide ${opts.index + 1} now: ${JSON.stringify({ part: old.part, title: old.title, text: old.text, say: old.say, notes: old.notes, harder: old.harder ?? null })}`,
+    describeTeaching(opts.teaching, "lesson"),
     `The tutor asks: ${opts.wish}`,
-  ].join("\n\n");
+  ]
+    .filter(Boolean)
+    .join("\n\n");
   const parsed = await complete({
-    system: withProgrammes(ONE_SLIDE_SYSTEM + (opts.learners.length > 1 ? MIXED_LEVELS : ONE_CHILD), opts.learners),
+    system: withTeaching(
+      withProgrammes(ONE_SLIDE_SYSTEM + (opts.learners.length > 1 ? MIXED_LEVELS : ONE_CHILD), opts.learners),
+      opts.teaching,
+      "lesson",
+    ),
     user,
     schema: SlideSchema,
     schemaName: "Slide",

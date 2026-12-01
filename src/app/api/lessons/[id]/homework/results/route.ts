@@ -215,6 +215,8 @@ export async function POST(request: Request, { params }: Params) {
         source: after.review ? "review" : "homework",
         right,
         total,
+        kind,
+        skipped: rounds.length - marked.length,
         mistakes: marked
           .filter((r) => !r.right)
           .map((r) => ({ asked: r.asked, answered: r.answered, ...(correctFor(exercise, r) && { correct: correctFor(exercise, r) }) })),

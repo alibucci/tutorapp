@@ -37,7 +37,6 @@ export function PlanBoard({
   const [busy, setBusy] = useState<string | null>(null);
   const [topic, setTopic] = useState("");
   const [count, setCount] = useState(String(MONTH_DEFAULT));
-  const [wishes, setWishes] = useState(plan.parentWishes ?? "");
   const [order, setOrder] = useState(plan.cards.map((c) => c.id));
   const [deleting, setDeleting] = useState<PlanCard | null>(null);
   useRefreshWhile(suggesting || building.length > 0);
@@ -85,21 +84,30 @@ export function PlanBoard({
               ))}
             </select>
           </label>
-          <label className="block min-w-0 flex-1">
-            <span className="label">What the parents want (optional)</span>
-            <input
-              className="field"
-              value={wishes}
-              maxLength={300}
-              placeholder="e.g. More speaking, ready for school in September"
-              onChange={(e) => setWishes(e.target.value)}
-              onBlur={() =>
-                wishes !== (plan.parentWishes ?? "") &&
-                void call("wishes", `/api/plans/${plan.id}`, { method: "PATCH", json: { parentWishes: wishes } })
-              }
-            />
-          </label>
+          <p className="hint min-w-0 flex-1">
+            What the parents require is set on each child&rsquo;s page, under
+            Learning programme. Every lesson on this plan follows it.
+          </p>
         </div>
+        {/* Plans made before the profile kept it: still read, never edited
+            here again, so there is one place for it. */}
+        {plan.parentWishes && (
+          <div className="note note-quiet stack-sm">
+            <p>
+              Older note on this plan: &ldquo;{plan.parentWishes}&rdquo;. It is used only while no
+              child here has parent requirements on their page. Copy it there, then remove it.
+            </p>
+            <button
+              className="btn btn-quiet btn-sm"
+              disabled={busy !== null}
+              onClick={() =>
+                void call("wishes", `/api/plans/${plan.id}`, { method: "PATCH", json: { parentWishes: "" } })
+              }
+            >
+              {busy === "wishes" ? "Removing…" : "Remove this note"}
+            </button>
+          </div>
+        )}
       </section>
 
       <section className="grid gap-4 sm:grid-cols-2">

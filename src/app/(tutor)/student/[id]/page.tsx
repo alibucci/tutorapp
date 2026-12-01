@@ -10,6 +10,7 @@ import { ArchiveStudent } from "@/components/ArchiveStudent";
 import { FamilyLogin } from "@/components/FamilyLogin";
 import { IntroNoteButton } from "@/components/IntroNoteButton";
 import { LearningPanel } from "@/components/LearningPanel";
+import { TeachingForm } from "@/components/TeachingForm";
 import { ProfilePanel } from "@/components/ProfilePanel";
 import { styleFor } from "@/lib/gameStyles";
 import { hasParent } from "@/lib/profile";
@@ -20,7 +21,7 @@ import { SkillList } from "@/components/SkillList";
 import { Avatar, ChevronLeft, ChevronRight } from "@/components/ui";
 import { studentFor } from "@/lib/access";
 import { homeworkDone } from "@/lib/homework";
-import { getLearningPolicy, listGroups, listLessons, listReports } from "@/lib/store";
+import { getLearningPolicy, getTutor, listGroups, listLessons, listReports } from "@/lib/store";
 import { learningOpenTo, plansOpenTo } from "@/lib/tutorList";
 import { withIds } from "@/lib/memory";
 import { SkillTidy } from "@/components/SkillTidy";
@@ -59,14 +60,27 @@ export default async function StudentPage({
   const { schedule, next: nextAt } = scheduleView(student.schedule, undefined, policy);
   const story = christianityOpen && !student.archivedAt ? await storyStatus(student) : null;
 
-  const [lessons, reports] = await Promise.all([
+  const [lessons, reports, tutor] = await Promise.all([
     listLessons(id),
     listReports(id),
+    // The tutor's own teaching defaults, shown in this learner's empty boxes.
+    getTutor(student.tutorId),
   ]);
 
   const since = lessons.at(-1)?.createdAt ?? student.createdAt;
   // Extra homework sits in the list, but it is not a lesson.
   const taught = lessons.filter((l) => l.kind !== "practice").length;
+  // Only the owning tutor and the administrator can save a profile.
+  const changed = student.profile?.changed;
+  const changedNote = changed
+    ? `Last changed ${DATE.format(new Date(changed.at))}, by ${
+        changed.by === session.id ? "you" : changed.by === student.tutorId ? "the tutor" : "the administrator"
+      }.`
+    : undefined;
+  // The two forms are keyed on what each saves, so saving one never resets the other.
+  const programme = student.profile?.learning;
+  const parentWish = student.profile?.parentWish;
+  const about = { ...student.profile, learning: undefined, parentWish: undefined, changed: undefined };
 
   return (
     <div className="stack-lg">
@@ -116,19 +130,40 @@ export default async function StudentPage({
       <ProfilePanel
         // Saved values in the key: a save from elsewhere starts the form again.
         // Not the learning programme's: saving that must not reset this form.
-        key={JSON.stringify({ ...student.profile, learning: undefined })}
+        key={JSON.stringify(about)}
         studentId={student.id}
         studentName={student.name}
         profile={student.profile}
+        changedNote={changedNote}
         themeName={styleFor(student).name}
         ownTheme={student.gameStyle === "custom" && Boolean(student.customStyle)}
       />
 
       <LearningPanel
-        key={JSON.stringify(student.profile?.learning ?? {})}
+        key={JSON.stringify({ programme, parentWish })}
         studentId={student.id}
-        learning={student.profile?.learning}
+        learning={programme}
+        parentWish={parentWish}
+        adult={!hasParent(student)}
       />
+
+      <details className="card group">
+        <summary className="flex cursor-pointer items-center justify-between gap-4 p-4 font-semibold">
+          Teaching for this learner
+          <span className="t-small t-muted font-normal group-open:hidden">
+            {student.teaching ? "Changed" : "Your defaults"}
+          </span>
+        </summary>
+        <div className="border-t border-line p-4">
+          <TeachingForm
+            key={JSON.stringify(student.teaching ?? {})}
+            scope="learner"
+            endpoint={`/api/students/${student.id}/teaching`}
+            saved={student.teaching}
+            defaults={tutor?.teaching}
+          />
+        </div>
+      </details>
 
       <section className="space-y-3">
         <h2 className="t-title">Working on</h2>

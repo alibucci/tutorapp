@@ -1,5 +1,7 @@
+import { assessSkill, type Assessment } from "@/lib/evidence";
 import { memoryState, recurringMistakes } from "@/lib/memory";
 import {
+  LEARNING_STATE_LABEL,
   MEMORY_STATE_LABEL,
   SKILL_AREA_LABEL,
   SKILL_STATUS_LABEL,
@@ -25,6 +27,13 @@ const MEMORY_TAG: Record<MemoryState, string> = {
 
 const DATE = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
 
+/** The descriptive state in a few words: "Developing (shown: recognition, recall)". */
+function stateLine(a: Assessment): string {
+  const extra = [a.shown.length ? `shown: ${a.shown.join(", ")}` : "", a.retained ? "retained" : "", a.uncertain ? "not seen recently" : ""];
+  const detail = extra.filter(Boolean).join("; ");
+  return `${LEARNING_STATE_LABEL[a.state]}${detail ? ` (${detail})` : ""}`;
+}
+
 export function SkillList({ skills, memory = false }: { skills: Skill[]; memory?: boolean }) {
   if (!skills.length) {
     return (
@@ -39,6 +48,7 @@ export function SkillList({ skills, memory = false }: { skills: Skill[]; memory?
     <ul className="card rows">
       {skills.map((skill) => {
         const state = memoryState(skill, now);
+        const assessed = memory ? assessSkill(skill, now) : null;
         const practice = (skill.evidence ?? []).filter((e) => e.source !== "lesson" && (e.total ?? 0) > 0);
         const last = practice.at(-1);
         const again = memory ? recurringMistakes(skill).slice(-2) : [];
@@ -70,8 +80,13 @@ export function SkillList({ skills, memory = false }: { skills: Skill[]; memory?
                 {skill.practice}
               </p>
             )}
+            {assessed && (
+              <p className="t-caption mt-1.5" title={`${assessed.why} (rules v${assessed.rulesVersion})`}>
+                {stateLine(assessed)}
+              </p>
+            )}
             {memory && (
-              <p className="t-caption t-muted mt-1.5">
+              <p className="t-caption t-muted mt-1">
                 {[
                   `${skill.lessonIds.length} ${skill.lessonIds.length === 1 ? "lesson" : "lessons"}`,
                   last ? `last practice ${DATE.format(new Date(last.at))}: ${last.right}/${last.total} first go` : "not practised in homework yet",
