@@ -450,8 +450,8 @@ ${EXERCISE_KINDS.map((k) => `- ${KIND_HINT[k]}`).join("\n")}`,
 function describeRequest(lesson: Lesson, student: Student, interests: string, redo: RedoItem[]): string {
   const preferences = describePreferences(student.profile);
   return [
-    describeLearner(student.name, student.profile),
-    interests ? `What they are into: ${interests}` : "What they are into: not recorded",
+    describeLearner(student.name, student.profile, interests),
+    ...(interests || student.profile?.interests?.trim() ? [] : ["What they are into: not recorded"]),
     ...(preferences ? ["", preferences] : []),
     "",
     `What the tutor wants practised: ${lesson.request ?? lesson.title}`,
@@ -524,8 +524,8 @@ function describeLesson(
   const preferences = describePreferences(student.profile);
 
   return [
-    describeLearner(student.name, student.profile),
-    interests ? `What they are into: ${interests}` : "What they are into: not recorded",
+    describeLearner(student.name, student.profile, interests),
+    interests || student.profile?.interests?.trim() ? "" : "What they are into: not recorded",
     preferences ? `\n${preferences}\n` : "",
     `Lesson: ${lesson.title}`,
     "",

@@ -67,6 +67,17 @@ export default async function StudentPage({
   const since = lessons.at(-1)?.createdAt ?? student.createdAt;
   // Extra homework sits in the list, but it is not a lesson.
   const taught = lessons.filter((l) => l.kind !== "practice").length;
+  // Only the owning tutor and the administrator can save a profile.
+  const changed = student.profile?.changed;
+  const changedNote = changed
+    ? `Last changed ${DATE.format(new Date(changed.at))}, by ${
+        changed.by === session.id ? "you" : changed.by === student.tutorId ? "the tutor" : "the administrator"
+      }.`
+    : undefined;
+  // The two forms are keyed on what each saves, so saving one never resets the other.
+  const programme = student.profile?.learning;
+  const parentWish = student.profile?.parentWish;
+  const about = { ...student.profile, learning: undefined, parentWish: undefined, changed: undefined };
 
   return (
     <div className="stack-lg">
@@ -116,18 +127,21 @@ export default async function StudentPage({
       <ProfilePanel
         // Saved values in the key: a save from elsewhere starts the form again.
         // Not the learning programme's: saving that must not reset this form.
-        key={JSON.stringify({ ...student.profile, learning: undefined })}
+        key={JSON.stringify(about)}
         studentId={student.id}
         studentName={student.name}
         profile={student.profile}
+        changedNote={changedNote}
         themeName={styleFor(student).name}
         ownTheme={student.gameStyle === "custom" && Boolean(student.customStyle)}
       />
 
       <LearningPanel
-        key={JSON.stringify(student.profile?.learning ?? {})}
+        key={JSON.stringify({ programme, parentWish })}
         studentId={student.id}
-        learning={student.profile?.learning}
+        learning={programme}
+        parentWish={parentWish}
+        adult={!hasParent(student)}
       />
 
       <section className="space-y-3">

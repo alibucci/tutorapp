@@ -142,7 +142,7 @@ export async function suggestMonth(opts: {
     describeLearners(opts.learners),
     memory,
     `Lessons: ${opts.count}, ${opts.minutes} minutes each.`,
-    opts.parentWishes ? `The parents want: ${opts.parentWishes}` : "",
+    opts.parentWishes ? `The parents want (an older note on this plan - work it in where it fits): ${opts.parentWishes}` : "",
     opts.had.length ? `Already had (do not repeat):\n${opts.had.map((t) => `- ${t}`).join("\n")}` : "",
   ]
     .filter(Boolean)
@@ -396,7 +396,7 @@ export async function buildMaterials(opts: {
     opts.card.carried?.length
       ? `Not reached last time, include it: ${opts.card.carried.join("; ")}`
       : "",
-    opts.parentWishes ? `The parents want: ${opts.parentWishes}` : "",
+    opts.parentWishes ? `The parents want (an older note on this plan - work it in where it fits): ${opts.parentWishes}` : "",
     opts.had.length ? `Topics they already had: ${opts.had.join("; ")}` : "",
     opts.current?.length
       ? `The lesson as it is now:\n${opts.current

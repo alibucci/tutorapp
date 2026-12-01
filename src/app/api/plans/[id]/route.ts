@@ -12,7 +12,7 @@ export async function GET(_request: Request, { params }: Params) {
   return NextResponse.json(found.plan);
 }
 
-/** The parents' wishes, the lesson length, the order of the cards, archive. */
+/** Clearing an older parents' note, the lesson length, the order of the cards, archive. */
 export async function PATCH(request: Request, { params }: Params) {
   const { id } = await params;
   const found = await planFor(id);
@@ -26,8 +26,16 @@ export async function PATCH(request: Request, { params }: Params) {
   if (body instanceof Response) return body;
 
   const patch: Partial<LessonPlan> = {};
+  // What the parents require is kept on each child's profile now. A plan's
+  // older note can only be cleared, so it never becomes a second place again.
   if (typeof body.parentWishes === "string") {
-    patch.parentWishes = body.parentWishes.trim().slice(0, 300) || undefined;
+    if (body.parentWishes.trim()) {
+      return NextResponse.json(
+        { error: "What the parents require is kept on each child's page now, under Learning programme." },
+        { status: 400 },
+      );
+    }
+    patch.parentWishes = undefined;
   }
   if (body.durationMinutes !== undefined) {
     if (!DURATIONS.includes(body.durationMinutes as 30)) {

@@ -76,11 +76,80 @@ test("short bursts reach the planner when any learner needs them", () => {
 
 test("the planner's learner carries interests and programme, never a name", () => {
   const l = learner({ about: "loves dinosaurs", learning: { avoid: "spiders" } }, "football");
-  assert.equal(l.interests, "loves dinosaurs football");
+  // What came from the intro lesson stays labelled as such.
+  assert.equal(l.interests, "loves dinosaurs; from the intro lesson: football");
   assert.ok(l.preferences.includes("spiders"));
   assert.ok(!("about" in l) && !("likes" in l) && !("programme" in l));
   const text = describeLearners([l]);
-  assert.ok(text.includes("Topics to AVOID"));
+  assert.ok(text.includes("MANDATORY - Topics to AVOID"));
+});
+
+test("the interests field comes first, the intro notes stay an extra source", () => {
+  const l = learner({ interests: "drawing dragons", about: "a quiet boy" }, "rockets");
+  assert.equal(l.interests, "drawing dragons; a quiet boy; from the intro lesson: rockets");
+  assert.equal(learner({ interests: "  " }).interests, "");
+});
+
+test("the newer profile facts reach the facts, and nothing is invented", () => {
+  const facts = learnerFacts({
+    nativeLanguage: " Mandarin ",
+    interests: "chess",
+    background: "Year 4",
+    tutorNotes: "shy at first",
+  });
+  assert.deepEqual(facts, {
+    interests: "chess",
+    nativeLanguage: "Mandarin",
+    background: "Year 4",
+    notes: "shy at first",
+    shortTasks: false,
+    programme: [],
+  });
+  // Empty boxes stay unknown, not empty strings.
+  assert.deepEqual(learnerFacts({ nativeLanguage: "", background: " " }), { shortTasks: false, programme: [] });
+});
+
+test("homework hears every fact, the private notes with the order never to show them", () => {
+  const text = describeLearner(
+    "Tom",
+    { age: 9, nativeLanguage: "Polish", background: "Year 4", interests: "chess", tutorNotes: "shy at first" },
+    "rockets",
+  );
+  assert.ok(text.includes("First language: Polish"));
+  assert.ok(text.includes("Background: Year 4"));
+  assert.ok(text.includes("Interests: chess"));
+  assert.ok(text.includes("From the intro lesson notes, they like: rockets"));
+  const notes = text.split("\n").find((l) => l.includes("shy at first"));
+  assert.ok(notes.startsWith("The tutor's private notes (for you only - never quote, mention or hint at them"));
+});
+
+test("the theme is made without the private notes", () => {
+  const text = describeLearner("Tom", { interests: "chess", tutorNotes: "shy at first" }, "", { privateNotes: false });
+  assert.ok(text.includes("Interests: chess"));
+  assert.ok(!text.includes("shy"));
+});
+
+test("the planner gets background and private notes without names, the notes marked private", () => {
+  const text = describeLearners([
+    learner({ age: 8, nativeLanguage: "Mandarin", tutorNotes: "needs time to answer" }),
+    learner({ age: 9, background: "two years at an English school" }),
+  ]);
+  assert.ok(text.includes("Their background:\n- first language Mandarin\n- two years at an English school"));
+  assert.ok(text.includes("The tutor's private notes (for you only"));
+  assert.ok(text.includes("- needs time to answer"));
+  // Nothing about either when nobody has any.
+  const plain = describeLearners([learner({ age: 8 })]);
+  assert.ok(!plain.includes("background") && !plain.includes("private notes"));
+});
+
+test("a group's mandatory lines are kept to as far as a shared lesson can", () => {
+  const text = describeLearners([
+    learner({ learning: { curriculum: "Bible stories" } }),
+    learner({ parentWish: "more speaking" }),
+  ]);
+  assert.ok(text.includes("the other mandatory lines are kept to as far as a shared lesson can"));
+  assert.ok(text.includes("MANDATORY - Curriculum: Bible stories"));
+  assert.ok(text.includes("MANDATORY - What the parents require (confirmed by the tutor): more speaking"));
 });
 
 test("the homework's learner block keeps its shape", () => {

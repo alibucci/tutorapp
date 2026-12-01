@@ -2,7 +2,7 @@ import { LIMIT, readJson } from "@/lib/http";
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { isGameStyle } from "@/lib/gameStyles";
-import { readProfile } from "@/lib/profile";
+import { readProfile, stampProfile } from "@/lib/profile";
 import { createStudent, listStudents, updateStudent } from "@/lib/store";
 import { themeFor } from "@/lib/themeFor";
 
@@ -52,7 +52,7 @@ export async function POST(request: Request) {
     };
   }
   if (isGameStyle(body.gameStyle)) extra.gameStyle = body.gameStyle;
-  if (profile && Object.keys(profile).length) extra.profile = profile;
+  if (profile && Object.keys(profile).length) extra.profile = stampProfile(profile, session.id);
   let saved = Object.keys(extra).length ? await updateStudent(student.id, extra) : student;
 
   // A theme of their own, from the description. The student exists either

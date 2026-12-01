@@ -50,6 +50,10 @@ export function AddStudentForm() {
           required
           className="field"
         />
+        <span className="hint">
+          Only the name is needed. Everything else can wait: fill it in on
+          their page when you know it.
+        </span>
       </label>
 
       <ProfileFields draft={profile} onChange={setProfile} />
