@@ -157,6 +157,12 @@ export type Lesson = {
   transcript: TranscriptSegment[];
   debrief: DebriefAnswer[];
   debriefTranscript: TranscriptSegment[];
+  /**
+   * When the retention rule (retention.ts) emptied `transcript` and
+   * `debriefTranscript` because everything made from them was done. The
+   * summary, the debrief answers and the homework stay.
+   */
+  transcriptClearedAt?: string;
   summary?: LessonSummary;
   /** Short note for the parent, sent by the tutor over WeChat. */
   parentMessage?: ParentMessage;

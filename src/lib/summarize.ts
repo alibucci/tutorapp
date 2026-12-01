@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { MODEL, MODEL_FAST, complete } from "./llm";
+import { NAME_STAND_IN, maskNameDeep, unmaskNameDeep } from "./redact";
 import type { Lesson, LessonSummary, Student } from "./types";
 import { promptLabel } from "./types";
 
@@ -148,6 +149,10 @@ export async function summarizeLesson(
   lesson: Lesson,
   student: Student,
 ): Promise<LessonSummary> {
+  // The summary is the tutor's, so the model is not told who the child is:
+  // the name is masked in the header and the transcript alike, and put back
+  // in the answer, so the tutor still reads it (redact.ts).
+  const masked = maskNameDeep(lesson, student.name);
   const parsed = await complete({
     system:
       lesson.kind === "intro"
@@ -155,7 +160,7 @@ export async function summarizeLesson(
         : lesson.capture === "both"
           ? SYSTEM_BOTH
           : SYSTEM_TUTOR_ONLY,
-    user: renderLesson(lesson, student),
+    user: renderLesson(masked, { ...student, name: NAME_STAND_IN }),
     schema: SummarySchema,
     schemaName: "LessonSummary",
     effort: "low",
@@ -165,5 +170,5 @@ export async function summarizeLesson(
     outputLanguage: "English",
   });
 
-  return { ...parsed, generatedAt: new Date().toISOString(), model: MODEL };
+  return { ...unmaskNameDeep(parsed, student.name), generatedAt: new Date().toISOString(), model: MODEL };
 }

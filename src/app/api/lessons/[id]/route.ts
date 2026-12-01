@@ -101,6 +101,13 @@ export async function PATCH(request: Request, { params }: Params) {
   // nothing. Refuse to store it.
   if (found.lesson.capture === "tutor") delete patch.transcript;
 
+  // Removed under the retention rule: a phone that kept a copy offline must
+  // not bring the words back.
+  if (found.lesson.transcriptClearedAt) {
+    delete patch.transcript;
+    delete patch.debriefTranscript;
+  }
+
   // When the lesson started is set once. A page that pressed Start again after
   // stopping used to move it to the end of the lesson.
   if (found.lesson.startedAt) delete patch.startedAt;
