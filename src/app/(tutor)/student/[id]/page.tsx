@@ -31,9 +31,29 @@ import { scheduleView } from "@/lib/schedule";
 import { learningOverview } from "@/lib/overview";
 import { LearningOverviewCard } from "@/components/LearningOverviewCard";
 import { SchedulePanel } from "@/components/SchedulePanel";
-import type { Lesson } from "@/lib/types";
+import { memoryForTutor } from "@/lib/learningMemory";
+import type { Lesson, Student } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
+
+/**
+ * Strengths, needs and what moved this month, in one line from the rules
+ * (learningMemory.ts). Nothing when there is nothing to say: no evidence is
+ * not a weakness.
+ */
+function memorySummary(student: Student): string {
+  const m = memoryForTutor(student);
+  const up = m.movement.filter((x) => x.direction === "up").map((x) => x.topic);
+  const down = m.movement.filter((x) => x.direction === "down").map((x) => x.topic);
+  return [
+    m.strengths.length ? `Strengths: ${m.strengths.join(", ")}` : "",
+    m.needs.length ? `Needs practice: ${m.needs.join(", ")}` : "",
+    up.length ? `Moved up this month: ${up.join(", ")}` : "",
+    down.length ? `Slipped this month: ${down.join(", ")}` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
 
 export default async function StudentPage({
   params,
@@ -56,6 +76,7 @@ export default async function StudentPage({
   // The learner's memory, for the tutors continuous learning is open to.
   const learning = await learningOpenTo(student.tutorId);
   const skills = withIds(student.skills);
+  const summary = learning ? memorySummary(student) : "";
   const policy = await getLearningPolicy();
   const { schedule, next: nextAt } = scheduleView(student.schedule, undefined, policy);
   const story = christianityOpen && !student.archivedAt ? await storyStatus(student) : null;
@@ -167,7 +188,12 @@ export default async function StudentPage({
 
       <section className="space-y-3">
         <h2 className="t-title">Working on</h2>
-        <SkillList skills={skills} memory={learning} />
+        {summary && <p className="t-small t-muted">{summary}</p>}
+        <SkillList
+          skills={skills}
+          memory={learning}
+          correct={{ studentId: student.id, log: student.memoryLog, editable: !student.archivedAt }}
+        />
         {learning && skills.length > 1 && !student.archivedAt && <SkillTidy studentId={student.id} skills={skills} />}
       </section>
 

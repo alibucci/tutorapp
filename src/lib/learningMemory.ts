@@ -1,4 +1,4 @@
-import { activityOf, assessSkill, assessmentOf, classifiedMistakes, isObservation } from "./evidence";
+import { assessSkill, assessmentOf, classifiedMistakes, isObservation } from "./evidence";
 import { memoryState, recurringMistakes, withIds } from "./memory";
 import type {
   AssessmentType,
@@ -92,13 +92,11 @@ export type SkillMemory = {
   changes: { at: string; source: MemoryChangeSource; summary: string; reason?: string }[];
 };
 
-const KIND_WORD: Partial<Record<NonNullable<SkillEvidence["kind"]>, string>> = {};
-
 function labelOf(e: SkillEvidence): string {
-  if (e.source === "tutor") return "Your correction";
+  if (e.source === "tutor") return "Tutor's correction";
   if (e.source === "lesson") return "Lesson";
   const where = e.source === "review" ? "Smart Review" : "Homework";
-  return e.kind ? `${where} · ${KIND_WORD[e.kind] ?? e.kind}` : where;
+  return e.kind ? `${where} · ${e.kind}` : where;
 }
 
 const STATUS_WORD: Record<SkillStatus, string> = { struggling: "Needs work", improving: "Coming along", solid: "Solid" };
@@ -247,14 +245,11 @@ export function memoryForTutor(student: Pick<Student, "skills" | "memoryLog">, n
     strengths: views.filter((v) => v.interpretation.state === "demonstrated_strength").map((v) => v.topic),
     needs: views.filter((v) => v.interpretation.state === "needs_practice").map((v) => v.topic),
     recurring: skills
-      .flatMap((s) => recurringMistakes(s).map((m) => ({ topic: s.topic, at: m.at, answered: m.answered, ...(m.correct && { correct: m.correct }) })))
-      .sort((a, b) => b.at.localeCompare(a.at))
+      .flatMap((s) => recurringMistakes(s).map((m) => ({ s, m })))
+      .sort((a, b) => b.m.at.localeCompare(a.m.at))
       .slice(0, 5)
-      .map(({ at: _at, ...rest }) => rest),
+      .map(({ s, m }) => ({ topic: s.topic, answered: m.answered, ...(m.correct && { correct: m.correct }) })),
     movement: movementSince(skills, since, now),
     skills: views,
   };
 }
-
-/** Whether two activities are the same one (for the page's "also on" hint). */
-export const sameActivity = (a: SkillEvidence, b: SkillEvidence) => activityOf(a) === activityOf(b);

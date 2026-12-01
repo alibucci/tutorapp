@@ -25,6 +25,8 @@ export function SkillReview({
   const [keep, setKeep] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Null: not undoing. A string: the reason being typed. */
+  const [undoWhy, setUndoWhy] = useState<string | null>(null);
 
   const applied = Boolean(lesson.skillsAppliedAt);
 
@@ -63,6 +65,24 @@ export function SkillReview({
     router.refresh();
   }
 
+  async function undo() {
+    if (undoWhy === null) return;
+    setBusy(true);
+    setError(null);
+    const result = await api(
+      `/api/lessons/${lesson.id}/skills`,
+      { method: "DELETE", json: { reason: undoWhy.trim() } },
+      "Could not undo the changes.",
+    );
+    setBusy(false);
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+    setUndoWhy(null);
+    router.refresh();
+  }
+
   if (!lesson.summary) return null;
 
   const kept = changes?.filter((c) => keep[c.topic]).length ?? 0;
@@ -80,9 +100,38 @@ export function SkillReview({
             <button onClick={() => void propose()} disabled={busy} className="btn btn-ghost btn-sm">
               {busy ? "Reading…" : "Check again"}
             </button>
+            {undoWhy === null && (
+              <button onClick={() => setUndoWhy("")} disabled={busy} className="btn btn-ghost btn-sm">
+                Undo
+              </button>
+            )}
           </span>
         ) : null}
       </div>
+      {applied && !changes && undoWhy !== null && (
+        // Wrong child or wrong lesson: the changes come off, what they replaced
+        // comes back, and the reason stays on record with them.
+        <div className="card flex flex-wrap items-center gap-2 p-4">
+          <input
+            className="field flex-1"
+            placeholder="Why undo? e.g. this was another child's lesson"
+            value={undoWhy}
+            maxLength={300}
+            onChange={(e) => setUndoWhy(e.target.value)}
+          />
+          <button onClick={() => void undo()} disabled={busy || undoWhy.trim().length < 3} className="btn btn-quiet btn-sm">
+            {busy ? "Undoing…" : "Undo this lesson's changes"}
+          </button>
+          <button onClick={() => setUndoWhy(null)} disabled={busy} className="btn btn-ghost btn-sm">
+            Cancel
+          </button>
+        </div>
+      )}
+      {!applied && lesson.skillsUndone && !changes && (
+        <p className="t-caption t-muted">
+          Changes undone {DATE.format(new Date(lesson.skillsUndone.at))}: {lesson.skillsUndone.reason}
+        </p>
+      )}
       <p className="t-small t-muted">
         What this lesson changes on {who}&rsquo;s list of topics. Nothing reaches{" "}
         {who} until you apply it.

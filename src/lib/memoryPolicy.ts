@@ -452,7 +452,11 @@ function lessonUndo(student: Student, w: Extract<MemoryWrite, { kind: "lesson_un
       }
       if (Object.keys(back).length) restored[s.id!] = back;
     }
-    if (!next.lessonIds.length && !(next.evidence ?? []).length) {
+    // Taken off only when nothing else is behind it and it may be this
+    // lesson's own: made by it, or from before the log, which cannot say. A
+    // skill that was there before the lesson stays.
+    const mayBeOwn = was === null || !(s.id! in before);
+    if (mayBeOwn && !next.lessonIds.length && !(next.evidence ?? []).length) {
       gone.push(s);
       return [];
     }

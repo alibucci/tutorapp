@@ -4,6 +4,7 @@ import { z } from "zod";
 import { studentFor } from "@/lib/access";
 import { isGameStyle } from "@/lib/gameStyles";
 import { leaveGroups } from "@/lib/groups";
+import { applyMemoryWrite, tutorActor } from "@/lib/memoryPolicy";
 import { LEARNING_MAX, cleanLearning, mergeProfileForm, readParentWish, readProfile, stampProfile } from "@/lib/profile";
 import { themeFor } from "@/lib/themeFor";
 import { accessKey, updateStudent } from "@/lib/store";
@@ -168,11 +169,22 @@ export async function PATCH(request: Request, { params }: Params) {
       Boolean(about) &&
       (!style || style === "custom"));
 
-  // Every profile save says when and by which account: the session, never the form.
-  const saved = await updateStudent(id, (current) => ({
-    ...patch,
-    ...(profileFor && { profile: stampProfile(profileFor(current.profile), found.session.id) }),
-  }));
+  // Every profile save says when and by which account: the session, never the
+  // form. The policy (memoryPolicy.ts) checks the tutor's authority and logs
+  // what moved - level, goal, programme - under the same lock.
+  const saved = await updateStudent(id, (current) =>
+    applyMemoryWrite(
+      current,
+      {
+        kind: "profile",
+        change: (c) => ({
+          ...patch,
+          ...(profileFor && { profile: stampProfile(profileFor(c.profile), found.session.id) }),
+        }),
+      },
+      tutorActor(found.session),
+    ).patch,
+  );
   // An archived child leaves their saved groups; the tutor is told which.
   if (saved && patch.archivedAt) {
     const leftGroups = await leaveGroups(saved);
