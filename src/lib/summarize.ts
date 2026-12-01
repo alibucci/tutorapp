@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { MODEL, MODEL_FAST, complete } from "./llm";
 import { NAME_STAND_IN, maskNameDeep, unmaskNameDeep } from "./redact";
+import type { ProfileSignal } from "./suggestions";
 import type { Lesson, LessonSummary, Student } from "./types";
 import { promptLabel } from "./types";
 
@@ -35,6 +36,24 @@ const SummarySchema = z.object({
     .string()
     .describe(
       "One short sentence to the learner, who reads it alone, taken from what they struggled with. To a child: the words a nine-year-old uses and no grammar words at all (no 'tense', 'verb', 'plural', 'past simple'), e.g. 'Tell me what you did yesterday: ate, swam, went.' To a teenager or adult: plain and direct, e.g. 'Link your words: \"a-cup-of\" not \"a. cup. of.\"' Empty string if nothing fits.",
+    ),
+  // Read in the same call as the rest, so suggestions cost no extra model
+  // call. Never kept on the lesson: they become suggestions for the tutor to
+  // accept or dismiss (suggestions.ts). Anything malformed is dropped whole
+  // rather than failing the summary.
+  profileSignals: z
+    .array(
+      z.object({
+        kind: z.enum(["interest", "preference", "focus"]),
+        value: z.string().describe("A few words: 'football', 'drawing before speaking', 'more speaking practice'"),
+        said_by: z.enum(["tutor", "learner"]),
+        evidence: z.string().describe("The words it rests on, quoted or closely paraphrased"),
+      }),
+    )
+    .default([])
+    .catch([])
+    .describe(
+      "Lasting things about the learner a tutor may want on their profile, ONLY where this lesson or debrief says so in words: an interest the learner showed ('interest'), how they like to learn ('preference'), or a change of focus the tutor asked for ('focus'). Never guessed, never a one-off mood, never health, feelings, family or anything personal. Usually an empty array.",
     ),
 });
 
@@ -145,10 +164,15 @@ export function renderLesson(lesson: Lesson, student: Student): string {
   ].join("\n");
 }
 
+/**
+ * The summary, with what it heard about the learner alongside. The caller
+ * stores the summary and hands `profileSignals` to suggestions.ts: they are
+ * never saved on the lesson, so nothing that reads a summary sees them.
+ */
 export async function summarizeLesson(
   lesson: Lesson,
   student: Student,
-): Promise<LessonSummary> {
+): Promise<LessonSummary & { profileSignals: ProfileSignal[] }> {
   // The summary is the tutor's, so the model is not told who the child is:
   // the name is masked in the header and the transcript alike, and put back
   // in the answer, so the tutor still reads it (redact.ts).

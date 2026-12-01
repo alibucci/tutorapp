@@ -25,6 +25,8 @@ import { getLearningPolicy, getTutor, listGroups, listLessons, listReports } fro
 import { learningOpenTo, plansOpenTo } from "@/lib/tutorList";
 import { withIds } from "@/lib/memory";
 import { SkillTidy } from "@/components/SkillTidy";
+import { SuggestionsPanel } from "@/components/SuggestionsPanel";
+import { suggestionsForTutor } from "@/lib/suggestions";
 import { SmartReviewPanel } from "@/components/SmartReviewPanel";
 import { reviewState } from "@/lib/review";
 import { scheduleView } from "@/lib/schedule";
@@ -196,6 +198,19 @@ export default async function StudentPage({
         />
         {learning && skills.length > 1 && !student.archivedAt && <SkillTidy studentId={student.id} skills={skills} />}
       </section>
+
+      {learning && !student.archivedAt && (
+        <SuggestionsPanel
+          studentId={student.id}
+          {...suggestionsForTutor(student)}
+          // Only the titles the suggestions point at go to the browser.
+          lessons={Object.fromEntries(
+            lessons
+              .filter((l) => student.suggestions?.some((s) => s.evidence.some((e) => e.lessonId === l.id)))
+              .map((l) => [l.id, l.title]),
+          )}
+        />
+      )}
 
       {learning && !student.archivedAt && (
         <LearningOverviewCard studentId={student.id} overview={learningOverview(student, lessons, undefined, policy)} brief={student.brief} />

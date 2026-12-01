@@ -20,6 +20,11 @@ export async function POST(_request: Request, { params }: Params) {
   if (!found) {
     return NextResponse.json({ error: "No such lesson." }, { status: 404 });
   }
+  // A group's shared lesson is summarised per child once it is split: as a
+  // whole it would be written about its first child only (SI-10).
+  if (found.lesson.kind === "group") {
+    return NextResponse.json({ error: "A group lesson is summarised per child, after the split." }, { status: 409 });
+  }
   // Rewritten from the debrief alone, the summary would quietly lose the
   // lesson: keep the one written while the words were there.
   if (found.lesson.transcriptClearedAt) {

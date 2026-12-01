@@ -1,14 +1,18 @@
 import { randomUUID } from "crypto";
 import { z } from "zod";
+import { RawSupport, cleanSupport, supportLines } from "./differentiation";
 import { ageGroup, type Learner } from "./learnerContext";
 import { CONCEPTS, conceptOf } from "./taxonomy";
 import {
   ACTIVITY_TYPES,
   type ActivityType,
   type BlueprintActivity,
+  type BlueprintLearner,
   type BlueprintObjective,
   type LessonBlueprint,
+  type LessonBrief,
   type PracticeLevel,
+  type Slide,
 } from "./types";
 
 /**
@@ -58,7 +62,16 @@ const RawActivity = z.object({
   practice: z.enum(LEVELS).nullable().catch(null).describe("recognition, recall or application, or null"),
   optional: z.boolean().catch(false).describe("An extension, only if there is time"),
   ifShort: z.string().max(160).catch("").describe("How to shorten or skip it if time runs short"),
+  // A broken entry is dropped on its own, not the whole list with it.
+  support: z
+    .array(RawSupport.nullable().catch(null))
+    .catch([])
+    .optional()
+    .describe("Groups only: per-learner support inside this activity, by letter; leave out for one learner"),
 });
+
+export { RawActivity };
+export type RawActivityT = z.infer<typeof RawActivity>;
 
 export const BlueprintSchema = z.object({
   topic: z.string().min(2).max(60),
@@ -219,6 +232,9 @@ export type CleanOptions = {
   wish?: string;
   now?: string;
   newId?: NewId;
+  /** A group's learner letters (differentiation.ts); absent for one learner. */
+  learners?: BlueprintLearner[];
+  pitch?: LessonBlueprint["pitch"];
 };
 
 /**
@@ -273,6 +289,7 @@ export function cleanBlueprint(raw: RawBlueprint, opts: CleanOptions): LessonBlu
     const differentiation = clip(a.differentiation, 300);
     const check = clip(a.check, 240);
     const ifShort = clip(a.ifShort, 160);
+    const support = cleanSupport(a.support?.filter((x) => x !== null), opts.learners);
     drafts.push({
       id,
       type: (ACTIVITY_TYPES as readonly string[]).includes(a.type) ? (a.type as ActivityType) : "independent_practice",
@@ -286,6 +303,7 @@ export function cleanBlueprint(raw: RawBlueprint, opts: CleanOptions): LessonBlu
       ...(a.practice && { practice: a.practice as PracticeLevel }),
       ...(a.optional && { optional: true }),
       ...(ifShort && { ifShort }),
+      ...(support.length && { support }),
     });
   }
 
@@ -327,6 +345,8 @@ export function cleanBlueprint(raw: RawBlueprint, opts: CleanOptions): LessonBlu
     ...((fitted.issues.length || issues.length) && { issues: [...fitted.issues, ...issues] }),
     madeAt: opts.now ?? new Date().toISOString(),
     ...(opts.wish && { wish: clip(opts.wish, 400) }),
+    ...(opts.learners?.length && { learners: opts.learners }),
+    ...(opts.pitch && { pitch: opts.pitch }),
   };
 }
 
@@ -391,6 +411,7 @@ export function describeBlueprint(bp: LessonBlueprint): string {
       `  Tutor: ${a.instructions}`,
       a.differentiation ? `  Differentiation: ${a.differentiation}` : "",
       a.check ? `  Check: ${a.check}` : "",
+      ...supportLines(a.support).map((l) => `  ${l}`),
       a.materials.length ? `  Needs: ${a.materials.join(", ")}` : "",
     ]
       .filter(Boolean)
@@ -435,4 +456,247 @@ export function stageLine(learners: Pick<Learner, "age">[]): string {
   const group = ageGroup(youngest);
   const word = group === "child" ? (youngest <= 7 ? "young children" : "children") : group === "teen" ? "teenagers" : "adults";
   return `Age group: ${word}${ages.length > 1 && ageGroup(Math.max(...ages)) !== group ? " (the group's ages vary; choose what works for the youngest without talking down to the oldest)" : ""}.`;
+}
+
+// ---------------------------------------------------------------------------
+// The customized way in (F03-T05, LD-01): what the tutor sets for one lesson
+// ---------------------------------------------------------------------------
+
+export const BRIEF_MINUTES = { min: 15, max: 120 } as const;
+
+/**
+ * The tutor's brief as it may be stored: trimmed, cut to length, empty parts
+ * left out. Undefined when nothing is left (a quick lesson); null when
+ * something cannot be right.
+ */
+export function cleanBrief(input: unknown): LessonBrief | undefined | null {
+  if (input === undefined || input === null) return undefined;
+  if (typeof input !== "object" || Array.isArray(input)) return null;
+  const raw = input as Record<string, unknown>;
+  const out: LessonBrief = {};
+  if (raw.objectives !== undefined) {
+    if (!Array.isArray(raw.objectives) || raw.objectives.some((o) => typeof o !== "string")) return null;
+    const objectives = list(raw.objectives as string[], OBJECTIVES_MAX, 160);
+    if (objectives.length) out.objectives = objectives;
+  }
+  if (raw.minutes !== undefined && raw.minutes !== null && raw.minutes !== "") {
+    const m = Number(raw.minutes);
+    if (!Number.isInteger(m) || m < BRIEF_MINUTES.min || m > BRIEF_MINUTES.max) return null;
+    out.minutes = m;
+  }
+  for (const key of ["activities", "instructions"] as const) {
+    if (raw[key] === undefined) continue;
+    if (typeof raw[key] !== "string") return null;
+    const text = clip(raw[key] as string, 400);
+    if (text) out[key] = text;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
+// ---------------------------------------------------------------------------
+// Outline review (F03-T05, LD-07): the tutor sees, edits and approves
+// ---------------------------------------------------------------------------
+
+/**
+ * An approved outline is what the materials are written from, as it is. It
+ * is designed again only when the tutor asks for something new (a wish) or
+ * plans it again on purpose - never because the plan's length changed: the
+ * lesson checks say so instead (lessonCheck.ts).
+ */
+export function keepApproved(bp: LessonBlueprint | undefined, wish: string | undefined): bp is LessonBlueprint {
+  return Boolean(bp?.approvedAt && !wish);
+}
+
+/** The tutor's outline from the editor. Ids the outline does not have mark new items. */
+export type OutlineEdit = {
+  approach?: string;
+  objectives: { id?: string; text: string }[];
+  activities: {
+    id?: string;
+    title: string;
+    type?: ActivityType;
+    minutes: number;
+    instructions: string;
+    /** Ids of objectives in this edit: existing ones, or the editor's ids for new ones. */
+    objectives: string[];
+    optional?: boolean;
+    differentiation?: string;
+    check?: string;
+  }[];
+};
+
+const EDIT_MINUTES_MAX = 90;
+
+/** A blueprint without its approval and the build's notes: what any change does. */
+function unapproved(bp: LessonBlueprint): LessonBlueprint {
+  const out = { ...bp };
+  delete out.approvedAt;
+  delete out.issues;
+  return out;
+}
+
+/**
+ * The outline after the tutor's edit. What the tutor did not touch is kept as
+ * it was, field by field, ids included: an objective reworded keeps its id,
+ * so the plan check and later lessons still find it. New items get new ids,
+ * never one used before. Minutes are the tutor's and are not fitted: a plan
+ * that no longer fits is said by the checks, not changed behind them.
+ *
+ * Any edit is a new version and needs approving again: what was approved is
+ * no longer what is there. The caller keeps the version it replaces in the
+ * history (keepHistory).
+ */
+export function editOutline(
+  bp: LessonBlueprint,
+  edit: OutlineEdit,
+  opts: { now?: string; newId?: NewId } = {},
+): LessonBlueprint {
+  const newId = opts.newId ?? randomId;
+  // A new item never takes an id this outline has; new ids are random, so
+  // one from an older version does not come back either.
+  const used = new Set([...bp.objectives.map((o) => o.id), ...bp.activities.map((a) => a.id)]);
+  const fresh = (kind: "o" | "a") => {
+    let id = newId(kind);
+    while (used.has(id)) id = newId(kind);
+    used.add(id);
+    return id;
+  };
+
+  const ids = new Map<string, string>();
+  const objectives: BlueprintObjective[] = [];
+  for (const o of edit.objectives) {
+    const text = clip(o.text, 160);
+    if (!text || objectives.length >= OBJECTIVES_MAX) continue;
+    const old = bp.objectives.find((x) => x.id === o.id && !objectives.some((y) => y.id === x.id));
+    const id = old?.id ?? fresh("o");
+    if (o.id) ids.set(o.id, id);
+    objectives.push(old ? { ...old, text } : { id, text });
+  }
+  const known = new Set(objectives.map((o) => o.id));
+
+  const activities: BlueprintActivity[] = [];
+  for (const a of edit.activities) {
+    const title = clip(a.title, 60);
+    if (!title) continue;
+    const old = bp.activities.find((x) => x.id === a.id && !activities.some((y) => y.id === x.id));
+    let refs = [...new Set(a.objectives.map((r) => ids.get(r) ?? r).filter((r) => known.has(r)))];
+    if (!refs.length && objectives.length === 1) refs = [objectives[0].id];
+    const minutes = Number.isFinite(a.minutes)
+      ? Math.min(EDIT_MINUTES_MAX, Math.max(1, Math.round(a.minutes)))
+      : (old?.minutes ?? 5);
+    const differentiation = a.differentiation === undefined ? old?.differentiation : clip(a.differentiation, 300);
+    const check = a.check === undefined ? old?.check : clip(a.check, 240);
+    const type = a.type && (ACTIVITY_TYPES as readonly string[]).includes(a.type) ? a.type : (old?.type ?? "independent_practice");
+    const next: BlueprintActivity = {
+      ...old,
+      id: old?.id ?? fresh("a"),
+      type,
+      title,
+      minutes,
+      objectives: refs,
+      instructions: clip(a.instructions, 600) || old?.instructions || title,
+      materials: old?.materials ?? [],
+    };
+    // Cleared in the editor means cleared, not kept from before.
+    delete next.differentiation;
+    delete next.check;
+    delete next.optional;
+    activities.push({
+      ...next,
+      ...(differentiation && { differentiation }),
+      ...(check && { check }),
+      ...(a.optional && { optional: true }),
+    });
+  }
+
+  const approach = edit.approach === undefined ? bp.approach : clip(edit.approach, 240);
+  return {
+    ...unapproved(bp),
+    version: bp.version + 1,
+    approach,
+    objectives,
+    activities,
+    editedAt: opts.now ?? new Date().toISOString(),
+  };
+}
+
+/**
+ * One activity designed again (LD-07: regenerate the part that needs it).
+ * Only that activity changes, and it keeps its id and place; every other
+ * activity and every objective stays exactly as it was. It keeps serving the
+ * objectives it served unless the new design names others that exist. Its
+ * minutes are not fitted against the rest, which may be approved: a plan
+ * that no longer fits is said by the checks.
+ *
+ * A new version that needs approving again, like any other change.
+ */
+export function replaceActivity(
+  bp: LessonBlueprint,
+  activityId: string,
+  raw: RawActivityT,
+  opts: { now?: string } = {},
+): LessonBlueprint {
+  const at = bp.activities.findIndex((a) => a.id === activityId);
+  if (at < 0) throw new Error("No such activity in the plan.");
+  const old = bp.activities[at];
+  const title = clip(raw.title, 60);
+  const instructions = clip(raw.instructions, 600);
+  if (!title || !instructions) throw new Error("The activity came back empty. Try again.");
+  const known = new Set(bp.objectives.map((o) => o.id));
+  const refs = [...new Set(raw.objectives.map((r) => r.trim()).filter((r) => known.has(r)))];
+  const differentiation = clip(raw.differentiation, 300);
+  const check = clip(raw.check, 240);
+  const ifShort = clip(raw.ifShort, 160);
+  const support = cleanSupport(raw.support?.filter((x) => x !== null), bp.learners);
+  const next: BlueprintActivity = {
+    id: old.id,
+    type: (ACTIVITY_TYPES as readonly string[]).includes(raw.type) ? (raw.type as ActivityType) : old.type,
+    title,
+    minutes: wholeMinutes(raw.minutes),
+    objectives: refs.length ? refs : old.objectives,
+    instructions,
+    materials: list(raw.materials, 6, 60),
+    ...(differentiation && { differentiation }),
+    ...(check && { check }),
+    ...(raw.practice && { practice: raw.practice as PracticeLevel }),
+    // An extension stays an extension and a core activity core: the
+    // lesson's shape is the tutor's, not this one activity's.
+    ...(old.optional && { optional: true }),
+    ...(ifShort && { ifShort }),
+    ...(support.length && { support }),
+  };
+  return {
+    ...unapproved(bp),
+    version: bp.version + 1,
+    activities: bp.activities.map((a, i) => (i === at ? next : a)),
+    editedAt: opts.now ?? new Date().toISOString(),
+  };
+}
+
+/**
+ * The slides with one activity's slides written again. The activity's old
+ * slides go, except any the tutor changed by hand, which stay where they
+ * are; the new ones take the place of the first old one. An activity that
+ * had no slides gets them after the slides of the activities before it in
+ * the outline. Every other slide stays exactly as it was.
+ */
+export function spliceActivitySlides(slides: Slide[], bp: LessonBlueprint, activityId: string, fresh: Slide[]): Slide[] {
+  const mine = (s: Slide) => s.activityId === activityId && !s.editedAt;
+  const first = slides.findIndex(mine);
+  const rest = slides.filter((s) => !mine(s));
+  let at: number;
+  if (first >= 0) {
+    at = slides.slice(0, first).filter((s) => !mine(s)).length;
+  } else {
+    const order = new Map(bp.activities.map((a, i) => [a.id, i]));
+    const own = order.get(activityId) ?? Infinity;
+    // After the last slide of an activity that comes earlier in the outline.
+    let last = -1;
+    rest.forEach((s, i) => {
+      const n = s.activityId ? order.get(s.activityId) : undefined;
+      if (n !== undefined && n < own) last = i;
+    });
+    at = last + 1;
+  }
+  return [...rest.slice(0, at), ...fresh, ...rest.slice(at)];
 }

@@ -1,3 +1,4 @@
+import { suggestionsWithout } from "./suggestions";
 import type { Lesson, LessonPlan, ParentReport, Student, StudentGroup } from "./types";
 
 /**
@@ -63,11 +64,18 @@ export function withoutLessons(student: Student, gone: ReadonlySet<string>): Par
   const memoryLog = student.memoryLog?.filter((e) => !(e.lessonId && gone.has(e.lessonId)));
   if ((memoryLog?.length ?? 0) !== (student.memoryLog?.length ?? 0)) changed = true;
 
+  // Suggestions quoting those lessons lose the quotes; a pending one with nothing left goes.
+  const suggestions = suggestionsWithout(student.suggestions, gone);
+  if (suggestions?.some((s, i) => s !== student.suggestions![i]) || (suggestions?.length ?? 0) !== (student.suggestions?.length ?? 0)) {
+    changed = true;
+  }
+
   const brief = Boolean(student.brief);
   if (!changed && !brief) return null;
   return {
     skills,
     ...(student.memoryLog && { memoryLog }),
+    ...(student.suggestions && { suggestions }),
     ...(student.redo && { redo }),
     ...(student.schedule && log && { schedule: { ...student.schedule, log } }),
     ...(brief && { brief: undefined }),

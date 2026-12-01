@@ -1,5 +1,6 @@
 import type { Session } from "./auth";
 import { deletionCounts, lessonDeletion, studentDeletion, withoutLessons, type StudentDeletion } from "./deletion";
+import { membershipWithout } from "./groupContext";
 import {
   deleteReport,
   getLesson,
@@ -121,7 +122,11 @@ export async function deleteStudentForever(student: Student, session: Session): 
   }
   await unlinkCards(plan.planCards);
   for (const id of plan.groupIds) {
-    await updateGroup(id, (g) => ({ studentIds: g.studentIds.filter((s) => s !== student.id) }));
+    // Deleted for good: out of the group's history too, not only its members.
+    await updateGroup(id, (g) => ({
+      studentIds: g.studentIds.filter((s) => s !== student.id),
+      ...(g.membership && { membership: membershipWithout(g, student.id) }),
+    }));
   }
 
   const counts = { ...deletionCounts(plan), images };

@@ -1,7 +1,11 @@
 import { randomUUID } from "crypto";
 import { z } from "zod";
 import { MODEL, complete } from "./llm";
-import type { Lesson, ParentReport, Skill, Student } from "./types";
+import { describeForFamily, forWeeklyNote } from "./learningOutputs";
+import type { Lesson, ParentReport, Student } from "./types";
+
+/** The lessons handed in are already this week's (lessonsInWeek): count all of their homework. */
+const EARLIEST = "1970-01-01T00:00:00.000Z";
 
 const BodySchema = z.object({
   trajectory: z
@@ -57,7 +61,14 @@ Do not state anything the recording does not support.
 
 This is a draft. The tutor reads and edits it before the parent ever sees it.`;
 
-function renderWeek(lessons: Lesson[], skills: Skill[]): string {
+/**
+ * The week for the prompt. Where the child stands comes from the shared
+ * analytics' family slice (learningOutputs.ts forWeeklyNote): states in
+ * plain words, with homework completion on its own line, and nothing the
+ * family should not see - no tutor notes, no mistakes word for word, nothing
+ * about other children.
+ */
+export function renderWeek(lessons: Lesson[], student: Student): string {
   const bodies = lessons
     .map((lesson, i) => {
       const summary = lesson.summary;
@@ -70,9 +81,7 @@ function renderWeek(lessons: Lesson[], skills: Skill[]): string {
     })
     .join("\n\n");
 
-  const topics = skills.length
-    ? skills.map((s) => `- ${s.topic} [${s.status}] - ${s.note}`).join("\n")
-    : "(no topics tracked yet)";
+  const topics = student.skills.length ? describeForFamily(forWeeklyNote(student, lessons, { since: EARLIEST })) : "(no topics tracked yet)";
 
   return [
     "=== WHERE THE STUDENT STANDS NOW ===",
@@ -158,7 +167,7 @@ export async function draftParentReport(
       `Week: ${start} to ${end}`,
       `Lessons this week: ${lessons.length}`,
       "",
-      renderWeek(lessons, student.skills),
+      renderWeek(lessons, student),
     ].join("\n"),
     schema: BodySchema,
     schemaName: "ParentReportBody",

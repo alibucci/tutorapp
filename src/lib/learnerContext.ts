@@ -90,10 +90,34 @@ const LANGUAGE: Record<EnglishLevel, string> = {
 };
 const LANGUAGE_UNKNOWN = "A1-A2: short sentences, common words";
 
-/** The weakest level given, or none. A shared lesson is pitched there. */
+/** The weakest level given, or none. */
 export function weakestLevel(levels: (EnglishLevel | undefined)[]): EnglishLevel | undefined {
   const known = levels.map((l) => LEVELS.findIndex((x) => x.id === l)).filter((i) => i >= 0);
   return known.length ? LEVELS[Math.min(...known)].id : undefined;
+}
+
+/** The strongest level given, or none. */
+export function strongestLevel(levels: (EnglishLevel | undefined)[]): EnglishLevel | undefined {
+  const known = levels.map((l) => LEVELS.findIndex((x) => x.id === l)).filter((i) => i >= 0);
+  return known.length ? LEVELS[Math.max(...known)].id : undefined;
+}
+
+/**
+ * The level a group's shared lesson is pitched at (F03 LD-06): the middle of
+ * the levels given, not the weakest. With an even count it is between the two
+ * middle ones, rounded down: A1 and B1 meet at A2; A1 and A2 at A1, where
+ * both can work and the A2 learner gets the stretch. Learners without a
+ * level are left out, never guessed; none given is none.
+ */
+export function typicalLevel(levels: (EnglishLevel | undefined)[]): EnglishLevel | undefined {
+  const known = levels
+    .map((l) => LEVELS.findIndex((x) => x.id === l))
+    .filter((i) => i >= 0)
+    .sort((a, b) => a - b);
+  if (!known.length) return undefined;
+  const mid = known.length / 2;
+  const at = known.length % 2 ? known[Math.floor(mid)] : Math.floor((known[mid - 1] + known[mid]) / 2);
+  return LEVELS[at].id;
 }
 
 /** "Intermediate (B1)", or how an unknown level is read. */
@@ -227,23 +251,50 @@ function goalLines(learners: Learner[]): string[] {
 }
 
 /**
- * The learners as the planner sees them: no names, the youngest and weakest
- * first. The language is pitched at the weakest level given; a group's
- * stronger children get the "harder" step on top (lessonPlan.ts).
+ * The English on screen for a group whose given levels differ (F03 LD-06):
+ * pitched at the group's typical level, with the learners below it
+ * supported and the ones above it stretched inside the same activities - not
+ * the whole lesson lowered to the weakest. A learner without a level is said
+ * to be without one.
+ */
+function mixedLevelLines(levels: (EnglishLevel | undefined)[]): string[] {
+  const typical = typicalLevel(levels);
+  const unknown = levels.filter((l) => !l).length;
+  const given = levels.flatMap((l) => LEVELS.find((x) => x.id === l)?.label ?? []);
+  return [
+    `English levels given: ${given.join(", ")}${
+      unknown ? `; ${unknown === 1 ? "one learner's" : `${unknown} learners'`} level not given - do not guess it` : ""
+    }.`,
+    `Pitch the shared core on screen at the group's typical level, ${levelLabel(typical)}: ${languageFor(typical)}. Do not lower the whole lesson to the weakest learner.`,
+    `Learners below it (down to ${levelLabel(weakestLevel(levels))}) get support inside the same activities - a sentence frame, a model answer first, fewer words to choose from. Learners above it (up to ${levelLabel(strongestLevel(levels))}) get a stretch, so they are not held back.`,
+  ];
+}
+
+/**
+ * The learners as the planner sees them: no names, the youngest first. One
+ * learner, or a group at one level, is pitched at that level as always. A
+ * group whose levels differ is pitched at its typical level, with support
+ * and stretch around it (mixedLevelLines); its stronger children also get
+ * the "harder" step on screen (lessonPlan.ts).
  */
 export function describeLearners(learners: Learner[]): string {
   const ages = learners.map((l) => l.age).filter((a): a is number => typeof a === "number");
   const levels = learners.map((l) => l.level);
   const known = levels.filter(Boolean).length;
   const weakest = weakestLevel(levels);
+  const mixed = new Set(levels.filter(Boolean)).size > 1;
   const lines = [
     whoLine(learners),
     ages.length
       ? `Ages: ${ages.join(", ")}. Build for the youngest (${Math.min(...ages)}).`
       : `Age: not given (assume about ${AGE_UNKNOWN}).`,
-    `English level: ${levelLabel(weakest)}. Every word and sentence on screen fits ${languageFor(weakest)}${
-      known > 1 ? ", for the weakest" : ""
-    }.`,
+    ...(mixed
+      ? mixedLevelLines(levels)
+      : [
+          `English level: ${levelLabel(weakest)}. Every word and sentence on screen fits ${languageFor(weakest)}${
+            known > 1 ? ", for the weakest" : ""
+          }.`,
+        ]),
     ...goalLines(learners),
   ];
   if (learners.some((l) => l.shortTasks)) {

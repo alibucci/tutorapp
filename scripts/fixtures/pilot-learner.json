@@ -1,0 +1,65 @@
+{
+  "about": "A fictional learner for the pilot-numbers check (F02-T05). Three weeks of homework and Smart Review in Shanghai time: replays, skipped rounds, an unfinished homework, a game on two skills, and a game on no tracked skill. pilotNumbers.test.mjs records every first play through the same intake the app uses, then checks the pilot's numbers match pilot-golden.json, which was made from the code before F02-T04/T05 (commit f87cfab).",
+  "start": "2026-11-23",
+  "weeks": 3,
+  "now": "2026-12-20T00:00:00.000Z",
+  "student": {
+    "id": "pilot-s1",
+    "tutorId": "pilot-t1",
+    "name": "Mira Example",
+    "createdAt": "2026-11-01T02:00:00.000Z",
+    "studentKey": "k",
+    "parentKey": "p",
+    "schedule": { "timezone": "Asia/Shanghai" },
+    "skills": [
+      { "id": "past-simple-p1", "topic": "Past simple", "status": "improving", "note": "went, saw", "firstSeen": "2026-11-10T02:00:00.000Z", "lastSeen": "2026-11-10T02:00:00.000Z", "lessonIds": ["l0"], "area": "grammar" },
+      {
+        "id": "irregular-p1", "topic": "Irregular past verbs", "status": "struggling", "note": "went, ate", "firstSeen": "2026-11-10T02:00:00.000Z", "lastSeen": "2026-11-10T02:00:00.000Z", "lessonIds": ["l0"], "area": "grammar",
+        "mistakes": [{ "at": "2026-11-12T02:00:00.000Z", "lessonId": "h0", "asked": "Yesterday I ___ (eat)", "answered": "eated", "correct": "ate", "kind": "choose" }]
+      },
+      { "id": "animals-p1", "topic": "Animal words", "status": "solid", "note": "cat, dog", "firstSeen": "2026-11-05T02:00:00.000Z", "lastSeen": "2026-11-05T02:00:00.000Z", "lessonIds": ["l00"], "area": "vocabulary" }
+    ]
+  },
+  "lessons": [
+    {
+      "id": "h1", "sent": "2026-11-23T01:00:00.000Z",
+      "games": [
+        { "kind": "choose", "topic": "Past simple", "skillIds": ["past-simple-p1"], "finishedAt": "2026-11-23T12:00:00.000Z", "rounds": [[true], [true], [false, "goed", "went"], [true]] },
+        { "kind": "build", "topic": "Irregular past verbs", "skillIds": ["irregular-p1", "past-simple-p1"], "finishedAt": "2026-11-23T12:10:00.000Z", "rounds": [[false, "I eated", "I ate"], [true], ["skip"]] }
+      ]
+    },
+    {
+      "id": "h2", "sent": "2026-11-25T01:00:00.000Z",
+      "games": [
+        { "kind": "words", "topic": "Animal words", "skillIds": ["animals-p1"], "finishedAt": "2026-11-26T09:00:00.000Z", "rounds": [[true], [true], [true]], "attempts": 2 },
+        { "kind": "speak", "topic": "Weather words", "finishedAt": "2026-11-26T09:20:00.000Z", "rounds": [[true], ["skip"]] }
+      ]
+    },
+    {
+      "id": "h3", "sent": "2026-11-27T01:00:00.000Z",
+      "games": [
+        { "kind": "choose", "topic": "Irregular past verbs", "skillIds": ["irregular-p1"], "finishedAt": "2026-11-28T03:00:00.000Z", "rounds": [[false, "eated", "ate"], [false, "goed", "went"], [true]] }
+      ],
+      "unplayed": ["build"]
+    },
+    {
+      "id": "r1", "review": true, "sent": "2026-12-01T01:00:00.000Z",
+      "games": [
+        { "kind": "choose", "topic": "Irregular past verbs", "skillIds": ["irregular-p1"], "finishedAt": "2026-12-01T11:00:00.000Z", "rounds": [[true], [true], [false, "eated", "ate"], [true]] },
+        { "kind": "build", "topic": "Past simple", "skillIds": ["past-simple-p1"], "finishedAt": "2026-12-02T11:00:00.000Z", "rounds": [[true], [true]], "attempts": 3 }
+      ]
+    },
+    {
+      "id": "h4", "sent": "2026-12-08T01:00:00.000Z",
+      "games": [
+        { "kind": "choose", "topic": "Past simple", "skillIds": ["past-simple-p1"], "finishedAt": "2026-12-09T10:00:00.000Z", "rounds": [[true], [true], [true], [true]] }
+      ]
+    }
+  ],
+  "usage": [
+    { "at": "2026-11-23T02:00:00.000Z", "studentId": "pilot-s1", "purpose": "regeneration", "ok": true, "costUsd": 0.02 },
+    { "at": "2026-12-01T02:00:00.000Z", "studentId": "pilot-s1", "purpose": "smart_review", "ok": true, "costUsd": 0.01 },
+    { "at": "2026-12-02T02:00:00.000Z", "studentId": "pilot-s1", "purpose": "weekly_brief", "ok": true, "costUsd": 0.005 },
+    { "at": "2026-12-03T02:00:00.000Z", "studentId": "pilot-s1", "purpose": "summary", "ok": true, "costUsd": 0.03 }
+  ]
+}

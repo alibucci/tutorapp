@@ -50,7 +50,8 @@ const change = (to, over = {}) => ({ skillId: "past-simple-1", topic: "Past simp
 test("results are automatic; interpretations and lasting decisions are the tutor's", () => {
   for (const [kind, who] of Object.entries(WRITE_POLICY)) {
     assert.equal(authorize(kind, system).ok, who === "automatic", kind);
-    assert.equal(authorize(kind, tutor).ok, true, kind);
+    // A suggestion is the tutor's only by accepting it (F01-T08).
+    assert.equal(authorize(kind, kind === "suggestion" ? accepted : tutor).ok, true, kind);
   }
   assert.equal(authorize("practice_result", system).source, "automatic");
   assert.equal(authorize("lesson_changes", accepted).source, "accepted_suggestion");

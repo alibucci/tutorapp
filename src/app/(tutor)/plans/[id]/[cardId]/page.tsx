@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { CardEditor } from "@/components/plans/CardEditor";
 import { ChevronLeft } from "@/components/ui";
 import { picturesOn } from "@/lib/planImages";
-import { isBuilding, planFor, storyCardOpen, studentsOf } from "@/lib/plans";
+import { checkLesson, programmeOf } from "@/lib/lessonCheck";
+import { isBuilding, lessonMinutes, planFor, storyCardOpen, studentsOf } from "@/lib/plans";
 import { getLesson } from "@/lib/store";
 import { withStorySheets } from "@/lib/storySlides";
 
@@ -25,6 +26,11 @@ export default async function PlanCardPage({ params }: { params: Promise<{ id: s
   const start = students.length
     ? { studentIds: students.map((s) => s.id), ...(open && { openLessonId: open.id, started: Boolean(open.startedAt) }) }
     : undefined;
+  // The lesson checks, worked out fresh on every look (lessonCheck.ts). The
+  // names are for the tutor's page only: the plan itself holds letters.
+  const minutes = lessonMinutes(found.plan, card);
+  const names = Object.fromEntries(students.map((s) => [s.id, s.name]));
+  const checks = checkLesson(card, { minutes, programme: programmeOf(students.map((s) => s.profile)), names });
 
   return (
     <div className="stack-lg max-w-3xl">
@@ -34,12 +40,21 @@ export default async function PlanCardPage({ params }: { params: Promise<{ id: s
         </Link>
         <span className="min-w-0">
           <p className="t-small t-muted">
-            {group?.name ?? students[0]?.name} · lesson {index + 1} · {found.plan.durationMinutes} min
+            {group?.name ?? students[0]?.name} · lesson {index + 1} · {minutes} min
           </p>
           <h1 className="t-title truncate">{card.topic || "Untitled lesson"}</h1>
         </span>
       </header>
-      <CardEditor planId={id} card={card} building={isBuilding(card)} canDraw={picturesOn()} group={Boolean(group)} start={start} />
+      <CardEditor
+        planId={id}
+        card={card}
+        building={isBuilding(card)}
+        canDraw={picturesOn()}
+        group={Boolean(group)}
+        start={start}
+        checks={checks}
+        names={names}
+      />
     </div>
   );
 }

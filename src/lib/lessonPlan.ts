@@ -3,6 +3,7 @@ import { z } from "zod";
 import { MODEL_FAST, complete } from "./llm";
 import {
   BlueprintSchema,
+  RawActivity,
   cleanBlueprint,
   describeBlueprint,
   describeConcepts,
@@ -11,14 +12,19 @@ import {
   reviewLines,
   slidesMax,
   stageLine,
+  type RawActivityT,
 } from "./blueprint";
+import { SUPPORT_RULES, describeGroupLearners, pitchOf } from "./differentiation";
 import { cleanReview, describeMemory } from "./planMemory";
 import { describeLearners, type Learner } from "./learnerContext";
 import { PREFERENCE_RULES } from "./profile";
 import { describeTeaching, withTeaching, type Teaching } from "./teaching";
 import {
   SLIDE_PARTS,
+  type BlueprintLearner,
+  type LanguageReview,
   type LessonBlueprint,
+  type LessonBrief,
   type LessonMaterials,
   type PlanCard,
   type Sheet,
@@ -153,10 +159,13 @@ export async function suggestMonth(opts: {
   /** Topics already taught or already on the board. */
   had: string[];
   teaching?: Teaching;
+  /** A saved group's shared objectives, in the tutor's words (F01-T09). */
+  groupObjectives?: string;
 }): Promise<MonthCard[]> {
   const memory = memoryOf(opts.learners);
   const user = [
     describeLearners(opts.learners),
+    opts.groupObjectives?.trim() ? `What the group works towards together (the tutor's words): ${opts.groupObjectives.trim()}` : "",
     memory,
     `Lessons: ${opts.count}, ${opts.minutes} minutes each.`,
     opts.parentWishes ? `The parents want (an older note on this plan - work it in where it fits): ${opts.parentWishes}` : "",
@@ -381,6 +390,26 @@ const BLUEPRINT_MEMORY_GROUP = `
 - A point only one child needs: keep it light, for everyone, and never single
   that child out.`;
 
+/**
+ * What the tutor set for this lesson only (the customized way in), for the
+ * prompt. It is this task's instruction in the order of authority
+ * (teaching.ts): above the defaults and preferences, never above a
+ * mandatory line. Empty when the tutor set nothing, so a quick lesson is
+ * asked exactly as before.
+ */
+export function describeBrief(brief: LessonBrief | undefined): string {
+  if (!brief) return "";
+  const lines = [
+    brief.objectives?.length
+      ? `- Objectives the tutor wants - make these the lesson's objectives, worded so they can be checked:\n${brief.objectives.map((o) => `  - ${o}`).join("\n")}`
+      : "",
+    brief.activities ? `- Kinds of activity the tutor wants: ${brief.activities}` : "",
+    brief.instructions ? `- The tutor's instructions: ${brief.instructions}` : "",
+  ].filter(Boolean);
+  if (!lines.length) return "";
+  return `For this lesson only, the tutor sets the following. It is this task's instruction: it comes before the learners' preferences and the tutor's defaults, never before a mandatory line of the learning programme.\n${lines.join("\n")}`;
+}
+
 export type BlueprintResult = {
   blueprint: LessonBlueprint;
   /** The card's own when it had them; else what the design chose. */
@@ -403,16 +432,26 @@ export async function buildBlueprint(opts: {
   wish?: string;
   previous?: LessonBlueprint;
   teaching?: Teaching;
+  /** A group's learner letters, in the learners' order (differentiation.ts). */
+  refs?: BlueprintLearner[];
+  /** What the tutor set for this lesson only. */
+  brief?: LessonBrief;
+  /** A saved group's shared objectives, in the tutor's words (F01-T09). */
+  groupObjectives?: string;
 }): Promise<BlueprintResult> {
   const topic = opts.card.topic.trim();
   // The tutor said no review in this lesson: the record is not sent at all.
   const memory = opts.card.reviewOff ? "" : memoryOf(opts.learners);
   const skipped = opts.card.reviewSkipped ?? [];
   const group = opts.learners.length > 1;
+  // Per-learner support needs letters; without them a group is designed as before.
+  const refs = group && opts.refs?.length === opts.learners.length ? opts.refs : undefined;
 
   const user = [
     describeLearners(opts.learners),
     stageLine(opts.learners),
+    refs ? describeGroupLearners(opts.learners, refs, { memory: Boolean(memory) }) : "",
+    opts.groupObjectives?.trim() ? `What the group works towards together (the tutor's words): ${opts.groupObjectives.trim()}` : "",
     memory,
     memory && skipped.length
       ? `The tutor took these review points out of this lesson. Do not work them in again:\n${skipped.map((r) => `- ${r}`).join("\n")}`
@@ -427,6 +466,7 @@ export async function buildBlueprint(opts: {
     describeConcepts(),
     opts.previous ? describePrevious(opts.previous) : "",
     describeTeaching(opts.teaching, "lesson"),
+    describeBrief(opts.brief),
     opts.wish ? `The tutor asks: ${opts.wish}` : "",
   ]
     .filter(Boolean)
@@ -435,7 +475,9 @@ export async function buildBlueprint(opts: {
   const parsed = await complete({
     system: withTeaching(
       withProgrammes(
-        BLUEPRINT_SYSTEM + (group ? GROUP_DESIGN : "") + (memory ? BLUEPRINT_MEMORY + (group ? BLUEPRINT_MEMORY_GROUP : "") : ""),
+        BLUEPRINT_SYSTEM +
+          (group ? GROUP_DESIGN + (refs ? SUPPORT_RULES : "") : "") +
+          (memory ? BLUEPRINT_MEMORY + (group ? BLUEPRINT_MEMORY_GROUP : "") : ""),
         opts.learners,
       ),
       opts.teaching,
@@ -456,6 +498,7 @@ export async function buildBlueprint(opts: {
     needsProduction: Boolean(memory) && needsProduction(opts.learners),
     noRecord: !memory,
     wish: opts.wish,
+    ...(refs && { learners: refs, pitch: pitchOf(opts.learners.map((l) => l.level)) }),
   });
   return {
     blueprint,
@@ -469,22 +512,8 @@ export async function buildBlueprint(opts: {
 // The materials, written from the blueprint
 // ---------------------------------------------------------------------------
 
-const MATERIALS_SYSTEM = `You write the materials for one live English lesson
-that is already designed: the slides a tutor shows and talks through, printed
-sheets, and ideas for short videos to look up. The lesson's design -
-objectives and activities in order, with minutes - is given. Follow it: do
-not add, drop or reorder activities.
-
-Slides: write the slides each activity needs, in the activities' order, and
-give on each the id of the activity it is for. Activities need different
-numbers of slides: new words one or two per slide, a conversation or a
-role-play one prompt slide, something done away from the screen none at
-all. An extension gets a slide only if it needs one. Give each slide a label
-for what it does (part): warmup, words, activity, speaking or wrapup. It is
-a label, not a place in a fixed order. Use only as many slides as the
-activities need.
-
-A slide holds very little: a big title, at most one short line, a word or
+/** What every materials prompt says after the slides' order. */
+const MATERIALS_TAIL = `A slide holds very little: a big title, at most one short line, a word or
 phrase to listen to, an emoji. The tutor's notes say what to do and what to
 ask, from the activity's instructions, with its check where it comes - that
 is where the teaching goes, not on the slide.
@@ -503,6 +532,40 @@ ${RULES}
 - Results from the learners' practice are for the tutor: no score, mark or
   result on any slide or sheet.`;
 
+const MATERIALS_SYSTEM = `You write the materials for one live English lesson
+that is already designed: the slides a tutor shows and talks through, printed
+sheets, and ideas for short videos to look up. The lesson's design -
+objectives and activities in order, with minutes - is given. Follow it: do
+not add, drop or reorder activities.
+
+Slides: write the slides each activity needs, in the activities' order, and
+give on each the id of the activity it is for. Activities need different
+numbers of slides: new words one or two per slide, a conversation or a
+role-play one prompt slide, something done away from the screen none at
+all. An extension gets a slide only if it needs one. Give each slide a label
+for what it does (part): warmup, words, activity, speaking or wrapup. It is
+a label, not a place in a fixed order. Use only as many slides as the
+activities need.
+
+${MATERIALS_TAIL}`;
+
+/**
+ * When the design step failed on a lesson's first build: the slides are
+ * planned here, in the order lessons had before designs existed, so the
+ * tutor has a lesson rather than none (plans.ts startBuild says so).
+ */
+const MATERIALS_SYSTEM_PLAIN = `You write the materials for one live English lesson:
+the slides a tutor shows and talks through, printed sheets, and ideas for
+short videos to look up.
+
+Slides: plan them yourself in a sensible order - a warm-up, the new words,
+an activity, speaking, a wrap-up - as many as the lesson needs. Give each a
+label for what it does (part): warmup, words, activity, speaking or wrapup.
+Leave "activity" empty on every slide: this lesson has no design to tie
+slides to.
+
+${MATERIALS_TAIL}`;
+
 /**
  * A group: every child is kept busy. The slide is where the group works
  * together, and the tutor can reveal a step up on top of it for the ones
@@ -517,7 +580,11 @@ theme, a longer sentence, a question to answer instead of a word to repeat.
 The tutor shows it after the first version, so the slide itself stays where
 the whole group can work. Its line, if any, adds something - a question, a
 second sentence - rather than repeating its title. Slides that only open or
-close the lesson need none (null). Mention the step up in the notes.`;
+close the lesson need none (null). Mention the step up in the notes.
+Where the learners' levels differ (given above), the slide's own words are at
+the group's typical level, and the notes say how to support whoever is below
+it. Where the design gives support by learner letter, put it in the notes
+for the activity; a letter never goes on the slide itself.`;
 
 const ONE_CHILD = `
 
@@ -546,12 +613,19 @@ export async function buildMaterials(opts: {
   learners: Learner[];
   minutes: number;
   card: Pick<PlanCard, "topic" | "words" | "goal" | "reviewSkipped">;
-  blueprint: LessonBlueprint;
+  /**
+   * The design the slides are written from. Absent only when the design step
+   * failed on a first build (plans.ts): the slides are then planned here,
+   * the way lessons were made before designs existed.
+   */
+  blueprint?: LessonBlueprint;
   /** This build only: never stored as a default. */
   wish?: string;
   keep?: { index: number; slide: Slide }[];
   current?: Slide[];
   teaching?: Teaching;
+  /** What the tutor set for this lesson only. */
+  brief?: LessonBrief;
 }): Promise<BuiltMaterials> {
   const max = slidesMax(opts.minutes);
   const keep = (opts.keep ?? []).filter((k) => k.index < max);
@@ -565,7 +639,7 @@ export async function buildMaterials(opts: {
     topic ? `Topic: ${topic}` : "Topic: not chosen - pick one that suits these children.",
     opts.card.words.length ? `Words to learn: ${opts.card.words.join(", ")}` : "",
     opts.card.goal ? `Goal: ${opts.card.goal}` : "",
-    describeBlueprint(bp),
+    bp ? describeBlueprint(bp) : describeBrief(opts.brief),
     opts.current?.length
       ? `The slides as they are now:\n${opts.current
           .map((s, i) => `${i + 1}. [${s.part}${s.activityId ? `, ${s.activityId}` : ""}] ${s.title}${s.text ? ` - ${s.text}` : ""}`)
@@ -584,7 +658,7 @@ export async function buildMaterials(opts: {
 
   const parsed = await complete({
     system: withTeaching(
-      withProgrammes(MATERIALS_SYSTEM + (opts.learners.length > 1 ? MIXED_LEVELS : ONE_CHILD), opts.learners),
+      withProgrammes((bp ? MATERIALS_SYSTEM : MATERIALS_SYSTEM_PLAIN) + (opts.learners.length > 1 ? MIXED_LEVELS : ONE_CHILD), opts.learners),
       opts.teaching,
       "lesson",
     ),
@@ -597,7 +671,7 @@ export async function buildMaterials(opts: {
     fallbackModel: MODEL_FAST,
   });
 
-  const activities = new Set(bp.activities.map((a) => a.id));
+  const activities = new Set(bp?.activities.map((a) => a.id) ?? []);
   const written = parsed.slides
     .map((raw) => {
       const clean = cleanSlide(raw);
@@ -615,7 +689,7 @@ export async function buildMaterials(opts: {
     words,
     goal: opts.card.goal || parsed.goal.trim(),
     // From the design's review objectives, which exist only when the record was sent.
-    review: cleanReview(reviewLines(bp), opts.card.reviewSkipped ?? []),
+    review: bp ? cleanReview(reviewLines(bp), opts.card.reviewSkipped ?? []) : [],
     slides,
     videos: cleanVideos(parsed.videos),
     sheets: makeSheets(topic || parsed.topic.trim(), words, parsed.worksheet, parsed.coloring, parsed),
@@ -887,12 +961,217 @@ export function wordSearch(topic: string, words: string[]): Sheet | null {
 }
 
 /** Materials as stored on a card. */
-export function asMaterials(built: BuiltMaterials, wish?: string): LessonMaterials {
+export function asMaterials(built: BuiltMaterials, wish?: string, blueprint?: LessonBlueprint): LessonMaterials {
   return {
     slides: built.slides,
     sheets: built.sheets,
     videos: built.videos,
     builtAt: new Date().toISOString(),
     ...(wish && { wish }),
+    // Which outline they follow: the checks see when the outline moved on.
+    ...(blueprint && { blueprintVersion: blueprint.version }),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// One part again (F03-T05, LD-07): an activity, or the slides of one
+// ---------------------------------------------------------------------------
+
+const ACTIVITY_SYSTEM = `You redesign ONE activity of a live English lesson that
+is already designed. Every other activity and every objective stay exactly as
+they are: you write only this one, to fit between them.
+
+Give it in the same shape as the design's activities: type, title, minutes,
+the ids of the objectives it serves, instructions for the tutor, materials,
+differentiation, a check, the practice level, whether it is an extension and
+what to do if time runs short. Keep it serving the objectives it served and
+about the same minutes, unless the tutor asks otherwise. Keep its id.
+
+${RULES}`;
+
+/**
+ * One activity designed again, the rest of the outline as context and left
+ * alone. One model call, in the request. The caller puts it in place with
+ * replaceActivity (blueprint.ts), which keeps every other part as it was.
+ */
+export async function rebuildActivity(opts: {
+  learners: Learner[];
+  blueprint: LessonBlueprint;
+  activityId: string;
+  card: Pick<PlanCard, "topic" | "words" | "goal">;
+  wish?: string;
+  teaching?: Teaching;
+}): Promise<RawActivityT> {
+  const bp = opts.blueprint;
+  const activity = bp.activities.find((a) => a.id === opts.activityId);
+  if (!activity) throw new Error("No such activity in the plan.");
+  const refs = opts.learners.length > 1 && bp.learners?.length === opts.learners.length ? bp.learners : undefined;
+  const user = [
+    describeLearners(opts.learners),
+    stageLine(opts.learners),
+    refs ? describeGroupLearners(opts.learners, refs, { memory: false }) : "",
+    `Topic: ${opts.card.topic}. Words: ${opts.card.words.join(", ")}. Goal: ${opts.card.goal}`,
+    describeBlueprint(bp),
+    `The activity to redesign: ${activity.id} - ${activity.title} (${activity.minutes} min).`,
+    describeTeaching(opts.teaching, "lesson"),
+    opts.wish ? `The tutor asks: ${opts.wish}` : "The tutor asks for a different way to do this activity, for these learners.",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+  return complete({
+    system: withTeaching(
+      withProgrammes(ACTIVITY_SYSTEM + (opts.learners.length > 1 ? GROUP_DESIGN + (refs ? SUPPORT_RULES : "") : ""), opts.learners),
+      opts.teaching,
+      "lesson",
+    ),
+    user,
+    schema: RawActivity,
+    schemaName: "LessonActivity",
+    maxTokens: 3000,
+    effort: "low",
+    timeoutMs: 60_000,
+    fallbackModel: MODEL_FAST,
+  });
+}
+
+const ActivitySlidesSchema = z.object({ slides: z.array(SlideSchema).min(1).max(8) });
+
+/**
+ * The slides of one activity written again from the outline as it is now:
+ * the other slides stay exactly as they are. One model call, in the request;
+ * spliceActivitySlides (blueprint.ts) puts them in place.
+ */
+export async function writeActivitySlides(opts: {
+  learners: Learner[];
+  blueprint: LessonBlueprint;
+  activityId: string;
+  card: Pick<PlanCard, "topic" | "words" | "goal">;
+  slides: Slide[];
+  teaching?: Teaching;
+}): Promise<Slide[]> {
+  const bp = opts.blueprint;
+  const activity = bp.activities.find((a) => a.id === opts.activityId);
+  if (!activity) throw new Error("No such activity in the plan.");
+  const user = [
+    describeLearners(opts.learners),
+    `Topic: ${opts.card.topic}. Words: ${opts.card.words.join(", ")}. Goal: ${opts.card.goal}`,
+    describeBlueprint(bp),
+    `The slides as they are now:\n${opts.slides
+      .map((s, i) => `${i + 1}. [${s.part}${s.activityId ? `, ${s.activityId}` : ""}] ${s.title}`)
+      .join("\n")}`,
+    `Write the slides for activity ${activity.id} (${activity.title}) only, 1 to 4 of them, each with activity "${activity.id}". The other slides stay as they are.`,
+    describeTeaching(opts.teaching, "lesson"),
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+  const parsed = await complete({
+    system: withTeaching(
+      withProgrammes(MATERIALS_SYSTEM + (opts.learners.length > 1 ? MIXED_LEVELS : ONE_CHILD), opts.learners),
+      opts.teaching,
+      "lesson",
+    ),
+    user,
+    schema: ActivitySlidesSchema,
+    schemaName: "ActivitySlides",
+    maxTokens: 3000,
+    effort: "low",
+    timeoutMs: 90_000,
+    fallbackModel: MODEL_FAST,
+  });
+  const slides = parsed.slides
+    .map((raw) => cleanSlide(raw))
+    .filter((s): s is SlideDraft => s !== null)
+    .slice(0, 4)
+    .map((s) => ({ id: randomUUID(), ...s, activityId: activity.id }));
+  if (!slides.length) throw new Error("The slides came back empty. Try again.");
+  return slides;
+}
+
+// ---------------------------------------------------------------------------
+// The optional language and level read (F03-T05, LD-08)
+// ---------------------------------------------------------------------------
+
+const REVIEW_SYSTEM = `You check a finished English lesson for a tutor before
+it is taught. Look only for:
+- language mistakes in what the learners see or hear: grammar, spelling,
+  unnatural English on the slides, the harder steps and the sheets;
+- language or tasks that do not fit the learners' age and level given;
+- a sheet answer that does not fit its question or gap.
+List each real problem with where it is ("slide 4", "fill the gaps, line 2"),
+what is wrong, and a short fix. Do not rewrite the lesson, do not judge the
+teaching approach, do not list matters of taste. No problems: ok true and an
+empty list.`;
+
+const ReviewSchema = z.object({
+  ok: z.boolean(),
+  items: z
+    .array(z.object({ where: z.string().max(60), problem: z.string().max(200), fix: z.string().max(200) }))
+    .max(10)
+    .catch([]),
+});
+
+/**
+ * One low-cost model read of the lesson's language and level, only when the
+ * tutor asks for it (one call to the fast model; nothing runs on its own).
+ * It reads what the learners see - no tutor notes, no names - and what it
+ * finds is shown to the tutor, never applied by itself.
+ */
+export async function reviewLanguage(opts: {
+  learners: Learner[];
+  card: Pick<PlanCard, "topic" | "words" | "goal" | "blueprint" | "materials">;
+}): Promise<LanguageReview> {
+  const m = opts.card.materials;
+  if (!m?.slides.length) throw new Error("There are no slides to check yet.");
+  const slides = m.slides.map((s, i) =>
+    [
+      `slide ${i + 1}: ${s.title}`,
+      s.text && `  line: ${s.text}`,
+      s.say && `  listen: ${s.say}`,
+      s.harder && `  harder: ${[s.harder.title, s.harder.text].filter(Boolean).join(" - ")}`,
+    ]
+      .filter(Boolean)
+      .join("\n"),
+  );
+  const sheets = m.sheets
+    .filter((s) => s.kind === "worksheet" || s.kind === "reading")
+    .map((s) =>
+      [
+        `${s.title}:`,
+        s.text ? `  text: ${s.text}` : "",
+        ...s.items.map((item, i) => `  ${i + 1}. ${item}${s.answers?.[i] ? ` (answer: ${s.answers[i]})` : ""}`),
+      ]
+        .filter(Boolean)
+        .join("\n"),
+    );
+  const user = [
+    describeLearners(opts.learners),
+    stageLine(opts.learners),
+    `Topic: ${opts.card.topic}. Words: ${opts.card.words.join(", ")}. Goal: ${opts.card.goal}`,
+    opts.card.blueprint ? `Objectives:\n${opts.card.blueprint.objectives.map((o) => `- ${o.text}`).join("\n")}` : "",
+    `Slides:\n${slides.join("\n")}`,
+    sheets.length ? `Sheets:\n${sheets.join("\n")}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+  const parsed = await complete({
+    system: REVIEW_SYSTEM,
+    user,
+    schema: ReviewSchema,
+    schemaName: "LanguageReview",
+    model: MODEL_FAST,
+    maxTokens: 3000,
+    effort: "low",
+    timeoutMs: 60_000,
+  });
+  const items = parsed.items
+    .map((i) => ({ where: i.where.trim(), problem: i.problem.trim(), fix: i.fix.trim() }))
+    .filter((i) => i.problem);
+  return {
+    at: new Date().toISOString(),
+    ...(opts.card.blueprint && { blueprintVersion: opts.card.blueprint.version }),
+    builtAt: m.builtAt,
+    // A model that says "ok" and lists problems is read by its list.
+    ok: items.length === 0,
+    items,
   };
 }

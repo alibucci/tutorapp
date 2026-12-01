@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
-import { groupMembers, readGroupName } from "@/lib/groups";
+import { groupMembers, readGroupName, readGroupObjectives } from "@/lib/groups";
 import { LIMIT, readJson } from "@/lib/http";
 import { createGroup, listGroups } from "@/lib/store";
 import { plansOpenTo } from "@/lib/tutorList";
@@ -21,16 +21,22 @@ export async function GET() {
 export async function POST(request: Request) {
   const session = await tutorSession();
   if (!session) return NextResponse.json({ error: "Not found." }, { status: 404 });
-  const body = await readJson<{ name?: unknown; studentIds?: unknown }>(request, LIMIT.small);
+  const body = await readJson<{ name?: unknown; studentIds?: unknown; objectives?: unknown }>(request, LIMIT.small);
   if (body instanceof Response) return body;
   const name = readGroupName(body.name);
   if (!name) return NextResponse.json({ error: "Give the group a name." }, { status: 400 });
   const members = await groupMembers(session, body.studentIds);
   if ("error" in members) return NextResponse.json({ error: members.error }, { status: members.status });
+  const objectives = body.objectives === undefined ? undefined : readGroupObjectives(body.objectives);
+  if (objectives === null) return NextResponse.json({ error: "Check the shared objectives." }, { status: 400 });
+  const studentIds = members.students.map((s) => s.id);
+  const now = new Date().toISOString();
   const group = await createGroup({
     tutorId: session.id,
     name,
-    studentIds: members.students.map((s) => s.id),
+    studentIds,
+    ...(objectives && { objectives }),
+    membership: studentIds.map((studentId) => ({ studentId, from: now })),
   });
   return NextResponse.json(group, { status: 201 });
 }

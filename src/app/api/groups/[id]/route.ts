@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { groupFor } from "@/lib/access";
-import { groupMembers, readGroupName } from "@/lib/groups";
+import { membershipAfter } from "@/lib/groupContext";
+import { groupMembers, readGroupName, readGroupObjectives } from "@/lib/groups";
 import { LIMIT, readJson } from "@/lib/http";
 import { updateGroup } from "@/lib/store";
 import { plansOpenTo } from "@/lib/tutorList";
@@ -26,7 +27,7 @@ export async function PATCH(request: Request, { params }: Params) {
   const result = await found(id);
   if (!result) return NextResponse.json({ error: "No such group." }, { status: 404 });
 
-  const body = await readJson<{ name?: unknown; studentIds?: unknown; archived?: unknown }>(
+  const body = await readJson<{ name?: unknown; studentIds?: unknown; archived?: unknown; objectives?: unknown }>(
     request,
     LIMIT.small,
   );
@@ -46,11 +47,21 @@ export async function PATCH(request: Request, { params }: Params) {
     }
     patch.studentIds = members.students.map((s) => s.id);
   }
+  if (body.objectives !== undefined) {
+    const objectives = readGroupObjectives(body.objectives);
+    if (objectives === null) return NextResponse.json({ error: "Check the shared objectives." }, { status: 400 });
+    patch.objectives = objectives;
+  }
   if (typeof body.archived === "boolean") {
     patch.archivedAt = body.archived ? new Date().toISOString() : undefined;
   }
   if (Object.keys(patch).length === 0) {
     return NextResponse.json({ error: "Nothing to change." }, { status: 400 });
   }
-  return NextResponse.json(await updateGroup(id, patch));
+  // A change of members is dated, under the group's lock: who left keeps their
+  // place in the group's past, and who joined starts from today.
+  const next = patch.studentIds;
+  return NextResponse.json(
+    await updateGroup(id, (current) => (next ? { ...patch, membership: membershipAfter(current, next) } : patch)),
+  );
 }

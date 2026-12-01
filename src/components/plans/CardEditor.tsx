@@ -1,12 +1,38 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { hiddenStopsCapture } from "@/lib/capture";
-import { ACTIVITY_LABEL, PART_LABEL, SHEET_LABEL, chosenKinds, packFresh, sheetKindsFor, videoSearchUrl } from "@/lib/planShared";
-import { SLIDE_PARTS, type LessonBlueprint, type PlanCard, type SheetKind, type Slide, type SlidePart } from "@/lib/types";
+import {
+  ACTIVITY_LABEL,
+  BLOCKING_CODES,
+  PART_LABEL,
+  SHEET_LABEL,
+  SUPPORT_LABEL,
+  chosenKinds,
+  learnerName,
+  packFresh,
+  sheetKindsFor,
+  videoSearchUrl,
+} from "@/lib/planShared";
+import { LEVELS } from "@/lib/profile";
+import {
+  ACTIVITY_TYPES,
+  SLIDE_PARTS,
+  type ActivityType,
+  type LessonBlueprint,
+  type LessonBrief,
+  type LessonCheckItem,
+  type PlanCard,
+  type SheetKind,
+  type Slide,
+  type SlidePart,
+} from "@/lib/types";
+import { BriefFields, briefOf, draftOf, emptyBrief, type BriefDraft } from "./BriefFields";
 import { useRefreshWhile } from "./PlanBoard";
+
+const LEVEL_NAME: Record<string, string> = Object.fromEntries(LEVELS.map((l) => [l.id, l.label]));
 
 type Draft = Omit<Slide, "id" | "editedAt"> & { id?: string; key: string; removeImage?: boolean };
 
@@ -19,6 +45,8 @@ export function CardEditor({
   canDraw,
   group = false,
   start,
+  checks = [],
+  names = {},
 }: {
   planId: string;
   card: PlanCard;
@@ -29,6 +57,10 @@ export function CardEditor({
   group?: boolean;
   /** Who the lesson is for, and a lesson from this card still going, if any. */
   start?: StartInfo;
+  /** The lesson checks, worked out on the server for this look (lessonCheck.ts). */
+  checks?: LessonCheckItem[];
+  /** Student id -> name, to show learner letters with names on this page only. */
+  names?: Record<string, string>;
 }) {
   const router = useRouter();
   useRefreshWhile(building);
@@ -67,20 +99,63 @@ export function CardEditor({
           {materials ? " The slides below already work; pictures appear as they are drawn." : ""}
         </p>
       )}
+      {!card.story && (
+        <BriefSection
+          card={card}
+          busy={busy === "brief"}
+          disabled={busy !== null || building}
+          onSave={(brief) => call("brief", base, { method: "PATCH", json: { brief } })}
+        />
+      )}
       {building && !materials ? null : !materials ? (
-        <section className="card card-pad stack-sm">
-          <p>{card.buildError ? `The slides were not written: ${card.buildError}` : "No slides yet."}</p>
-          <button
-            className="btn btn-primary self-start"
-            disabled={busy !== null}
-            onClick={() => void call("build", `${base}/build`, { method: "POST", json: {} })}
-          >
-            Make the slides
-          </button>
-        </section>
+        card.blueprint && !card.story ? (
+          // Outline review: the plan is here, the slides wait for the tutor's approval.
+          <>
+            {card.buildError && <p className="note note-warn">{card.buildError}</p>}
+            <Outline
+              card={card}
+              blueprint={card.blueprint}
+              names={names}
+              checks={checks}
+              busy={busy}
+              disabled={busy !== null || building}
+              call={call}
+              base={base}
+            />
+          </>
+        ) : (
+          <section className="card card-pad stack-sm">
+            <p>{card.buildError ? `The slides were not written: ${card.buildError}` : "No slides yet."}</p>
+            <div className="flex flex-wrap gap-2">
+              <button
+                className="btn btn-primary"
+                disabled={busy !== null}
+                onClick={() => void call("build", `${base}/build`, { method: "POST", json: {} })}
+              >
+                Make the slides
+              </button>
+              {!card.story && (
+                <button
+                  className="btn btn-quiet"
+                  disabled={busy !== null}
+                  onClick={() => void call("build", `${base}/build`, { method: "POST", json: { outline: true } })}
+                >
+                  Show me the plan first
+                </button>
+              )}
+            </div>
+            {!card.story && (
+              <span className="hint">
+                &ldquo;Show me the plan first&rdquo; makes only the outline: you can change it and approve it before any slide
+                is written.
+              </span>
+            )}
+          </section>
+        )
       ) : (
         <>
           {card.buildError && <p className="note note-warn">The last rebuild failed: {card.buildError}</p>}
+          {card.buildNote && <p className="note note-warn">{card.buildNote}</p>}
           <Teach planId={planId} card={card} start={start} />
           {card.story ? (
             <section className="card card-pad stack-sm">
@@ -103,13 +178,33 @@ export function CardEditor({
           ) : (
             <Rebuild
               edited={edited}
+              approved={Boolean(card.blueprint?.approvedAt)}
               busy={busy === "rebuild" || building}
               onRebuild={(wish, keepEdited) =>
                 call("rebuild", `${base}/build`, { method: "POST", json: { wish, keepEdited } })
               }
             />
           )}
-          {card.blueprint && !card.story && <Blueprint blueprint={card.blueprint} />}
+          {card.blueprint && !card.story && (
+            <Outline
+              card={card}
+              blueprint={card.blueprint}
+              names={names}
+              checks={checks}
+              busy={busy}
+              disabled={busy !== null || building}
+              call={call}
+              base={base}
+            />
+          )}
+          {!card.story && (
+            <LanguageCheck
+              card={card}
+              busy={busy === "language"}
+              disabled={busy !== null || building}
+              onCheck={() => call("language", `${base}/build`, { method: "POST", json: { review: true } })}
+            />
+          )}
           <SlidesEditor
             // Reset from the server when the words change (a rewrite, a save),
             // not when a picture lands: unsaved typing must survive that.
@@ -207,16 +302,100 @@ function Basics({
   );
 }
 
+type Call = (label: string, url: string, init: RequestInit & { json?: unknown }) => Promise<{ ok: boolean }>;
+
+const SEVERITY: Record<LessonCheckItem["severity"], { tag: string; word: string }> = {
+  problem: { tag: "tag tag-warn", word: "Fix" },
+  check: { tag: "tag tag-info", word: "Look" },
+  note: { tag: "tag tag-quiet", word: "Note" },
+};
+
 /**
- * The lesson's plan as the last build designed it: what it sets out to teach
- * and the activities, with their minutes, that the slides were written from.
- * Read only for now; changing the outline before the slides is a later step.
+ * The lesson checks (lessonCheck.ts) and the notes from the build, each
+ * point once. Shown, never applied: the tutor decides.
+ */
+function Checks({ checks, issues }: { checks: LessonCheckItem[]; issues?: string[] }) {
+  const shown = new Set(checks.map((c) => c.text));
+  const fromBuild = (issues ?? []).filter((i) => !shown.has(i));
+  return (
+    <div className="stack-sm">
+      <span className="label">Checks</span>
+      {checks.length === 0 && fromBuild.length === 0 ? (
+        <p className="t-small t-muted">The checks found nothing to fix.</p>
+      ) : (
+        <ul className="stack-sm t-small">
+          {checks.map((c) => (
+            <li key={c.code + c.text} className="flex items-start gap-2">
+              <span className={SEVERITY[c.severity].tag}>{SEVERITY[c.severity].word}</span>
+              <span>{c.text}</span>
+            </li>
+          ))}
+          {fromBuild.map((i) => (
+            <li key={i} className="flex items-start gap-2">
+              <span className="tag tag-quiet">Note</span>
+              <span>{i}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The lesson's plan: what it sets out to teach and the activities, with
+ * their minutes, that the slides are written from (F03-T05). The tutor can
+ * change it, plan one activity again, approve it, and write the slides from
+ * the approved plan. Approval is what keeps a rebuild from replacing it.
  * Planned, not taught: what happened is the plan check after the lesson.
  */
-function Blueprint({ blueprint: bp }: { blueprint: LessonBlueprint }) {
+function Outline({
+  card,
+  blueprint: bp,
+  names,
+  checks,
+  busy,
+  disabled,
+  call,
+  base,
+}: {
+  card: PlanCard;
+  blueprint: LessonBlueprint;
+  names: Record<string, string>;
+  checks: LessonCheckItem[];
+  busy: string | null;
+  disabled: boolean;
+  call: Call;
+  base: string;
+}) {
+  const [editing, setEditing] = useState(false);
   const number = new Map(bp.objectives.map((o, i) => [o.id, i + 1]));
   const core = bp.activities.filter((a) => !a.optional);
   const planned = core.reduce((n, a) => n + a.minutes, 0);
+  const approved = Boolean(bp.approvedAt);
+  const hasSlides = Boolean(card.materials);
+  const stale = checks.some((c) => c.code === "materials-stale");
+  const blocked = checks.some((c) => BLOCKING_CODES.includes(c.code));
+
+  async function approveAndWrite() {
+    const ok = approved || (await call("approve", base, { method: "PATCH", json: { approve: true } })).ok;
+    if (ok) await call("build", `${base}/build`, { method: "POST", json: {} });
+  }
+
+  if (editing) {
+    return (
+      <OutlineEditor
+        bp={bp}
+        busy={busy === "outline"}
+        onCancel={() => setEditing(false)}
+        onSave={async (outline) => {
+          const r = await call("outline", base, { method: "PATCH", json: { outline } });
+          if (r.ok) setEditing(false);
+        }}
+      />
+    );
+  }
+
   return (
     <section className="card card-pad stack-sm">
       <div className="flex flex-wrap items-center gap-2">
@@ -224,8 +403,16 @@ function Blueprint({ blueprint: bp }: { blueprint: LessonBlueprint }) {
         <span className="t-small t-muted">
           {planned} of {bp.minutes} minutes in activities{bp.version > 1 ? ` · version ${bp.version}` : ""}
         </span>
+        {approved ? <span className="tag tag-info">Approved</span> : <span className="tag tag-quiet">Not approved</span>}
       </div>
       {bp.approach && <p className="t-small t-muted">{bp.approach}</p>}
+      {bp.pitch?.basis === "typical" && bp.pitch.level && (
+        <p className="t-small">
+          <span className="t-muted">On screen: </span>
+          {LEVEL_NAME[bp.pitch.level] ?? bp.pitch.level}, the group&rsquo;s typical level. Support and stretch for the others
+          are in the activities.
+        </p>
+      )}
       <div>
         <span className="label">By the end they can</span>
         <ol className="list-decimal pl-5 t-small">
@@ -252,30 +439,404 @@ function Blueprint({ blueprint: bp }: { blueprint: LessonBlueprint }) {
                 <summary className="cursor-pointer t-small">
                   <span className="font-semibold">{a.minutes} min</span> · {a.title}{" "}
                   <span className="t-muted">
-                    ({ACTIVITY_LABEL[a.type] ?? a.type}; for {a.objectives.map((id) => number.get(id)).filter(Boolean).join(", ")})
+                    ({ACTIVITY_LABEL[a.type] ?? a.type}; for {a.objectives.map((id) => number.get(id)).filter(Boolean).join(", ") || "no objective"})
                   </span>
                   {a.optional && <span className="tag tag-quiet ml-2">If there is time</span>}
                 </summary>
                 <div className="stack-sm t-small pl-4 pt-1">
                   <p>{a.instructions}</p>
                   {a.differentiation && <p><span className="t-muted">Support and stretch: </span>{a.differentiation}</p>}
+                  {a.support?.length ? (
+                    <ul className="stack-sm">
+                      {a.support.map((s, i) => (
+                        <li key={i}>
+                          <span className="t-muted">
+                            {learnerName(s.learner, bp.learners, names)}, {SUPPORT_LABEL[s.kind].toLowerCase()}:{" "}
+                          </span>
+                          {s.text}
+                          {s.check && <span className="t-muted"> Check: {s.check}</span>}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
                   {a.check && <p><span className="t-muted">Check: </span>{a.check}</p>}
                   {a.ifShort && <p><span className="t-muted">If short of time: </span>{a.ifShort}</p>}
                   {a.materials.length > 0 && <p><span className="t-muted">Needs: </span>{a.materials.join(", ")}</p>}
+                  <ActivityActions
+                    busy={busy}
+                    disabled={disabled}
+                    activityId={a.id}
+                    hasSlides={hasSlides}
+                    onRedo={(wish) => call(`activity:${a.id}`, `${base}/build`, { method: "POST", json: { activityId: a.id, wish } })}
+                    onSlides={() => call(`slides:${a.id}`, `${base}/build`, { method: "POST", json: { activityId: a.id, slides: true } })}
+                  />
                 </div>
               </details>
             </li>
           ))}
         </ul>
       </div>
-      {bp.issues?.length ? (
-        <ul className="hint list-disc pl-5">
-          {bp.issues.map((i) => (
-            <li key={i}>{i}</li>
-          ))}
-        </ul>
-      ) : null}
-      <span className="hint">Minutes are a guide, not a promise. Rebuild the lesson to plan it again.</span>
+      <Checks checks={checks} issues={bp.editedAt ? undefined : bp.issues} />
+      <div className="flex flex-wrap gap-2">
+        {(!hasSlides || stale) && (
+          <button className="btn btn-primary" disabled={disabled || blocked} onClick={() => void approveAndWrite()}>
+            {busy === "approve" || busy === "build"
+              ? "Starting…"
+              : approved
+                ? hasSlides ? "Write the slides again from this plan" : "Write the slides"
+                : hasSlides ? "Approve and write the slides again" : "Approve and write the slides"}
+          </button>
+        )}
+        {hasSlides && !stale && !approved && (
+          <button
+            className="btn btn-quiet"
+            disabled={disabled || blocked}
+            onClick={() => void call("approve", base, { method: "PATCH", json: { approve: true } })}
+          >
+            Approve this plan
+          </button>
+        )}
+        {approved && (
+          <button className="btn btn-ghost" disabled={disabled} onClick={() => void call("approve", base, { method: "PATCH", json: { approve: false } })}>
+            Take back approval
+          </button>
+        )}
+        <button className="btn btn-quiet" disabled={disabled} onClick={() => setEditing(true)}>
+          Change the plan
+        </button>
+        <button
+          className="btn btn-ghost"
+          disabled={disabled}
+          onClick={() => {
+            if (!window.confirm("Plan this lesson again from the start? This version is kept in its history.")) return;
+            void call("build", `${base}/build`, { method: "POST", json: { outline: true } });
+          }}
+        >
+          Plan it again
+        </button>
+      </div>
+      <span className="hint">
+        Minutes are a guide, not a promise. An approved plan is kept as it is: the slides are written from it, and a
+        rebuild does not replace it unless you ask for something new. Any change needs approving again.
+      </span>
+    </section>
+  );
+}
+
+/** One activity: designed again with a wish, or its slides written again from the plan. */
+function ActivityActions({
+  busy,
+  disabled,
+  activityId,
+  hasSlides,
+  onRedo,
+  onSlides,
+}: {
+  busy: string | null;
+  disabled: boolean;
+  activityId: string;
+  hasSlides: boolean;
+  onRedo: (wish: string) => Promise<unknown>;
+  onSlides: () => Promise<unknown>;
+}) {
+  const [wish, setWish] = useState("");
+  return (
+    <div className="stack-sm">
+      <form
+        className="flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void onRedo(wish).then(() => setWish(""));
+        }}
+      >
+        <input
+          className="field"
+          value={wish}
+          maxLength={400}
+          placeholder="Plan this activity again, e.g. more movement"
+          onChange={(e) => setWish(e.target.value)}
+        />
+        <button className="btn btn-quiet" disabled={disabled}>
+          {busy === `activity:${activityId}` ? "Planning…" : "Plan again"}
+        </button>
+      </form>
+      {hasSlides && (
+        <button className="btn btn-ghost btn-sm self-start" disabled={disabled} onClick={() => void onSlides()}>
+          {busy === `slides:${activityId}` ? "Writing…" : "Rewrite this activity's slides"}
+        </button>
+      )}
+    </div>
+  );
+}
+
+type ObjectiveDraft = { id: string; text: string };
+type ActivityDraft = {
+  id: string;
+  title: string;
+  type: ActivityType;
+  minutes: number;
+  instructions: string;
+  objectives: string[];
+  optional: boolean;
+};
+
+/**
+ * The plan, editable: objectives, and activities with their minutes,
+ * instructions, objectives and order. Saving makes a new version that needs
+ * approving again; ids of what stays are kept on the server.
+ */
+function OutlineEditor({
+  bp,
+  busy,
+  onCancel,
+  onSave,
+}: {
+  bp: LessonBlueprint;
+  busy: boolean;
+  onCancel: () => void;
+  onSave: (outline: unknown) => Promise<unknown>;
+}) {
+  const [objectives, setObjectives] = useState<ObjectiveDraft[]>(() => bp.objectives.map((o) => ({ id: o.id, text: o.text })));
+  const [activities, setActivities] = useState<ActivityDraft[]>(() =>
+    bp.activities.map((a) => ({
+      id: a.id,
+      title: a.title,
+      type: a.type,
+      minutes: a.minutes,
+      instructions: a.instructions,
+      objectives: a.objectives,
+      optional: Boolean(a.optional),
+    })),
+  );
+  // The editor's own ids for new items; the server gives them real ones.
+  const counter = useRef(0);
+  const newId = (kind: string) => `new-${kind}-${++counter.current}`;
+  const setA = (i: number, patch: Partial<ActivityDraft>) => setActivities((all) => all.map((a, n) => (n === i ? { ...a, ...patch } : a)));
+  const moveA = (i: number, d: number) =>
+    setActivities((all) => {
+      const j = i + d;
+      if (j < 0 || j >= all.length) return all;
+      const next = [...all];
+      [next[i], next[j]] = [next[j], next[i]];
+      return next;
+    });
+  const planned = activities.filter((a) => !a.optional).reduce((n, a) => n + (Number(a.minutes) || 0), 0);
+
+  return (
+    <section className="card card-pad stack-sm">
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="font-semibold">Change the lesson plan</h2>
+        <span className="t-small t-muted">{planned} of {bp.minutes} minutes in activities</span>
+      </div>
+      <div className="stack-sm">
+        <span className="label">By the end they can</span>
+        {objectives.map((o, i) => (
+          <div key={o.id} className="flex gap-2">
+            <span className="pt-2 t-small">{i + 1}.</span>
+            <input
+              className="field"
+              maxLength={160}
+              value={o.text}
+              onChange={(e) => setObjectives((all) => all.map((x) => (x.id === o.id ? { ...x, text: e.target.value } : x)))}
+            />
+            <button className="btn btn-ghost btn-sm" onClick={() => setObjectives((all) => all.filter((x) => x.id !== o.id))}>
+              Remove
+            </button>
+          </div>
+        ))}
+        {objectives.length < 5 && (
+          <button className="btn btn-ghost btn-sm self-start" onClick={() => setObjectives((all) => [...all, { id: newId("o"), text: "" }])}>
+            + Objective
+          </button>
+        )}
+      </div>
+      <div className="stack-sm">
+        <span className="label">Activities, in order</span>
+        {activities.map((a, i) => (
+          <div key={a.id} className="rounded-[var(--radius)] bg-sunken p-3 stack-sm">
+            <div className="grid gap-2 sm:grid-cols-[1fr_6rem_10rem]">
+              <input className="field" maxLength={60} value={a.title} onChange={(e) => setA(i, { title: e.target.value })} aria-label="Title" />
+              <label className="flex items-center gap-1 t-small">
+                <input
+                  className="field w-16"
+                  type="number"
+                  min={1}
+                  max={90}
+                  value={a.minutes}
+                  onChange={(e) => setA(i, { minutes: Number(e.target.value) })}
+                  aria-label="Minutes"
+                />
+                min
+              </label>
+              <select className="field" value={a.type} onChange={(e) => setA(i, { type: e.target.value as ActivityType })} aria-label="Kind">
+                {ACTIVITY_TYPES.map((t) => (
+                  <option key={t} value={t}>{ACTIVITY_LABEL[t]}</option>
+                ))}
+              </select>
+            </div>
+            <textarea
+              className="field"
+              rows={2}
+              maxLength={600}
+              value={a.instructions}
+              onChange={(e) => setA(i, { instructions: e.target.value })}
+              aria-label="What to do and say"
+            />
+            <div className="flex flex-wrap items-center gap-3 t-small">
+              <span className="t-muted">For:</span>
+              {objectives.map((o, n) => (
+                <label key={o.id} className="flex items-center gap-1">
+                  <input
+                    type="checkbox"
+                    checked={a.objectives.includes(o.id)}
+                    onChange={(e) =>
+                      setA(i, { objectives: e.target.checked ? [...a.objectives, o.id] : a.objectives.filter((x) => x !== o.id) })
+                    }
+                  />
+                  {n + 1}
+                </label>
+              ))}
+              <label className="flex items-center gap-1">
+                <input type="checkbox" checked={a.optional} onChange={(e) => setA(i, { optional: e.target.checked })} />
+                Only if there is time
+              </label>
+              <span className="ml-auto flex gap-1">
+                <button className="btn btn-ghost btn-sm" aria-label="Move up" disabled={i === 0} onClick={() => moveA(i, -1)}>↑</button>
+                <button className="btn btn-ghost btn-sm" aria-label="Move down" disabled={i === activities.length - 1} onClick={() => moveA(i, 1)}>↓</button>
+                <button className="btn btn-ghost btn-sm" onClick={() => setActivities((all) => all.filter((_, n) => n !== i))}>Remove</button>
+              </span>
+            </div>
+          </div>
+        ))}
+        <button
+          className="btn btn-ghost btn-sm self-start"
+          onClick={() =>
+            setActivities((all) => [
+              ...all,
+              { id: newId("a"), title: "New activity", type: "independent_practice", minutes: 5, instructions: "", objectives: [], optional: false },
+            ])
+          }
+        >
+          + Activity
+        </button>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <button
+          className="btn btn-primary"
+          disabled={busy}
+          onClick={() =>
+            void onSave({
+              objectives: objectives.map((o) => ({ id: o.id, text: o.text })),
+              activities: activities.map((a) => ({ ...a, minutes: Number(a.minutes) || 1 })),
+            })
+          }
+        >
+          {busy ? "Saving…" : "Save the plan"}
+        </button>
+        <button className="btn btn-ghost" disabled={busy} onClick={onCancel}>
+          Cancel
+        </button>
+      </div>
+      <span className="hint">Saving makes a new version, which you approve again before the slides are written from it.</span>
+    </section>
+  );
+}
+
+/** What the tutor set for this lesson only: seen, changed or cleared here. */
+function BriefSection({
+  card,
+  busy,
+  disabled,
+  onSave,
+}: {
+  card: PlanCard;
+  busy: boolean;
+  disabled: boolean;
+  onSave: (brief: LessonBrief | null) => Promise<unknown>;
+}) {
+  const [draft, setDraft] = useState<BriefDraft>(() => draftOf(card.brief));
+  const saved = draftOf(card.brief);
+  const changed = JSON.stringify(draft) !== JSON.stringify(saved);
+  // Lessons built without one say nothing about it, as before, unless the tutor opens it.
+  return (
+    <details className="card card-pad" open={Boolean(card.brief)}>
+      <summary className="cursor-pointer font-semibold">This lesson only: your objectives, length and wishes</summary>
+      <div className="stack-sm mt-2">
+        <BriefFields value={draft} onChange={setDraft} />
+        <div className="flex flex-wrap gap-2">
+          {changed && (
+            <button className="btn btn-quiet" disabled={disabled} onClick={() => void onSave(briefOf(draft))}>
+              {busy ? "Saving…" : "Save"}
+            </button>
+          )}
+          {card.brief && !changed && (
+            <button
+              className="btn btn-ghost"
+              disabled={disabled}
+              onClick={() => {
+                setDraft(emptyBrief);
+                void onSave(null);
+              }}
+            >
+              Clear
+            </button>
+          )}
+        </div>
+        <span className="hint">Used the next time the lesson is planned: plan it again to use a change.</span>
+      </div>
+    </details>
+  );
+}
+
+/**
+ * The optional AI read of the language and level (F03-T05): one call to the
+ * low-cost model, only when the tutor presses. What it finds is shown, never
+ * applied.
+ */
+function LanguageCheck({
+  card,
+  busy,
+  disabled,
+  onCheck,
+}: {
+  card: PlanCard;
+  busy: boolean;
+  disabled: boolean;
+  onCheck: () => Promise<unknown>;
+}) {
+  const r = card.languageReview;
+  const stale = r && (r.builtAt !== card.materials?.builtAt || r.blueprintVersion !== card.blueprint?.version);
+  return (
+    <section className="card card-pad stack-sm">
+      <h2 className="font-semibold">Language and level check</h2>
+      {r ? (
+        <>
+          <p className="t-small t-muted">
+            Checked {new Date(r.at).toLocaleString()}
+            {stale ? " - the lesson changed since, check again." : "."}
+          </p>
+          {r.ok ? (
+            <p className="t-small">No mistakes found in the language, and it fits the learners&rsquo; level.</p>
+          ) : (
+            <ul className="stack-sm t-small">
+              {r.items.map((i, n) => (
+                <li key={n}>
+                  <span className="font-semibold">{i.where}: </span>
+                  {i.problem} <span className="t-muted">Fix: {i.fix}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      ) : (
+        <p className="t-small t-muted">
+          Ask the AI to read the slides and sheets for language mistakes and whether they fit the learners&rsquo; age and level.
+        </p>
+      )}
+      <button className="btn btn-quiet self-start" disabled={disabled} onClick={() => void onCheck()}>
+        {busy ? "Checking…" : r ? "Check again" : "Check the language"}
+      </button>
+      <span className="hint">One call to the low-cost model, about a tenth of a US cent. It suggests; it changes nothing.</span>
     </section>
   );
 }
@@ -486,10 +1047,13 @@ function Teach({ planId, card, start }: { planId: string; card: PlanCard; start?
 
 function Rebuild({
   edited,
+  approved,
   busy,
   onRebuild,
 }: {
   edited: number;
+  /** The lesson's plan is approved: a wish plans it again, so the tutor is asked first. */
+  approved: boolean;
   busy: boolean;
   onRebuild: (wish: string, keepEdited: boolean) => Promise<unknown>;
 }) {
@@ -520,6 +1084,12 @@ function Rebuild({
         disabled={busy || !wish.trim()}
         onClick={() => {
           if (rewriteMine && !window.confirm(`Your changes to ${edited} slides will be lost. Rebuild anyway?`)) return;
+          if (
+            approved &&
+            !window.confirm("This plans the lesson again and replaces the plan you approved (it stays in the history). Go on?")
+          ) {
+            return;
+          }
           void onRebuild(wish, !rewriteMine).then(() => setWish(""));
         }}
       >

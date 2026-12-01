@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { api } from "@/lib/api";
-import { GROUP_MAX, GROUP_MIN, GROUP_NAME_MAX } from "@/lib/groupRules";
+import { GROUP_MAX, GROUP_MIN, GROUP_NAME_MAX, GROUP_OBJECTIVES_MAX } from "@/lib/groupRules";
 import type { StudentGroup } from "@/lib/types";
 
 type Kid = { id: string; name: string };
@@ -45,6 +45,7 @@ export function GroupsManager({ groups, students }: { groups: StudentGroup[]; st
                   <span className="block t-small t-muted">
                     {g.studentIds.map(nameOf).join(", ")}
                   </span>
+                  {g.objectives && <span className="block t-caption t-muted mt-1">Together: {g.objectives}</span>}
                   {g.studentIds.length < GROUP_MIN && (
                     <span className="tag tag-warn mt-1">
                       Only {g.studentIds.length} left - add a child to use it again
@@ -132,6 +133,7 @@ function GroupForm({
   onCancel?: () => void;
 }) {
   const [name, setName] = useState(group?.name ?? "");
+  const [objectives, setObjectives] = useState(group?.objectives ?? "");
   const [ids, setIds] = useState<string[]>(
     (group?.studentIds ?? []).filter((id) => students.some((s) => s.id === id)),
   );
@@ -160,7 +162,7 @@ function GroupForm({
       className="stack"
       onSubmit={(e) => {
         e.preventDefault();
-        void save({ name, studentIds: ids });
+        void save({ name, studentIds: ids, objectives });
       }}
     >
       <label className="block">
@@ -173,6 +175,20 @@ function GroupForm({
           required
           className="field"
         />
+      </label>
+      <label className="block">
+        <span className="label">Shared objectives (optional)</span>
+        <textarea
+          value={objectives}
+          onChange={(e) => setObjectives(e.target.value)}
+          maxLength={GROUP_OBJECTIVES_MAX}
+          rows={2}
+          placeholder="Talk about their week in full sentences"
+          className="field"
+        />
+        <span className="block t-caption t-muted mt-1">
+          What the group works on together. Each child&apos;s own needs stay on their page.
+        </span>
       </label>
       <fieldset className="space-y-1.5">
         <legend className="label">

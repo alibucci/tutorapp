@@ -13,9 +13,16 @@ export function linesForChild(
   const out: TranscriptSegment[] = [];
   transcript.forEach((seg, i) => {
     const mine = seg.who === studentId;
+    const prev = transcript[i - 1];
+    // A tutor line straight after someone else's line - another child's, or
+    // one nobody was labelled as saying - most likely answers or corrects
+    // them. It goes with this child only when it answers this child; it may
+    // still ask this child something, but that is not worth handing this
+    // child another's mistake (SI-10).
+    const answersSomeoneElse = Boolean(prev && prev.who !== "tutor" && prev.who !== studentId);
     const besideMine =
       seg.who === "tutor" &&
-      (transcript[i - 1]?.who === studentId || transcript[i + 1]?.who === studentId);
+      (prev?.who === studentId || (transcript[i + 1]?.who === studentId && !answersSomeoneElse));
     if (!mine && !besideMine) return;
     out.push({ t: seg.t, text: seg.text, speaker: mine ? "student" : "tutor" });
   });
