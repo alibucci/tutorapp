@@ -169,6 +169,12 @@ export type Lesson = {
   /** Set once the tutor has accepted this lesson's changes to the student
    *  model. Nothing reaches the student before that. */
   skillsAppliedAt?: string;
+  /**
+   * The tutor took this lesson's skill changes back (memoryPolicy.ts): wrong
+   * child, wrong lesson. `skillsAppliedAt` is cleared at the same time; the
+   * change log on the student keeps what was undone.
+   */
+  skillsUndone?: { at: string; by: string; reason: string };
 };
 
 /** Why and how a Smart Review was made, and what became of it. */
@@ -274,7 +280,8 @@ export type Progression = "planned" | "presented" | "taught" | "demonstrated" | 
  */
 export type SkillEvidence = {
   at: string;
-  source: "lesson" | "homework" | "review";
+  /** "tutor": the tutor corrected the status outside a lesson (memoryPolicy.ts). */
+  source: "lesson" | "homework" | "review" | "tutor";
   lessonId: string;
   /** Homework: first-attempt rounds right out of rounds marked. */
   right?: number;
@@ -296,6 +303,8 @@ export type SkillEvidence = {
    * each skill, and this says they were one attempt, not several.
    */
   sharedWith?: string[];
+  /** On a "tutor" entry: the account that made the correction. */
+  by?: string;
 };
 
 /**
@@ -316,6 +325,22 @@ export type SkillMistake = {
   kind?: ExerciseKind;
   /** Set only by a person; otherwise worked out when read (evidence.ts). */
   type?: MistakeType;
+  /** Who set `type`, when, and why. The answer itself is never changed. */
+  typedBy?: { at: string; by: string; reason?: string };
+};
+
+/**
+ * Evidence the tutor took out: a wrong result, a lesson applied to the wrong
+ * child. Kept word for word with the reason, so the history stays true while
+ * the states are worked out without it.
+ */
+export type RemovedEvidence = {
+  at: string;
+  by: string;
+  reason: string;
+  evidence?: SkillEvidence;
+  /** The mistakes that came from the same activity, removed with it. */
+  mistakes?: SkillMistake[];
 };
 
 /**
@@ -378,6 +403,43 @@ export type Skill = {
   reviewAt?: string;
   /** Spaced-repetition step: how far apart the reviews have grown. */
   step?: number;
+  /** Evidence the tutor removed, with the reason, newest last (memoryPolicy.ts). */
+  removed?: RemovedEvidence[];
+};
+
+/**
+ * Where a change to the learner's memory or profile came from (F01 SI-08):
+ * - automatic: an attributed result recorded by the app (a homework game);
+ * - tutor_edit: the tutor changed it directly (profile, programme, schedule);
+ * - accepted_suggestion: the model proposed it and the tutor accepted it;
+ * - correction: the tutor corrected an interpretation (status, mistake type,
+ *   wrong evidence, a merge), the original results kept;
+ * - undo: the tutor took back a lesson's accepted changes.
+ */
+export type MemoryChangeSource = "automatic" | "tutor_edit" | "accepted_suggestion" | "correction" | "undo";
+
+/** One entry in a student's change log. See memoryPolicy.ts for who may write what. */
+export type MemoryChange = {
+  id: string;
+  at: string;
+  studentId: string;
+  source: MemoryChangeSource;
+  /** Which kind of write (memoryPolicy.ts WRITE_POLICY). */
+  write: string;
+  /** "tutor:<id>", "admin:<id>" or "system:<what>". Never a model. */
+  by: string;
+  /** One plain line for the tutor. */
+  summary: string;
+  lessonId?: string;
+  skillIds?: string[];
+  /** The same automatic result arriving twice has the same key: the second is ignored. */
+  key?: string;
+  reason?: string;
+  /** Only the values that changed. Free text is named, not copied. */
+  before?: Record<string, unknown>;
+  after?: Record<string, unknown>;
+  /** On an accepted lesson's changes: when the tutor undid them. */
+  undoneAt?: string;
 };
 
 /** A status change the model proposes after a lesson, pending tutor approval. */
@@ -525,6 +587,11 @@ export type Student = {
    * field (teaching.ts). Absent: the tutor's defaults apply as they are.
    */
   teaching?: TeachingPrefs;
+  /**
+   * Who changed this learner's memory and profile, when and from where,
+   * newest last (memoryPolicy.ts). Absent on older records.
+   */
+  memoryLog?: MemoryChange[];
 };
 
 /** When a pilot began, and what the tutor heard that the data cannot show. */

@@ -135,6 +135,21 @@ export function recordLesson(skill: Skill, lessonId: string, status: SkillStatus
   return { ...skill, evidence: evidence.slice(-EVIDENCE_KEPT), ...schedule };
 }
 
+/**
+ * The tutor corrects a skill's status on the student page, outside any
+ * lesson. It is kept as the tutor's newest observation - the results already
+ * recorded stay exactly as they were - so the states are worked out again
+ * with the correction leading, the same way a lesson's word leads.
+ */
+export function recordCorrection(skill: Skill, status: SkillStatus, at: string, by: string, note?: string): Skill {
+  const evidence = [
+    ...(skill.evidence ?? []),
+    { at, source: "tutor" as const, lessonId: "", status, by, ...(note && { note }), assessment: "observation" as const },
+  ];
+  const schedule = skill.status !== status ? firstReview(status, at) : {};
+  return { ...skill, status, evidence: evidence.slice(-EVIDENCE_KEPT), ...schedule };
+}
+
 export type Practice = {
   at: string;
   lessonId: string;
@@ -233,6 +248,8 @@ export function mergeSkills(skills: Skill[], keepId: string, mergeIds: string[],
     aliases,
     evidence: byTime(group.flatMap((s) => s.evidence ?? [])).slice(-EVIDENCE_KEPT),
     mistakes: byTime(group.flatMap((s) => s.mistakes ?? [])).slice(-MISTAKES_KEPT),
+    // What the tutor took out of any of them stays on record with its reason.
+    ...(group.some((s) => s.removed?.length) && { removed: byTime(group.flatMap((s) => s.removed ?? [])) }),
     ...(rename?.parent !== undefined && { parent: rename.parent || undefined }),
     ...(rename?.area && { area: rename.area }),
     // The soonest review wins: one of them was due.
@@ -260,10 +277,15 @@ export function dueSkills(skills: Skill[], now = new Date().toISOString()): Skil
     .sort((a, b) => (a.reviewAt ?? "").localeCompare(b.reviewAt ?? ""));
 }
 
-/** Mistakes that came back in more than one homework: the ones worth a lesson warm-up. */
+/**
+ * Mistakes that came back in more than one homework: the ones worth a lesson
+ * warm-up. One the tutor called a slip, or a technical fault, is not a
+ * pattern and is left out - it stays in the history all the same.
+ */
 export function recurringMistakes(skill: Skill): SkillMistake[] {
-  const lessons = new Set((skill.mistakes ?? []).map((m) => m.lessonId));
-  return lessons.size > 1 ? (skill.mistakes ?? []) : [];
+  const real = (skill.mistakes ?? []).filter((m) => m.type !== "slip" && m.type !== "technical");
+  const lessons = new Set(real.map((m) => m.lessonId));
+  return lessons.size > 1 ? real : [];
 }
 
 // ---------------------------------------------------------------------------
