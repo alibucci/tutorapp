@@ -1,5 +1,5 @@
 import { getFamilySession, getSession, type Session } from "./auth";
-import { homeworkDone } from "./homework";
+import { homeworkViewer, type HomeworkViewer } from "./accessRules";
 import { getGroup, getLesson, getStudent } from "./store";
 import type { Lesson, Student, StudentGroup } from "./types";
 
@@ -45,25 +45,17 @@ export async function lessonFor(
 export async function homeworkFor(
   lessonId: string,
   key: string | null,
-): Promise<{ lesson: Lesson; student: Student; tutor: boolean } | null> {
+): Promise<{ lesson: Lesson; student: Student; tutor: boolean; viewer: HomeworkViewer } | null> {
   const lesson = await getLesson(lessonId);
   if (!lesson) return null;
   const student = await getStudent(lesson.studentId);
   if (!student) return null;
 
-  const session = await getSession();
-  if (session && owns(session, student)) return { lesson, student, tutor: true };
-  if (student.archivedAt) return null;
-
+  const staff = await getSession();
   const family = await getFamilySession();
-  const child =
-    family?.id === student.id ||
-    (key !== null && key.length > 0 && key === student.studentKey);
-  // The child sees homework only once the tutor has sent it.
-  if (child && lesson.homework?.sentAt) return { lesson, student, tutor: false };
-  const parent = key !== null && key.length > 0 && key === student.parentKey;
-  if (parent && homeworkDone(lesson.homework)) return { lesson, student, tutor: false };
-  return null;
+  const viewer = homeworkViewer({ lesson, student, staff, familyId: family?.id ?? null, key });
+  if (!viewer) return null;
+  return { lesson, student, tutor: viewer === "tutor", viewer };
 }
 
 /** A saved group, for the tutor who made it (or the superadmin). */

@@ -20,7 +20,9 @@ export async function QuestPage({
   const found = await homeworkFor(lessonId, linkKey ?? null);
   const homework = found?.lesson.homework;
   // Homework is games, a picture, or both - but it has to be something.
-  if (!found || !homework) notFound();
+  // The parent's link sees finished homework on the parent's page; the game
+  // itself is the child's (and the tutor's preview).
+  if (!found || !homework || found.viewer === "parent") notFound();
   if (!homework.imageFile && !homework.exercises?.length) notFound();
   // A story whose card is not approved is for the tutor's preview only.
   const programme = found.lesson.module;

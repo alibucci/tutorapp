@@ -3,6 +3,7 @@ import { reviewOutdated } from "@/lib/review";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ChangeStudent } from "@/components/ChangeStudent";
+import { DeleteLesson } from "@/components/DeleteLesson";
 import { HomeworkPanel } from "@/components/HomeworkPanel";
 import { redoState } from "@/lib/redo";
 import { ParentMessagePanel } from "@/components/ParentMessagePanel";
@@ -287,6 +288,14 @@ export default async function ReviewPage({
         </details>
       )}
 
+      {lesson.transcriptClearedAt && (
+        <p className="t-small t-muted">
+          The transcript was removed on {DATE.format(new Date(lesson.transcriptClearedAt))} under the retention
+          rule. The summary and homework stay.
+        </p>
+      )}
+
+      <DeleteLesson lessonId={lesson.id} backHref={`/student/${student.id}`} />
     </div>
   );
 }

@@ -2,6 +2,7 @@ import { LIMIT, readJson } from "@/lib/http";
 import { NextResponse } from "next/server";
 import { lessonFor } from "@/lib/access";
 import { autoHomeworkAfter } from "@/lib/autoHomework";
+import { deleteLessonForever } from "@/lib/deleteRun";
 import { updateLesson } from "@/lib/store";
 import { z } from "zod";
 
@@ -118,4 +119,24 @@ export async function PATCH(request: Request, { params }: Params) {
   // the spoken debrief carry only its transcript, so they do not start this.
   if (lesson && patch.debrief?.length) autoHomeworkAfter(id);
   return NextResponse.json(lesson);
+}
+
+/**
+ * Delete one lesson for good: its transcript, debrief, summary, homework and
+ * pictures, and its traces in the learner's skills, weekly notes and plan
+ * (deleteRun.ts). The page asks first; the request must say so too.
+ */
+export async function DELETE(request: Request, { params }: Params) {
+  const { id } = await params;
+  const found = await lessonFor(id);
+  if (!found) {
+    return NextResponse.json({ error: "No such lesson." }, { status: 404 });
+  }
+  const parsed = await readJson<{ confirm?: unknown }>(request, LIMIT.small);
+  if (parsed instanceof Response) return parsed;
+  if (parsed.confirm !== true) {
+    return NextResponse.json({ error: "Confirm the deletion." }, { status: 400 });
+  }
+  const counts = await deleteLessonForever(found.lesson, found.session);
+  return NextResponse.json({ deleted: true, counts });
 }
