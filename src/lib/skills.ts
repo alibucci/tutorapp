@@ -2,7 +2,8 @@ import { z } from "zod";
 import { complete } from "./llm";
 import { renderLesson } from "./summarize";
 import { findSkill, newSkillId, recordLesson, sortSkills, withIds } from "./memory";
-import { SKILL_AREAS, type Lesson, type Skill, type SkillChange, type Student } from "./types";
+import { CONCEPTS, conceptOf } from "./taxonomy";
+import { PROPOSABLE_AREAS, type Lesson, type Skill, type SkillChange, type Student } from "./types";
 
 const StatusSchema = z.enum(["struggling", "improving", "solid"]);
 
@@ -17,7 +18,8 @@ const ChangesSchema = z.object({
         .describe(
           "Short name of the skill. Reuse an existing skill's exact wording when it is the same skill.",
         ),
-      area: z.enum(SKILL_AREAS).catch("other").describe("What kind of skill this is"),
+      // A closed list: the model files a skill under a domain, never makes one.
+      area: z.enum(PROPOSABLE_AREAS).catch("other").describe("What kind of skill this is"),
       parent: z
         .string()
         .describe('The broader skill it belongs to ("Past Simple" for "irregular verbs"), or empty'),
@@ -55,6 +57,10 @@ Rules:
   not "went, saw, had, slept"); the examples belong in the note.
 - parent is the broader skill when this is a part of one: "Past Simple" for
   "irregular past tense verbs". Leave it empty otherwise.
+- When a new skill is one of these standard ones, use this exact name:
+  ${CONCEPTS.map((c) => c.name).join(", ")}.
+- area is one of the listed kinds. There are no others: a skill that fits none
+  is "other".
 - Propose a change only where the lesson gives evidence. One lesson rarely moves
   more than two or three topics. An empty list is a correct answer.
 - "solid" means the tutor's words show the student doing it unaided. One good
@@ -114,10 +120,12 @@ export async function proposeSkillChanges(
   return parsed.changes.map((c) => {
     // The model's match first, then the name: either way, one skill stays one.
     const existing = findSkill(skills, c.same_as) ?? findSkill(skills, c.topic);
+    // A known concept has a known domain: the list decides, not the model.
+    const concept = conceptOf(existing?.topic ?? c.topic);
     return {
       ...(existing && { skillId: existing.id }),
       topic: existing?.topic ?? c.topic.trim(),
-      area: c.area,
+      area: concept?.domain ?? c.area,
       ...(c.parent.trim() && { parent: c.parent.trim() }),
       from: existing?.status,
       to: c.to,
@@ -199,7 +207,7 @@ const MergeSchema = z.object({
       keep: z.string().describe("The id of the skill to keep"),
       merge: z.array(z.string()).describe("The ids of the other skills that are the same skill"),
       name: z.string().describe("The name the kept skill should have: general, with no list of examples"),
-      area: z.enum(SKILL_AREAS).catch("other"),
+      area: z.enum(PROPOSABLE_AREAS).catch("other"),
       parent: z.string().describe('The broader skill it belongs to ("Past Simple"), or empty'),
       why: z.string().describe("One line for the tutor"),
     }),

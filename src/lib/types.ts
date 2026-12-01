@@ -209,20 +209,69 @@ export const SKILL_STATUS_LABEL: Record<SkillStatus, string> = {
  * What kind of thing a skill is. A lesson's topic ("Animals at the zoo") is
  * not a skill; "naming animals" is vocabulary, "it can + verb" is grammar.
  */
-export const SKILL_AREAS = ["grammar", "vocabulary", "speaking", "comprehension", "pronunciation", "curriculum", "other"] as const;
+export const SKILL_AREAS = [
+  "grammar",
+  "vocabulary",
+  "speaking",
+  "listening",
+  "reading",
+  "writing",
+  "pronunciation",
+  "comprehension",
+  "curriculum",
+  "other",
+] as const;
 export type SkillArea = (typeof SKILL_AREAS)[number];
+
+/**
+ * The seven core English domains (taxonomy.ts). Fixed: the model files a new
+ * skill under one of these, never under a domain of its own.
+ */
+export const DOMAINS = ["grammar", "vocabulary", "speaking", "listening", "reading", "writing", "pronunciation"] as const;
+export type Domain = (typeof DOMAINS)[number];
+
+/**
+ * The areas the model may give a new skill: a domain, the programme track or
+ * "other". "comprehension" stays readable on older records only - it stood
+ * for reading or listening, and a new skill says which.
+ */
+export const PROPOSABLE_AREAS = [...DOMAINS, "curriculum", "other"] as const;
 
 export const SKILL_AREA_LABEL: Record<SkillArea, string> = {
   grammar: "Grammar",
   vocabulary: "Vocabulary",
   speaking: "Speaking",
-  comprehension: "Understanding",
+  listening: "Listening",
+  reading: "Reading",
+  writing: "Writing",
   pronunciation: "Pronunciation",
+  comprehension: "Understanding",
   curriculum: "Programme",
   other: "Other",
 };
 
-/** One piece of evidence about a skill: a lesson, or a homework game. */
+/**
+ * What an activity asks of the learner (evidence.ts): picking from options,
+ * producing it without options, or using it in an open task. A lesson is the
+ * tutor's observation instead.
+ */
+export type AssessmentType = "recognition" | "recall" | "application" | "observation";
+
+/** Whether the learner had help. Unknown is never taken as independent. */
+export type Assistance = "independent" | "assisted" | "unknown";
+
+/**
+ * Separate kinds of evidence, not steps in order (F02 LE-02). A slide shown
+ * is not proof it was taught, and taught is not proof it was learnt.
+ */
+export type Progression = "planned" | "presented" | "taught" | "demonstrated" | "retained";
+
+/**
+ * One piece of evidence about a skill: a lesson, or a homework game. These
+ * fields are what happened; what it means is worked out when read
+ * (evidence.ts), so new rules never rewrite the record. The fields after
+ * `note` are newer and absent on older records.
+ */
 export type SkillEvidence = {
   at: string;
   source: "lesson" | "homework" | "review";
@@ -233,7 +282,28 @@ export type SkillEvidence = {
   /** Lesson: the status the tutor accepted, with its reason. */
   status?: SkillStatus;
   note?: string;
+  /** Homework: the game played. With lessonId, it names one activity. */
+  kind?: ExerciseKind;
+  /** Homework: rounds left unmarked (skipped, nothing heard). Never wrong. */
+  skipped?: number;
+  /** Set by code from the kind (evidence.ts); "observation" for a lesson. */
+  assessment?: AssessmentType;
+  assistance?: Assistance;
+  /** Only where it is known: a lesson that dealt with the skill is "taught". */
+  progression?: Progression;
+  /**
+   * The other skills the same activity was recorded on. It counts once on
+   * each skill, and this says they were one attempt, not several.
+   */
+  sharedWith?: string[];
 };
+
+/**
+ * Why a mistake was made, as far as anyone can tell. Code says "technical"
+ * or "knowledge_gap" only where it can (evidence.ts); "slip" is for the
+ * tutor to say. Everything else is "unclear".
+ */
+export type MistakeType = "knowledge_gap" | "slip" | "technical" | "unclear";
 
 /** A concrete thing the child got wrong, kept so practice can return to it. */
 export type SkillMistake = {
@@ -242,6 +312,10 @@ export type SkillMistake = {
   asked: string;
   answered: string;
   correct?: string;
+  /** The game it was made in. Absent on older records. */
+  kind?: ExerciseKind;
+  /** Set only by a person; otherwise worked out when read (evidence.ts). */
+  type?: MistakeType;
 };
 
 /**
@@ -256,6 +330,21 @@ export const MEMORY_STATE_LABEL: Record<MemoryState, string> = {
   needs_review: "Needs review",
   improving: "Improving",
   retained: "Retained",
+};
+
+/**
+ * The five approved descriptive states (F01 SI-07, F02 LE-05), worked out by
+ * versioned rules in evidence.ts. Shown beside MemoryState, which still
+ * decides Smart Review timing.
+ */
+export type LearningState = "insufficient_evidence" | "introduced" | "needs_practice" | "developing" | "demonstrated_strength";
+
+export const LEARNING_STATE_LABEL: Record<LearningState, string> = {
+  insufficient_evidence: "Insufficient evidence",
+  introduced: "Introduced",
+  needs_practice: "Needs practice",
+  developing: "Developing",
+  demonstrated_strength: "Demonstrated strength",
 };
 
 export type Skill = {
