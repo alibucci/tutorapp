@@ -286,6 +286,16 @@ export type Assistance = "independent" | "assisted" | "unknown";
 export type Progression = "planned" | "presented" | "taught" | "demonstrated" | "retained";
 
 /**
+ * How far a piece of evidence can be trusted (F02 LE-05, F02-T04). Absent
+ * means reliable, so every older record reads as it always did. Anything
+ * else is kept and shown, and never moves a learning state (evidence.ts):
+ * - uncertain: may be right, nobody can say (a line nobody could attribute);
+ * - missing: the result itself is not there;
+ * - conflicting: two records of the same thing disagree.
+ */
+export type EvidenceReliability = "reliable" | "uncertain" | "missing" | "conflicting";
+
+/**
  * One piece of evidence about a skill: a lesson, or a homework game. These
  * fields are what happened; what it means is worked out when read
  * (evidence.ts), so new rules never rewrite the record. The fields after
@@ -318,6 +328,8 @@ export type SkillEvidence = {
   sharedWith?: string[];
   /** On a "tutor" entry: the account that made the correction. */
   by?: string;
+  /** Absent: reliable. Set by a source that cannot vouch for it (F02-T04); then it never moves a state. */
+  reliability?: EvidenceReliability;
 };
 
 /**

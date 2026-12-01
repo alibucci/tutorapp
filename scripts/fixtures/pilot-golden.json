@@ -1,0 +1,98 @@
+{
+  "weeks": [
+    {
+      "label": "23 Nov - 29 Nov",
+      "key": "2026-11-23",
+      "sent": 3,
+      "finished": 2,
+      "hoursToFinish": 21.75,
+      "firstGo": {
+        "right": 6,
+        "total": 10
+      },
+      "retention": {
+        "right": 0,
+        "total": 0
+      },
+      "mistakes": 4,
+      "repeated": 3,
+      "activeDays": 3,
+      "replays": 1,
+      "approvals": 0,
+      "rebuilds": 1,
+      "briefs": 0,
+      "costUsd": 0.02,
+      "practiceCostUsd": 0.02
+    },
+    {
+      "label": "30 Nov - 6 Dec",
+      "key": "2026-11-30",
+      "sent": 1,
+      "finished": 1,
+      "hoursToFinish": 10,
+      "firstGo": {
+        "right": 3,
+        "total": 4
+      },
+      "retention": {
+        "right": 3,
+        "total": 4
+      },
+      "mistakes": 1,
+      "repeated": 1,
+      "activeDays": 2,
+      "replays": 1,
+      "approvals": 0,
+      "rebuilds": 0,
+      "briefs": 1,
+      "costUsd": 0.045,
+      "practiceCostUsd": 0.015
+    },
+    {
+      "label": "7 Dec - 13 Dec",
+      "key": "2026-12-07",
+      "sent": 1,
+      "finished": 1,
+      "hoursToFinish": 33,
+      "firstGo": {
+        "right": 4,
+        "total": 4
+      },
+      "retention": {
+        "right": 0,
+        "total": 0
+      },
+      "mistakes": 0,
+      "repeated": 0,
+      "activeDays": 1,
+      "replays": 0,
+      "approvals": 0,
+      "rebuilds": 0,
+      "briefs": 0,
+      "costUsd": 0,
+      "practiceCostUsd": 0
+    }
+  ],
+  "total": {
+    "sent": 5,
+    "finished": 4,
+    "hoursToFinish": 21.75,
+    "firstGo": {
+      "right": 13,
+      "total": 18
+    },
+    "retention": {
+      "right": 3,
+      "total": 4
+    },
+    "mistakes": 5,
+    "repeated": 4,
+    "activeDays": 6,
+    "replays": 2,
+    "approvals": 0,
+    "rebuilds": 1,
+    "briefs": 1,
+    "costUsd": 0.065,
+    "practiceCostUsd": 0.035
+  }
+}

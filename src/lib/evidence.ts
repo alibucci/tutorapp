@@ -172,6 +172,8 @@ export type Reading = {
   outcome: Outcome | null;
   /** The tutor's lesson word, or a learner using it unaided in an open task. */
   anchor: boolean;
+  /** Uncertain, missing or conflicting (F02-T04): listed, never read for the state. */
+  unreliable?: true;
 };
 
 function gameOutcome(right: number, total: number, assistance: Assistance): Outcome | null {
@@ -213,6 +215,11 @@ export function readEvidence(skill: Skill): Reading[] {
   const readings: Reading[] = [...latest].map(([activity, e]) => {
     const assessment = assessmentOf(e);
     const assistance = assistanceOf(e);
+    // Uncertain, missing or conflicting evidence is kept and listed, but says
+    // nothing either way (F02-T04). Older records have no such mark.
+    if (e.reliability && e.reliability !== "reliable") {
+      return { at: e.at, activity, source: e.source, assessment, assistance, outcome: null, anchor: false, unreliable: true };
+    }
     if (isObservation(e)) {
       const outcome = e.status ? LESSON_OUTCOME[e.status] : null;
       return { at: e.at, activity, source: e.source, assessment, assistance, outcome, anchor: outcome !== null };
@@ -279,7 +286,8 @@ const LEVELS = ["recognition", "recall", "application"] as const;
  * never a weakness. Age never lowers a state; it only sets `uncertain`.
  */
 export function assessSkill(skill: Skill, now = new Date().toISOString()): Assessment {
-  const readings = readEvidence(skill);
+  // Evidence nobody can vouch for is not read at all: not even as "met".
+  const readings = readEvidence(skill).filter((r) => !r.unreliable);
   const scored = readings.filter((r) => r.outcome !== null);
   const base = { rulesVersion: RULES_VERSION, counted: scored.length, shown: shownLevels(scored) };
   const newest = readings.at(-1)?.at;

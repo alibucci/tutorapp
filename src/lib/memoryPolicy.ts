@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { Session } from "./auth";
 import { activityOf } from "./evidence";
+import { attributionOf } from "./learningEvidence";
 import { findSkill, mergeSkills, recordCorrection, recordGame, sortSkills, withIds, type Practice } from "./memory";
 import { applySkillChanges } from "./skills";
 import { stampProfile } from "./profile";
@@ -244,11 +245,12 @@ export type MemoryWrite =
       lessonId: string;
       changes: SkillChange[];
       /**
-       * The lesson, when the caller has it: a group's shared lesson, or one
-       * that belongs to another learner, never changes this learner's skills
-       * (SI-10). Optional so a caller without it works as before.
+       * The lesson itself, when the caller has it, so its attribution can be
+       * checked (SI-10, F02-T04): only the learner's own lesson may change
+       * their skills - never a group's shared lesson before it is split, never
+       * another child's. A caller without it is read as before.
        */
-      lesson?: Pick<Lesson, "studentId" | "kind">;
+      lesson?: Pick<Lesson, "studentId" | "kind"> & Partial<Pick<Lesson, "id" | "groupStudentIds">>;
     }
   | { kind: "skill_correction"; skillId: string; status?: SkillStatus; note?: string; practice?: string; reason?: string }
   | { kind: "mistake_type"; skillId: string; mistake: MistakeRef; type: MistakeType | null; reason?: string }
@@ -354,8 +356,9 @@ function hash(text: string): string {
 
 function practiceResult(student: Student, w: Extract<MemoryWrite, { kind: "practice_result" }>): Step {
   // Only the learner the homework belongs to, and never a shared group lesson:
-  // an unattributed result stays with the group (SI-10, LE-06).
-  if (w.lesson.studentId !== student.id || w.lesson.kind === "group") {
+  // an unattributed result stays with the group (SI-10, LE-06). The same rule
+  // every reader uses (learningEvidence.ts attributionOf).
+  if (attributionOf(w.lesson, student.id) !== "individual") {
     return { refused: "This result is not attributed to this learner." };
   }
   const p = w.practice;
@@ -403,8 +406,12 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 function lessonChanges(student: Student, w: Extract<MemoryWrite, { kind: "lesson_changes" }>, now: string): Step {
   // What was said in a group's shared lesson is the group's until it is split
   // per child; another child's lesson is never this child's evidence.
-  if (w.lesson && (w.lesson.kind === "group" || w.lesson.studentId !== student.id)) {
-    return { refused: "This lesson is not attributed to this learner." };
+  // One rule with the evidence intake (learningEvidence.ts attributionOf).
+  if (
+    w.lesson &&
+    ((w.lesson.id !== undefined && w.lesson.id !== w.lessonId) || attributionOf(w.lesson, student.id) !== "individual")
+  ) {
+    return { refused: "This lesson is not this learner's alone: split the group lesson first." };
   }
   if (!w.changes.length) return { ignored: "Nothing ticked." };
   // The same changes accepted twice (a double click) are one acceptance.
