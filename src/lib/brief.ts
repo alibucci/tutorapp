@@ -1,12 +1,12 @@
 import { z } from "zod";
 import { MODEL, MODEL_FAST, complete } from "./llm";
 import { homeworkDone, resultScore } from "./homework";
-import { assessSkill } from "./evidence";
-import { memoryState, recurringMistakes, withIds } from "./memory";
+import { analyseLearner, forBrief } from "./learningOutputs";
+import { withIds } from "./memory";
 import { describePreferences } from "./profile";
 import { NAME_STAND_IN, maskName, unmaskNameDeep } from "./redact";
 import { withUsage } from "./usage";
-import { EXERCISE_LABEL, LEARNING_STATE_LABEL, MEMORY_STATE_LABEL, type LearningBrief, type Lesson, type Student } from "./types";
+import { EXERCISE_LABEL, type LearningBrief, type Lesson, type Student } from "./types";
 
 /**
  * "Before the next lesson": what the child did since the last lessons, what
@@ -49,20 +49,14 @@ export function briefFacts(student: Student, lessons: Lesson[], now = Date.now()
   }
   if (!practice.length) lines.push("- none sent");
 
+  // The shared analytics (learningOutputs.ts): the same states, counts and
+  // mistakes every other consumer reads, with completion kept on its own line.
   const skills = withIds(student.skills);
+  const analytics = analyseLearner({ ...student, skills }, lessons, { now: new Date(now).toISOString(), since: new Date(since).toISOString() });
+  const brief = forBrief(analytics);
+  lines.push("", brief.engagement);
   lines.push("", "SKILLS (the tutor's lesson status leads; homework only says when to go over it again):");
-  for (const s of skills) {
-    const practised = (s.evidence ?? []).filter((e) => e.source !== "lesson" && (e.total ?? 0) > 0).slice(-3);
-    const again = recurringMistakes(s).slice(-3).map((m) => `"${m.answered}"${m.correct ? ` -> "${m.correct}"` : ""}`);
-    const at = new Date(now).toISOString();
-    const assessed = assessSkill(s, at);
-    lines.push(
-      `- ${s.topic}: ${MEMORY_STATE_LABEL[memoryState(s, at)]}` +
-        `; evidence: ${LEARNING_STATE_LABEL[assessed.state]} (${assessed.why})` +
-        (practised.length ? `; practice first go ${practised.map((e) => `${e.right}/${e.total}`).join(", ")}` : "; not practised in homework") +
-        (again.length ? `; keeps coming back: ${again.join(", ")}` : ""),
-    );
-  }
+  lines.push(...brief.skills);
   if (!skills.length) lines.push("- none tracked yet");
 
   const prefs = describePreferences(student.profile);

@@ -1,0 +1,270 @@
+{
+  "about": "Fictional learning histories with the learning state a tutor would give each one (F02-T05 verification). Every learner, answer and lesson here is made up. Days count from 1 Nov 2026. IMPORTANT: the tutor judgements were written by Alibi's Claude Code as a stand-in, before the rules were run on them, and have not yet been checked by a real tutor. A founder or tutor should read each case and change the judgement where they would judge differently; the harness then reports the new agreement. Never change a judgement to make the rules agree.",
+  "cases": [
+    {
+      "id": "recognition-strong-application-weak",
+      "covers": "recognition success vs weak application",
+      "story": "Picks the right past form from options every time, but in an open speaking task says almost nothing correct.",
+      "now": 20,
+      "skill": {
+        "topic": "Past simple", "status": "improving", "lessonIds": [],
+        "evidence": [
+          { "day": 2, "source": "homework", "lessonId": "h1", "kind": "choose", "right": 9, "total": 10 },
+          { "day": 5, "source": "homework", "lessonId": "h2", "kind": "choose", "right": 8, "total": 10 },
+          { "day": 9, "source": "homework", "lessonId": "h3", "kind": "speak", "right": 1, "total": 4 }
+        ]
+      },
+      "tutor": { "state": "developing", "note": "Recognises it reliably; cannot yet produce it. Partial ability, so developing - next step is guided production." }
+    },
+    {
+      "id": "mostly-skipped",
+      "covers": "skipped questions",
+      "story": "Answered only 5 of 16 rounds across two games, all 5 right; skipped the rest.",
+      "now": 10,
+      "skill": {
+        "topic": "Animal words", "status": "improving", "lessonIds": [],
+        "evidence": [
+          { "day": 2, "source": "homework", "lessonId": "h1", "kind": "choose", "right": 2, "total": 2, "skipped": 6 },
+          { "day": 6, "source": "homework", "lessonId": "h2", "kind": "words", "right": 3, "total": 3, "skipped": 5 }
+        ]
+      },
+      "tutor": { "state": "introduced", "note": "Skipping is not wrong, but five answers is too little to call it developing. Met it; not enough to say more." }
+    },
+    {
+      "id": "assisted-correct",
+      "covers": "assisted correct answer",
+      "story": "In the lesson, got it right only with prompting (tutor: coming along). At home, two perfect recognition games; nobody knows if a parent helped.",
+      "now": 12,
+      "skill": {
+        "topic": "Plural nouns", "status": "improving", "lessonIds": ["l1"],
+        "evidence": [
+          { "day": 1, "source": "lesson", "lessonId": "l1", "status": "improving", "note": "right after a prompt each time" },
+          { "day": 3, "source": "homework", "lessonId": "h1", "kind": "choose", "right": 4, "total": 4 },
+          { "day": 7, "source": "homework", "lessonId": "h2", "kind": "choose", "right": 5, "total": 5 }
+        ]
+      },
+      "tutor": { "state": "developing", "note": "Only shown with help so far; home results could be assisted. Not yet a strength." }
+    },
+    {
+      "id": "repeated-activity",
+      "covers": "repeated activity (the same game stored twice counts once)",
+      "story": "Tutor saw real difficulty. The same homework game reached the record twice (a retried request).",
+      "now": 8,
+      "skill": {
+        "topic": "Question formation", "status": "struggling", "lessonIds": ["l1"],
+        "evidence": [
+          { "day": 1, "source": "lesson", "lessonId": "l1", "status": "struggling", "note": "word order wrong in most questions" },
+          { "day": 3, "source": "homework", "lessonId": "h1", "kind": "build", "right": 1, "total": 4 },
+          { "day": 3, "source": "homework", "lessonId": "h1", "kind": "build", "right": 1, "total": 4 }
+        ]
+      },
+      "tutor": { "state": "needs_practice", "note": "One lesson and one game, both showing difficulty. The duplicate is not a second game." }
+    },
+    {
+      "id": "no-recent-evidence",
+      "covers": "no recent evidence",
+      "story": "Tutor saw it used confidently and unaided three months ago. Nothing since.",
+      "now": 100,
+      "skill": {
+        "topic": "Present simple", "status": "solid", "lessonIds": ["l1"],
+        "evidence": [
+          { "day": 1, "source": "lesson", "lessonId": "l1", "status": "solid", "note": "used it in her own sentences without help" }
+        ]
+      },
+      "tutor": { "state": "demonstrated_strength", "uncertain": true, "note": "Was a strength; too long ago to be sure it still is. Not a regression, just worth checking." }
+    },
+    {
+      "id": "group-same-lesson-child-a",
+      "covers": "same lesson, different individual abilities (child A)",
+      "story": "Group lesson split by the tutor. Child A told the story in the past tense unaided.",
+      "now": 5,
+      "skill": {
+        "topic": "Storytelling", "status": "solid", "lessonIds": ["g1-a"],
+        "evidence": [
+          { "day": 1, "source": "lesson", "lessonId": "g1-a", "status": "solid", "note": "told the whole story on her own" }
+        ]
+      },
+      "tutor": { "state": "demonstrated_strength", "note": "Seen doing it unaided." }
+    },
+    {
+      "id": "group-same-lesson-child-b",
+      "covers": "same lesson, different individual abilities (child B)",
+      "story": "Same group lesson. Child B could not get past the first sentence.",
+      "now": 5,
+      "skill": {
+        "topic": "Storytelling", "status": "struggling", "lessonIds": ["g1-b"],
+        "evidence": [
+          { "day": 1, "source": "lesson", "lessonId": "g1-b", "status": "struggling", "note": "stopped after one sentence" }
+        ]
+      },
+      "tutor": { "state": "needs_practice", "note": "Clear difficulty in the lesson. Child A's success is not his." }
+    },
+    {
+      "id": "tutor-correction",
+      "covers": "tutor correction",
+      "story": "Two poor homework games, then the tutor corrected the status to solid after seeing the child do it well in class.",
+      "now": 14,
+      "skill": {
+        "topic": "Prepositions of place", "status": "solid", "lessonIds": [],
+        "evidence": [
+          { "day": 2, "source": "homework", "lessonId": "h1", "kind": "choose", "right": 1, "total": 4 },
+          { "day": 5, "source": "homework", "lessonId": "h2", "kind": "choose", "right": 1, "total": 5 },
+          { "day": 9, "source": "tutor", "lessonId": "", "status": "solid", "by": "tutor:t1", "note": "did all of it right in class; homework was rushed" }
+        ]
+      },
+      "tutor": { "state": "demonstrated_strength", "note": "The tutor's newer first-hand word leads; the home games are kept but are older." }
+    },
+    {
+      "id": "slips-not-a-gap",
+      "covers": "genuine difficulty vs typo/slip",
+      "story": "Tutor saw it coming along in the lesson. Two later games went poorly, but every mistake is on a different item, once - mis-taps, not a pattern.",
+      "now": 12,
+      "skill": {
+        "topic": "Comparatives", "status": "improving", "lessonIds": ["l1"],
+        "evidence": [
+          { "day": 1, "source": "lesson", "lessonId": "l1", "status": "improving", "note": "most comparatives right" },
+          { "day": 4, "source": "homework", "lessonId": "h1", "kind": "choose", "right": 2, "total": 5 },
+          { "day": 8, "source": "homework", "lessonId": "h2", "kind": "choose", "right": 2, "total": 5 }
+        ],
+        "mistakes": [
+          { "day": 4, "lessonId": "h1", "kind": "choose", "asked": "A cat is ___ than a mouse", "answered": "small", "correct": "bigger" },
+          { "day": 4, "lessonId": "h1", "kind": "choose", "asked": "Winter is ___ than summer", "answered": "hotter", "correct": "colder" },
+          { "day": 4, "lessonId": "h1", "kind": "choose", "asked": "A car is ___ than a bike", "answered": "slow", "correct": "faster" },
+          { "day": 8, "lessonId": "h2", "kind": "choose", "asked": "My bag is ___ than yours", "answered": "heavy", "correct": "heavier" },
+          { "day": 8, "lessonId": "h2", "kind": "choose", "asked": "This road is ___ than that one", "answered": "long", "correct": "longer" },
+          { "day": 8, "lessonId": "h2", "kind": "choose", "asked": "Ice is ___ than water", "answered": "warm", "correct": "colder" }
+        ]
+      },
+      "tutor": { "state": "developing", "note": "Scattered one-off errors after a decent lesson read as carelessness, not a gap. Still developing." }
+    },
+    {
+      "id": "genuine-gap",
+      "covers": "genuine grammar difficulty; improvement tracking",
+      "story": "The same wrong form ('goed' for 'went') in three activities, and two poor games.",
+      "now": 12,
+      "skill": {
+        "topic": "Irregular past verbs", "status": "improving", "lessonIds": ["l1"],
+        "evidence": [
+          { "day": 1, "source": "lesson", "lessonId": "l1", "status": "improving", "note": "some irregular forms right" },
+          { "day": 4, "source": "homework", "lessonId": "h1", "kind": "choose", "right": 2, "total": 5 },
+          { "day": 8, "source": "homework", "lessonId": "h2", "kind": "build", "right": 1, "total": 4 }
+        ],
+        "mistakes": [
+          { "day": 4, "lessonId": "h1", "kind": "choose", "asked": "Yesterday I ___ to school", "answered": "goed", "correct": "went" },
+          { "day": 8, "lessonId": "h2", "kind": "build", "asked": "I went to the park", "answered": "I goed to the park", "correct": "went" },
+          { "day": 8, "lessonId": "h2", "kind": "build", "asked": "We went home", "answered": "We goed home", "correct": "went" }
+        ]
+      },
+      "tutor": { "state": "needs_practice", "note": "A real, repeated gap on 'went'." }
+    },
+    {
+      "id": "valid-alternatives",
+      "covers": "valid alternative answers marked wrong",
+      "story": "Sentence-building games marked most answers wrong, but each 'wrong' answer was a correct sentence in another word order.",
+      "now": 10,
+      "skill": {
+        "topic": "Writing sentences", "status": "improving", "lessonIds": [],
+        "evidence": [
+          { "day": 2, "source": "homework", "lessonId": "h1", "kind": "build", "right": 1, "total": 3 },
+          { "day": 6, "source": "homework", "lessonId": "h2", "kind": "build", "right": 1, "total": 3 }
+        ],
+        "mistakes": [
+          { "day": 2, "lessonId": "h1", "kind": "build", "asked": "Yesterday I went to the park", "answered": "I went to the park yesterday", "correct": "Yesterday I went to the park" },
+          { "day": 2, "lessonId": "h1", "kind": "build", "asked": "On Monday we play football", "answered": "We play football on Monday", "correct": "On Monday we play football" },
+          { "day": 6, "lessonId": "h2", "kind": "build", "asked": "In the morning she reads", "answered": "She reads in the morning", "correct": "In the morning she reads" },
+          { "day": 6, "lessonId": "h2", "kind": "build", "asked": "At night the owl flies", "answered": "The owl flies at night", "correct": "At night the owl flies" }
+        ]
+      },
+      "tutor": { "state": "developing", "note": "Every sentence she built was correct English. The game, not the child, was wrong. Help at home unknown, so developing." }
+    },
+    {
+      "id": "transcription-errors",
+      "covers": "transcription (speech recogniser) errors",
+      "story": "Spoken repeat games: the recogniser heard 'want' for 'went' and 'sea' for 'saw'. Nobody heard the child; no audio is kept.",
+      "now": 10,
+      "skill": {
+        "topic": "Regular past verbs", "status": "improving", "lessonIds": [],
+        "evidence": [
+          { "day": 2, "source": "homework", "lessonId": "h1", "kind": "repeat", "right": 1, "total": 4 },
+          { "day": 6, "source": "homework", "lessonId": "h2", "kind": "repeat", "right": 2, "total": 4 }
+        ],
+        "mistakes": [
+          { "day": 2, "lessonId": "h1", "kind": "repeat", "asked": "I went to school", "answered": "I want to school" },
+          { "day": 2, "lessonId": "h1", "kind": "repeat", "asked": "She saw a dog", "answered": "She sea a dog" },
+          { "day": 2, "lessonId": "h1", "kind": "repeat", "asked": "We played outside", "answered": "We play outside" },
+          { "day": 6, "lessonId": "h2", "kind": "repeat", "asked": "He walked home", "answered": "He walk home" },
+          { "day": 6, "lessonId": "h2", "kind": "repeat", "asked": "They jumped high", "answered": "They jump high" }
+        ]
+      },
+      "tutor": { "state": "introduced", "note": "Cannot tell what was said: the recogniser may have dropped the -ed. Too unreliable to judge either way." }
+    },
+    {
+      "id": "improved-after-mistakes",
+      "covers": "improvement after prior mistakes",
+      "story": "Tutor saw difficulty; first game poor, then two strong games.",
+      "now": 15,
+      "skill": {
+        "topic": "Third person -s", "status": "struggling", "lessonIds": ["l1"],
+        "evidence": [
+          { "day": 1, "source": "lesson", "lessonId": "l1", "status": "struggling", "note": "says 'he play' every time" },
+          { "day": 3, "source": "homework", "lessonId": "h1", "kind": "choose", "right": 1, "total": 4 },
+          { "day": 7, "source": "homework", "lessonId": "h2", "kind": "choose", "right": 4, "total": 4 },
+          { "day": 11, "source": "review", "lessonId": "r1", "kind": "build", "right": 5, "total": 5 }
+        ]
+      },
+      "tutor": { "state": "developing", "note": "Clearly improving after the lesson; not yet seen unaided in speech." }
+    },
+    {
+      "id": "one-game-only",
+      "covers": "too little evidence",
+      "story": "One perfect recognition game, nothing else.",
+      "now": 5,
+      "skill": {
+        "topic": "Travel vocabulary", "status": "improving", "lessonIds": [],
+        "evidence": [
+          { "day": 2, "source": "homework", "lessonId": "h1", "kind": "words", "right": 5, "total": 5 }
+        ]
+      },
+      "tutor": { "state": "introduced", "note": "One game is not proof." }
+    },
+    {
+      "id": "nothing-done",
+      "covers": "missing data is not zero ability",
+      "story": "Topic set up; homework sent but never played.",
+      "now": 10,
+      "skill": { "topic": "Articles", "status": "improving", "lessonIds": [], "evidence": [] },
+      "tutor": { "state": "insufficient_evidence", "note": "Not doing the homework is a completion matter. Nothing is known about ability." }
+    },
+    {
+      "id": "recognises-cannot-build",
+      "covers": "recognition vs recall",
+      "story": "Two good recognition games, then two poor sentence-building games.",
+      "now": 14,
+      "skill": {
+        "topic": "Present continuous", "status": "improving", "lessonIds": [],
+        "evidence": [
+          { "day": 2, "source": "homework", "lessonId": "h1", "kind": "choose", "right": 5, "total": 5 },
+          { "day": 5, "source": "homework", "lessonId": "h2", "kind": "choose", "right": 4, "total": 5 },
+          { "day": 8, "source": "homework", "lessonId": "h3", "kind": "build", "right": 1, "total": 4 },
+          { "day": 11, "source": "homework", "lessonId": "h4", "kind": "build", "right": 1, "total": 4 }
+        ]
+      },
+      "tutor": { "state": "developing", "note": "Recognises it; cannot build it yet. Partial ability - practise production, not a 'needs practice' verdict on the whole skill." }
+    },
+    {
+      "id": "unaided-strength",
+      "covers": "consistent independent application",
+      "story": "Tutor saw confident unaided use twice, a week apart; good games in between.",
+      "now": 16,
+      "skill": {
+        "topic": "Going to future", "status": "solid", "lessonIds": ["l1", "l2"],
+        "evidence": [
+          { "day": 1, "source": "lesson", "lessonId": "l1", "status": "solid", "note": "talked about weekend plans unaided" },
+          { "day": 4, "source": "homework", "lessonId": "h1", "kind": "build", "right": 4, "total": 4 },
+          { "day": 9, "source": "lesson", "lessonId": "l2", "status": "solid", "note": "again, unprompted" }
+        ]
+      },
+      "tutor": { "state": "demonstrated_strength", "note": "Seen unaided twice, a week apart." }
+    }
+  ]
+}

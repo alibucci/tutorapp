@@ -69,7 +69,7 @@ export async function PUT(request: Request, { params }: Params) {
   const saved = await updateStudent(student.id, (current) => {
     result = applyMemoryWrite(
       current,
-      { kind: "lesson_changes", lessonId: lesson.id, changes: parsed.data.changes },
+      { kind: "lesson_changes", lessonId: lesson.id, changes: parsed.data.changes, lesson },
       tutorActor(session, "accepted"),
     );
     return result.patch;

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { Session } from "./auth";
 import { activityOf } from "./evidence";
+import { attributionOf } from "./learningEvidence";
 import { findSkill, mergeSkills, recordCorrection, recordGame, sortSkills, withIds, type Practice } from "./memory";
 import { applySkillChanges } from "./skills";
 import {
@@ -226,7 +227,18 @@ export type MemoryWrite =
       topic: string;
       practice: Practice;
     }
-  | { kind: "lesson_changes"; lessonId: string; changes: SkillChange[] }
+  | {
+      kind: "lesson_changes";
+      lessonId: string;
+      changes: SkillChange[];
+      /**
+       * The lesson itself, so its attribution can be checked (F02-T04): only
+       * the learner's own lesson may change their skills, never a group
+       * lesson before it is split. The route always sends it; a caller
+       * without it is read as before.
+       */
+      lesson?: Pick<Lesson, "id" | "studentId" | "kind" | "groupStudentIds">;
+    }
   | { kind: "skill_correction"; skillId: string; status?: SkillStatus; note?: string; practice?: string; reason?: string }
   | { kind: "mistake_type"; skillId: string; mistake: MistakeRef; type: MistakeType | null; reason?: string }
   | { kind: "evidence_removal"; skillId: string; evidence: EvidenceRef; reason: string }
@@ -326,8 +338,9 @@ function hash(text: string): string {
 
 function practiceResult(student: Student, w: Extract<MemoryWrite, { kind: "practice_result" }>): Step {
   // Only the learner the homework belongs to, and never a shared group lesson:
-  // an unattributed result stays with the group (SI-10, LE-06).
-  if (w.lesson.studentId !== student.id || w.lesson.kind === "group") {
+  // an unattributed result stays with the group (SI-10, LE-06). The same rule
+  // every reader uses (learningEvidence.ts attributionOf).
+  if (attributionOf(w.lesson, student.id) !== "individual") {
     return { refused: "This result is not attributed to this learner." };
   }
   const p = w.practice;
@@ -374,6 +387,11 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
 function lessonChanges(student: Student, w: Extract<MemoryWrite, { kind: "lesson_changes" }>, now: string): Step {
   if (!w.changes.length) return { ignored: "Nothing ticked." };
+  // A group lesson's observations are the group's until the tutor has said
+  // who said what and split it; another child's lesson is never this one's.
+  if (w.lesson && (w.lesson.id !== w.lessonId || attributionOf(w.lesson, student.id) !== "individual")) {
+    return { refused: "This lesson is not this learner's alone: split the group lesson first." };
+  }
   // The same changes accepted twice (a double click) are one acceptance.
   const key = `lesson:${w.lessonId}:${hash(JSON.stringify(w.changes))}`;
   if (active(student).some((c) => c.key === key)) return { ignored: "These changes are already applied." };
