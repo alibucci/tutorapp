@@ -438,6 +438,36 @@ export type Tutor = {
   };
   /** Pictures drawn for lesson plans this month: a paid service, so capped. */
   planImages?: { month: string; count: number };
+  /**
+   * How this tutor usually teaches, set once in their account so they do not
+   * type it at every build. Absent on older records and when cleared: the
+   * prompts are then exactly what they were. See teaching.ts.
+   */
+  teaching?: TeachingPrefs;
+};
+
+/** How much homework the tutor usually gives. Absent means the usual amount. */
+export type HomeworkWorkload = "light" | "usual" | "more";
+
+/**
+ * A tutor's usual way of teaching, every field optional. The same shape
+ * overrides it for one learner (`Student.teaching`). A one-off wish at a
+ * build is neither: it is never stored here.
+ */
+export type TeachingPrefs = {
+  /** "Communicative; correct gently by saying it back the right way". */
+  approach?: string;
+  /** "Start with a song, end with a quick quiz". */
+  structure?: string;
+  /** "Role-play and movement games; few worksheets". */
+  activities?: string;
+  /** "Simple, bright pictures; real photos for older learners". */
+  visuals?: string;
+  /** The language of the tutor's own notes, e.g. "Russian". Never the content's. */
+  explanationLanguage?: string;
+  workload?: HomeworkWorkload;
+  /** Anything else, in the tutor's words. */
+  instructions?: string;
 };
 
 export type Student = {
@@ -490,6 +520,11 @@ export type Student = {
   brief?: LearningBrief;
   /** A pilot of practice between lessons being measured (pilot.ts). */
   pilot?: PilotRecord;
+  /**
+   * The tutor's teaching defaults changed for this learner only, field by
+   * field (teaching.ts). Absent: the tutor's defaults apply as they are.
+   */
+  teaching?: TeachingPrefs;
 };
 
 /** When a pilot began, and what the tutor heard that the data cannot show. */
