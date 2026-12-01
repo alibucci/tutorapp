@@ -1,0 +1,56 @@
+{
+  "id": "stu-02",
+  "tutorId": "tutor-a",
+  "name": "Fictional Pupil Two",
+  "createdAt": "2026-10-01T08:00:00.000Z",
+  "studentKey": "sk-stu-02",
+  "parentKey": "pk-stu-02",
+  "skills": [
+    {
+      "id": "animal-names-k3j9x",
+      "topic": "Animal names",
+      "status": "solid",
+      "note": "Names ten farm animals",
+      "firstSeen": "2026-11-10T10:00:00.000Z",
+      "lastSeen": "2026-11-10T10:00:00.000Z",
+      "lessonIds": [
+        "les-05"
+      ],
+      "area": "vocabulary",
+      "evidence": [
+        {
+          "at": "2026-11-10T10:00:00.000Z",
+          "source": "lesson",
+          "lessonId": "les-05",
+          "status": "solid"
+        }
+      ],
+      "reviewAt": "2026-12-24T10:00:00.000Z",
+      "step": 2
+    },
+    {
+      "topic": "Phonics: sh sound",
+      "status": "solid",
+      "note": "Reads sh words",
+      "firstSeen": "2026-11-12T10:00:00.000Z",
+      "lastSeen": "2026-11-12T10:00:00.000Z",
+      "lessonIds": [],
+      "area": "pronunciation",
+      "evidence": [
+        {
+          "at": "2026-11-14T16:00:00.000Z",
+          "source": "homework",
+          "lessonId": "les-07",
+          "right": 5,
+          "total": 5
+        }
+      ]
+    }
+  ],
+  "profile": {
+    "age": 7,
+    "level": "beginner",
+    "goal": "school",
+    "parentWish": "Wants phonics"
+  }
+}

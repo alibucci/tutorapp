@@ -1,0 +1,12 @@
+{
+  "id": "stu-11",
+  "tutorId": "tutor-b",
+  "name": "Fictional Pupil Eleven",
+  "createdAt": "2026-10-01T08:00:00.000Z",
+  "studentKey": "sk-stu-11",
+  "parentKey": "pk-stu-11",
+  "skills": [],
+  "profile": {
+    "age": 6
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "id": "les-04",
+  "title": "Fixture lesson les-04",
+  "studentId": "stu-02",
+  "mode": "online",
+  "language": "en-US",
+  "capture": "tutor",
+  "createdAt": "2026-11-10T09:00:00.000Z",
+  "interruptions": [],
+  "transcript": [],
+  "debrief": [],
+  "debriefTranscript": [],
+  "kind": "group",
+  "groupStudentIds": [
+    "stu-02",
+    "stu-03"
+  ],
+  "groupLessonIds": [
+    "les-05",
+    "les-06"
+  ]
+}

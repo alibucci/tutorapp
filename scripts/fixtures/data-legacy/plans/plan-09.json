@@ -1,0 +1,23 @@
+{
+  "id": "plan-09",
+  "tutorId": "tutor-b",
+  "groupId": "group-03",
+  "parentWishes": "Reading at home every week",
+  "durationMinutes": 45,
+  "cards": [
+    {
+      "id": "card-091",
+      "topic": "Farm animals",
+      "words": [
+        "cow",
+        "sheep",
+        "ship"
+      ],
+      "goal": "Name farm animals",
+      "source": "ai",
+      "status": "planned",
+      "updatedAt": "2026-11-01T08:00:00.000Z"
+    }
+  ],
+  "createdAt": "2026-10-20T08:00:00.000Z"
+}

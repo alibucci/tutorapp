@@ -1,0 +1,13 @@
+{
+  "id": "stu-odd",
+  "tutorId": "tutor-a",
+  "name": "Fictional Odd Record",
+  "createdAt": "2026-10-01T08:00:00.000Z",
+  "studentKey": "sk-stu-odd",
+  "parentKey": "pk-stu-odd",
+  "skills": "none",
+  "profile": {
+    "age": 150,
+    "level": "expert"
+  }
+}

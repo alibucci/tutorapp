@@ -1,0 +1,103 @@
+{
+  "id": "stu-01",
+  "tutorId": "tutor-a",
+  "name": "Fictional Pupil One",
+  "createdAt": "2026-10-01T08:00:00.000Z",
+  "studentKey": "sk-stu-01",
+  "parentKey": "pk-stu-01",
+  "skills": [
+    {
+      "topic": "Past simple",
+      "status": "improving",
+      "note": "Use went and saw when telling a story",
+      "practice": "Tell three things you did yesterday",
+      "firstSeen": "2026-11-02T10:00:00.000Z",
+      "lastSeen": "2026-11-02T10:00:00.000Z",
+      "lessonIds": [
+        "les-01"
+      ],
+      "area": "grammar",
+      "evidence": [
+        {
+          "at": "2026-11-02T10:00:00.000Z",
+          "source": "lesson",
+          "lessonId": "les-01",
+          "status": "improving"
+        },
+        {
+          "at": "2026-11-05T16:00:00.000Z",
+          "source": "homework",
+          "lessonId": "les-02",
+          "right": 1,
+          "total": 5
+        },
+        {
+          "at": "2026-11-09T16:00:00.000Z",
+          "source": "homework",
+          "lessonId": "les-03",
+          "right": 1,
+          "total": 4
+        }
+      ],
+      "mistakes": [
+        {
+          "at": "2026-11-05T16:00:00.000Z",
+          "lessonId": "les-02",
+          "asked": "Yesterday I ___ to school.",
+          "answered": "go",
+          "correct": "went"
+        },
+        {
+          "at": "2026-11-09T16:00:00.000Z",
+          "lessonId": "les-03",
+          "asked": "She ___ a cake.",
+          "answered": "(nothing)",
+          "correct": "made"
+        }
+      ],
+      "lastPracticed": "2026-11-09T16:00:00.000Z",
+      "reviewAt": "2026-12-10T10:00:00.000Z",
+      "step": 1
+    },
+    {
+      "topic": "Story understanding",
+      "status": "struggling",
+      "note": "Say who did what in the story",
+      "firstSeen": "2026-11-02T10:00:00.000Z",
+      "lastSeen": "2026-11-02T10:00:00.000Z",
+      "lessonIds": [
+        "les-01"
+      ],
+      "area": "comprehension"
+    },
+    {
+      "topic": "Simple past",
+      "status": "solid",
+      "note": "Uses the past tense in short answers",
+      "firstSeen": "2026-11-04T10:00:00.000Z",
+      "lastSeen": "2026-11-04T10:00:00.000Z",
+      "lessonIds": [
+        "les-02"
+      ],
+      "area": "grammar",
+      "evidence": [
+        {
+          "at": "2026-11-04T10:00:00.000Z",
+          "source": "lesson",
+          "lessonId": "les-02",
+          "status": "solid",
+          "note": "Answered unaided"
+        }
+      ],
+      "reviewAt": "2026-12-20T10:00:00.000Z",
+      "step": 2
+    }
+  ],
+  "gameStyle": "space",
+  "profile": {
+    "age": 9,
+    "level": "beginner",
+    "goal": "school",
+    "about": "Likes drawing robots"
+  }
+}

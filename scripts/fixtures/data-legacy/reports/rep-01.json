@@ -1,0 +1,23 @@
+{
+  "id": "rep-01",
+  "studentId": "stu-01",
+  "weekStart": "2026-11-02",
+  "weekEnd": "2026-11-08",
+  "lessonIds": [
+    "les-01",
+    "les-02"
+  ],
+  "body": {
+    "trajectory": "A fictional week.",
+    "strengths": [],
+    "wins": [],
+    "working": [
+      "past tense"
+    ],
+    "atHome": []
+  },
+  "generatedAt": "2026-11-08T18:00:00.000Z",
+  "model": "fixture-model",
+  "approvedAt": "2026-11-08T19:00:00.000Z",
+  "editedByTutor": false
+}

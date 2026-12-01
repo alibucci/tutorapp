@@ -1,0 +1,10 @@
+{
+  "id": "group-03",
+  "tutorId": "tutor-b",
+  "name": "Fixture group group-03",
+  "studentIds": [
+    "stu-10",
+    "stu-11"
+  ],
+  "createdAt": "2026-10-15T08:00:00.000Z"
+}

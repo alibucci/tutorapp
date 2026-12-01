@@ -1,0 +1,23 @@
+{
+  "id": "plan-07",
+  "tutorId": "tutor-b",
+  "groupId": "group-02",
+  "parentWishes": "Lots of games",
+  "durationMinutes": 45,
+  "cards": [
+    {
+      "id": "card-071",
+      "topic": "Farm animals",
+      "words": [
+        "cow",
+        "sheep",
+        "ship"
+      ],
+      "goal": "Name farm animals",
+      "source": "ai",
+      "status": "planned",
+      "updatedAt": "2026-11-01T08:00:00.000Z"
+    }
+  ],
+  "createdAt": "2026-10-20T08:00:00.000Z"
+}

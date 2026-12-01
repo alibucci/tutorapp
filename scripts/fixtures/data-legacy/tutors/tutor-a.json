@@ -1,0 +1,10 @@
+{
+  "id": "tutor-a",
+  "email": "tutor.a@example.test",
+  "name": "Fixture Tutor A",
+  "passwordHash": "fixture-not-a-real-hash",
+  "mustChangePassword": false,
+  "tokenVersion": 1,
+  "active": true,
+  "createdAt": "2026-09-01T08:00:00.000Z"
+}
