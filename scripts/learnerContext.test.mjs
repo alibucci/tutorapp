@@ -52,15 +52,23 @@ test("an adult is called an adult, not a child", () => {
   assert.ok(text.includes("pronunciation"));
 });
 
-test("a group is pitched at its weakest given level, and says so", () => {
+test("a group whose levels differ is pitched at its typical level, with support and stretch, not the weakest (LD-06)", () => {
   const text = describeLearners([
     learner({ age: 9, level: "intermediate" }),
     learner({ age: 8, level: "elementary" }),
   ]);
   assert.equal(weakestLevel(["intermediate", "elementary", undefined]), "elementary");
   assert.ok(text.startsWith("A group of 2 children"));
-  assert.ok(text.includes("Elementary (A2)"));
-  assert.ok(text.includes(", for the weakest"));
+  assert.ok(text.includes("Elementary (A2)") && text.includes("Intermediate (B1)"));
+  assert.ok(text.includes("typical level"));
+  assert.ok(text.includes("Do not lower the whole lesson to the weakest learner"));
+  assert.ok(!text.includes(", for the weakest"));
+});
+
+test("a group at one level is pitched there exactly as before", () => {
+  const text = describeLearners([learner({ age: 9, level: "elementary" }), learner({ age: 8, level: "elementary" })]);
+  assert.ok(text.includes("English level: Elementary (A2). Every word and sentence on screen fits A2: common everyday words, short simple sentences, for the weakest."));
+  assert.ok(!text.includes("typical level"));
 });
 
 test("different goals in a group are both named, not one picked", () => {

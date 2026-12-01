@@ -1,4 +1,15 @@
-import { DEFAULT_SHEETS, SHEET_KINDS, STORY_SHEETS, type ActivityType, type PlanCard, type Sheet, type SheetKind, type VideoIdea } from "./types";
+import {
+  DEFAULT_SHEETS,
+  SHEET_KINDS,
+  STORY_SHEETS,
+  type ActivityType,
+  type BlueprintLearner,
+  type PlanCard,
+  type Sheet,
+  type SheetKind,
+  type SupportKind,
+  type VideoIdea,
+} from "./types";
 
 /**
  * Plan helpers with nothing server-side in them, for the pages in the
@@ -40,6 +51,30 @@ export const ACTIVITY_LABEL: Record<ActivityType, string> = {
   independent_practice: "Practice on their own",
   review: "Review",
 };
+
+/**
+ * The lesson checks that stop a plan being approved (lessonCheck.ts): it
+ * cannot be taught as it stands. Here so the page can grey out the button.
+ */
+export const BLOCKING_CODES = ["ids", "no-core", "activity-no-objective", "objective-uncovered"];
+
+/** Per-learner support in a group activity, as the tutor reads it. */
+export const SUPPORT_LABEL: Record<SupportKind, string> = {
+  scaffolding: "Support",
+  difficulty: "Easier or harder",
+  extension: "Stretch",
+  focus: "Own focus",
+};
+
+/**
+ * A learner's letter as the tutor reads it: with the child's name, which is
+ * looked up here in the app and never goes to a model.
+ */
+export function learnerName(ref: string, refs: BlueprintLearner[] | undefined, names: Record<string, string>): string {
+  const id = refs?.find((r) => r.ref === ref)?.studentId;
+  const name = id ? names[id] : undefined;
+  return name ? `${name} (${ref})` : `Learner ${ref}`;
+}
 
 export const STATUS_LABEL: Record<PlanCard["status"], string> = {
   planned: "Planned",

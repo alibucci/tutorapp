@@ -1192,8 +1192,9 @@ export type Slide = {
   notes?: string;
   /**
    * A group of mixed levels: the same slide one step up, for the stronger
-   * children. The slide itself stays at the weakest child's level; the tutor
-   * reveals this on top of it.
+   * children. The slide itself stays where the whole group can work (the
+   * group's typical level since F03-T04; the weakest child's before); the
+   * tutor reveals this on top of it.
    */
   harder?: SlideStep;
   /** The blueprint activity this slide is for (BlueprintActivity.id). Absent on older lessons. */
@@ -1303,6 +1304,46 @@ export type BlueprintActivity = {
   optional?: boolean;
   /** How to shorten or skip it if time runs short. */
   ifShort?: string;
+  /**
+   * A group's per-learner support inside this activity (F03 LD-06), by the
+   * lesson's anonymous learner letter (LessonBlueprint.learners). The core
+   * of the activity stays shared. Absent for one learner and on older plans.
+   */
+  support?: LearnerSupport[];
+};
+
+/**
+ * What one learner gets inside a shared activity: help to take part, the
+ * task made easier or harder, a step further, or a point of their own.
+ */
+export const SUPPORT_KINDS = ["scaffolding", "difficulty", "extension", "focus"] as const;
+export type SupportKind = (typeof SUPPORT_KINDS)[number];
+
+export type LearnerSupport = {
+  /** The anonymous letter, "A": never a name. */
+  learner: string;
+  kind: SupportKind;
+  text: string;
+  /** How the tutor sees this learner got it, when it differs from the shared check. */
+  check?: string;
+};
+
+/**
+ * Where a learner's given level sits against the level the group's shared
+ * core is pitched at. "unknown" when no level was given: never guessed.
+ */
+export type LevelPlace = "below" | "at" | "above" | "unknown";
+
+/**
+ * A group lesson's learner letter and who it stands for. The letter is all a
+ * model ever sees; the student id stays in the app, so whatever is assessed
+ * later can be tied back to the right child.
+ */
+export type BlueprintLearner = {
+  ref: string;
+  studentId: string;
+  level?: EnglishLevel;
+  place: LevelPlace;
 };
 
 /**
@@ -1329,8 +1370,55 @@ export type LessonBlueprint = {
   madeAt: string;
   /** The tutor's wish this version was made with. */
   wish?: string;
-  /** Reserved for outline review (F03-T05): an approved blueprint is never replaced silently. */
+  /**
+   * The tutor approved this outline (F03-T05): materials are written from it
+   * as it is, and it is never replaced without the tutor asking.
+   */
   approvedAt?: string;
+  /** The tutor changed the outline by hand. */
+  editedAt?: string;
+  /** A group's learner letters (LD-06). Absent for one learner and on older plans. */
+  learners?: BlueprintLearner[];
+  /**
+   * The level the shared core is pitched at on screen, and how it was
+   * chosen: the group's typical level, the only one given, or none given.
+   */
+  pitch?: { level?: EnglishLevel; basis: "typical" | "single" | "unknown" };
+};
+
+/**
+ * What the tutor set for one lesson only (F03-T05, the customized way in).
+ * It is this task's instruction: above the tutor's defaults and the
+ * learner's preferences, below every mandatory line. Never written back to
+ * the learner or the tutor.
+ */
+export type LessonBrief = {
+  /** What the learners should be able to do by the end, one per line. */
+  objectives?: string[];
+  /** This lesson's length when it differs from the plan's. */
+  minutes?: number;
+  /** Kinds of activity the tutor wants: "a role-play, something with movement". */
+  activities?: string;
+  /** Anything else for this lesson. */
+  instructions?: string;
+};
+
+/** One finding of the lesson checks (lessonCheck.ts). */
+export type LessonCheckItem = {
+  code: string;
+  /** problem: wrong as it stands; check: a simple test says look; note: worth knowing. */
+  severity: "problem" | "check" | "note";
+  text: string;
+};
+
+/** The optional model read of a lesson's language and level (F03-T05). */
+export type LanguageReview = {
+  at: string;
+  /** What was read: the outline version and the materials as built then. */
+  blueprintVersion?: number;
+  builtAt?: string;
+  ok: boolean;
+  items: { where: string; problem: string; fix: string }[];
 };
 
 export type LessonMaterials = {
@@ -1340,6 +1428,8 @@ export type LessonMaterials = {
   builtAt: string;
   /** The tutor's last wish the materials were rebuilt with. */
   wish?: string;
+  /** The blueprint version they were written from; absent without one. */
+  blueprintVersion?: number;
 };
 
 export type PlanCard = {
@@ -1378,10 +1468,19 @@ export type PlanCard = {
   blueprint?: LessonBlueprint;
   /** Earlier versions, oldest first: a rebuild keeps the one it replaces. */
   blueprintHistory?: LessonBlueprint[];
+  /** What the tutor set for this lesson only (the customized way in). */
+  brief?: LessonBrief;
   materials?: LessonMaterials;
   /** Materials being made in the background. */
   building?: { since: string; step: string };
   buildError?: string;
+  /**
+   * The lesson plan step failed on a first build and the slides were
+   * written without one, the way lessons were made before blueprints.
+   */
+  buildNote?: string;
+  /** The last optional model read of the language and level. */
+  languageReview?: LanguageReview;
   /** When the offline pack was last downloaded; stale once updatedAt passes it. */
   packAt?: string;
   /** The sheets the tutor ticked to print; DEFAULT_SHEETS until they choose. */

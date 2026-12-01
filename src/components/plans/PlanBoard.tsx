@@ -7,6 +7,7 @@ import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { api } from "@/lib/api";
 import { packFresh, STATUS_LABEL } from "@/lib/planShared";
 import type { LessonPlan, PlanCard } from "@/lib/types";
+import { BriefFields, briefOf, emptyBrief, type BriefDraft } from "./BriefFields";
 
 const MONTH_DEFAULT = 8;
 
@@ -36,6 +37,8 @@ export function PlanBoard({
   const [error, setError] = useState<string | null>(plan.suggestError ?? null);
   const [busy, setBusy] = useState<string | null>(null);
   const [topic, setTopic] = useState("");
+  const [brief, setBrief] = useState<BriefDraft>(emptyBrief);
+  const [planFirst, setPlanFirst] = useState(false);
   const [count, setCount] = useState(String(MONTH_DEFAULT));
   const [order, setOrder] = useState(plan.cards.map((c) => c.id));
   const [deleting, setDeleting] = useState<PlanCard | null>(null);
@@ -115,9 +118,17 @@ export function PlanBoard({
           className="card card-pad stack-sm"
           onSubmit={(e) => {
             e.preventDefault();
-            void call("topic", `/api/plans/${plan.id}/cards`, { method: "POST", json: { mode: "topic", topic } }).then(
-              (r) => r.ok && setTopic(""),
-            );
+            // Quick (a topic, or none) and customized (with this lesson's own
+            // settings) are the same build; "plan first" stops at the outline.
+            const custom = briefOf(brief);
+            void call("topic", `/api/plans/${plan.id}/cards`, {
+              method: "POST",
+              json: { mode: "topic", topic, ...(custom && { brief: custom }), ...(planFirst && { outline: true }) },
+            }).then((r) => {
+              if (!r.ok) return;
+              setTopic("");
+              setBrief(emptyBrief);
+            });
           }}
         >
           <h2 className="font-semibold">I&rsquo;ll name a topic</h2>
@@ -128,8 +139,18 @@ export function PlanBoard({
             placeholder="Animals - or leave it empty"
             onChange={(e) => setTopic(e.target.value)}
           />
+          <details>
+            <summary className="cursor-pointer t-small font-medium">Set it up yourself (optional)</summary>
+            <div className="mt-2">
+              <BriefFields value={brief} onChange={setBrief} planMinutes={plan.durationMinutes} />
+            </div>
+          </details>
+          <label className="flex items-start gap-2 t-small">
+            <input type="checkbox" className="mt-1" checked={planFirst} onChange={(e) => setPlanFirst(e.target.checked)} />
+            <span>Show me the plan first, before the slides</span>
+          </label>
           <button className="btn btn-primary" disabled={busy !== null}>
-            {busy === "topic" ? "Starting…" : topic.trim() ? "Make the lesson" : "Think of one"}
+            {busy === "topic" ? "Starting…" : planFirst ? "Plan the lesson" : topic.trim() ? "Make the lesson" : "Think of one"}
           </button>
           <span className="hint">Words, slides and notes for one lesson, in a minute or two.</span>
         </form>
