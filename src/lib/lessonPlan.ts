@@ -1,8 +1,9 @@
 import { randomUUID } from "crypto";
 import { z } from "zod";
 import { MODEL_FAST, complete } from "./llm";
-import { type ChildMemory, cleanReview, describeMemory } from "./planMemory";
-import { LEVELS, PREFERENCE_RULES } from "./profile";
+import { cleanReview, describeMemory } from "./planMemory";
+import { describeLearners, type Learner } from "./learnerContext";
+import { PREFERENCE_RULES } from "./profile";
 import {
   SLIDE_PARTS,
   type LessonMaterials,
@@ -23,46 +24,10 @@ import {
  */
 
 // ---------------------------------------------------------------------------
-// Who the lesson is for
+// Who the lesson is for: learnerContext.ts, shared with homework
 // ---------------------------------------------------------------------------
 
-export type Learner = {
-  age?: number;
-  level?: string;
-  /** The tutor's line about them and what they said they like. */
-  interests: string;
-  /**
-   * Their learning programme as lines (preferenceLines in profile.ts), or
-   * empty. Optional so a Learner made before it existed still describes.
-   */
-  preferences?: string;
-  /**
-   * What their practice shows (planMemory.ts): weak points, what is coming along,
-   * what is solid. Topics only, no names. Absent for a child with no record.
-   */
-  memory?: ChildMemory;
-};
-
-/**
- * The children's programmes, without names. One child, or a group whose
- * families all chose the same, gets it once. Different ones are listed child
- * by child: what any family wants avoided is avoided for the whole group -
- * a shared lesson cannot leave it out for one child only.
- */
-export function describeProgrammes(learners: Learner[]): string {
-  const each = learners.map((l) => (l.preferences ?? "").trim());
-  const set = [...new Set(each.filter(Boolean))];
-  if (!set.length) return "";
-  if (learners.length === 1) return `The learning programme the family chose:\n${set[0]}`;
-  if (set.length === 1 && each.every(Boolean)) {
-    return `The learning programme the families chose (the same for every child):\n${set[0]}`;
-  }
-  const indent = (lines: string) => lines.replace(/^/gm, "  ");
-  return [
-    "The families' learning programmes, child by child. A topic any family wants avoided is avoided for the whole group; the rest is worked in where it suits the group:",
-    ...set.map((p) => `One child:\n${indent(p)}`),
-  ].join("\n");
-}
+export type { Learner };
 
 /** Whether the plan's prompts need the programme rules at all. */
 const hasProgrammes = (learners: Learner[]) => learners.some((l) => (l.preferences ?? "").trim());
@@ -86,32 +51,6 @@ ${PREFERENCE_RULES}
   lessons to English, and use the focus only for themes the rules above allow.`;
 }
 
-/** The group as the model sees it: no names, the youngest and weakest first. */
-export function describeLearners(learners: Learner[]): string {
-  const ages = learners.map((l) => l.age).filter((a): a is number => typeof a === "number");
-  const levelIndex = (id?: string) => LEVELS.findIndex((l) => l.id === id);
-  const known = learners.map((l) => levelIndex(l.level)).filter((i) => i >= 0);
-  const weakest = known.length ? LEVELS[Math.min(...known)].label : "not given (assume A1)";
-  const lines = [
-    learners.length === 1 ? "One child." : `A group of ${learners.length} children, taught together.`,
-    ages.length
-      ? `Ages: ${ages.join(", ")}. Build for the youngest (${Math.min(...ages)}).`
-      : "Age: not given (assume about 7).",
-    `English level: ${weakest}. Every word and sentence fits A1-A2${known.length > 1 ? ", for the weakest child" : ""}.`,
-  ];
-  const interests = learners.map((l) => l.interests.trim()).filter(Boolean);
-  lines.push(
-    interests.length
-      ? `What they are into:\n${interests.map((i) => `- ${i}`).join("\n")}${
-          learners.length > 1 ? "\nUse what they share; if nothing is shared, pick a neutral theme." : ""
-        }`
-      : "What they are into: not recorded - pick a neutral, friendly theme.",
-  );
-  const programmes = describeProgrammes(learners);
-  if (programmes) lines.push(programmes);
-  return lines.join("\n");
-}
-
 /** The children's practice record for a prompt, or "" when none has one. */
 const memoryOf = (learners: Learner[]) => describeMemory(learners.map((l) => l.memory));
 
@@ -125,10 +64,10 @@ export function slideCount(minutes: number): number {
 // ---------------------------------------------------------------------------
 
 const RULES = `Rules for everything you write:
-- English only on anything the children see. Short sentences, A1-A2 words.
+- English only on anything the learners see, at the level given with them.
 - Do not invent facts. About animals, countries, nature or history, say only
   what is plainly true and well known; leave a fact out rather than guess.
-- Games and tasks a child of this age can do in a room or on a video call. No
+- Games and tasks that suit the learners' age, in a room or on a video call. No
   timers or races against the clock, no losing points or "out" for a mistake.
 - The children's interests are welcome in examples and themes. A description
   of a picture never names a brand, game, film, character or real person -

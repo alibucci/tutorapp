@@ -95,23 +95,6 @@ export function readProfile(input: unknown): StudentProfile | null {
   return profile;
 }
 
-/** The learner, in a few lines for a model to write for. */
-export function describeLearner(name: string, profile: StudentProfile | undefined): string {
-  const p = profile ?? {};
-  const level = LEVELS.find((l) => l.id === p.level)?.label;
-  const goal = GOALS.find((g) => g.id === p.goal)?.label;
-  return [
-    `Learner: ${name}`,
-    p.age ? `Age: ${p.age}` : "Age: not given (assume a child of about 9)",
-    level ? `English level: ${level}` : "",
-    goal ? `Goal: ${goal}` : "",
-    p.about ? `The tutor about them: ${p.about}` : "",
-    p.shortTasks ? "Keep everything short: few rounds, short sentences." : "",
-  ]
-    .filter(Boolean)
-    .join("\n");
-}
-
 // ---------------------------------------------------------------------------
 // The learning programme: what the family wants taught, set once
 // ---------------------------------------------------------------------------

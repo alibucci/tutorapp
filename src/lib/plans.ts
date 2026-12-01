@@ -14,7 +14,7 @@ import {
 import * as memoryRules from "./memory";
 import { drawForCard, dropUnused, picturesOn } from "./planImages";
 import { childMemory } from "./planMemory";
-import { preferenceLines } from "./profile";
+import { learnerFacts, plannerLearner } from "./learnerContext";
 import { buildStorySlides, storyFor, storyOpen } from "./storySlides";
 import { plansOpenTo } from "./tutorList";
 import type { LessonPlan, PlanCard, Student, StudentGroup } from "./types";
@@ -71,14 +71,9 @@ export async function learnersOf(students: Student[]): Promise<Learner[]> {
   const now = new Date().toISOString();
   const hide = students.map((s) => s.name);
   return Promise.all(
-    students.map(async (s) => ({
-      age: s.profile?.age,
-      level: s.profile?.level,
-      interests: [s.profile?.about ?? "", await interestsOf(s)].filter(Boolean).join(" "),
-      // Lines without a heading: describeLearners puts a group's together.
-      preferences: preferenceLines(s.profile).join("\n"),
-      memory: childMemory(s.skills ?? [],{ now, hide }, memoryRules),
-    })),
+    students.map(async (s) =>
+      plannerLearner(learnerFacts(s.profile, await interestsOf(s)), childMemory(s.skills ?? [], { now, hide }, memoryRules)),
+    ),
   );
 }
 
