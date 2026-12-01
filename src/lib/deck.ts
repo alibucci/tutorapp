@@ -1,6 +1,7 @@
 import { videoSearchUrl } from "./planShared";
 import { readablePalette, type GameStyle } from "./gameStyles";
-import type { PlanCard, Sheet, Slide, VideoIdea } from "./types";
+import type { DeckLive } from "./deckLive";
+import type { DeckTheme, PlanCard, Sheet, Slide, VideoIdea } from "./types";
 
 /**
  * A lesson's slides as one self-contained HTML document.
@@ -30,6 +31,10 @@ export type DeckInput = {
   offline: boolean;
   /** "2026-11-20 14:05" - shown in a saved pack, so the tutor knows which it is. */
   savedAt?: string;
+  /** Who the deck is drawn for (F04 PG-03). Absent: the look decks always had. */
+  theme?: DeckTheme;
+  /** Opened in the app: where live answers go (deckLive.ts). Absent in a saved pack. */
+  live?: DeckLive;
 };
 
 const esc = (s: string) =>

@@ -1280,9 +1280,119 @@ export type Slide = {
   activityId?: string;
   /** Changed by the tutor by hand: a rebuild keeps it as it is. */
   editedAt?: string;
+
+  // --- F04 components. All optional: a slide without `layout` is the one
+  // shape every slide had before (title, line, picture or emoji, Listen), and
+  // renders exactly as it always did.
+  /** Which educational component the slide is (F04 PG-01/PG-02). Absent: "focus". */
+  layout?: SlideLayout;
+  /** concept: rules or examples, one per line. recap: what was learnt. discussion: prompts. */
+  points?: string[];
+  /** vocab: the words on the slide, each with an optional meaning and emoji. */
+  terms?: SlideTerm[];
+  /** reading: the passage the class reads together. */
+  passage?: string;
+  /** dialogue: the lines of a short exchange, in order. */
+  lines?: { who: string; line: string }[];
+  /** compare: a small table (two or three columns, a few rows). */
+  table?: { head: string[]; rows: string[][] };
+  /** check: an interactive activity played live (F05). */
+  check?: LiveCheck;
+  /**
+   * For the tutor only, like `notes` (F04 PG-05): expected answers and model
+   * responses. Never drawn on the child's screen, never in a student export.
+   */
+  answers?: string[];
 };
 
 export type SlideStep = { title?: string; text?: string; say?: string };
+
+/**
+ * The educational components a slide can be (F04 PG-02). Closed on purpose:
+ * the renderer draws each one, and the model may only pick from these.
+ * - focus: one big idea - title, line, picture, Listen (every older slide);
+ * - concept: an explanation with rules or examples (`points`);
+ * - vocab: several words at once, each with meaning/emoji (`terms`);
+ * - reading: a short passage (`passage`), questions in `points`;
+ * - dialogue: a short exchange to read or act out (`lines`);
+ * - compare: a small table (`table`);
+ * - discussion: prompts to talk about (`points`), for teens and adults;
+ * - check: an interactive activity played live (`check`);
+ * - recap: what the lesson covered (`points`).
+ */
+export const SLIDE_LAYOUTS = [
+  "focus",
+  "concept",
+  "vocab",
+  "reading",
+  "dialogue",
+  "compare",
+  "discussion",
+  "check",
+  "recap",
+] as const;
+export type SlideLayout = (typeof SLIDE_LAYOUTS)[number];
+
+export type SlideTerm = { word: string; meaning?: string; emoji?: string; say?: string };
+
+/**
+ * The look a deck is drawn in, by who it is for (F04 PG-03). Directions, not
+ * fixed templates: young - big pictures, little text; primary - stories and
+ * challenges; teen - editorial, never childish; adult - mature and plain.
+ */
+export const DECK_THEMES = ["young", "primary", "teen", "adult"] as const;
+export type DeckTheme = (typeof DECK_THEMES)[number];
+
+/** The exercise kinds a slide can play live. The rest need a microphone or a story first. */
+export const LIVE_KINDS = ["choose", "words", "build", "catch", "questions", "order"] as const;
+export type LiveKind = (typeof LIVE_KINDS)[number];
+
+/**
+ * One interactive activity on a slide (F04 safeguard A, F05 LI-01). The
+ * exercise is the same definition homework and Smart Review play, marked by
+ * the same code (marking.ts), so there is one meaning of a right answer.
+ * Only the delivery differs.
+ */
+export type LiveCheck = {
+  /** Stable across edits and rebuilds: results refer to it. */
+  id: string;
+  /** One up whenever the exercise changes, so a result names the version answered (F06 PE-08). */
+  version: number;
+  /** One of LIVE_KINDS. */
+  exercise: Exercise;
+  /**
+   * practice: hints, retries and showing the answer are expected.
+   * check: an independent answer first, feedback when the tutor says (F05 safeguard A).
+   */
+  mode: "practice" | "check";
+  /** The blueprint objectives it checks (BlueprintObjective.id). */
+  objectiveIds?: string[];
+};
+
+/**
+ * One answer given in a live lesson (F05 LI-06, LI-09). What happened, kept
+ * as it was; what it means is worked out when read, like SkillEvidence.
+ */
+export type LiveResult = {
+  /** Unique, made by the browser: the same answer sent twice is kept once. */
+  id: string;
+  at: string;
+  checkId: string;
+  checkVersion: number;
+  round: number;
+  reply: RoundReply;
+  /** Marked on the server (marking.ts), never trusted from the page. */
+  right: boolean;
+  skipped?: boolean;
+  /** The child who answered. Absent: the class, or nobody said - never pinned on anyone. */
+  studentId?: string;
+  /** A hint was given or the answer shown before this answer. */
+  assistance: Assistance;
+  /** 1 for the first answer to this round by this learner (or the class), then 2, 3... */
+  attempt: number;
+  /** Struck out by the tutor (wrong child, a slip of the finger): kept, never counted. */
+  voidedAt?: string;
+};
 
 export const SHEET_KINDS = ["wordcards", "worksheet", "coloring", "match", "wordsearch", "order", "reading"] as const;
 export type SheetKind = (typeof SHEET_KINDS)[number];
@@ -1581,6 +1691,10 @@ export type PlanCard = {
    * programme is open to the tutor and switched on for every child.
    */
   story?: { storyId: string };
+  /** The tutor chose the look; absent: picked from who the lesson is for (F04 PG-03). */
+  theme?: DeckTheme;
+  /** Answers given on this card's check slides in live lessons (F05). */
+  live?: LiveResult[];
   updatedAt: string;
 };
 
