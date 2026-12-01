@@ -29,7 +29,7 @@ tutor-only fields below taken out.
 
 | Data | Where stored | Tutor | Admin | Child | Parent | Sent to |
 |---|---|---|---|---|---|---|
-| Name | `data/students/<id>.json` | yes | yes | yes | yes | DeepSeek for homework, parent messages, weekly notes, themes, group speaker labels, Bible-story homework. **Not** for the lesson summary, skill proposals or the brief: a stand-in is sent and the name put back in the answer (`src/lib/redact.ts`). Never to the lesson planner. |
+| Name | `data/students/<id>.json` | yes | yes | yes | yes | DeepSeek for homework, parent messages, themes, group speaker labels, Bible-story homework. **Not** for the lesson summary, skill proposals, the brief or the weekly note: a stand-in is sent and the name put back in the answer (`src/lib/redact.ts`). Never to the lesson planner. |
 | Profile: age, level, goal, look, short tasks | student file | yes | yes | used for the look of the pages | used for the look of the pages | DeepSeek (homework, planner, theme, brief) |
 | Profile: about, interests, background, first language | student file | yes | yes | no | no | DeepSeek (homework, planner, theme) |
 | Learning programme, parents' requirement | student file (`profile.learning`, `profile.parentWish`) | yes | yes | no | no | DeepSeek (homework, planner, brief; the requirement also for the parent message) |

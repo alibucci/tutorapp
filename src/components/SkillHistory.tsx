@@ -24,8 +24,20 @@ const TYPE_WORD = { knowledge_gap: "keeps coming back", slip: "slip", technical:
  * tutor's ways to put it right. Each correction keeps the original results;
  * the server decides (memoryPolicy.ts), this only asks.
  */
-export function SkillHistory({ studentId, view, editable }: { studentId: string; view: SkillMemory; editable: boolean }) {
+export function SkillHistory({
+  studentId,
+  view,
+  editable,
+  open = false,
+}: {
+  studentId: string;
+  view: SkillMemory;
+  editable: boolean;
+  /** Start open: the tutor followed a link to this skill's reasons. */
+  open?: boolean;
+}) {
   const router = useRouter();
+  const [shown, setShown] = useState(open);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
@@ -63,7 +75,7 @@ export function SkillHistory({ studentId, view, editable }: { studentId: string;
 
   const a = view.interpretation;
   return (
-    <details className="mt-2">
+    <details className="mt-2" open={shown} onToggle={(e) => setShown(e.currentTarget.open)}>
       <summary className="t-caption t-muted cursor-pointer">Where this comes from</summary>
       <div className="stack-sm mt-2 rounded-[var(--radius)] bg-sunken px-3 py-3 t-small">
         <p>

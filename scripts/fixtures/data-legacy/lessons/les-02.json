@@ -1,0 +1,59 @@
+{
+  "id": "les-02",
+  "title": "Fixture lesson les-02",
+  "studentId": "stu-01",
+  "mode": "online",
+  "language": "en-US",
+  "capture": "tutor",
+  "createdAt": "2026-11-04T09:00:00.000Z",
+  "interruptions": [],
+  "transcript": [],
+  "debrief": [],
+  "debriefTranscript": [],
+  "summary": {
+    "covered": [
+      "past tense"
+    ],
+    "struggles": [
+      {
+        "what": "irregular verbs",
+        "evidence": "said goed"
+      }
+    ],
+    "improvements": [],
+    "teachingSignals": [],
+    "whatMatters": "Past tense in stories",
+    "nextLesson": [
+      "more stories"
+    ],
+    "homeworkFocus": "Tell what you did",
+    "generatedAt": "2026-11-02T11:00:00.000Z",
+    "model": "fixture-model"
+  },
+  "homework": {
+    "focus": "Tell what you did",
+    "sentAt": "2026-11-04T12:00:00.000Z",
+    "results": [
+      {
+        "kind": "choose",
+        "topic": "Past simple",
+        "right": 1,
+        "total": 5,
+        "finishedAt": "2026-11-05T16:00:00.000Z",
+        "rounds": [
+          {
+            "asked": "Yesterday I ___ to school.",
+            "answered": "go",
+            "right": false
+          }
+        ]
+      }
+    ]
+  },
+  "parentMessage": {
+    "en": "A fictional note.",
+    "zh": "A fictional note (zh).",
+    "generatedAt": "2026-11-04T12:00:00.000Z",
+    "copiedAt": "2026-11-04T12:05:00.000Z"
+  }
+}

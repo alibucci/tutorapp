@@ -1,0 +1,23 @@
+{
+  "id": "plan-04",
+  "tutorId": "tutor-b",
+  "studentId": "stu-05",
+  "parentWishes": "Business English",
+  "durationMinutes": 45,
+  "cards": [
+    {
+      "id": "card-041",
+      "topic": "Farm animals",
+      "words": [
+        "cow",
+        "sheep",
+        "ship"
+      ],
+      "goal": "Name farm animals",
+      "source": "ai",
+      "status": "planned",
+      "updatedAt": "2026-11-01T08:00:00.000Z"
+    }
+  ],
+  "createdAt": "2026-10-20T08:00:00.000Z"
+}

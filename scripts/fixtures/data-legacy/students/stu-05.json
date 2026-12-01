@@ -1,0 +1,14 @@
+{
+  "id": "stu-05",
+  "tutorId": "tutor-b",
+  "name": "Fictional Adult Five",
+  "createdAt": "2026-10-01T08:00:00.000Z",
+  "studentKey": "sk-stu-05",
+  "parentKey": "pk-stu-05",
+  "skills": [],
+  "profile": {
+    "age": 25,
+    "level": "intermediate",
+    "goal": "speaking"
+  }
+}

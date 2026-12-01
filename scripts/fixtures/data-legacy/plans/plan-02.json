@@ -1,0 +1,42 @@
+{
+  "id": "plan-02",
+  "tutorId": "tutor-a",
+  "groupId": "group-01",
+  "parentWishes": "Focus on reading",
+  "durationMinutes": 45,
+  "cards": [
+    {
+      "id": "card-21",
+      "topic": "Farm animals",
+      "words": [
+        "cow",
+        "sheep",
+        "ship"
+      ],
+      "goal": "Name farm animals",
+      "source": "ai",
+      "status": "done",
+      "updatedAt": "2026-11-01T08:00:00.000Z",
+      "lessonId": "les-07",
+      "materials": {
+        "slides": [
+          {
+            "id": "s1",
+            "part": "warmup",
+            "title": "Hello"
+          },
+          {
+            "id": "s2",
+            "part": "words",
+            "title": "Ship",
+            "say": "ship"
+          }
+        ],
+        "sheets": [],
+        "videos": [],
+        "builtAt": "2026-11-11T08:00:00.000Z"
+      }
+    }
+  ],
+  "createdAt": "2026-10-20T08:00:00.000Z"
+}

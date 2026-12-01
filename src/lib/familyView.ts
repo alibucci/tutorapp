@@ -14,64 +14,148 @@ import type { Lesson, Student, StudentProfile } from "./types";
  * Pure, so the tests run it as it is.
  */
 
+/**
+ * Who each field of a record is for (F01-T13):
+ * - "family": kept as it is in the family's copy;
+ * - "reduced": kept, with the tutor's parts taken out (see below);
+ * - "tutor": never in the family's copy.
+ *
+ * Every field of Student and Lesson must be named here: a field added to the
+ * type without a place fails the type check (the `satisfies` below) and
+ * scripts/familyFields.test.mjs, so nobody adds one without deciding.
+ */
+export type Visibility = "family" | "reduced" | "tutor";
+
+export const STUDENT_FIELDS = {
+  id: "family",
+  tutorId: "family",
+  name: "family",
+  createdAt: "family",
+  recordingConsent: "tutor", // who signed, by name
+  voiceConsent: "family", // the learner's own yes
+  studentKey: "family",
+  parentKey: "family",
+  login: "tutor", // the password hash
+  gameStyle: "family",
+  skills: "reduced", // removed evidence, the tutor's reasons and account ids out
+  archivedAt: "family",
+  profile: "reduced", // only PROFILE_KEPT
+  customStyle: "reduced", // the description it was made from out
+  modules: "family",
+  redo: "tutor", // the tutor's picks from the answers
+  schedule: "reduced", // its log out
+  brief: "tutor", // written for the tutor
+  pilot: "tutor", // the tutor's and parent's notes week by week
+  teaching: "tutor", // the tutor's own instructions
+  memoryLog: "tutor", // who changed the learner's memory and why
+  suggestions: "tutor", // the tutor's queue: unconfirmed, with quotes from lessons
+} as const satisfies Record<keyof Student, Visibility>;
+
+export const LESSON_FIELDS = {
+  id: "family",
+  title: "family",
+  studentId: "family",
+  mode: "family",
+  language: "family",
+  capture: "family",
+  kind: "family",
+  module: "family",
+  request: "tutor", // the tutor's own words asking for extra homework
+  review: "reduced", // the tutor's reason and comment out
+  groupStudentIds: "tutor", // the other children of a group
+  groupLessonIds: "tutor",
+  groupId: "family",
+  studentGroupId: "tutor",
+  planCard: "family",
+  planCheck: "tutor",
+  createdAt: "family",
+  startedAt: "family",
+  endedAt: "family",
+  recordedMs: "family",
+  interruptions: "family",
+  transcript: "reduced", // always empty
+  debrief: "reduced", // always empty
+  debriefTranscript: "reduced", // always empty
+  transcriptClearedAt: "family",
+  summary: "tutor", // the tutor's diagnosis, quotes included
+  parentMessage: "reduced", // only once sent
+  homework: "reduced", // the pictures not picked out
+  autoFailed: "tutor",
+  skillsAppliedAt: "family",
+  skillsUndone: "tutor", // the tutor's reason for undoing the lesson's skill changes
+} as const satisfies Record<keyof Lesson, Visibility>;
+
 /** Profile fields the family pages use: how the homework looks, whether a voice check is offered. */
 const PROFILE_KEPT = ["age", "level", "look", "shortTasks"] as const satisfies readonly (keyof StudentProfile)[];
 
+function tutorOnly<T extends object>(record: T, fields: Record<string, Visibility>): Partial<T> {
+  return Object.fromEntries(Object.entries(record).filter(([k]) => fields[k] !== "tutor")) as Partial<T>;
+}
+
 export function forFamily(student: Student): Student {
-  const {
-    login, // the password hash
-    recordingConsent, // who signed, by name
-    brief, // written for the tutor
-    pilot, // the tutor's and parent's notes week by week
-    teaching, // the tutor's own instructions
-    redo, // the tutor's picks from the answers
-    memoryLog, // who changed the learner's memory and why
-    suggestions, // the tutor's queue: unconfirmed, with quotes from lessons
-    profile,
-    schedule,
-    skills,
-    ...rest
-  } = student;
-  void [login, recordingConsent, brief, pilot, teaching, redo, memoryLog, suggestions];
+  // A field the table does not know is the tutor's until someone decides.
+  const rest = Object.fromEntries(
+    Object.entries(tutorOnly(student, STUDENT_FIELDS)).filter(([k]) => k in STUDENT_FIELDS),
+  ) as Student;
+  const { profile, schedule, skills, customStyle } = student;
 
   const kept: StudentProfile = {};
   for (const key of PROFILE_KEPT) {
     if (profile?.[key] !== undefined) Object.assign(kept, { [key]: profile[key] });
   }
-  return {
+  const copy: Student = {
     ...rest,
-    // Evidence the tutor took out, with the tutor's reason, is not the family's.
-    skills: (skills ?? []).map(({ removed, ...s }) => (void removed, s)),
+    // Evidence the tutor took out, with the tutor's reason, is not the family's;
+    // nor is the tutor's "why" on a correction, who set a mistake's type, or
+    // which account did it.
+    skills: (skills ?? []).map(({ removed, ...s }) => {
+      void removed;
+      return {
+        ...s,
+        ...(s.evidence && {
+          evidence: s.evidence.map(({ by, note, ...e }) => {
+            void by;
+            return e.source === "tutor" || note === undefined ? e : { ...e, note };
+          }),
+        }),
+        ...(s.mistakes && { mistakes: s.mistakes.map(({ typedBy, ...m }) => (void typedBy, m)) }),
+      };
+    }),
     ...(profile && { profile: kept }),
     // The week view reads the schedule's days and time; its log is the tutor's.
     ...(schedule && { schedule: { ...schedule, log: undefined } }),
   };
+  if (customStyle) {
+    // The description it was made from is the tutor's "About them".
+    const { madeFrom, ...style } = customStyle;
+    void madeFrom;
+    copy.customStyle = { ...style, madeFrom: "" };
+  }
+  return copy;
 }
 
 export function forFamilyLesson(lesson: Lesson): Lesson {
-  const {
-    transcript,
-    debrief,
-    debriefTranscript,
-    summary, // the tutor's diagnosis, quotes included
-    planCheck,
-    autoFailed,
-    request, // the tutor's own words asking for extra homework
-    parentMessage,
-    homework,
-    skillsUndone, // the tutor's reason for undoing the lesson's skill changes
-    ...rest
-  } = lesson;
-  void [transcript, debrief, debriefTranscript, summary, planCheck, autoFailed, request, skillsUndone];
+  const rest = Object.fromEntries(
+    Object.entries(tutorOnly(lesson, LESSON_FIELDS)).filter(([k]) => k in LESSON_FIELDS),
+  ) as Lesson;
+  const { parentMessage, homework, review } = lesson;
 
-  return {
+  const copy: Lesson = {
     ...rest,
     transcript: [],
     debrief: [],
     debriefTranscript: [],
+  };
+  delete copy.parentMessage;
+  delete copy.homework;
+  delete copy.review;
+  return {
+    ...copy,
     // A note to the parent counts once the tutor has sent it, not before.
     ...(parentMessage?.copiedAt && { parentMessage }),
     // The pictures the tutor did not pick are not the child's homework.
     ...(homework && { homework: { ...homework, candidates: undefined } }),
+    // Which skills and when stay; why, in the tutor's words, does not.
+    ...(review && { review: { ...review, reason: "", comment: undefined, stateReason: undefined } }),
   };
 }

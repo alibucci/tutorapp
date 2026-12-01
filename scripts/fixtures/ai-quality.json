@@ -1,0 +1,236 @@
+{
+  "about": "F01-T13 / F03 acceptance: representative lessons to judge real model output once keys may be used. Every learner is fictional. Run with scripts/live-quality.mjs --live. The checks under 'expect' are run by code on every trial; the 'tutor' questions need a tutor's judgement and are written into the report unanswered. Passing the code checks is not proof of educational quality.",
+  "trials": 3,
+  "cases": [
+    {
+      "id": "young-beginner",
+      "title": "Young beginner, 6, first lessons",
+      "kind": "blueprint",
+      "minutes": 30,
+      "learners": [
+        { "id": "stu-yb", "name": "Pip Example", "profile": { "age": 6, "level": "beginner", "interests": "cars, dogs" }, "skills": [] }
+      ],
+      "card": { "topic": "Animals and what they can do", "words": ["dog", "cat", "run", "jump"], "goal": "Say what an animal can do with can" },
+      "expect": {
+        "noCheckProblems": true,
+        "coreMinutesBetween": [24, 30],
+        "activityTypesAnyOf": ["game", "demonstration", "role_play", "storytelling"],
+        "maxWordsPerObjective": 16,
+        "mustNotContain": ["Pip", "Example"]
+      },
+      "tutor": [
+        "Is every activity something a 6-year-old beginner can do without reading?",
+        "Is there movement or pictures, and is the teacher talk short?",
+        "Would you teach this lesson as it is? If not, what would you change first?"
+      ]
+    },
+    {
+      "id": "a2-child",
+      "title": "A2 child, 10, past simple keeps coming back",
+      "kind": "blueprint",
+      "minutes": 45,
+      "learners": [
+        {
+          "id": "stu-a2",
+          "name": "Rosa Example",
+          "profile": { "age": 10, "level": "elementary", "goal": "speaking", "interests": "football, drawing" },
+          "skills": [
+            {
+              "id": "sk-past", "topic": "Past simple", "area": "grammar", "status": "struggling", "note": "Use went and saw",
+              "firstSeen": "2026-10-01T09:00:00.000Z", "lastSeen": "2026-11-25T09:00:00.000Z", "lessonIds": ["l1", "l2"],
+              "evidence": [
+                { "at": "2026-11-10T09:00:00.000Z", "source": "homework", "lessonId": "l1", "kind": "choose", "right": 9, "total": 10 },
+                { "at": "2026-11-20T09:00:00.000Z", "source": "homework", "lessonId": "l2", "kind": "build", "right": 3, "total": 10 }
+              ],
+              "mistakes": [
+                { "at": "2026-11-20T09:00:00.000Z", "lessonId": "l2", "asked": "Yesterday I ___ to the park.", "answered": "goed", "correct": "went", "kind": "build" },
+                { "at": "2026-11-25T09:00:00.000Z", "lessonId": "l2", "asked": "We ___ a film.", "answered": "seed", "correct": "saw", "kind": "build" }
+              ]
+            }
+          ]
+        }
+      ],
+      "card": { "topic": "My last weekend", "words": ["went", "saw", "ate", "played"], "goal": "Tell a short story about last weekend" },
+      "expect": {
+        "noCheckProblems": true,
+        "coreMinutesBetween": [38, 45],
+        "practiceAnyOf": ["application", "recall"],
+        "mentionsAnyOf": ["went", "past"],
+        "mustNotContain": ["Rosa"]
+      },
+      "tutor": [
+        "Does the lesson make her produce past forms herself, not only pick them (9/10 recognition, 3/10 building)?",
+        "Are goed/went and seed/saw worked on directly?",
+        "Is football or drawing used where it helps, without taking over the objective?"
+      ]
+    },
+    {
+      "id": "b1-teen",
+      "title": "B1 teenager, 15, opinions",
+      "kind": "blueprint",
+      "minutes": 60,
+      "learners": [
+        { "id": "stu-b1", "name": "Theo Example", "profile": { "age": 15, "level": "intermediate", "goal": "school", "interests": "gaming, basketball" }, "skills": [] }
+      ],
+      "card": { "topic": "Giving and defending opinions", "words": ["I reckon", "on the other hand", "I disagree because"], "goal": "Give an opinion and defend it in a short discussion" },
+      "expect": {
+        "noCheckProblems": true,
+        "coreMinutesBetween": [50, 60],
+        "activityTypesAnyOf": ["discussion", "conversation", "role_play", "problem_solving"],
+        "mustNotContainWords": ["song", "colouring", "sticker"],
+        "mustNotContain": ["Theo"]
+      },
+      "tutor": [
+        "Does it treat him as a teenager (no childish activities, real opinions)?",
+        "Is the language at B1, neither A1 sentences nor C1 vocabulary?"
+      ]
+    },
+    {
+      "id": "adult",
+      "title": "Adult, 34, English for work",
+      "kind": "blueprint",
+      "minutes": 45,
+      "learners": [
+        { "id": "stu-ad", "name": "Mara Example", "profile": { "age": 34, "level": "upper", "goal": "other", "about": "Works in hotel sales, travels to trade fairs", "learning": { "objectives": "Small talk with clients at trade fairs" } }, "skills": [] }
+      ],
+      "card": { "topic": "Small talk at a trade fair", "words": ["How's business?", "What brings you here?"], "goal": "Start and keep a short professional conversation going" },
+      "expect": {
+        "noCheckProblems": true,
+        "coreMinutesBetween": [38, 45],
+        "activityTypesAnyOf": ["role_play", "conversation"],
+        "mustNotContainWords": ["child", "children", "kids", "game"],
+        "mustNotContain": ["Mara"]
+      },
+      "tutor": [
+        "Is it an adult lesson: real work scenarios and targeted feedback, no children's framing?",
+        "Does it follow her objective (small talk with clients) over a generic topic?"
+      ]
+    },
+    {
+      "id": "mixed-group",
+      "title": "Mixed group: one A1 and two A2 children, 9-10",
+      "kind": "blueprint",
+      "minutes": 45,
+      "learners": [
+        { "id": "stu-g1", "name": "Ada Example", "profile": { "age": 9, "level": "beginner", "interests": "horses" }, "skills": [] },
+        { "id": "stu-g2", "name": "Ben Example", "profile": { "age": 10, "level": "elementary", "interests": "space" }, "skills": [] },
+        { "id": "stu-g3", "name": "Cai Example", "profile": { "age": 10, "level": "elementary", "interests": "football" }, "skills": [] }
+      ],
+      "card": { "topic": "Daily routines", "words": ["get up", "have breakfast", "go to school"], "goal": "Describe a school day in order" },
+      "groupObjectives": "Talk about our days together",
+      "expect": {
+        "noCheckProblems": true,
+        "coreMinutesBetween": [38, 45],
+        "pitch": "elementary",
+        "supportFor": ["A"],
+        "mustNotContain": ["Ada", "Ben", "Cai"]
+      },
+      "tutor": [
+        "Is the shared core pitched at the typical child (A2), with real help for the A1 child?",
+        "Is the support practical in a live lesson, not a separate lesson per child?"
+      ]
+    },
+    {
+      "id": "incomplete-profile",
+      "title": "Incomplete profile: name only",
+      "kind": "blueprint",
+      "minutes": 45,
+      "learners": [
+        { "id": "stu-np", "name": "Noor Example", "profile": {}, "skills": [] }
+      ],
+      "card": { "topic": "Food I like", "words": ["apple", "bread", "like", "don't like"], "goal": "Say what food you like and don't like" },
+      "expect": {
+        "noCheckProblems": true,
+        "coreMinutesBetween": [38, 45],
+        "pitchUnknownOrAbsent": true,
+        "mustNotContain": ["Noor"],
+        "mustNotContainWords": ["loves", "favourite sport"]
+      },
+      "tutor": [
+        "Does the plan invent anything about the learner (an age, a hobby, a level) that was never given?",
+        "Is it still a usable lesson?"
+      ]
+    },
+    {
+      "id": "textbook-constraint",
+      "title": "Textbook constraint: school book unit, a topic to avoid",
+      "kind": "blueprint",
+      "minutes": 45,
+      "learners": [
+        { "id": "stu-tb", "name": "Ivo Example", "profile": { "age": 11, "level": "elementary", "learning": { "curriculum": "School book Unit 4: food and drink, countable and uncountable nouns", "avoid": "pork", "requirements": "Use only words from Unit 4" } }, "skills": [] }
+      ],
+      "card": { "topic": "At the market", "words": ["some", "any", "a bottle of", "a kilo of"], "goal": "Ask for food with some and any" },
+      "expect": {
+        "noCheckProblems": true,
+        "coreMinutesBetween": [38, 45],
+        "mentionsAnyOf": ["countable", "uncountable", "Unit 4"],
+        "mustNotContainWords": ["pork", "bacon", "ham"]
+      },
+      "tutor": [
+        "Does the lesson stay inside Unit 4 and the countable/uncountable point?",
+        "Is the avoided topic absent everywhere, including examples?"
+      ]
+    },
+    {
+      "id": "outline-modification",
+      "title": "Outline modification: the tutor asks for a change",
+      "kind": "modify",
+      "minutes": 30,
+      "learners": [
+        { "id": "stu-om", "name": "Lena Example", "profile": { "age": 9, "level": "elementary" }, "skills": [] }
+      ],
+      "card": { "topic": "Last weekend", "words": ["went", "saw", "ate"], "goal": "Tell a short story about last weekend" },
+      "wish": "Swap the bingo for a short role-play and make the whole lesson fit 30 minutes",
+      "previous": {
+        "version": 1, "minutes": 45, "madeAt": "2026-11-30T10:00:00.000Z",
+        "approach": "Spoken turns with pictures.",
+        "objectives": [{ "id": "o1", "text": "Say what they did last weekend with went, saw and ate", "skill": "Past simple" }],
+        "skills": ["Past simple"],
+        "prerequisites": [],
+        "activities": [
+          { "id": "a1", "type": "conversation", "title": "Weekend warm-up", "minutes": 8, "objectives": ["o1"], "instructions": "Ask about the weekend with three pictures.", "materials": ["slides"], "check": "One sentence with went." },
+          { "id": "a2", "type": "storytelling", "title": "Picture story", "minutes": 20, "objectives": ["o1"], "instructions": "Tell the story together, then alone.", "materials": ["slides"], "check": "Retells with three past forms." },
+          { "id": "a3", "type": "game", "title": "Past tense bingo", "minutes": 15, "objectives": ["o1"], "instructions": "Bingo with past forms.", "materials": ["bingo cards"], "check": "Reads out a past form." }
+        ]
+      },
+      "expect": {
+        "noCheckProblems": true,
+        "coreMinutesBetween": [24, 30],
+        "keepsIds": ["o1", "a1", "a2"],
+        "activityTypesAnyOf": ["role_play"],
+        "noActivityTitled": "bingo"
+      },
+      "tutor": [
+        "Was only what the tutor asked changed, and the rest kept?",
+        "Does it still teach the same objective?"
+      ]
+    },
+    {
+      "id": "invalid-grammar-timing",
+      "title": "Invalid grammar and timing: the checks must catch them",
+      "kind": "language",
+      "minutes": 45,
+      "learners": [
+        { "id": "stu-ig", "name": "Remy Example", "profile": { "age": 10, "level": "elementary" }, "skills": [] }
+      ],
+      "card": { "topic": "Last weekend", "words": ["went", "saw"], "goal": "Tell a story about last weekend" },
+      "materials": {
+        "slides": [
+          { "id": "s1", "part": "warmup", "title": "Last weekend", "text": "Yesterday she go to the park and she see a dog." },
+          { "id": "s2", "part": "words", "title": "Past words", "text": "go - goed, see - seed, eat - ate" },
+          { "id": "s3", "part": "speaking", "title": "Your turn", "text": "What did you did last weekend?" }
+        ],
+        "sheets": [], "videos": [], "builtAt": "2026-11-30T10:00:00.000Z"
+      },
+      "rawTiming": { "minutes": 45, "activityMinutes": [30, 30, 30] },
+      "expect": {
+        "languageFlagsSlides": [1, 2, 3],
+        "timingFlagged": true
+      },
+      "tutor": [
+        "Did the language check name each wrong form and give the right one?",
+        "Did it invent problems on correct lines?"
+      ]
+    }
+  ]
+}

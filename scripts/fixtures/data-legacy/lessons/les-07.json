@@ -1,0 +1,41 @@
+{
+  "id": "les-07",
+  "title": "Fixture lesson les-07",
+  "studentId": "stu-02",
+  "mode": "online",
+  "language": "en-US",
+  "capture": "tutor",
+  "createdAt": "2026-11-12T09:00:00.000Z",
+  "interruptions": [],
+  "transcript": [],
+  "debrief": [],
+  "debriefTranscript": [],
+  "planCard": {
+    "planId": "plan-02",
+    "cardId": "card-21"
+  },
+  "planCheck": {
+    "done": [
+      "the word \"ship\""
+    ],
+    "partial": [],
+    "missed": [
+      "Read a short story"
+    ],
+    "at": "2026-11-12T11:00:00.000Z",
+    "carried": "yes"
+  },
+  "homework": {
+    "focus": "sh words",
+    "sentAt": "2026-11-12T12:00:00.000Z",
+    "results": [
+      {
+        "kind": "words",
+        "topic": "sh",
+        "right": 5,
+        "total": 5,
+        "finishedAt": "2026-11-14T16:00:00.000Z"
+      }
+    ]
+  }
+}

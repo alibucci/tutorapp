@@ -1,0 +1,9 @@
+{
+  "id": "stu-09",
+  "tutorId": "tutor-b",
+  "name": "Fictional Pupil Nine",
+  "createdAt": "2026-10-01T08:00:00.000Z",
+  "studentKey": "sk-stu-09",
+  "parentKey": "pk-stu-09",
+  "skills": []
+}
