@@ -267,9 +267,9 @@ export const PREFERENCE_RULES = `THE LEARNING PROGRAMME (given with the learner)
   tutor. Where mandatory lines cannot all be met, topics to avoid win, then
   the content requirements, then the curriculum, then the parents.
 - What this piece of work is for - the lesson it practises, or what the tutor
-  asks for here - comes first, for this piece only. It never overrides topics
-  to avoid or the content requirements, and the rest of the mandatory lines
-  are kept to as far as it allows.
+  asks for here - comes before the preferences, for this piece only. It never
+  overrides a mandatory line; where it cannot be done without breaking one,
+  the mandatory line wins.
 - Interests make examples and stories relevant. They never replace the
   curriculum, the objectives or the topic of the lesson, and are not forced
   in where they do not fit.

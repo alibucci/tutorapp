@@ -25,7 +25,7 @@ export const INSTRUCTION_ORDER = [
   { id: "safety", text: "Safety, privacy and the platform's rules - every rule above that says never or always" },
   {
     id: "mandatory",
-    text: "Mandatory constraints: topics to avoid, content requirements and the curriculum focus of the learning programme",
+    text: "Mandatory constraints: topics to avoid, content requirements, the curriculum focus and what the parents require, from the learning programme",
   },
   {
     id: "task",
