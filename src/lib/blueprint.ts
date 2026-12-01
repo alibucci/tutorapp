@@ -382,24 +382,6 @@ export function slidesMax(minutes: number): number {
   return Math.min(24, Math.round(minutes / 2.5) + 2);
 }
 
-const TYPE_WORD: Record<ActivityType, string> = {
-  explanation: "Explanation",
-  guided_discovery: "Guided discovery",
-  demonstration: "Demonstration",
-  conversation: "Conversation",
-  storytelling: "Storytelling",
-  role_play: "Role-play",
-  game: "Game",
-  problem_solving: "Problem-solving",
-  discussion: "Discussion",
-  independent_practice: "Practice on their own",
-  review: "Review",
-};
-
-export function activityTypeLabel(type: ActivityType): string {
-  return TYPE_WORD[type] ?? type;
-}
-
 /** The blueprint as the materials step reads it: the design to write slides for. */
 export function describeBlueprint(bp: LessonBlueprint): string {
   const objectives = bp.objectives.map((o) => `${o.id}: ${o.text}${o.review ? " (review)" : ""}`);

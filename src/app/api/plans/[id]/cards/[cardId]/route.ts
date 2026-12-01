@@ -143,7 +143,8 @@ export async function PATCH(request: Request, { params }: Params) {
         if (!clean) continue;
         const old = s.id ? before.get(s.id) : undefined;
         const image = s.removeImage ? undefined : s.image && ownImages.has(s.image) ? s.image : old?.image;
-        const next = { ...clean, picture: old?.picture, ...(image && { image }) };
+        // A slide edited by hand stays tied to the activity it was written for.
+        const next = { ...clean, picture: old?.picture, ...(old?.activityId && { activityId: old.activityId }), ...(image && { image }) };
         if (old && sameSlide(old, next)) slides.push(old);
         else slides.push({ id: old?.id ?? randomUUID(), ...next, editedAt: now });
       }
