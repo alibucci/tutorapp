@@ -1,6 +1,7 @@
 import { assessSkill, type Assessment } from "@/lib/evidence";
 import { skillMemory } from "@/lib/learningMemory";
 import { memoryState, recurringMistakes } from "@/lib/memory";
+import { skillAnchor } from "@/lib/studentPage";
 import { SkillHistory } from "./SkillHistory";
 import {
   LEARNING_STATE_LABEL,
@@ -40,15 +41,18 @@ function stateLine(a: Assessment): string {
 /**
  * `correct`: on the tutor's student page, each skill opens onto where its
  * state comes from (learningMemory.ts) and the tutor's corrections.
+ * `open`: the skill a link asked about (the Overview's "why"), shown open.
  */
 export function SkillList({
   skills,
   memory = false,
   correct,
+  open,
 }: {
   skills: Skill[];
   memory?: boolean;
   correct?: { studentId: string; log?: MemoryChange[]; editable: boolean };
+  open?: string;
 }) {
   if (!skills.length) {
     return (
@@ -68,7 +72,12 @@ export function SkillList({
         const last = practice.at(-1);
         const again = memory ? recurringMistakes(skill).slice(-2) : [];
         return (
-          <li key={skill.id ?? skill.topic} className="px-4 py-3.5">
+          <li
+            key={skill.id ?? skill.topic}
+            // An anchor only where links point at it: the Learning tab.
+            id={memory && skill.id ? skillAnchor(skill.id) : undefined}
+            className="px-4 py-3.5 scroll-mt-20"
+          >
             <div className="flex items-center justify-between gap-3">
               <span className="min-w-0 font-semibold">
                 {skill.topic}
@@ -91,7 +100,8 @@ export function SkillList({
             <p className="t-small t-muted mt-1">{skill.note}</p>
             {skill.practice && (
               <p className="t-small mt-1.5">
-                <span className="t-muted">Practice: </span>
+                {/* With the memory shown, a recommendation is labelled as one, apart from the facts around it. */}
+                <span className="t-muted">{memory ? "Suggested practice: " : "Practice: "}</span>
                 {skill.practice}
               </p>
             )}
@@ -117,7 +127,12 @@ export function SkillList({
                 {again.map((m) => `“${m.answered}”${m.correct ? ` → ${m.correct}` : ""}`).join(", ")}
               </p>
             )}
-            {memory && correct && <SkillHistory studentId={correct.studentId} view={skillMemory(skill, correct.log, now)} editable={correct.editable} />}
+            {memory && correct && <SkillHistory
+                studentId={correct.studentId}
+                view={skillMemory(skill, correct.log, now)}
+                editable={correct.editable}
+                open={Boolean(open && skill.id === open)}
+              />}
           </li>
         );
       })}
