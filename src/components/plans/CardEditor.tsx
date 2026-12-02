@@ -7,20 +7,29 @@ import { hiddenStopsCapture } from "@/lib/capture";
 import {
   ACTIVITY_LABEL,
   BLOCKING_CODES,
+  COMPONENT_LIMITS,
+  LAYOUT_LABEL,
   PART_LABEL,
   SHEET_LABEL,
   SUPPORT_LABEL,
+  THEME_LABEL,
+  TOPIC_MAX,
   chosenKinds,
+  exerciseProblems,
   learnerName,
   packFresh,
   sheetKindsFor,
   videoSearchUrl,
 } from "@/lib/planShared";
+import { themeFor } from "@/lib/deckTheme";
 import { LEVELS } from "@/lib/profile";
 import {
   ACTIVITY_TYPES,
+  DECK_THEMES,
   SLIDE_PARTS,
   type ActivityType,
+  type Exercise,
+  type LiveCheck,
   type LessonBlueprint,
   type LessonBrief,
   type LessonCheckItem,
@@ -275,7 +284,7 @@ function Basics({
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block">
           <span className="label">Topic</span>
-          <input className="field" value={topic} maxLength={60} onChange={(e) => setTopic(e.target.value)} />
+          <input className="field" value={topic} maxLength={TOPIC_MAX} onChange={(e) => setTopic(e.target.value)} />
         </label>
         <label className="block">
           <span className="label">Goal - the new learning</span>
@@ -287,6 +296,26 @@ function Basics({
         <input className="field" value={words} onChange={(e) => setWords(e.target.value)} />
       </label>
       {card.link && <p className="t-small t-muted">{card.link}</p>}
+      {!card.story && (() => {
+        // What the deck itself would pick (deckTheme.ts), so the label never promises another look.
+        const autoLook = themeFor({ audience: card.audience });
+        return (
+        <label className="flex flex-wrap items-center gap-2 t-small">
+          <span className="t-muted">Look of the slides:</span>
+          <select
+            className="field w-auto"
+            value={card.theme ?? "auto"}
+            disabled={busy}
+            onChange={(e) => void onSave({ theme: e.target.value })}
+          >
+            <option value="auto">{autoLook ? `Automatic (${THEME_LABEL[autoLook].toLowerCase()}, from the ages)` : "Automatic (the usual look: ages too far apart, or not known)"}</option>
+            {DECK_THEMES.map((t) => (
+              <option key={t} value={t}>{THEME_LABEL[t]}</option>
+            ))}
+          </select>
+        </label>
+        );
+      })()}
       {changed && (
         <button
           className="btn btn-quiet self-start"
@@ -1175,6 +1204,7 @@ function SlidesEditor({
                   <option key={p} value={p}>{PART_LABEL[p]}</option>
                 ))}
               </select>
+              {d.layout && d.layout !== "focus" && <span className="tag tag-info">{LAYOUT_LABEL[d.layout]}</span>}
               {slides.find((s) => s.id === d.id)?.editedAt && <span className="tag tag-quiet">Changed by you</span>}
               <span className="ml-auto flex gap-1">
                 <button className="btn btn-ghost btn-sm" aria-label="Move up" disabled={i === 0} onClick={() => move(i, -1)}>↑</button>
@@ -1207,6 +1237,7 @@ function SlidesEditor({
               placeholder="Word or phrase for the Listen button (optional)"
               onChange={(e) => set(d.key, { say: e.target.value })}
             />
+            <ComponentFields d={d} set={(patch) => set(d.key, patch)} />
             <label className="block">
               <span className="label">Your notes - only you see them</span>
               <textarea
@@ -1217,6 +1248,13 @@ function SlidesEditor({
                 onChange={(e) => set(d.key, { notes: e.target.value })}
               />
             </label>
+            {((d.layout && d.layout !== "focus") || d.answers?.length) && (
+              <LinesField
+                label="Expected answers and model responses - only you see them (one per line)"
+                initial={(d.answers ?? []).join("\n")}
+                onChange={(text) => set(d.key, { answers: text.split("\n") })}
+              />
+            )}
             {(group || d.harder) && (
               <details className="rounded-[var(--radius)] bg-sunken p-3" open={Boolean(d.harder)}>
                 <summary className="cursor-pointer t-small font-medium">
@@ -1301,6 +1339,257 @@ function AskSlide({ busy, onAsk }: { busy: boolean; onAsk: (wish: string) => Pro
         {busy ? "Writing…" : "Rewrite"}
       </button>
     </form>
+  );
+}
+
+/**
+ * A list typed one item per line. It keeps its own text while the tutor
+ * types, so a new empty line or a trailing space is not tidied away under
+ * the cursor; the server cleans the list when it is saved.
+ */
+function LinesField({
+  label,
+  initial,
+  rows = 3,
+  onChange,
+}: {
+  label: string;
+  initial: string;
+  rows?: number;
+  onChange: (text: string) => void;
+}) {
+  const [text, setText] = useState(initial);
+  return (
+    <label className="block">
+      <span className="label">{label}</span>
+      <textarea
+        className="field"
+        rows={rows}
+        value={text}
+        onChange={(e) => {
+          setText(e.target.value);
+          onChange(e.target.value);
+        }}
+      />
+    </label>
+  );
+}
+
+const L = COMPONENT_LIMITS;
+const cells = (line: string) => line.split("|").map((c) => c.trim());
+
+/**
+ * The slide's component (F04), edited in plain fields: lists one per line,
+ * words and tables with "|" between their parts. Kept minimal on purpose -
+ * the deck draws them; here the tutor only changes the words.
+ */
+function ComponentFields({ d, set }: { d: Draft; set: (patch: Partial<Draft>) => void }) {
+  switch (d.layout) {
+    case "concept":
+    case "discussion":
+    case "recap":
+    case "reading":
+      return (
+        <>
+          {d.layout === "reading" && (
+            <label className="block">
+              <span className="label">Text to read</span>
+              <textarea
+                className="field"
+                rows={4}
+                maxLength={L.passage}
+                value={d.passage ?? ""}
+                onChange={(e) => set({ passage: e.target.value })}
+              />
+            </label>
+          )}
+          <LinesField
+            label={
+              d.layout === "reading"
+                ? "Questions about it (one per line)"
+                : d.layout === "discussion"
+                  ? "Questions to talk about (one per line)"
+                  : "Points (one per line)"
+            }
+            initial={(d.points ?? []).join("\n")}
+            onChange={(text) => set({ points: text.split("\n") })}
+          />
+        </>
+      );
+    case "vocab":
+      return (
+        <LinesField
+          label="Words: word | meaning | emoji (one per line)"
+          rows={4}
+          initial={(d.terms ?? []).map((t) => [t.word, t.meaning ?? "", t.emoji ?? ""].join(" | ")).join("\n")}
+          onChange={(text) =>
+            set({
+              terms: text.split("\n").map((line) => {
+                const [word = "", meaning = "", emoji = ""] = cells(line);
+                return { word, ...(meaning && { meaning }), ...(emoji && { emoji }) };
+              }),
+            })
+          }
+        />
+      );
+    case "dialogue":
+      return (
+        <LinesField
+          label="Lines: who: what they say (one per line)"
+          rows={4}
+          initial={(d.lines ?? []).map((l) => `${l.who}: ${l.line}`).join("\n")}
+          onChange={(text) =>
+            set({
+              lines: text.split("\n").map((line) => {
+                const at = line.indexOf(":");
+                return at < 0 ? { who: "", line: line.trim() } : { who: line.slice(0, at).trim(), line: line.slice(at + 1).trim() };
+              }),
+            })
+          }
+        />
+      );
+    case "compare":
+      return (
+        <LinesField
+          label={`Table: headings on the first line, then one row per line, cells with | between (up to ${L.table.cols} columns)`}
+          rows={4}
+          initial={d.table ? [d.table.head, ...d.table.rows].map((r) => r.join(" | ")).join("\n") : ""}
+          onChange={(text) => {
+            const [head = "", ...rows] = text.split("\n");
+            set({ table: { head: cells(head), rows: rows.map(cells) } });
+          }}
+        />
+      );
+    case "check":
+      return d.check ? <CheckFields check={d.check} onChange={(exercise) => set({ check: { ...d.check!, exercise } })} /> : null;
+    default:
+      return null;
+  }
+}
+
+/**
+ * The quiz on a check slide: the same exercise homework plays, edited round
+ * by round. Changing it makes a new version of the check when saved; answers
+ * already given stay with the version they answered.
+ */
+function CheckFields({ check, onChange }: { check: LiveCheck; onChange: (exercise: Exercise) => void }) {
+  const ex = check.exercise;
+  const problems = exerciseProblems(ex);
+  // One round changed, the others as they are. The kind never changes here.
+  const round = (i: number, patch: Record<string, unknown>) =>
+    onChange({ ...ex, rounds: (ex.rounds as Record<string, unknown>[]).map((r, n) => (n === i ? { ...r, ...patch } : r)) } as Exercise);
+  const remove = (i: number) => onChange({ ...ex, rounds: (ex.rounds as unknown[]).filter((_, n) => n !== i) } as Exercise);
+  const picks = (i: number, r: { options: string[]; answer: number }) => (
+    <div className="grid gap-2 sm:grid-cols-3">
+      {r.options.map((o, k) => (
+        <label key={k} className="flex items-center gap-1">
+          <input type="radio" name={`${check.id}-${i}`} checked={r.answer === k} onChange={() => round(i, { answer: k })} aria-label="The right one" />
+          <input
+            className="field"
+            value={o}
+            maxLength={40}
+            onChange={(e) => round(i, { options: r.options.map((x, n) => (n === k ? e.target.value : x)) })}
+          />
+        </label>
+      ))}
+    </div>
+  );
+  const removeButton = (i: number) => (
+    <button className="btn btn-ghost btn-sm self-start" onClick={() => remove(i)}>
+      Remove
+    </button>
+  );
+  return (
+    <div className="rounded-[var(--radius)] bg-sunken p-3 stack-sm">
+      <div className="flex flex-wrap items-center gap-2 t-small">
+        <span className="font-medium">Quiz</span>
+        <span className="t-muted">
+          version {check.version} · {check.mode === "check" ? "answered alone first" : "practice, with hints"}
+        </span>
+      </div>
+      <input
+        className="field"
+        value={ex.title}
+        maxLength={L.check.title}
+        onChange={(e) => onChange({ ...ex, title: e.target.value })}
+        aria-label="Quiz title"
+      />
+      {ex.kind === "catch" && (
+        <input
+          className="field"
+          value={ex.rule}
+          maxLength={70}
+          placeholder="Which ones to keep"
+          onChange={(e) => onChange({ ...ex, rule: e.target.value })}
+        />
+      )}
+      <ol className="stack-sm t-small">
+        {ex.kind === "choose" &&
+          ex.rounds.map((r, i) => (
+            <li key={i} className="stack-sm">
+              <input className="field" value={r.sentence} maxLength={160} onChange={(e) => round(i, { sentence: e.target.value })} aria-label="Sentence with ___" />
+              {picks(i, r)}
+              {removeButton(i)}
+            </li>
+          ))}
+        {ex.kind === "words" &&
+          ex.rounds.map((r, i) => (
+            <li key={i} className="stack-sm">
+              <input className="field" value={r.meaning} maxLength={160} onChange={(e) => round(i, { meaning: e.target.value })} aria-label="Meaning" />
+              {picks(i, r)}
+              {removeButton(i)}
+            </li>
+          ))}
+        {(ex.kind === "questions" || ex.kind === "recall") &&
+          ex.rounds.map((r, i) => (
+            <li key={i} className="stack-sm">
+              <input className="field" value={r.question} maxLength={160} onChange={(e) => round(i, { question: e.target.value })} aria-label="Question" />
+              {picks(i, r)}
+              {removeButton(i)}
+            </li>
+          ))}
+        {ex.kind === "build" && (
+          <li>
+            <LinesField
+              label="Sentences, in the right order (one per line)"
+              initial={ex.rounds.map((r) => r.answer.join(" ")).join("\n")}
+              onChange={(text) =>
+                onChange({
+                  ...ex,
+                  rounds: text
+                    .split("\n")
+                    .filter((line) => line.trim())
+                    .map((line, i) => ({ answer: line.split(/\s+/).filter(Boolean), why: ex.rounds[i]?.why ?? "" })),
+                })
+              }
+            />
+          </li>
+        )}
+        {ex.kind === "catch" &&
+          ex.rounds.map((r, i) => (
+            <li key={i} className="flex items-center gap-2">
+              <input className="field" value={r.word} maxLength={24} onChange={(e) => round(i, { word: e.target.value })} aria-label="Word" />
+              <label className="flex items-center gap-1">
+                <input type="checkbox" checked={r.keep} onChange={(e) => round(i, { keep: e.target.checked })} />
+                keep
+              </label>
+              {removeButton(i)}
+            </li>
+          ))}
+        {ex.kind === "order" &&
+          ex.rounds.map((r, i) => (
+            <li key={i}>
+              <LinesField
+                label="In the order they happened (one per line)"
+                initial={r.events.join("\n")}
+                onChange={(text) => round(i, { events: text.split("\n").filter((x) => x.trim()) })}
+              />
+            </li>
+          ))}
+      </ol>
+      {problems.length > 0 && <p className="note note-warn t-small">This quiz cannot be marked yet: {problems.join("; ")}.</p>}
+      <span className="hint">The same task as homework, marked the same way. A change makes a new version when you save.</span>
+    </div>
   );
 }
 

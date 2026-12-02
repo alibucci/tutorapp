@@ -42,7 +42,35 @@ export type UsageContext = {
   studentId?: string;
   tutorId?: string;
   lessonId?: string;
+  /**
+   * A running total for one piece of work (a lesson build), added to by
+   * every call inside it as well as logged. Not written to the log.
+   */
+  tally?: UsageTally;
 };
+
+/** What the calls inside one piece of work came to (F04 safeguard F). */
+export type UsageTally = {
+  calls: number;
+  /** Calls whose answer was not used: retried, or handed to the fallback. */
+  failed: number;
+  inputTokens: number;
+  outputTokens: number;
+  costUsd: number;
+};
+
+export function newTally(): UsageTally {
+  return { calls: 0, failed: 0, inputTokens: 0, outputTokens: 0, costUsd: 0 };
+}
+
+/**
+ * Run `fn` and count every paid call made inside it, as the log records them:
+ * the same figures, so a build's totals and the Usage page agree. Nested
+ * work started inside counts too.
+ */
+export async function tallied<T>(tally: UsageTally, fn: () => Promise<T>): Promise<T> {
+  return withUsage({ tally }, fn);
+}
 
 /**
  * On globalThis because Next bundles a module once per route: a job started
@@ -106,6 +134,13 @@ export function recordUsage(call: UsageCall): void {
       ...(ctx.tutorId && { tutorId: ctx.tutorId }),
       ...(ctx.lessonId && { lessonId: ctx.lessonId }),
     };
+    if (ctx.tally) {
+      ctx.tally.calls += 1;
+      if (!call.ok) ctx.tally.failed += 1;
+      ctx.tally.inputTokens += entry.inputTokens ?? 0;
+      ctx.tally.outputTokens += entry.outputTokens ?? 0;
+      ctx.tally.costUsd = Math.round((ctx.tally.costUsd + entry.costUsd) * 1e8) / 1e8;
+    }
     const file = path.join(USAGE_DIR, `${monthOf(at)}.jsonl`);
     fs.mkdir(USAGE_DIR, { recursive: true })
       .then(() => fs.appendFile(file, `${JSON.stringify(entry)}\n`))

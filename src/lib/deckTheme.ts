@@ -1,4 +1,5 @@
 import { contrast, readablePalette, type GameStyle } from "./gameStyles";
+import { ADULT_AGE, PLAIN_FROM_AGE } from "./profile";
 import { DECK_THEMES, type DeckTheme, type PlanCard } from "./types";
 
 /**
@@ -7,17 +8,20 @@ import { DECK_THEMES, type DeckTheme, type PlanCard } from "./types";
  *
  * The looks are directions for the renderer (deck.ts), not fixed templates:
  * - young (under 8): big pictures, very little text, large Listen buttons;
- * - primary (8-12): stories and challenges, clear structure, friendly;
- * - teen (13-17): contemporary and editorial, never childish;
+ * - primary (8-13): stories and challenges, clear structure, friendly;
+ * - teen (14-17): contemporary and editorial, never childish;
  * - adult (18+): mature, plain and professional.
- * No look at all is the one decks always had.
+ * No look at all is the one decks always had. The ages are the app's own
+ * (profile.ts PLAIN_FROM_AGE, ADULT_AGE), so the look, the planner's voice
+ * (lessonPlan.ts voiceFor) and the homework's plain style all turn at the
+ * same birthday.
  */
 
 /** The look for one age. */
 export function bandOf(age: number): DeckTheme {
   if (age < 8) return "young";
-  if (age <= 12) return "primary";
-  if (age <= 17) return "teen";
+  if (age < PLAIN_FROM_AGE) return "primary";
+  if (age < ADULT_AGE) return "teen";
   return "adult";
 }
 

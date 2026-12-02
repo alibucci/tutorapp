@@ -7,7 +7,8 @@ import { approvalBlocks, checkLesson, programmeOf } from "@/lib/lessonCheck";
 import { isBuilding, learnersOf, lessonMinutes, planFor, storyCardOpen, studentsOf, teachingOf, updateCard } from "@/lib/plans";
 import { recordLiveStory, storyFor } from "@/lib/storySlides";
 import { deletePlanImage, listPlans, updatePlan } from "@/lib/store";
-import { ACTIVITY_TYPES, SHEET_KINDS, SLIDE_PARTS, type PlanCard, type Sheet, type Slide } from "@/lib/types";
+import { TOPIC_MAX, readTheme } from "@/lib/planShared";
+import { ACTIVITY_TYPES, SHEET_KINDS, SLIDE_LAYOUTS, SLIDE_PARTS, type PlanCard, type Sheet, type Slide } from "@/lib/types";
 import { randomUUID } from "crypto";
 
 type Params = { params: Promise<{ id: string; cardId: string }> };
@@ -26,10 +27,27 @@ const SlideIn = z.object({
     .optional(),
   image: z.string().max(120).optional(),
   removeImage: z.boolean().optional(),
+  // The components (F04): the editor sends them back as the tutor left them;
+  // cleanSlide holds them to their limits. Loose here on purpose, so a tutor's
+  // half-finished quiz is saved and the checks say what is missing.
+  layout: z.enum(SLIDE_LAYOUTS).optional(),
+  points: z.array(z.string().max(1000)).max(20).optional(),
+  terms: z
+    .array(z.object({ word: z.string().max(200), meaning: z.string().max(400).optional(), emoji: z.string().max(32).optional(), say: z.string().max(200).optional() }))
+    .max(20)
+    .optional(),
+  passage: z.string().max(3000).optional(),
+  lines: z.array(z.object({ who: z.string().max(200), line: z.string().max(1000) })).max(20).optional(),
+  table: z.object({ head: z.array(z.string().max(200)).max(6), rows: z.array(z.array(z.string().max(200)).max(6)).max(12) }).nullable().optional(),
+  answers: z.array(z.string().max(1000)).max(20).optional(),
+  /** Only the exercise: the check's id, version and mode stay the server's. */
+  check: z.object({ exercise: z.unknown() }).nullable().optional(),
 });
 
 const CardIn = z.object({
-  topic: z.string().max(60).optional(),
+  topic: z.string().max(TOPIC_MAX).optional(),
+  /** The look of the slides (F04 PG-03): one of DECK_THEMES, or "auto"/null for the learners' ages. */
+  theme: z.unknown().optional(),
   goal: z.string().max(140).optional(),
   words: z.array(z.string().max(24)).max(8).optional(),
   status: z.enum(["planned", "done", "moved"]).optional(),
@@ -95,8 +113,14 @@ function reviewPatch(card: PlanCard, body: { review?: string[]; reviewOff?: bool
 
 /** Same words on screen and in the notes: not a change worth keeping on a rebuild. */
 function sameSlide(a: Slide, b: Omit<Slide, "id">): boolean {
-  const keys = ["part", "title", "text", "say", "emoji", "notes", "image"] as const;
-  return keys.every((k) => (a[k] ?? "") === (b[k] ?? "")) && JSON.stringify(a.harder ?? null) === JSON.stringify(b.harder ?? null);
+  const keys = ["part", "layout", "title", "text", "say", "emoji", "notes", "image", "passage"] as const;
+  const parts = ["harder", "points", "terms", "lines", "table", "answers"] as const;
+  return (
+    keys.every((k) => (a[k] ?? "") === (b[k] ?? "")) &&
+    parts.every((k) => JSON.stringify(a[k] ?? null) === JSON.stringify(b[k] ?? null)) &&
+    // The check's id and version are the server's: same task, same check.
+    JSON.stringify(a.check ?? null) === JSON.stringify(b.check ?? null)
+  );
 }
 
 /** The tutor's edits: card fields, or the whole slide list from the editor. */
@@ -110,9 +134,18 @@ export async function PATCH(request: Request, { params }: Params) {
   }
   const raw = await readJson<unknown>(request, LIMIT.medium);
   if (raw instanceof Response) return raw;
+  const topicIn = (raw as { topic?: unknown } | null)?.topic;
+  if (typeof topicIn === "string" && topicIn.trim().length > TOPIC_MAX) {
+    return NextResponse.json(
+      { error: `The topic is too long: at most ${TOPIC_MAX} characters. Put instructions for this lesson under "This lesson only".` },
+      { status: 400 },
+    );
+  }
   const parsed = CardIn.safeParse(raw);
   if (!parsed.success) return NextResponse.json({ error: "Check the lesson's fields." }, { status: 400 });
   const body = parsed.data;
+  const theme = body.theme === undefined ? undefined : readTheme(body.theme);
+  if (theme === null) return NextResponse.json({ error: "Pick a look from the list." }, { status: 400 });
   const brief = body.brief === undefined ? undefined : cleanBrief(body.brief);
   if (brief === null) return NextResponse.json({ error: "Check the lesson's settings." }, { status: 400 });
   if ((body.outline || body.approve !== undefined) && (!before?.blueprint || before.story)) {
@@ -148,6 +181,8 @@ export async function PATCH(request: Request, { params }: Params) {
       patch.words = body.words.map((w) => w.trim()).filter(Boolean).slice(0, 6);
     }
     if (body.status) patch.status = body.status;
+    // The look changes the deck, so the offline file needs saving again.
+    if (theme) patch.theme = theme.theme;
     if (body.mark) {
       patch.mark = body.mark === "none" ? undefined : body.mark;
       // A note for the library, not a change to the lesson.
@@ -178,9 +213,15 @@ export async function PATCH(request: Request, { params }: Params) {
       const now = new Date().toISOString();
       const slides: Slide[] = [];
       for (const s of body.slides) {
-        const clean = cleanSlide({ ...s, title: s.title || "" });
-        if (!clean) continue;
         const old = s.id ? before.get(s.id) : undefined;
+        // A check edited by hand keeps its id; a changed task is one version
+        // up, so answers say which version they were given to (F06 PE-08).
+        const { check, ...rest } = s;
+        const clean = cleanSlide(
+          { ...rest, title: s.title || "", ...(check && { exercise: check.exercise }) },
+          { topic: card.topic, old: old?.check },
+        );
+        if (!clean) continue;
         const image = s.removeImage ? undefined : s.image && ownImages.has(s.image) ? s.image : old?.image;
         // A slide edited by hand stays tied to the activity it was written for.
         const next = { ...clean, picture: old?.picture, ...(old?.activityId && { activityId: old.activityId }), ...(image && { image }) };

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { api } from "@/lib/api";
-import { packFresh, STATUS_LABEL } from "@/lib/planShared";
+import { packFresh, STATUS_LABEL, TOPIC_MAX } from "@/lib/planShared";
 import type { LessonPlan, PlanCard } from "@/lib/types";
 import { BriefFields, briefOf, emptyBrief, type BriefDraft } from "./BriefFields";
 
@@ -135,7 +135,7 @@ export function PlanBoard({
           <input
             className="field"
             value={topic}
-            maxLength={60}
+            maxLength={TOPIC_MAX}
             placeholder="Animals - or leave it empty"
             onChange={(e) => setTopic(e.target.value)}
           />

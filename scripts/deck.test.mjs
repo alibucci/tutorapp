@@ -256,7 +256,7 @@ test("every new field is text, never markup, in the page and on the slide", () =
 // --- looks ---------------------------------------------------------------------------
 
 test("the look follows the ages: under 8, 8-12, 13-17, 18 and over", () => {
-  assert.deepEqual([5, 7, 8, 12, 13, 17, 18, 40].map(bandOf), ["young", "young", "primary", "primary", "teen", "teen", "adult", "adult"]);
+  assert.deepEqual([5, 7, 8, 13, 14, 17, 18, 40].map(bandOf), ["young", "young", "primary", "primary", "teen", "teen", "adult", "adult"]);
   assert.equal(themeForAges([]), undefined);
   assert.equal(themeForAges([NaN, -1, 400]), undefined);
   assert.equal(themeForAges([9]), "primary");
