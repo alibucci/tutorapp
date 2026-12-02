@@ -1,4 +1,6 @@
 import { renderDeck } from "./deck";
+import type { DeckLive } from "./deckLive";
+import { themeFor } from "./deckTheme";
 import { PLAIN_STYLE, styleFor } from "./gameStyles";
 import { studentsOf } from "./plans";
 import { promises as fs } from "fs";
@@ -7,15 +9,21 @@ import { wordSearch } from "./lessonPlan";
 import { sheetsToPrint } from "./planShared";
 import { readPlanImage } from "./store";
 import { withStorySheets } from "./storySlides";
-import type { LessonPlan, PlanCard, Sheet } from "./types";
+import type { DeckTheme, LessonPlan, PlanCard, Sheet } from "./types";
 
 const TYPES: Record<string, string> = { jpg: "image/jpeg", png: "image/png", webp: "image/webp" };
 
 /**
  * A card's slides as HTML. For the offline pack, every picture is written
- * into the document; otherwise pictures load from the server.
+ * into the document; otherwise pictures load from the server. `opts.theme`
+ * draws it in another look without saving one (a preview for the tutor).
  */
-export async function deckFor(plan: LessonPlan, card: PlanCard, pack: boolean): Promise<string> {
+export async function deckFor(
+  plan: LessonPlan,
+  card: PlanCard,
+  pack: boolean,
+  opts: { theme?: DeckTheme } = {},
+): Promise<string> {
   const materials = card.materials!;
   const { students, group } = await studentsOf(plan);
   // One child: their own look. A group: a calm neutral one for everybody.
@@ -38,7 +46,22 @@ export async function deckFor(plan: LessonPlan, card: PlanCard, pack: boolean): 
       if (data) art.set(p, `data:image/svg+xml;base64,${data.toString("base64")}`);
     }
   }
+  // The look: the tutor's choice, else from the ages the lesson was written
+  // for; a card from before cards kept them goes by the learners' ages now.
+  const theme = themeFor(opts.theme ? { theme: opts.theme } : card, students.map((s) => s.profile?.age).filter((a): a is number => typeof a === "number"));
+  // Live answers go to the server only from the deck opened in the app, and
+  // only when there is a check slide to answer. A saved pack has neither the
+  // address nor any child's name in it.
+  const live: DeckLive | undefined =
+    !pack && materials.slides.some((s) => s.layout === "check" && s.check)
+      ? {
+          endpoint: `/api/plans/${encodeURIComponent(plan.id)}/cards/${encodeURIComponent(card.id)}/live`,
+          learners: students.map((s) => ({ id: s.id, name: firstName(s.name) })),
+        }
+      : undefined;
   return renderDeck({
+    theme,
+    live,
     artSrc: (p) => (pack ? art.get(p) : /^\/christianity\/[\w-]+\.svg$/.test(p) ? p : undefined),
     title: card.topic || "Lesson",
     card,
@@ -62,6 +85,11 @@ export function printable(card: PlanCard): Sheet[] {
   const sheets = card.materials?.sheets ?? [];
   const search = sheets.some((s) => s.kind === "wordsearch") || card.story ? null : wordSearch(card.topic, card.words);
   return sheetsToPrint(card, search ? [...sheets, search] : sheets);
+}
+
+/** "Anna" of "Anna Smith": the tutor's window names who answered, by first name only. */
+export function firstName(name: string): string {
+  return name.trim().split(/\s+/)[0] ?? "";
 }
 
 export function packFileName(topic: string): string {
