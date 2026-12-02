@@ -88,7 +88,7 @@ var CSS = [
 ".al-gap{display:inline-block;min-width:3ch;border-bottom:.5cqh solid currentColor;padding:0 .3ch}",
 ".al-opts,.al-pile,.al-line{display:flex;flex-wrap:wrap;gap:1.6cqh;justify-content:center;max-width:94%}",
 ".al-line{min-height:9cqh;min-width:60%;border-bottom:.5cqh dashed currentColor;padding:1cqh;align-items:center}",
-".al-opt,.al-tile,.al-go{border:.45cqh solid var(--accent,#2f7d5b);background:#fff;color:#1c2430;border-radius:2.2cqh;font-size:4.8cqh;font-weight:700;padding:1.4cqh 3.2cqh}",
+".al-live .al-opt,.al-live .al-tile,.al-live .al-go{border:.45cqh solid var(--accent,#2f7d5b);background:#fff;color:#1c2430;border-radius:2.2cqh;font-size:4.8cqh;font-weight:700;padding:1.4cqh 3.2cqh}",
 ".al-order .al-tile{font-size:3.6cqh}.al-tile.al-used{opacity:.25}.al-crossed{text-decoration:line-through;opacity:.35}",
 ".al-yes,.al-go{background:var(--accent,#2f7d5b);color:var(--accent-ink,#fff)}",
 ".al-fb{font-size:6cqh;font-weight:800;margin:0}.al-why{font-size:3.8cqh;margin:0;max-width:90%}.al-key{font-size:5cqh;font-weight:800;margin:0}",
