@@ -4,6 +4,7 @@ import { CARDS_MAX, MONTH_DEFAULT, MONTH_MAX, isSuggesting, newCard, planFor, st
 import { nextLiveStory, storyFor, storyOpen } from "@/lib/storySlides";
 import { updatePlan } from "@/lib/store";
 import { cleanBrief } from "@/lib/blueprint";
+import { TOPIC_MAX } from "@/lib/planShared";
 import type { LessonBlueprint, PlanCard } from "@/lib/types";
 import { randomUUID } from "crypto";
 
@@ -113,7 +114,15 @@ export async function POST(request: Request, { params }: Params) {
       }),
     });
   } else if (body.mode === "topic") {
-    const topic = typeof body.topic === "string" ? body.topic.trim().slice(0, 60) : "";
+    const topic = typeof body.topic === "string" ? body.topic.trim().replace(/\s+/g, " ") : "";
+    // Never cut without a word (the audit found topics silently cut at 60):
+    // too long is said, and where the rest belongs.
+    if (topic.length > TOPIC_MAX) {
+      return NextResponse.json(
+        { error: `The topic is too long: at most ${TOPIC_MAX} characters. Put instructions for this lesson under "This lesson only".` },
+        { status: 400 },
+      );
+    }
     // The customized way in: what the tutor sets for this lesson only.
     const brief = cleanBrief(body.brief);
     if (brief === null) return NextResponse.json({ error: "Check the lesson's settings." }, { status: 400 });

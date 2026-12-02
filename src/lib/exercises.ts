@@ -21,7 +21,12 @@ import { EXERCISE_KINDS, type EnglishKind, type Exercise, type Lesson, type Redo
  * they come from what this learner got wrong.
  */
 
-const Choose = z.object({
+/**
+ * The round shapes, one definition each. Homework asks the model for these, and
+ * so do the live check slides of a lesson (lessonPlan.ts, F04 safeguard A):
+ * the same exercise, marked by the same code (marking.ts).
+ */
+export const Choose = z.object({
   sentence: z
     .string()
     .min(8)
@@ -32,7 +37,7 @@ const Choose = z.object({
   why: z.string().min(3).max(200),
 });
 
-const Build = z.object({
+export const Build = z.object({
   answer: z
     .array(z.string().min(1).max(24))
     .min(3)
@@ -47,7 +52,7 @@ const Build = z.object({
     ),
 });
 
-const Catch = z.object({
+export const Catch = z.object({
   word: z.string().min(1).max(24),
   keep: z.boolean(),
 });
@@ -71,10 +76,31 @@ const Speak = z.object({
   example: z.string().min(3).max(220).describe("What a good answer could sound like"),
 });
 
-const Words = z.object({
+export const Words = z.object({
   meaning: z.string().min(5).max(160).describe("What the word means, or a sentence with it missing"),
   options: z.array(z.string().min(1).max(30)).length(3),
   answer: z.number().int().min(0).max(2),
+  why: z.string().min(3).max(200),
+});
+
+/**
+ * Rounds about a text just read, and events to put in order: the story
+ * kinds' shapes (types.ts QuestionRound, OrderRound). Homework makes these
+ * from a story card in code; a lesson's check slides ask the model for them.
+ */
+export const Question = z.object({
+  question: z.string().min(5).max(160),
+  options: z.array(z.string().min(1).max(40)).length(3),
+  answer: z.number().int().min(0).max(2),
+  why: z.string().min(3).max(200),
+});
+
+export const Order = z.object({
+  events: z
+    .array(z.string().min(2).max(90))
+    .min(3)
+    .max(6)
+    .describe("What happened, in the right order; the game shuffles them"),
   why: z.string().min(3).max(200),
 });
 
@@ -554,7 +580,7 @@ function describeLesson(
  * homework is made, and stored that way - the server marks against the stored
  * order, so the browser and the server always agree.
  */
-function shuffleOptions(r: z.infer<typeof Choose>): z.infer<typeof Choose> {
+export function shuffleOptions(r: z.infer<typeof Choose>): z.infer<typeof Choose> {
   const order = r.options.map((_, i) => i);
   for (let i = order.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));

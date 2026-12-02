@@ -1,7 +1,7 @@
 import { plannedMinutes } from "./blueprint";
 import { STRETCHES, SUPPORTS } from "./differentiation";
-import { BLOCKING_CODES } from "./planShared";
-import type { LessonBlueprint, LessonCheckItem, PlanCard, StudentProfile } from "./types";
+import { BLOCKING_CODES, READABLE, THEME_LABEL, deckThemeOf, exerciseProblems, studentLines } from "./planShared";
+import type { LessonBlueprint, LessonCheckItem, PlanCard, Slide, StudentProfile } from "./types";
 
 /**
  * The lesson checks (F03 LD-08, F03-T05): what code can check about a
@@ -176,7 +176,7 @@ export function materialPlaces(materials: PlanCard["materials"]): Place[] {
   materials.slides.forEach((s, i) =>
     out.push({
       where: `slide ${i + 1}`,
-      text: [s.title, s.text, s.say, s.notes, s.picture, s.harder?.title, s.harder?.text, s.harder?.say].filter(Boolean).join(" \n "),
+      text: [studentText(s), s.notes, s.picture, ...(s.answers ?? [])].filter(Boolean).join(" \n "),
     }),
   );
   for (const sh of materials.sheets) {
@@ -218,7 +218,7 @@ const LETTER_ON_SCREEN = /\blearner\s+[A-H]\b/i;
  * Empty for an old card without a blueprint and for a Bible story.
  */
 export function checkLesson(
-  card: Pick<PlanCard, "blueprint" | "materials" | "story" | "brief" | "topic" | "goal" | "words">,
+  card: Pick<PlanCard, "blueprint" | "materials" | "story" | "brief" | "topic" | "goal" | "words" | "theme" | "audience">,
   ctx: CheckContext,
 ): LessonCheckItem[] {
   const bp = card.blueprint;
@@ -346,12 +346,136 @@ export function checkLesson(
     if (seq.some((n, i) => i > 0 && n < seq[i - 1])) {
       add("slide-order", "check", "The slides do not follow the order of the activities in the plan.");
     }
-    const onScreen = m.slides.flatMap((s, i) =>
-      [s.title, s.text, s.say, s.harder?.title, s.harder?.text, s.harder?.say].some((t) => t && LETTER_ON_SCREEN.test(t)) ? [i] : [],
-    );
+    const onScreen = m.slides.flatMap((s, i) => (LETTER_ON_SCREEN.test(studentText(s)) ? [i] : []));
     if (onScreen.length) {
       add("letter-on-screen", "problem", `${slideList(onScreen)} showing a learner's letter on screen. It is for your plan only: take it off.`);
     }
+    // Every activity the lesson will surely do has something on screen (F04
+    // PG-01) - or the tutor knows it has not.
+    if (!stale) {
+      const shown = new Set(m.slides.map((s) => s.activityId).filter(Boolean));
+      for (const a of core.filter((x) => !shown.has(x.id))) {
+        add("activity-no-slide", "check", `"${a.title}" has no slide. Fine if it is done away from the screen; otherwise rewrite this activity's slides.`);
+      }
+    }
+    out.push(...checkComponents(m.slides, deckThemeOf(card)));
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// The slides' components (F04 PG-08): what can be checked by code
+// ---------------------------------------------------------------------------
+
+/** Everything on a slide the learners see: never the notes or the answers. */
+export function studentText(s: Slide): string {
+  return [s.title, s.text, s.say, s.harder?.title, s.harder?.text, s.harder?.say, ...studentLines(s)].filter(Boolean).join(" \n ");
+}
+
+/** "Answer:", "Notes:", "Tutor:" on a learner's screen is something for the tutor that slipped across. */
+const TUTOR_LABEL = /(?:^|[\s(\-])(?:answers?|model answers?|key|tutor|teacher|notes?)\s*:/i;
+/** Talking to or about young children, in a lesson for teenagers or adults. */
+const CHILDISH = /\b(?:kids?|kiddos?|little ones|boys and girls|the child)\b/i;
+/** Grammar words that stop a young child cold (exercises.ts says the same for homework). */
+const GRAMMAR_WORDS = /\b(?:tense|past simple|present simple|present perfect|past participle|irregular verbs?|auxiliary|adjectives?|adverbs?|nouns?|verbs?)\b/i;
+/**
+ * Questions in the wrong order, the mistake the audit found in a tutor note:
+ * "Where went you yesterday?", "Did you went?". Narrow on purpose - each
+ * pattern is wrong in any context - so a hit is worth a look; a miss proves
+ * nothing.
+ */
+const WRONG_ORDER = [
+  /\b(?:where|when|why|how)\s+(?:went|saw|ate|had|made|came|took|got|said|bought|found|ran|swam|wrote|felt|[a-z]*[b-df-hj-np-tv-z]ed)\s+(?:you|he|she|they|we|i)\b/i,
+  /\bwhat\s+(?:went|saw|ate|had|made|took|got|said|bought|found|wrote|[a-z]*[b-df-hj-np-tv-z]ed)\s+(?:he|she|they|we|i)\b/i,
+  /\b(?:did|do|does)\s+(?:you|he|she|they|we|i|it)\s+(?:went|saw|ate|came|took|got|made|bought|found|ran|swam|wrote|said|[a-z]*[b-df-hj-np-tv-z]ed)\b/i,
+];
+
+/** The first wrong-order phrase in a text, as written. */
+export function wrongOrder(text: string): string | undefined {
+  for (const re of WRONG_ORDER) {
+    const m = text.match(re);
+    if (m) return m[0];
+  }
+  return undefined;
+}
+
+/**
+ * Whether a slide shows on screen something meant for the tutor: a label
+ * like "Answer:", a sentence of its own notes, or one of its expected
+ * answers inside the questions it asks.
+ */
+export function leaksToScreen(s: Slide): boolean {
+  const screen = studentText(s);
+  // A dialogue's speaker may well be "Teacher": the label test reads the lines without who says them.
+  if (TUTOR_LABEL.test(studentText({ ...s, lines: s.lines?.map((l) => ({ who: "", line: l.line })) }))) return true;
+  const lower = screen.toLowerCase();
+  const sentences = (s.notes ?? "").split(/(?<=[.!?])\s+/).map((x) => x.trim().toLowerCase()).filter((x) => x.length >= 25);
+  if (sentences.some((x) => lower.includes(x))) return true;
+  const asked = (s.points ?? []).join(" \n ").toLowerCase();
+  return (s.answers ?? []).some((a) => a.trim().length >= 8 && asked.includes(a.trim().toLowerCase()));
+}
+
+/** How many words a slide puts in front of the learners. */
+function wordCount(s: Slide): number {
+  const text = [s.title, s.text, ...(s.points ?? []), ...(s.terms ?? []).flatMap((t) => [t.word, t.meaning]), s.passage, ...(s.lines ?? []).map((l) => l.line), ...(s.table ? [s.table.head.join(" "), ...s.table.rows.map((r) => r.join(" "))] : [])];
+  return text.filter(Boolean).join(" ").split(/\s+/).filter(Boolean).length;
+}
+
+/**
+ * The checks on what the slides hold (F04 PG-08), in plain words, each
+ * point once with the slides it is on: the quizzes can be played and marked,
+ * the amount on screen suits who it is for, nothing for the tutor shows on
+ * the learners' screen, the wording suits their age, and no question is in
+ * the wrong order. Word tests say so; they are a prompt to look.
+ */
+export function checkComponents(slides: Slide[], band: keyof typeof READABLE): LessonCheckItem[] {
+  const out: LessonCheckItem[] = [];
+  const add = (code: string, severity: LessonCheckItem["severity"], text: string) => out.push({ code, severity, text });
+  const readable = READABLE[band];
+  const who = THEME_LABEL[band].toLowerCase();
+
+  slides.forEach((s, i) => {
+    if (!s.check) return;
+    const problems = exerciseProblems(s.check.exercise);
+    if (problems.length) {
+      add("check-invalid", "problem", `The quiz on slide ${i + 1} cannot be marked as it is: ${problems.slice(0, 3).join("; ")}. Fix it in the slide's quiz.`);
+    }
+  });
+
+  const long = slides.flatMap((s, i) =>
+    wordCount(s) > readable.words ||
+    (s.points?.length ?? 0) > readable.points ||
+    (s.terms?.length ?? 0) > readable.terms ||
+    (s.passage?.length ?? 0) > readable.passage
+      ? [i]
+      : [],
+  );
+  if (long.length) add("component-long", "check", `${slideList(long)} a lot to read for ${who}. Split or shorten ${long.length === 1 ? "it" : "them"}?`);
+
+  const leaks = slides.flatMap((s, i) => (leaksToScreen(s) ? [i] : []));
+  if (leaks.length) {
+    add("answers-on-screen", "problem", `${slideList(leaks)} showing on the learners' screen what looks meant for you only (an answer, a note). Move it to your notes or answers.`);
+  }
+
+  if (band === "teen" || band === "adult") {
+    const childish = slides.flatMap((s, i) => (CHILDISH.test([s.title, s.text, s.notes, ...(s.points ?? [])].filter(Boolean).join(" \n ")) ? [i] : []));
+    if (childish.length) {
+      add("age-fit", "check", `${slideList(childish)} worded for young children ("kids", "the child") in a lesson for ${who}. Look at the wording (a simple word check).`);
+    }
+  } else {
+    const grammar = slides.flatMap((s, i) => (GRAMMAR_WORDS.test(studentText(s)) ? [i] : []));
+    if (grammar.length) {
+      add("age-fit", "check", `${slideList(grammar)} showing grammar words (such as "verb" or "tense") to ${who}. Say the idea in their words instead (a simple word check).`);
+    }
+  }
+
+  const order: { at: number; phrase: string }[] = [];
+  slides.forEach((s, i) => {
+    const phrase = wrongOrder([studentText(s), s.notes, ...(s.answers ?? []), ...(s.check ? studentLines(s, true) : [])].filter(Boolean).join(" \n "));
+    if (phrase) order.push({ at: i, phrase });
+  });
+  for (const o of order.slice(0, 3)) {
+    add("word-order", "check", `"${o.phrase}" on slide ${o.at + 1} looks like a question in the wrong order (as in "Where did you go?"). Check it (a simple word check).`);
   }
   return out;
 }

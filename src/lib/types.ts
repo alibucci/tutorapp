@@ -1621,6 +1621,38 @@ export type LessonMaterials = {
   blueprintVersion?: number;
 };
 
+/**
+ * What one build of a card took (F04 safeguard F): model calls, tokens, cost,
+ * time and retries, read from the usage log's own figures (usage.ts) as the
+ * build ran. A record to set a baseline from, not a target.
+ */
+export type BuildStats = {
+  at: string;
+  /** The whole lesson, or the outline only. */
+  scope: "lesson" | "outline";
+  /**
+   * complete: every slide as written; partial: the lesson is there but some
+   * slides came back unusable and are plain ones now; failed: nothing changed.
+   */
+  outcome: "complete" | "partial" | "failed";
+  /** Wall-clock time of the whole job, pictures included when drawn. */
+  ms: number;
+  /** Each step's time, in order: "plan", "slides", "repair", "pictures". */
+  steps: { step: string; ms: number }[];
+  /** Paid calls of any kind (text, pictures), every attempt counted. */
+  calls: number;
+  /** Attempts thrown away and asked again, or handed to the fallback model. */
+  retries: number;
+  inputTokens: number;
+  outputTokens: number;
+  costUsd: number;
+  slides?: number;
+  /** Slides written again on their own because they came back unusable. */
+  repaired?: number;
+  /** Slides kept as plain one-idea slides because a repair did not work either. */
+  fellBack?: number;
+};
+
 export type PlanCard = {
   id: string;
   topic: string;
@@ -1668,6 +1700,8 @@ export type PlanCard = {
    * written without one, the way lessons were made before blueprints.
    */
   buildNote?: string;
+  /** What the last build took: calls, tokens, cost, time, retries (F04). */
+  buildStats?: BuildStats;
   /** The last optional model read of the language and level. */
   languageReview?: LanguageReview;
   /** When the offline pack was last downloaded; stale once updatedAt passes it. */
