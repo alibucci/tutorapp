@@ -39,3 +39,14 @@ export function plansOpenTo(tutorId: string): Promise<boolean> {
 export function learningOpenTo(tutorId: string): Promise<boolean> {
   return tutorListed("LEARNING_TUTORS", tutorId);
 }
+
+/**
+ * Teaching resources - uploaded textbooks and worksheets that lessons are
+ * built from (F09) - for the tutors who have both lesson plans and
+ * continuous learning (LEARNING_TUTORS): the same small pilot list, so a
+ * new feature opens with no new setting on the server. Everyone else's
+ * builds are asked exactly as before.
+ */
+export async function resourcesOpenTo(tutorId: string): Promise<boolean> {
+  return (await learningOpenTo(tutorId)) && (await plansOpenTo(tutorId));
+}

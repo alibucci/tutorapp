@@ -15,22 +15,34 @@ import {
   type RawActivityT,
 } from "./blueprint";
 import { SUPPORT_RULES, describeGroupLearners, pitchOf } from "./differentiation";
+import { Build, Catch, Choose, Order, Question, Words, shuffleOptions } from "./exercises";
 import { cleanReview, describeMemory } from "./planMemory";
+import { COMPONENT_LIMITS as L, exerciseProblems, studentLines, voiceBandOf } from "./planShared";
 import { describeLearners, type Learner } from "./learnerContext";
 import { PREFERENCE_RULES } from "./profile";
 import { describeTeaching, withTeaching, type Teaching } from "./teaching";
 import {
+  EXERCISE_LABEL,
+  LIVE_KINDS,
+  SLIDE_LAYOUTS,
   SLIDE_PARTS,
+  type BlueprintActivity,
   type BlueprintLearner,
+  type DeckTheme,
+  type Exercise,
   type LanguageReview,
   type LessonBlueprint,
   type LessonBrief,
   type LessonMaterials,
+  type LiveCheck,
+  type LiveKind,
   type PlanCard,
   type Sheet,
   type Slide,
+  type SlideLayout,
   type SlidePart,
   type SlideStep,
+  type SlideTerm,
   type VideoIdea,
 } from "./types";
 
@@ -94,7 +106,12 @@ const RULES = `Rules for everything you write:
 - The children's interests are welcome in examples and themes. A description
   of a picture never names a brand, game, film, character or real person -
   say what it looks like instead. No religion, politics, fear or violence.
-- Nothing about any particular child: no names, no personal details.`;
+- Nothing about any particular child: no names, no personal details.
+- The learner's gender is never given: in the tutor's notes say "the
+  student" or "they", never "he", "she", "his" or "her".
+- Correct, natural English everywhere, the tutor's notes and answers
+  included: questions in the right order ("Where did you go yesterday?",
+  never "Where went you yesterday?").`;
 
 const WORD = z.string().trim().min(1).max(24);
 
@@ -211,18 +228,92 @@ function cleanWords(words: string[]): string[] {
 // One lesson's materials
 // ---------------------------------------------------------------------------
 
+/*
+ * The slide as the model writes it (F04 PG-01/PG-02): one component from a
+ * closed list, with that component's fields. Structured content only - the
+ * deck draws every component itself, the model never writes HTML.
+ *
+ * Lenient on purpose, field by field: a field a little too long is cut at a
+ * word, and a field that is wrong becomes empty instead of failing the whole
+ * lesson. cleanSlide then decides whether the component is usable; one that
+ * is not is written again on its own, and failing that the slide becomes a
+ * plain one-idea slide - the rest of the lesson is kept either way (PG-08).
+ */
+
+/** A string cut to `max` at a word, with "…": a long line costs its end, not the slide. */
+function cut(text: string, max: number): string {
+  const t = text.trim().replace(/[ \t]+/g, " ");
+  if (t.length <= max) return t;
+  const head = t.slice(0, max - 1);
+  const at = head.lastIndexOf(" ");
+  return `${(at > max * 0.6 ? head.slice(0, at) : head).trimEnd()}…`;
+}
+
+const clipped = (max: number) =>
+  z.preprocess((v) => (typeof v === "string" ? cut(v, max) : v), z.string().max(max)).catch("");
+
+/** At most `n` items; an item that is wrong becomes null and is left out later. */
+const upTo = <T extends z.ZodType>(item: T, n: number) =>
+  z.preprocess((v) => (Array.isArray(v) ? v.slice(0, n) : v), z.array(item.nullable().catch(null)).max(n)).catch([]);
+
+/**
+ * A check slide's task, in the homework's own round shapes (exercises.ts):
+ * the rounds for its kind, the other lists empty. Turned into one Exercise
+ * by exerciseOfModel.
+ */
+const RawCheck = z.object({
+  kind: z.enum(LIVE_KINDS).describe("Which task: choose, words, questions, build, catch or order"),
+  title: clipped(L.check.title).describe("A short title for the task, in the learners' world"),
+  rule: clipped(70).optional().describe("catch only: which ones to keep, as a whole short sentence"),
+  choose: upTo(Choose, 6).optional(),
+  words: upTo(Words, 6).optional(),
+  questions: upTo(Question, 5).optional(),
+  build: upTo(Build, 4).optional(),
+  catch: upTo(Catch, 10).optional(),
+  order: upTo(Order, 2).optional(),
+});
+type RawCheckT = z.infer<typeof RawCheck>;
+
 const SlideSchema = z.object({
   activity: z.string().max(40).catch("").describe("The id of the activity in the lesson's design this slide is for"),
-  part: z.enum(SLIDE_PARTS).describe("A label for what the slide does, not a place in a fixed order"),
-  title: z.string().min(1).max(60).describe("Big words on the screen"),
-  text: z.string().max(200).describe("A short line under the title, or empty"),
-  say: z.string().max(80).describe("A word or phrase the Listen button reads aloud, or empty"),
-  emoji: z.string().max(16).describe("One or two emoji that show the slide"),
-  picture: z
-    .string()
-    .max(300)
-    .describe("What a picture for this slide shows, for an image model; empty if none is needed"),
-  notes: z.string().min(5).max(500).describe("For the tutor only: what to do and say on this slide"),
+  layout: z.enum(SLIDE_LAYOUTS).catch("focus").describe("Which component this slide is (see Components)"),
+  part: z.enum(SLIDE_PARTS).catch("activity").describe("A label for what the slide does, not a place in a fixed order"),
+  title: clipped(L.title).describe("Big words on the screen"),
+  text: clipped(L.text).describe("A short line under the title, or empty"),
+  say: clipped(80).describe("A word or phrase the Listen button reads aloud, or empty"),
+  emoji: clipped(16).describe("One or two emoji that show the slide, or empty"),
+  picture: clipped(300).describe("What a picture for this slide shows, for an image model; empty if none is needed"),
+  notes: clipped(500).describe("For the tutor only: what to do and say on this slide"),
+  points: upTo(clipped(L.points.length), L.points.count)
+    .optional()
+    .describe("concept, discussion, recap: one point each; reading: the questions"),
+  terms: upTo(
+    z.object({
+      word: clipped(L.terms.word),
+      meaning: clipped(L.terms.meaning).optional(),
+      emoji: clipped(16).optional(),
+    }),
+    L.terms.count,
+  )
+    .optional()
+    .describe("vocab: the words"),
+  passage: clipped(L.passage).optional().describe("reading: the text to read together"),
+  lines: upTo(z.object({ who: clipped(L.lines.who), line: clipped(L.lines.line) }), L.lines.count)
+    .optional()
+    .describe("dialogue: the lines in order"),
+  table: z
+    .object({
+      head: upTo(clipped(L.table.cell), L.table.cols),
+      rows: upTo(upTo(clipped(L.table.cell), L.table.cols), L.table.rows),
+    })
+    .nullable()
+    .catch(null)
+    .optional()
+    .describe("compare: the column headings and the rows"),
+  check: RawCheck.nullable().catch(null).optional().describe("check: the task"),
+  answers: upTo(clipped(L.answers.length), L.answers.count)
+    .optional()
+    .describe("For the tutor only: expected answers or model responses to the questions on this slide"),
   harder: z
     .object({
       title: z.string().max(60),
@@ -234,6 +325,7 @@ const SlideSchema = z.object({
     .catch(null)
     .describe("Groups only: the same slide one step up for the stronger children, or null"),
 });
+type RawSlide = z.infer<typeof SlideSchema>;
 
 const VideoSchema = z.object({
   platform: z.enum(["YouTube", "Bilibili"]),
@@ -438,6 +530,8 @@ export async function buildBlueprint(opts: {
   brief?: LessonBrief;
   /** A saved group's shared objectives, in the tutor's words (F01-T09). */
   groupObjectives?: string;
+  /** The tutor's attached resources, quoted as data (F09, resourceGrounding.ts). */
+  resources?: { prompt: string };
 }): Promise<BlueprintResult> {
   const topic = opts.card.topic.trim();
   // The tutor said no review in this lesson: the record is not sent at all.
@@ -467,6 +561,7 @@ export async function buildBlueprint(opts: {
     opts.previous ? describePrevious(opts.previous) : "",
     describeTeaching(opts.teaching, "lesson"),
     describeBrief(opts.brief),
+    opts.resources?.prompt ?? "",
     opts.wish ? `The tutor asks: ${opts.wish}` : "",
   ]
     .filter(Boolean)
@@ -512,11 +607,108 @@ export async function buildBlueprint(opts: {
 // The materials, written from the blueprint
 // ---------------------------------------------------------------------------
 
+/**
+ * The component library (F04 PG-02), as the model is told it. Which one a
+ * slide is follows from the activity it serves; nothing forces a component
+ * onto every lesson, and most slides stay short.
+ */
+const COMPONENTS = `Components. Each slide is ONE of these; give it in "layout" and fill
+only that component's fields (leave the others out):
+- focus: one big idea - a title, at most one short line, a word or phrase to
+  listen to ("say"), an emoji. A single new word, a question to the room, an
+  instruction, a picture to talk about.
+- concept: an explanation - a title and 2 to 4 "points", one rule or example
+  each, under 100 characters. For explaining, demonstrating, guided discovery.
+- vocab: several words at once - 3 to 6 "terms", each a word or short phrase,
+  a short meaning (under 60 characters) and an emoji where one shows it.
+- reading: a short "passage" to read together (2 to 5 sentences for
+  beginners, at most about 600 characters for anyone) and 2 or 3 questions
+  about it in "points". Their expected answers go in "answers".
+- dialogue: 2 to 6 "lines" of a short exchange to read or act out, each with
+  who says it - a role ("Waiter", "Friend"), never a learner's name or letter.
+- compare: a small "table" - 2 or 3 column headings and 2 to 5 rows, each
+  cell under 40 characters. For forms side by side (go / went) or comparing.
+- discussion: 2 to 4 questions to talk about, in "points". For teenagers and
+  adults; for younger learners, a focus slide with one question instead.
+- check: a task the learners answer on screen, marked by the app (below).
+- recap: what the lesson covered, 2 to 4 "points", at the end.
+
+The words for the learners go in these fields, never inside a picture. A
+picture is optional: describe one ("picture") only where it helps.
+"answers" is for the tutor only, like "notes": expected answers and model
+responses for questions on the slide. Neither ever appears in a field the
+learners see.
+
+Check slides. At most one per activity, where the activity's check of
+understanding is best done on screen - never every slide. Fill "check" with
+its kind, a short title and the rounds for that kind only:
+- choose: 3 to 5 sentences, each with exactly one gap "___", three
+  different options, "answer" the index of the right one (0 to 2), "why" one
+  short line.
+- words: 3 to 5 rounds - a meaning (or a sentence with "___"), three
+  different words, the right one's index, why.
+- questions: 2 to 4 questions about the reading just before it, three
+  different options, the right one's index, why.
+- build: 2 to 4 sentences of 3 to 8 words, one word per entry, in the right
+  order; "why" is about the order.
+- catch: a "rule" ("Keep the things that already happened") and 6 to 10
+  single words or short phrases, about half to keep (keep: true).
+- order: 1 or 2 lists of 3 to 6 events in the order they happened, with why.
+Every round must be unambiguously right or wrong: the app marks it.`;
+
+/**
+ * Who the slides are written for (F04 PG-03): tone, how much is on screen,
+ * what the notes call the learners. The audit found one voice for everyone -
+ * a 14-year-old at B1 got "robot, smart, app" and notes that said "Greet the
+ * child". The youngest decides for a group, as everywhere in the planner,
+ * without talking down to the oldest.
+ */
+const VOICE: Record<DeckTheme, string> = {
+  young: `Who the slides are for: young children (about 4 to 7). Very few words on
+screen - a word, or a line of three or four words; pictures, emoji and
+actions carry the meaning. Vocab slides with 3 or 4 words, each with an
+emoji. No grammar words on screen. Checks are short: choose, words or catch,
+with familiar words. The notes say "the children" (or "the child" for one)
+and are full of actions: point, mime, sing, clap.`,
+  primary: `Who the slides are for: children at primary school (about 8 to 13). Short
+sentences on screen; a story, a mission or a challenge running through the
+lesson is welcome. Say an idea in the children's own words rather than with
+grammar words on screen. The notes say "the children" (or "the child").`,
+  teen: `Who the slides are for: teenagers (about 14 to 17). Never childish: no
+"kids", "little ones", mascots, baby words or "Great job, superstar!", and
+never "the child" in the notes - say "the student" or "the students".
+Topics and examples from their world (their interests below, school,
+friends, media, sport, technology), with words at their level - never
+easier words because a topic is simple. Discussion and opinions are welcome;
+grammar words are fine in an explanation.`,
+  adult: `Who the slides are for: adults. Plain, respectful and practical, like a
+good professional course: their goal and real situations (work, travel,
+daily life). No games talk, no cartoon tone, emoji only where they help, and
+never "the child" in the notes - say "the learner" or "the learners".
+Vocabulary at their level and useful in their life; grammar words are fine
+in an explanation.`,
+};
+
+/** The interests and the goal used, not only read (the audit: Minecraft was given and never used). */
+const MAKE_IT_THEIRS = `Make it theirs. Work what they are into (given above) and what their lessons
+are for into the lesson where it fits the objective naturally - at least one
+example, reading, dialogue or discussion set in it - without making it the
+topic. A speaking goal leans on dialogue, discussion and role-play; school
+English on explanations, reading and checks; accent on listening ("say" on
+focus and vocab slides) and lines to read aloud. Nothing is known beyond what
+is given: never invent an interest.`;
+
+/** The voice for these learners, or for the look the tutor chose. */
+export function voiceFor(learners: Pick<Learner, "age">[], theme?: DeckTheme): string {
+  return VOICE[theme ?? voiceBandOf(learners.map((l) => l.age))];
+}
+
 /** What every materials prompt says after the slides' order. */
-const MATERIALS_TAIL = `A slide holds very little: a big title, at most one short line, a word or
-phrase to listen to, an emoji. The tutor's notes say what to do and what to
-ask, from the activity's instructions, with its check where it comes - that
-is where the teaching goes, not on the slide.
+const MATERIALS_TAIL = `${COMPONENTS}
+
+The tutor's notes say what to do and what to ask, from the activity's
+instructions, with its check where it comes - that is where the teaching
+goes. The slide holds only what the learners need to see.
 
 Printed sheets: a fill-the-gap worksheet (4 to 6 short sentences, each with
 one gap "___" that one of the lesson's words fills), a colouring page of one
@@ -540,12 +732,18 @@ not add, drop or reorder activities.
 
 Slides: write the slides each activity needs, in the activities' order, and
 give on each the id of the activity it is for. Activities need different
-numbers of slides: new words one or two per slide, a conversation or a
-role-play one prompt slide, something done away from the screen none at
-all. An extension gets a slide only if it needs one. Give each slide a label
-for what it does (part): warmup, words, activity, speaking or wrapup. It is
-a label, not a place in a fixed order. Use only as many slides as the
-activities need.
+numbers of slides (a guide per activity is given): new words on a vocab
+slide or one per focus slide, an explanation on a concept or compare slide,
+a conversation or a role-play one dialogue or discussion slide, a check of
+understanding a check slide, something done away from the screen at most one
+prompt slide. An extension gets a slide only if it needs one. Choose each
+slide's component from what its activity does and its practice level -
+recognition: picking out (vocab, choose, words, catch); recall: producing
+when prompted (build, a focus question, a dialogue to complete);
+application: using it on their own (discussion, role-play, a reading to
+talk about). Give each slide a label for what it does (part): warmup, words,
+activity, speaking or wrapup. It is a label, not a place in a fixed order.
+Use only as many slides as the activities need.
 
 ${MATERIALS_TAIL}`;
 
@@ -559,8 +757,9 @@ the slides a tutor shows and talks through, printed sheets, and ideas for
 short videos to look up.
 
 Slides: plan them yourself in a sensible order - a warm-up, the new words,
-an activity, speaking, a wrap-up - as many as the lesson needs. Give each a
-label for what it does (part): warmup, words, activity, speaking or wrapup.
+an activity, speaking, a wrap-up - as many as the lesson needs, each the
+component that suits it. Give each a label for what it does (part): warmup,
+words, activity, speaking or wrapup.
 Leave "activity" empty on every slide: this lesson has no design to tie
 slides to.
 
@@ -592,6 +791,21 @@ This is one child: give "harder" as null on every slide.`;
 
 export type SlideDraft = Omit<Slide, "id">;
 
+/**
+ * What went wrong on the way and was put right, or could not be: slides that
+ * came back unusable were written again on their own (repaired); those that
+ * still were not usable are plain one-idea slides now (fellBack), or were
+ * left out when nothing in them could be shown (dropped). The rest of the
+ * lesson is kept either way (F04 PG-08, safeguard D).
+ */
+export type Recovery = {
+  repaired: number;
+  fellBack: number;
+  dropped: number;
+  /** For the tutor, in plain words; absent when nothing went wrong. */
+  note?: string;
+};
+
 export type BuiltMaterials = {
   topic: string;
   words: string[];
@@ -601,13 +815,81 @@ export type BuiltMaterials = {
   slides: Slide[];
   videos: VideoIdea[];
   sheets: Sheet[];
+  recovery: Recovery;
 };
+
+/** No lesson has more slides than this, whatever its plan: the slide editor holds 30. */
+export const SLIDES_HARD_MAX = 30;
+
+const TALK_TYPES = new Set<string>(["conversation", "role_play", "discussion"]);
+
+/**
+ * How many slides one activity may take, from what it is and how long: a
+ * conversation needs a prompt, not a deck; ten minutes of new words and
+ * practice can use several. An extension gets at most one.
+ */
+export function activitySlides(a: Pick<BlueprintActivity, "type" | "minutes" | "optional">): { min: number; max: number } {
+  if (a.optional) return { min: 0, max: 1 };
+  if (TALK_TYPES.has(a.type)) return { min: 1, max: 2 };
+  return { min: 1, max: Math.min(5, Math.max(1, Math.ceil(a.minutes / 3))) };
+}
+
+/**
+ * How many slides a lesson may have (F04 PG-01): what its activities need,
+ * not a number per lesson length. Three long talking activities get a few
+ * slides; new words, an explanation and two checks get more. One over the
+ * activities' sum, for a title or a recap; never fewer than 3 or more than
+ * SLIDES_HARD_MAX. Without a plan, the older cap by length.
+ */
+export function slideBudget(bp: Pick<LessonBlueprint, "activities"> | undefined, minutes: number): number {
+  if (!bp?.activities.length) return Math.min(SLIDES_HARD_MAX, slidesMax(minutes));
+  const sum = bp.activities.reduce((n, a) => n + activitySlides(a).max, 0);
+  return Math.max(3, Math.min(SLIDES_HARD_MAX, sum + 1));
+}
+
+/** The guide per activity, as the model reads it. */
+function describeBudget(bp: LessonBlueprint): string {
+  const lines = bp.activities.map((a) => {
+    const { min, max } = activitySlides(a);
+    return `- ${a.id} ${a.title} (${a.minutes} min): ${min === max ? max : `${min} to ${max}`}`;
+  });
+  return `Slides per activity (a guide, not a quota):\n${lines.join("\n")}`;
+}
+
+/**
+ * How a check slide is played (F05 safeguard A), from the practice level of
+ * its activity: picking out is still practice - hints and another go;
+ * producing or using it is a check - an answer of their own first.
+ */
+export function checkMode(practice: BlueprintActivity["practice"] | undefined): LiveCheck["mode"] {
+  return practice === "recall" || practice === "application" ? "check" : "practice";
+}
+
+/** Each failing slide is written again on its own, at most this many per build. */
+const REPAIRS_MAX = 3;
+
+/** The system prompt for the materials: what to write, for whom, in which voice. */
+function materialsSystem(opts: { learners: Learner[]; blueprint?: LessonBlueprint; teaching?: Teaching; theme?: DeckTheme }): string {
+  return withTeaching(
+    withProgrammes(
+      `${opts.blueprint ? MATERIALS_SYSTEM : MATERIALS_SYSTEM_PLAIN}\n\n${voiceFor(opts.learners, opts.theme)}\n\n${MAKE_IT_THEIRS}` +
+        (opts.learners.length > 1 ? MIXED_LEVELS : ONE_CHILD),
+      opts.learners,
+    ),
+    opts.teaching,
+    "lesson",
+  );
+}
 
 /**
  * The materials for one card, written from its blueprint. When rebuilding,
  * `keep` holds the slides the tutor changed by hand: they stay exactly where
  * they are, and only the others are written again. How many slides the
- * lesson has is the activities' choice, up to slidesMax for its length.
+ * lesson has is the activities' choice (slideBudget).
+ *
+ * A slide whose component came back unusable is written again on its own
+ * (up to REPAIRS_MAX, side by side); one that still is not usable becomes a
+ * plain slide. The lesson is never lost for one bad slide.
  */
 export async function buildMaterials(opts: {
   learners: Learner[];
@@ -623,26 +905,33 @@ export async function buildMaterials(opts: {
   wish?: string;
   keep?: { index: number; slide: Slide }[];
   current?: Slide[];
+  /** The slides before this build: their check ids carry over (carryChecks). */
+  previous?: Slide[];
   teaching?: Teaching;
   /** What the tutor set for this lesson only. */
   brief?: LessonBrief;
+  /** The tutor's attached resources, quoted as data (F09, resourceGrounding.ts). */
+  resources?: { prompt: string };
+  /** The look the tutor chose; absent: from the learners' ages. */
+  theme?: DeckTheme;
 }): Promise<BuiltMaterials> {
-  const max = slidesMax(opts.minutes);
+  const bp = opts.blueprint;
+  const max = slideBudget(bp, opts.minutes);
   const keep = (opts.keep ?? []).filter((k) => k.index < max);
   const room = Math.max(1, max - keep.length);
   const topic = opts.card.topic.trim();
-  const bp = opts.blueprint;
 
   const user = [
     describeLearners(opts.learners),
     `Lesson: ${opts.minutes} minutes. At most ${room} slides to write - fewer when the activities need fewer.`,
-    topic ? `Topic: ${topic}` : "Topic: not chosen - pick one that suits these children.",
+    topic ? `Topic: ${topic}` : "Topic: not chosen - pick one that suits these learners.",
     opts.card.words.length ? `Words to learn: ${opts.card.words.join(", ")}` : "",
     opts.card.goal ? `Goal: ${opts.card.goal}` : "",
     bp ? describeBlueprint(bp) : describeBrief(opts.brief),
+    bp ? describeBudget(bp) : "",
     opts.current?.length
       ? `The slides as they are now:\n${opts.current
-          .map((s, i) => `${i + 1}. [${s.part}${s.activityId ? `, ${s.activityId}` : ""}] ${s.title}${s.text ? ` - ${s.text}` : ""}`)
+          .map((s, i) => `${i + 1}. [${s.part}${s.layout ? `, ${s.layout}` : ""}${s.activityId ? `, ${s.activityId}` : ""}] ${s.title}${s.text ? ` - ${s.text}` : ""}`)
           .join("\n")}`
       : "",
     keep.length
@@ -651,49 +940,113 @@ export async function buildMaterials(opts: {
           .join("\n")}\nWrite the other slides, in order, to fit around them.`
       : "",
     describeTeaching(opts.teaching, "lesson"),
+    opts.resources?.prompt ?? "",
     opts.wish ? `The tutor asks: ${opts.wish}` : "",
   ]
     .filter(Boolean)
     .join("\n\n");
 
   const parsed = await complete({
-    system: withTeaching(
-      withProgrammes((bp ? MATERIALS_SYSTEM : MATERIALS_SYSTEM_PLAIN) + (opts.learners.length > 1 ? MIXED_LEVELS : ONE_CHILD), opts.learners),
-      opts.teaching,
-      "lesson",
-    ),
+    system: materialsSystem({ learners: opts.learners, blueprint: bp, teaching: opts.teaching, theme: opts.theme }),
     user,
     schema: MaterialsSchema,
     schemaName: "LessonMaterials",
-    maxTokens: 8000,
+    maxTokens: 12000,
     effort: "low",
     timeoutMs: 110_000,
     fallbackModel: MODEL_FAST,
   });
+  const lessonTopic = topic || parsed.topic.trim();
 
-  const activities = new Set(bp?.activities.map((a) => a.id) ?? []);
-  const written = parsed.slides
-    .map((raw) => {
-      const clean = cleanSlide(raw);
-      const activityId = raw.activity.trim();
-      // A slide is tied only to an activity the design has.
-      return clean && activities.has(activityId) ? { ...clean, activityId } : clean;
-    })
-    .filter((s): s is SlideDraft => s !== null)
-    .slice(0, room);
-  if (!written.length) throw new Error("The lesson came back without slides. Try again.");
-  const slides = mergeKept(written, keep, written.length + keep.length);
+  const activities = new Map(bp?.activities.map((a) => [a.id, a]) ?? []);
+  const written = parsed.slides.slice(0, room).map((raw) => {
+    // A slide is tied only to an activity the design has.
+    const activity = activities.get(raw.activity.trim());
+    const ctx: CleanContext = { topic: lessonTopic, activity, strict: true };
+    return { raw, activity, ctx, ...cleanSlideReport(fromModel(raw), ctx) };
+  });
+
+  // The ones that came back unusable, written again one by one.
+  const failing = written.filter((w) => w.problem).slice(0, REPAIRS_MAX);
+  const recovery: Recovery = { repaired: 0, fellBack: 0, dropped: 0 };
+  if (failing.length) {
+    const lesson = written.map((w) => ({ part: w.raw.part, title: w.slide?.title || w.raw.title }));
+    await Promise.allSettled(
+      failing.map(async (w) => {
+        const again = await writeOneSlide({
+          learners: opts.learners,
+          card: { ...opts.card, topic: lessonTopic },
+          lesson,
+          index: written.indexOf(w),
+          now: w.raw,
+          wish: `This slide came back incomplete (${w.problem}). Write it again as a ${w.raw.layout} slide with every field that component needs, or as a focus slide if that suits the activity better.`,
+          teaching: opts.teaching,
+          blueprint: bp,
+          activity: w.activity,
+          theme: opts.theme,
+          ctx: w.ctx,
+        });
+        if (again.slide && !again.problem) {
+          w.slide = again.slide;
+          w.problem = undefined;
+          recovery.repaired++;
+        }
+      }),
+    );
+  }
+  const kept = written.filter((w) => w.slide);
+  recovery.dropped = written.length - kept.length;
+  const fellBack = kept.flatMap((w, i) => (w.problem ? [i] : []));
+  recovery.fellBack = fellBack.length;
+
+  let drafts = kept.map((w) => ({ ...w.slide!, ...(w.activity && { activityId: w.activity.id }) }));
+  if (!drafts.length) {
+    // Nothing usable came back: the plan's own activities, one plain slide
+    // each, rather than no lesson at all.
+    if (!bp) throw new Error("The lesson came back without slides. Try again.");
+    drafts = bp.activities
+      .filter((a) => !a.optional)
+      .map((a) => ({ part: "activity" as const, title: cut(a.title, L.title), notes: cut(a.instructions, 500), activityId: a.id }));
+    recovery.fellBack = drafts.length;
+  }
+  const slides = carryChecks(mergeKept(drafts, keep, drafts.length + keep.length), opts.previous);
+  // Where the plain ones ended up, counted among the slides written now.
+  const keptIds = new Set(keep.map((k) => k.slide.id));
+  const freshAt = slides.flatMap((s, i) => (keptIds.has(s.id) ? [] : [i]));
+  recovery.note = recoveryNote(
+    kept.length ? fellBack.map((i) => freshAt[i]) : freshAt,
+    recovery.dropped,
+    !kept.length,
+  );
+
   const words = opts.card.words.length ? opts.card.words : cleanWords(parsed.words);
   return {
-    topic: topic || parsed.topic.trim(),
+    topic: lessonTopic,
     words,
     goal: opts.card.goal || parsed.goal.trim(),
     // From the design's review objectives, which exist only when the record was sent.
     review: bp ? cleanReview(reviewLines(bp), opts.card.reviewSkipped ?? []) : [],
     slides,
     videos: cleanVideos(parsed.videos),
-    sheets: makeSheets(topic || parsed.topic.trim(), words, parsed.worksheet, parsed.coloring, parsed),
+    sheets: makeSheets(lessonTopic, words, parsed.worksheet, parsed.coloring, parsed),
+    recovery,
   };
+}
+
+/** What the tutor is told when part of a lesson could not be written as asked. */
+export function recoveryNote(plain: number[], dropped: number, fromPlan = false): string | undefined {
+  const parts: string[] = [];
+  if (fromPlan) {
+    parts.push("The slides came back unusable, so each activity of the plan has one plain slide with its instructions. Rewrite them, or the whole lesson, when you can.");
+  } else if (plain.length) {
+    const which = plain.map((i) => i + 1);
+    const list = which.length === 1 ? `Slide ${which[0]}` : `Slides ${which.slice(0, -1).join(", ")} and ${which[which.length - 1]}`;
+    parts.push(
+      `${list} came back incomplete and could not be written again, so ${which.length === 1 ? "it is a plain slide" : "they are plain slides"} now. Use "Rewrite" on ${which.length === 1 ? "it" : "them"}, or change ${which.length === 1 ? "it" : "them"} by hand.`,
+    );
+  }
+  if (dropped) parts.push(`${dropped === 1 ? "One slide" : `${dropped} slides`} came back empty and ${dropped === 1 ? "was" : "were"} left out.`);
+  return parts.length ? parts.join(" ") : undefined;
 }
 
 const EXTRA_SYSTEM = `You write two printed sheets for an English lesson that
@@ -750,12 +1103,114 @@ export function mergeKept(
   return out;
 }
 
+/**
+ * Check ids kept across a rebuild (F04, F06 PE-08). A check written afresh
+ * for the same activity and the same kind of task as one the lesson had
+ * takes over that one's id, one version up when the task changed, so
+ * answers given to the earlier version still point at it and say which
+ * version they answered. A check already on the slides (a kept slide) keeps
+ * its own, and no id is handed out twice.
+ */
+export function carryChecks(slides: Slide[], previous: Slide[] | undefined): Slide[] {
+  if (!previous?.length) return slides;
+  const had = new Set(previous.flatMap((p) => (p.check ? [p.check.id] : [])));
+  const taken = new Set(slides.flatMap((s) => (s.check && had.has(s.check.id) ? [s.check.id] : [])));
+  const pool = previous.filter((p) => p.check && p.activityId && !taken.has(p.check.id));
+  return slides.map((s) => {
+    if (!s.check || !s.activityId || had.has(s.check.id)) return s;
+    const at = pool.findIndex((p) => p.activityId === s.activityId && p.check!.exercise.kind === s.check!.exercise.kind);
+    if (at < 0) return s;
+    const before = pool.splice(at, 1)[0].check!;
+    const same = JSON.stringify(before.exercise) === JSON.stringify(s.check.exercise);
+    return { ...s, check: { ...s.check, id: before.id, version: before.version + (same ? 0 : 1) } };
+  });
+}
+
 const ONE_SLIDE_SYSTEM = `You rewrite one slide of a live English lesson, as the
-tutor asks. Keep it in its part of the lesson and in the lesson's topic.
+tutor asks. Keep it in its part of the lesson and in the lesson's topic, and
+keep its component unless the tutor asks for another or another suits the
+activity clearly better.
+
+${COMPONENTS}
 
 ${RULES}`;
 
-/** One slide again, as the tutor asks. */
+/**
+ * One slide written on its own: the tutor's "Rewrite", or a slide that came
+ * back unusable in a build (buildMaterials). One model call. The check's id
+ * stays (ctx.old); the result is cleaned exactly like a whole lesson's.
+ */
+async function writeOneSlide(opts: {
+  learners: Learner[];
+  card: Pick<PlanCard, "topic" | "words" | "goal">;
+  /** The lesson's slides, for context: part and title. */
+  lesson: { part: string; title: string }[];
+  index: number;
+  /** The slide as it is now, as the model writes slides. */
+  now: unknown;
+  wish: string;
+  teaching?: Teaching;
+  blueprint?: LessonBlueprint;
+  activity?: BlueprintActivity;
+  theme?: DeckTheme;
+  ctx: CleanContext;
+}): Promise<{ slide: SlideDraft | null; problem?: string }> {
+  const a = opts.activity;
+  const user = [
+    describeLearners(opts.learners),
+    `Topic: ${opts.card.topic}. Words: ${opts.card.words.join(", ")}. Goal: ${opts.card.goal}`,
+    a
+      ? `The slide is for this activity - keep it in it: ${a.title} (${a.type}${a.practice ? `, ${a.practice}` : ""}). Tutor: ${a.instructions}${a.check ? ` Check: ${a.check}` : ""}`
+      : "",
+    `The lesson:\n${opts.lesson.map((s, i) => `${i + 1}. [${s.part}] ${s.title}`).join("\n")}`,
+    `Slide ${opts.index + 1} now: ${JSON.stringify(opts.now)}`,
+    describeTeaching(opts.teaching, "lesson"),
+    `The tutor asks: ${opts.wish}`,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+  const parsed = await complete({
+    system: withTeaching(
+      withProgrammes(
+        `${ONE_SLIDE_SYSTEM}\n\n${voiceFor(opts.learners, opts.theme)}` + (opts.learners.length > 1 ? MIXED_LEVELS : ONE_CHILD),
+        opts.learners,
+      ),
+      opts.teaching,
+      "lesson",
+    ),
+    user,
+    schema: SlideSchema,
+    schemaName: "Slide",
+    maxTokens: 3000,
+    effort: "low",
+    timeoutMs: 60_000,
+    fallbackModel: MODEL_FAST,
+  });
+  return cleanSlideReport(fromModel(parsed), opts.ctx);
+}
+
+/** A stored slide as the model writes slides: what a rewrite starts from. */
+function modelView(s: Slide): Record<string, unknown> {
+  const ex = s.check?.exercise;
+  return {
+    layout: s.layout ?? "focus",
+    part: s.part,
+    title: s.title,
+    text: s.text ?? "",
+    say: s.say ?? "",
+    notes: s.notes ?? "",
+    ...(s.points && { points: s.points }),
+    ...(s.terms && { terms: s.terms }),
+    ...(s.passage && { passage: s.passage }),
+    ...(s.lines && { lines: s.lines }),
+    ...(s.table && { table: s.table }),
+    ...(ex && { check: { kind: ex.kind, title: ex.title, ...(ex.kind === "catch" && { rule: ex.rule }), [ex.kind]: ex.rounds } }),
+    ...(s.answers && { answers: s.answers }),
+    harder: s.harder ?? null,
+  };
+}
+
+/** One slide again, as the tutor asks. Its check keeps its id; a changed task is one version up. */
 export async function rebuildSlide(opts: {
   learners: Learner[];
   card: Pick<PlanCard, "topic" | "words" | "goal">;
@@ -766,37 +1221,26 @@ export async function rebuildSlide(opts: {
   teaching?: Teaching;
   /** The card's design: the slide stays within its activity. */
   blueprint?: LessonBlueprint;
+  theme?: DeckTheme;
 }): Promise<Slide> {
   const old = opts.slides[opts.index];
   const activity = opts.blueprint?.activities.find((a) => a.id === old.activityId);
-  const user = [
-    describeLearners(opts.learners),
-    `Topic: ${opts.card.topic}. Words: ${opts.card.words.join(", ")}. Goal: ${opts.card.goal}`,
-    activity ? `The slide is for this activity - keep it in it: ${activity.title} (${activity.type}). Tutor: ${activity.instructions}` : "",
-    `The lesson:\n${opts.slides.map((s, i) => `${i + 1}. [${s.part}] ${s.title}`).join("\n")}`,
-    `Slide ${opts.index + 1} now: ${JSON.stringify({ part: old.part, title: old.title, text: old.text, say: old.say, notes: old.notes, harder: old.harder ?? null })}`,
-    describeTeaching(opts.teaching, "lesson"),
-    `The tutor asks: ${opts.wish}`,
-  ]
-    .filter(Boolean)
-    .join("\n\n");
-  const parsed = await complete({
-    system: withTeaching(
-      withProgrammes(ONE_SLIDE_SYSTEM + (opts.learners.length > 1 ? MIXED_LEVELS : ONE_CHILD), opts.learners),
-      opts.teaching,
-      "lesson",
-    ),
-    user,
-    schema: SlideSchema,
-    schemaName: "Slide",
-    maxTokens: 2000,
-    effort: "low",
-    timeoutMs: 60_000,
-    fallbackModel: MODEL_FAST,
+  const { slide } = await writeOneSlide({
+    learners: opts.learners,
+    card: opts.card,
+    lesson: opts.slides,
+    index: opts.index,
+    now: modelView(old),
+    wish: opts.wish,
+    teaching: opts.teaching,
+    blueprint: opts.blueprint,
+    activity,
+    theme: opts.theme,
+    ctx: { topic: opts.card.topic, activity, old: old.check, strict: true },
   });
-  const clean = cleanSlide({ ...parsed, part: old.part });
-  if (!clean) throw new Error("The slide came back empty. Try again.");
-  return { id: old.id, ...clean, ...(old.activityId && { activityId: old.activityId }) };
+  if (!slide) throw new Error("The slide came back empty. Try again.");
+  // The part is the tutor's lesson's, not the rewrite's.
+  return { id: old.id, ...slide, part: old.part, ...(old.activityId && { activityId: old.activityId }) };
 }
 
 function clip(text: string | undefined, max: number): string | undefined {
@@ -805,9 +1249,14 @@ function clip(text: string | undefined, max: number): string | undefined {
   return t.length > max ? `${t.slice(0, max - 1).trimEnd()}…` : t;
 }
 
-/** A slide as it may be shown: short, and never empty. */
-export function cleanSlide(raw: {
-  part: SlidePart;
+/**
+ * A slide as it comes in: from the model (fromModel) or from the tutor's
+ * editor. A check slide's task comes in as `exercise`: the stored one as
+ * edited, or the one the model wrote (exerciseOfModel).
+ */
+export type SlideInput = {
+  part: string;
+  layout?: string;
   title?: string;
   text?: string;
   say?: string;
@@ -815,22 +1264,266 @@ export function cleanSlide(raw: {
   picture?: string;
   notes?: string;
   harder?: { title?: string; text?: string; say?: string } | null;
-}): SlideDraft | null {
-  const title = clip(raw.title, 60);
-  const text = clip(raw.text, 200);
-  if (!title && !text) return null;
+  points?: (string | null | undefined)[];
+  terms?: (Partial<SlideTerm> | null | undefined)[];
+  passage?: string;
+  lines?: ({ who?: string; line?: string } | null | undefined)[];
+  table?: { head?: (string | null)[]; rows?: ((string | null)[] | null)[] } | null;
+  answers?: (string | null | undefined)[];
+  exercise?: unknown;
+};
+
+export type CleanContext = {
+  /** The lesson's topic: an exercise's own `topic`. */
+  topic?: string;
+  /** The plan's activity the slide is for: a check's objectives and mode. */
+  activity?: Pick<BlueprintActivity, "objectives" | "practice">;
+  /** The check this slide had: its id stays, its version goes up when the task changed. */
+  old?: LiveCheck;
+  /**
+   * Written by the model: a round that is not right is left out and the
+   * options are shuffled; a component missing what it needs fails. Typed by
+   * the tutor (not strict): kept as typed, and the lesson checks say what is
+   * wrong - a tutor's edit is never silently thrown away.
+   */
+  strict?: boolean;
+};
+
+/** The model's slide as it comes in: its task made into one Exercise. */
+function fromModel(raw: RawSlide): SlideInput {
+  const { check, activity: _activity, ...rest } = raw;
+  void _activity;
+  return { ...rest, ...(check && { exercise: exerciseOfModel(check) }) };
+}
+
+/** The model's task (its rounds under the kind's own name) as one exercise to clean. */
+export function exerciseOfModel(c: RawCheckT): Record<string, unknown> {
+  const rounds = ((c[c.kind] ?? []) as unknown[]).filter(Boolean);
+  return { kind: c.kind, title: c.title, ...(c.kind === "catch" && { rule: c.rule ?? "" }), rounds };
+}
+
+const str = (v: unknown, max: number) => (typeof v === "string" ? cut(v, max) : "");
+const strs = (v: unknown, n: number, max: number) => (Array.isArray(v) ? v.slice(0, n).map((x) => str(x, max)) : []);
+const int = (v: unknown) => (typeof v === "number" && Number.isInteger(v) ? v : typeof v === "string" && /^\d+$/.test(v.trim()) ? Number(v) : -1);
+const distinct = (xs: string[]) => new Set(xs.map((x) => x.toLowerCase())).size === xs.length;
+
+/** Three options and the right one's index, shuffled so the right one is not always first. */
+function shuffled<T extends { options: string[]; answer: number }>(r: T): T {
+  const s = shuffleOptions({ sentence: "___", options: r.options, answer: r.answer, why: "" });
+  return { ...r, options: s.options, answer: s.answer };
+}
+
+/**
+ * A check slide's exercise in the homework's own shape (F04 safeguard A):
+ * one of LIVE_KINDS, every round in the shape the marking code reads. Strict
+ * (the model's): rounds validated against the homework's round schemas
+ * (exercises.ts), a round that is not right left out, options shuffled, and
+ * an exercise with problems left (exerciseProblems) refused. Not strict (the
+ * tutor's): the shape only - what is wrong is shown by the lesson checks.
+ */
+export function cleanExercise(raw: unknown, topic: string, strict: boolean): Exercise | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown>;
+  const kind = r.kind as LiveKind;
+  if (!LIVE_KINDS.includes(kind)) return null;
+  const title = str(r.title, L.check.title) || EXERCISE_LABEL[kind];
+  const head = { title, topic: str(r.topic, 60) || cut(topic, 60) || title };
+  const list = (Array.isArray(r.rounds) ? r.rounds : [])
+    .slice(0, L.check.rounds)
+    .filter((x): x is Record<string, unknown> => Boolean(x) && typeof x === "object");
+  // A tutor's round without a "why" says the right answer instead.
+  const why = (v: unknown, right: string | undefined) => str(v, 200) || (strict ? "" : (right ?? ""));
+  let ex: Exercise;
+  if (kind === "choose") {
+    let rounds = list.map((x) => {
+      const options = strs(x.options, 4, 30);
+      const answer = int(x.answer);
+      return { sentence: str(x.sentence, 160).replace(/_{2,}/g, "___"), options, answer, why: why(x.why, options[answer]) };
+    });
+    if (strict) rounds = rounds.filter((x) => Choose.safeParse(x).success && x.sentence.split("___").length === 2 && distinct(x.options)).map(shuffled);
+    ex = { kind, ...head, rounds };
+  } else if (kind === "words") {
+    let rounds = list.map((x) => {
+      const options = strs(x.options, 4, 30);
+      const answer = int(x.answer);
+      return { meaning: str(x.meaning, 160), options, answer, why: why(x.why, options[answer]) };
+    });
+    if (strict) rounds = rounds.filter((x) => Words.safeParse(x).success && distinct(x.options)).map(shuffled);
+    ex = { kind, ...head, rounds };
+  } else if (kind === "questions") {
+    let rounds = list.map((x) => {
+      const options = strs(x.options, 4, 40);
+      const answer = int(x.answer);
+      return { question: str(x.question, 160), options, answer, why: why(x.why, options[answer]) };
+    });
+    if (strict) rounds = rounds.filter((x) => Question.safeParse(x).success && distinct(x.options)).map(shuffled);
+    ex = { kind, ...head, rounds };
+  } else if (kind === "build") {
+    let rounds = list.map((x) => {
+      const answer = strs(x.answer, 8, 24);
+      return { answer, why: why(x.why, answer.join(" ")) };
+    });
+    if (strict) rounds = rounds.filter((x) => Build.safeParse(x).success && x.answer.every(Boolean));
+    ex = { kind, ...head, rounds };
+  } else if (kind === "catch") {
+    let rounds = list.map((x) => ({ word: str(x.word, 24), keep: x.keep === true }));
+    if (strict) {
+      const seen = new Set<string>();
+      rounds = rounds.filter((x) => Catch.safeParse(x).success && !seen.has(x.word.toLowerCase()) && Boolean(seen.add(x.word.toLowerCase())));
+    }
+    ex = { kind, ...head, rule: str(r.rule, 70), rounds };
+  } else {
+    let rounds = list.map((x) => {
+      const events = strs(x.events, 6, 90);
+      return { events, why: why(x.why, events.join(" → ")) };
+    });
+    if (strict) rounds = rounds.filter((x) => Order.safeParse(x).success && distinct(x.events));
+    ex = { kind: "order", ...head, rounds };
+  }
+  if (!ex.rounds.length) return null;
+  if (strict && exerciseProblems(ex).length) return null;
+  return ex;
+}
+
+/** The live check a slide carries: the stable id and version, the mode and objectives from the plan. */
+function liveCheckOf(exercise: Exercise, ctx: CleanContext): LiveCheck {
+  const old = ctx.old;
+  const changed = !old || JSON.stringify(old.exercise) !== JSON.stringify(exercise);
+  const objectiveIds = ctx.activity?.objectives.length ? ctx.activity.objectives : old?.objectiveIds;
+  return {
+    id: old?.id ?? randomUUID(),
+    version: old ? old.version + (changed ? 1 : 0) : 1,
+    exercise,
+    mode: ctx.activity ? checkMode(ctx.activity.practice) : (old?.mode ?? "practice"),
+    ...(objectiveIds?.length && { objectiveIds: [...objectiveIds] }),
+  };
+}
+
+/** Non-empty lines, each cut to length, at most `n`. */
+function items(v: (string | null | undefined)[] | undefined, n: number, max: number): string[] {
+  return (v ?? []).map((x) => (typeof x === "string" ? cut(x, max) : "")).filter(Boolean).slice(0, n);
+}
+
+type Component = { fields: Partial<SlideDraft> } | { problem: string };
+
+/**
+ * The fields of one component, cleaned and cut to COMPONENT_LIMITS, or what
+ * is missing from it in plain words. The model's must be complete; the
+ * tutor's need only something to show.
+ */
+function componentOf(layout: SlideLayout, raw: SlideInput, ctx: CleanContext): Component {
+  const least = ctx.strict ? 2 : 1;
+  const points = items(raw.points, L.points.count, L.points.length);
+  switch (layout) {
+    case "focus":
+      return { fields: {} };
+    case "concept":
+    case "discussion":
+    case "recap":
+      return points.length
+        ? { fields: { points } }
+        : { problem: layout === "discussion" ? "the questions to talk about were missing" : layout === "recap" ? "the recap was empty" : "the explanation was empty" };
+    case "vocab": {
+      const seen = new Set<string>();
+      const terms: SlideTerm[] = [];
+      for (const t of raw.terms ?? []) {
+        const word = str(t?.word, L.terms.word);
+        if (!word || seen.has(word.toLowerCase())) continue;
+        seen.add(word.toLowerCase());
+        const meaning = str(t?.meaning, L.terms.meaning);
+        const emoji = str(t?.emoji, 16);
+        const say = str(t?.say, 80);
+        terms.push({ word, ...(meaning && { meaning }), ...(emoji && { emoji }), ...(say && { say }) });
+      }
+      return terms.length >= least ? { fields: { terms: terms.slice(0, L.terms.count) } } : { problem: "the word list was empty" };
+    }
+    case "reading": {
+      const passage = str(raw.passage, L.passage);
+      return passage.length >= (ctx.strict ? 20 : 1)
+        ? { fields: { passage, ...(points.length && { points }) } }
+        : { problem: "the text to read was missing" };
+    }
+    case "dialogue": {
+      const lines = (raw.lines ?? [])
+        .map((l) => ({ who: str(l?.who, L.lines.who), line: str(l?.line, L.lines.line) }))
+        .filter((l) => l.line)
+        .slice(0, L.lines.count);
+      return lines.length >= least ? { fields: { lines } } : { problem: "the dialogue had fewer than two lines" };
+    }
+    case "compare": {
+      const head = (raw.table?.head ?? []).slice(0, L.table.cols).map((c) => str(c, L.table.cell));
+      const width = head.length;
+      const rows = (raw.table?.rows ?? [])
+        .map((row) => Array.from({ length: width }, (_, i) => str(row?.[i], L.table.cell)))
+        .filter((row) => row.some(Boolean))
+        .slice(0, L.table.rows);
+      return width >= 2 && head.some(Boolean) && rows.length
+        ? { fields: { table: { head, rows } } }
+        : { problem: "the table was incomplete" };
+    }
+    case "check": {
+      const exercise = cleanExercise(raw.exercise, ctx.topic ?? "", Boolean(ctx.strict));
+      return exercise ? { fields: { check: liveCheckOf(exercise, ctx) } } : { problem: "the quiz had no usable questions" };
+    }
+  }
+}
+
+/** Something to show on a plain slide made from a component that did not work. */
+function firstWords(raw: SlideInput): string | undefined {
+  const ex = raw.exercise as { title?: unknown } | undefined;
+  const candidates = [
+    raw.points?.find((p) => typeof p === "string" && p.trim()),
+    raw.terms?.find((t) => t?.word?.trim())?.word,
+    raw.passage?.split(/(?<=[.!?])\s/)[0],
+    raw.lines?.find((l) => l?.line?.trim())?.line,
+    typeof ex?.title === "string" ? ex.title : undefined,
+  ];
+  return candidates.find((c): c is string => typeof c === "string" && Boolean(c.trim()));
+}
+
+/**
+ * A slide as it may be shown (F04 PG-08), and what was wrong with it. Its
+ * component is cleaned and held to COMPONENT_LIMITS; a component that is not
+ * usable makes it a plain one-idea slide, with `problem` saying why. Null
+ * only when nothing at all can be shown.
+ */
+export function cleanSlideReport(raw: SlideInput, ctx: CleanContext = {}): { slide: SlideDraft | null; problem?: string } {
+  const asked: SlideLayout = SLIDE_LAYOUTS.includes(raw.layout as SlideLayout) ? (raw.layout as SlideLayout) : "focus";
+  const component = componentOf(asked, raw, ctx);
+  const problem = "problem" in component ? component.problem : undefined;
+  const layout: SlideLayout = problem ? "focus" : asked;
+  const fields = "fields" in component ? component.fields : {};
+  let title = clip(raw.title, L.title);
+  const text = clip(raw.text, L.text);
+  if (problem && !title) {
+    title = clip(firstWords(raw), L.title);
+  } else if (!title && fields.check) {
+    title = clip(fields.check.exercise.title, L.title);
+  }
+  const shows = Boolean(title || text || (layout !== "focus" && Object.keys(fields).length));
+  if (!shows) return { slide: null, ...(problem && { problem }) };
   const say = clip(raw.say, 80);
   const harder = cleanStep(raw.harder);
-  return {
-    part: SLIDE_PARTS.includes(raw.part) ? raw.part : "activity",
+  const answers = items(raw.answers, L.answers.count, L.answers.length);
+  const slide: SlideDraft = {
+    part: (SLIDE_PARTS as readonly string[]).includes(raw.part) ? (raw.part as SlidePart) : "activity",
+    ...(layout !== "focus" && { layout }),
     title: title ?? "",
     ...(text && { text }),
     ...(say && say.split(" ").length <= 8 && { say }),
     ...(clip(raw.emoji, 16) && { emoji: clip(raw.emoji, 16) }),
     ...(clip(raw.picture, 300) && { picture: clip(raw.picture, 300) }),
     ...(clip(raw.notes, 500) && { notes: clip(raw.notes, 500) }),
+    ...fields,
+    ...(answers.length && { answers }),
     ...(harder && { harder }),
   };
+  return { slide, ...(problem && { problem }) };
+}
+
+/** A slide as it may be shown: short, and never empty. Null when there is nothing to show. */
+export function cleanSlide(raw: SlideInput, ctx: CleanContext = {}): SlideDraft | null {
+  return cleanSlideReport(raw, ctx).slide;
 }
 
 /** The step up, if it says anything at all. */
@@ -1048,43 +1741,45 @@ export async function writeActivitySlides(opts: {
   card: Pick<PlanCard, "topic" | "words" | "goal">;
   slides: Slide[];
   teaching?: Teaching;
+  theme?: DeckTheme;
 }): Promise<Slide[]> {
   const bp = opts.blueprint;
   const activity = bp.activities.find((a) => a.id === opts.activityId);
   if (!activity) throw new Error("No such activity in the plan.");
+  const { min, max } = activitySlides(activity);
   const user = [
     describeLearners(opts.learners),
     `Topic: ${opts.card.topic}. Words: ${opts.card.words.join(", ")}. Goal: ${opts.card.goal}`,
     describeBlueprint(bp),
     `The slides as they are now:\n${opts.slides
-      .map((s, i) => `${i + 1}. [${s.part}${s.activityId ? `, ${s.activityId}` : ""}] ${s.title}`)
+      .map((s, i) => `${i + 1}. [${s.part}${s.layout ? `, ${s.layout}` : ""}${s.activityId ? `, ${s.activityId}` : ""}] ${s.title}`)
       .join("\n")}`,
-    `Write the slides for activity ${activity.id} (${activity.title}) only, 1 to 4 of them, each with activity "${activity.id}". The other slides stay as they are.`,
+    `Write the slides for activity ${activity.id} (${activity.title}) only, ${Math.max(1, min)} to ${max} of them, each with activity "${activity.id}". The other slides stay as they are.`,
     describeTeaching(opts.teaching, "lesson"),
   ]
     .filter(Boolean)
     .join("\n\n");
   const parsed = await complete({
-    system: withTeaching(
-      withProgrammes(MATERIALS_SYSTEM + (opts.learners.length > 1 ? MIXED_LEVELS : ONE_CHILD), opts.learners),
-      opts.teaching,
-      "lesson",
-    ),
+    system: materialsSystem({ learners: opts.learners, blueprint: bp, teaching: opts.teaching, theme: opts.theme }),
     user,
     schema: ActivitySlidesSchema,
     schemaName: "ActivitySlides",
-    maxTokens: 3000,
+    maxTokens: 5000,
     effort: "low",
     timeoutMs: 90_000,
     fallbackModel: MODEL_FAST,
   });
-  const slides = parsed.slides
-    .map((raw) => cleanSlide(raw))
+  // In the request, so no repair round: a slide that came back unusable is
+  // a plain one, and the tutor can rewrite it.
+  const ctx: CleanContext = { topic: opts.card.topic, activity, strict: true };
+  const fresh = parsed.slides
+    .map((raw) => cleanSlide(fromModel(raw), ctx))
     .filter((s): s is SlideDraft => s !== null)
-    .slice(0, 4)
+    .slice(0, Math.max(1, max))
     .map((s) => ({ id: randomUUID(), ...s, activityId: activity.id }));
-  if (!slides.length) throw new Error("The slides came back empty. Try again.");
-  return slides;
+  if (!fresh.length) throw new Error("The slides came back empty. Try again.");
+  // The activity's checks keep their ids; the others are not touched.
+  return carryChecks(fresh, opts.slides.filter((s) => s.activityId === activity.id && !s.editedAt));
 }
 
 // ---------------------------------------------------------------------------
@@ -1127,6 +1822,7 @@ export async function reviewLanguage(opts: {
       `slide ${i + 1}: ${s.title}`,
       s.text && `  line: ${s.text}`,
       s.say && `  listen: ${s.say}`,
+      ...studentLines(s, true).map((l) => `  ${l}`),
       s.harder && `  harder: ${[s.harder.title, s.harder.text].filter(Boolean).join(" - ")}`,
     ]
       .filter(Boolean)

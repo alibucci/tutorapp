@@ -303,8 +303,12 @@ export type EvidenceReliability = "reliable" | "uncertain" | "missing" | "confli
  */
 export type SkillEvidence = {
   at: string;
-  /** "tutor": the tutor corrected the status outside a lesson (memoryPolicy.ts). */
-  source: "lesson" | "homework" | "review" | "tutor";
+  /**
+   * "tutor": the tutor corrected the status outside a lesson (memoryPolicy.ts).
+   * "live": a check played in a live lesson, answered by a child the tutor
+   * named (F05-T05); `lessonId` is "" and `live` says where it came from.
+   */
+  source: "lesson" | "homework" | "review" | "tutor" | "live";
   lessonId: string;
   /** Homework: first-attempt rounds right out of rounds marked. */
   right?: number;
@@ -330,6 +334,22 @@ export type SkillEvidence = {
   by?: string;
   /** Absent: reliable. Set by a source that cannot vouch for it (F02-T04); then it never moves a state. */
   reliability?: EvidenceReliability;
+  /**
+   * A live lesson's check (source "live", F05-T05): which plan card, which
+   * check and which version of it, so the result can be traced back to the
+   * answers kept on the card (PlanCard.live). `attempts` is every answer
+   * counted, first goes and retries; right/total are first goes only.
+   */
+  live?: {
+    planId: string;
+    cardId: string;
+    checkId: string;
+    version: number;
+    attempts: number;
+    /** The lesson taught from the card, when one was linked at the time. */
+    lessonId?: string;
+    objectiveIds?: string[];
+  };
 };
 
 /**
@@ -1280,9 +1300,146 @@ export type Slide = {
   activityId?: string;
   /** Changed by the tutor by hand: a rebuild keeps it as it is. */
   editedAt?: string;
+
+  // --- F04 components. All optional: a slide without `layout` is the one
+  // shape every slide had before (title, line, picture or emoji, Listen), and
+  // renders exactly as it always did.
+  /** Which educational component the slide is (F04 PG-01/PG-02). Absent: "focus". */
+  layout?: SlideLayout;
+  /** concept: rules or examples, one per line. recap: what was learnt. discussion: prompts. */
+  points?: string[];
+  /** vocab: the words on the slide, each with an optional meaning and emoji. */
+  terms?: SlideTerm[];
+  /** reading: the passage the class reads together. */
+  passage?: string;
+  /** dialogue: the lines of a short exchange, in order. */
+  lines?: { who: string; line: string }[];
+  /** compare: a small table (two or three columns, a few rows). */
+  table?: { head: string[]; rows: string[][] };
+  /** check: an interactive activity played live (F05). */
+  check?: LiveCheck;
+  /**
+   * For the tutor only, like `notes` (F04 PG-05): expected answers and model
+   * responses. Never drawn on the child's screen, never in a student export.
+   */
+  answers?: string[];
 };
 
 export type SlideStep = { title?: string; text?: string; say?: string };
+
+/**
+ * The educational components a slide can be (F04 PG-02). Closed on purpose:
+ * the renderer draws each one, and the model may only pick from these.
+ * - focus: one big idea - title, line, picture, Listen (every older slide);
+ * - concept: an explanation with rules or examples (`points`);
+ * - vocab: several words at once, each with meaning/emoji (`terms`);
+ * - reading: a short passage (`passage`), questions in `points`;
+ * - dialogue: a short exchange to read or act out (`lines`);
+ * - compare: a small table (`table`);
+ * - discussion: prompts to talk about (`points`), for teens and adults;
+ * - check: an interactive activity played live (`check`);
+ * - recap: what the lesson covered (`points`).
+ */
+export const SLIDE_LAYOUTS = [
+  "focus",
+  "concept",
+  "vocab",
+  "reading",
+  "dialogue",
+  "compare",
+  "discussion",
+  "check",
+  "recap",
+] as const;
+export type SlideLayout = (typeof SLIDE_LAYOUTS)[number];
+
+export type SlideTerm = { word: string; meaning?: string; emoji?: string; say?: string };
+
+/**
+ * The look a deck is drawn in, by who it is for (F04 PG-03). Directions, not
+ * fixed templates: young - big pictures, little text; primary - stories and
+ * challenges; teen - editorial, never childish; adult - mature and plain.
+ */
+export const DECK_THEMES = ["young", "primary", "teen", "adult"] as const;
+export type DeckTheme = (typeof DECK_THEMES)[number];
+
+/** The exercise kinds a slide can play live. The rest need a microphone or a story first. */
+export const LIVE_KINDS = ["choose", "words", "build", "catch", "questions", "order"] as const;
+export type LiveKind = (typeof LIVE_KINDS)[number];
+
+/**
+ * One interactive activity on a slide (F04 safeguard A, F05 LI-01). The
+ * exercise is the same definition homework and Smart Review play, marked by
+ * the same code (marking.ts), so there is one meaning of a right answer.
+ * Only the delivery differs.
+ */
+export type LiveCheck = {
+  /** Stable across edits and rebuilds: results refer to it. */
+  id: string;
+  /** One up whenever the exercise changes, so a result names the version answered (F06 PE-08). */
+  version: number;
+  /** One of LIVE_KINDS. */
+  exercise: Exercise;
+  /**
+   * practice: hints, retries and showing the answer are expected.
+   * check: an independent answer first, feedback when the tutor says (F05 safeguard A).
+   */
+  mode: "practice" | "check";
+  /** The blueprint objectives it checks (BlueprintObjective.id). */
+  objectiveIds?: string[];
+};
+
+/**
+ * One answer given in a live lesson (F05 LI-06, LI-09). What happened, kept
+ * as it was; what it means is worked out when read, like SkillEvidence.
+ */
+export type LiveResult = {
+  /** Unique, made by the browser: the same answer sent twice is kept once. */
+  id: string;
+  at: string;
+  checkId: string;
+  checkVersion: number;
+  round: number;
+  reply: RoundReply;
+  /** Marked on the server (marking.ts), never trusted from the page. */
+  right: boolean;
+  skipped?: boolean;
+  /** The child who answered. Absent: the class, or nobody said - never pinned on anyone. */
+  studentId?: string;
+  /** A hint was given or the answer shown before this answer. */
+  assistance: Assistance;
+  /** 1 for the first answer to this round by this learner (or the class), then 2, 3... */
+  attempt: number;
+  /** Struck out by the tutor (wrong child, a slip of the finger): kept, never counted. */
+  voidedAt?: string;
+  // --- Added by F05-T02/T04 (additive).
+  /** Who struck it out ("tutor:<id>") and why, in the tutor's words or the app's. */
+  voidedBy?: string;
+  voidReason?: string;
+  /**
+   * The tutor said what was seen instead of an answer (F05 LI-06, safeguard D):
+   * nobody answered, or the answer could not be judged. Never wrong: such a
+   * result is `skipped`, `right` false, `attempt` 0, and is never counted.
+   */
+  unmarked?: LiveUnmarked;
+  /**
+   * Which run of the check this was: 1 the first time it was played, 2 after
+   * the tutor's Reset, and so on (safeguard B: a replay is not a first go).
+   * Absent: 1.
+   */
+  play?: number;
+  /**
+   * A tutor's correction (live.ts reattribute): this copy replaces the result
+   * with this id, which is kept, struck out, beside it. `at` stays the time
+   * the answer was given; `correctedAt` is when it was corrected.
+   */
+  correctionOf?: string;
+  correctedAt?: string;
+};
+
+/** What the tutor saw instead of a markable answer. */
+export const LIVE_UNMARKED = ["not_observed", "unable_to_assess"] as const;
+export type LiveUnmarked = (typeof LIVE_UNMARKED)[number];
 
 export const SHEET_KINDS = ["wordcards", "worksheet", "coloring", "match", "wordsearch", "order", "reading"] as const;
 export type SheetKind = (typeof SHEET_KINDS)[number];
@@ -1511,6 +1668,38 @@ export type LessonMaterials = {
   blueprintVersion?: number;
 };
 
+/**
+ * What one build of a card took (F04 safeguard F): model calls, tokens, cost,
+ * time and retries, read from the usage log's own figures (usage.ts) as the
+ * build ran. A record to set a baseline from, not a target.
+ */
+export type BuildStats = {
+  at: string;
+  /** The whole lesson, or the outline only. */
+  scope: "lesson" | "outline";
+  /**
+   * complete: every slide as written; partial: the lesson is there but some
+   * slides came back unusable and are plain ones now; failed: nothing changed.
+   */
+  outcome: "complete" | "partial" | "failed";
+  /** Wall-clock time of the whole job, pictures included when drawn. */
+  ms: number;
+  /** Each step's time, in order: "plan", "slides", "repair", "pictures". */
+  steps: { step: string; ms: number }[];
+  /** Paid calls of any kind (text, pictures), every attempt counted. */
+  calls: number;
+  /** Attempts thrown away and asked again, or handed to the fallback model. */
+  retries: number;
+  inputTokens: number;
+  outputTokens: number;
+  costUsd: number;
+  slides?: number;
+  /** Slides written again on their own because they came back unusable. */
+  repaired?: number;
+  /** Slides kept as plain one-idea slides because a repair did not work either. */
+  fellBack?: number;
+};
+
 export type PlanCard = {
   id: string;
   topic: string;
@@ -1558,6 +1747,8 @@ export type PlanCard = {
    * written without one, the way lessons were made before blueprints.
    */
   buildNote?: string;
+  /** What the last build took: calls, tokens, cost, time, retries (F04). */
+  buildStats?: BuildStats;
   /** The last optional model read of the language and level. */
   languageReview?: LanguageReview;
   /** When the offline pack was last downloaded; stale once updatedAt passes it. */
@@ -1581,6 +1772,14 @@ export type PlanCard = {
    * programme is open to the tutor and switched on for every child.
    */
   story?: { storyId: string };
+  /** The tutor chose the look; absent: picked from who the lesson is for (F04 PG-03). */
+  theme?: DeckTheme;
+  /** Answers given on this card's check slides in live lessons (F05). */
+  live?: LiveResult[];
+  /** Teaching resources the tutor attached (F09): every build of this card is given their excerpts. */
+  resources?: CardResource[];
+  /** Where the last build's excerpts came from, by reference (F09 TR-05). Never the text itself. */
+  sources?: SourceRef[];
   updatedAt: string;
 };
 
@@ -1734,4 +1933,116 @@ export type PronouncedWord = {
   missed?: boolean;
   /** The sounds that went wrong, with what was heard instead when known. */
   sounds?: { sound: string; heard?: string }[];
+};
+
+// ---------------------------------------------------------------------------
+// Teaching resources (F09): the tutor's own textbooks, worksheets, curricula
+// ---------------------------------------------------------------------------
+
+export const RESOURCE_KINDS = ["textbook", "worksheet", "curriculum", "other"] as const;
+export type ResourceKind = (typeof RESOURCE_KINDS)[number];
+
+/** What the file is, decided from its bytes, never from its name alone. */
+export type ResourceFormat = "pdf" | "docx" | "text" | "image";
+
+/**
+ * Who a resource is for. "tutor": any of the tutor's lessons. "group" and
+ * "student": only plans for that saved group or that child.
+ */
+export type ResourceScope = { kind: "tutor" | "group" | "student"; id: string };
+
+/**
+ * One uploaded file, one revision. A new edition of a book is a new record in
+ * the same family with the next revision number; the old one stays readable,
+ * so a lesson built from it can still be checked against it.
+ */
+export type Resource = {
+  id: string;
+  /** The owner. Nobody else sees it, by id or by URL. */
+  tutorId: string;
+  scope: ResourceScope;
+  title: string;
+  kind: ResourceKind;
+  /** "2nd edition", "2024". */
+  edition?: string;
+  /** What part of the book this file is, in the tutor's words: "Units 3-4, pp. 30-52". */
+  unit?: string;
+  /** Where it came from: "the school's teacher pack", "made by me". */
+  source?: string;
+  /** When the tutor confirmed they may use it for teaching (TR-06). */
+  rightsConfirmedAt: string;
+  /** The first revision's id: every revision of one book shares it. */
+  family: string;
+  revision: number;
+  /** SHA-256 of the file: the same file uploaded twice is one resource. */
+  hash: string;
+  mime: string;
+  format: ResourceFormat;
+  size: number;
+  /** Pages in a PDF (or Word's own page breaks); 0 where a file has none. */
+  pages: number;
+  /** How much text could be read: all of it, some pages, or none (a scan, a picture). */
+  text: "ok" | "partial" | "none";
+  /** The stored file's own name under data/resources/files: never the uploaded name. */
+  fileName: string;
+  /** The name it was uploaded with, shown to its tutor only and never sent to a model. */
+  originalName?: string;
+  createdAt: string;
+  updatedAt?: string;
+  /** Out of use: not offered for lessons and not used by a build, kept on disk. */
+  archivedAt?: string;
+  /** Deleted: the file and its text are gone; only this marker is left. */
+  deletedAt?: string;
+};
+
+/** A piece of a resource's text with where it came from. */
+export type ResourceChunk = {
+  id: string;
+  page?: number;
+  /** The nearest heading above it: "Unit 3: Animals at the Farm". */
+  section?: string;
+  /** Read from a table, row by row, cells split by " | ". */
+  table?: boolean;
+  text: string;
+};
+
+/** What extraction made of one file: kept beside it, its own JSON. */
+export type ResourceText = {
+  resourceId: string;
+  extractedAt: string;
+  /** Each page and whether any text could be read from it. */
+  pages: { n: number; read: boolean }[];
+  /** Pages counted from Word's own breaks: close to the printed page, not certain. */
+  pagesApprox?: boolean;
+  chunks: ResourceChunk[];
+  /** Plain-words notes for the tutor: "Could not read text from page 3." */
+  notes: string[];
+  /** How long reading it took, for the cost and latency record. */
+  ms: number;
+};
+
+/** A resource attached to a lesson card, and how the build must use it. */
+export type CardResource = {
+  id: string;
+  use: "mandatory" | "optional";
+  /** "34-36, 40": only these pages. Absent: the whole file, best matches first. */
+  pages?: string;
+};
+
+/** One source a build was given, recorded on the card so the tutor can check the lesson against it. */
+export type SourceRef = {
+  /** "S1": how the tutor's notes refer to it. Empty where nothing was quoted. */
+  ref: string;
+  resourceId: string;
+  revision: number;
+  /** "Farm Friends Book 2, 2nd ed., p. 34", or "Deleted resource". */
+  label: string;
+  use: "mandatory" | "optional";
+  /**
+   * used: quoted to the model. unreadable: no text in it. no-match: nothing in
+   * it fitted this lesson. unavailable: archived, deleted or out of scope, so
+   * not sent. deleted: deleted after the build that used it.
+   */
+  status: "used" | "unreadable" | "no-match" | "unavailable" | "deleted";
+  page?: number;
 };

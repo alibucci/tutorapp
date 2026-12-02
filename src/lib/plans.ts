@@ -29,11 +29,12 @@ import { drawForCard, dropUnused, picturesOn } from "./planImages";
 import { childMemory } from "./planMemory";
 import { learnerFacts, plannerLearner } from "./learnerContext";
 import { legacyPlanWishes } from "./profile";
+import { resourceContext } from "./resources";
 import { buildStorySlides, storyFor, storyOpen } from "./storySlides";
 import { teachingFor, type Teaching } from "./teaching";
 import { plansOpenTo } from "./tutorList";
-import type { LessonBlueprint, LessonPlan, PlanCard, Student, StudentGroup } from "./types";
-import { withUsage } from "./usage";
+import type { BuildStats, LessonBlueprint, LessonPlan, PlanCard, Student, StudentGroup } from "./types";
+import { newTally, tallied, withUsage } from "./usage";
 
 /**
  * Lesson plans: who may see one, who it is for, and the slow work of writing
@@ -269,13 +270,44 @@ export async function startBuild(
   cardId: string,
   opts: { wish?: string; keepEdited?: boolean; outline?: boolean } = {},
 ): Promise<PlanCard | null> {
+  // One build per card at a time (F04 safeguard D): a second press while one
+  // runs here joins it, and nothing is marked or asked twice.
+  if (jobs.has(`build:${cardId}`)) {
+    return (await getPlan(planId))?.cards.find((c) => c.id === cardId) ?? null;
+  }
   const marked = await updateCard(planId, cardId, () => ({
     building: { since: new Date().toISOString(), step: "Planning the lesson" },
     buildError: undefined,
   }));
   if (!marked) return null;
+  const scope: BuildStats["scope"] = opts.outline ? "outline" : "lesson";
   after(() =>
     once(`build:${cardId}`, marked.plan, async () => {
+      // What this build takes, from the usage log's own figures (F04
+      // safeguard F): kept on the card for a baseline, never a target.
+      const tally = newTally();
+      const started = Date.now();
+      const steps: BuildStats["steps"] = [];
+      let lap = started;
+      const step = (name: string) => {
+        const now = Date.now();
+        steps.push({ step: name, ms: now - lap });
+        lap = now;
+      };
+      const stats = (outcome: BuildStats["outcome"], extra: Partial<BuildStats> = {}): BuildStats => ({
+        at: new Date().toISOString(),
+        scope,
+        outcome,
+        ms: Date.now() - started,
+        steps: [...steps],
+        calls: tally.calls,
+        retries: tally.failed,
+        inputTokens: tally.inputTokens,
+        outputTokens: tally.outputTokens,
+        costUsd: tally.costUsd,
+        ...extra,
+      });
+      await tallied(tally, async () => {
       try {
         const plan = await getPlan(planId);
         const card = plan?.cards.find((c) => c.id === cardId);
@@ -283,6 +315,9 @@ export async function startBuild(
         const { students, group } = await studentsOf(plan);
         if (card.story) {
           await buildStoryCard(plan, card, students);
+          step("slides");
+          // Stats are not a change to the lesson: the offline file stays fresh.
+          await updateCard(planId, cardId, (now) => ({ buildStats: stats("complete"), updatedAt: now.updatedAt }));
           return;
         }
         const current = card.materials?.slides ?? [];
@@ -292,6 +327,8 @@ export async function startBuild(
         const learners = await learnersOf(students);
         const teaching = await teachingOf(plan.tutorId, students);
         const minutes = lessonMinutes(plan, card);
+        // The tutor's attached textbook pages, as quoted data (F09); undefined when none.
+        const sources = await resourceContext(plan, card);
         const approved = !opts.outline && keepApproved(card.blueprint, opts.wish);
         let design: { blueprint?: LessonBlueprint; topic: string; words: string[]; goal: string };
         let note: string | undefined;
@@ -311,6 +348,7 @@ export async function startBuild(
               refs: refsOf(students),
               brief: card.brief,
               groupObjectives: group?.objectives,
+              resources: sources,
             });
           } catch (e) {
             if (opts.outline || card.blueprint) {
@@ -321,6 +359,7 @@ export async function startBuild(
             note = `The lesson plan step did not work (${message(e)}), so these slides were written without a plan, the older way. Plan the lesson again when you can.`;
             design = { topic: card.topic, words: card.words, goal: card.goal };
           }
+          step("plan");
         }
         if (opts.outline && design.blueprint) {
           const outline = design.blueprint;
@@ -331,6 +370,7 @@ export async function startBuild(
             blueprint: outline,
             blueprintHistory: keepHistory(now.blueprintHistory, now.blueprint),
             building: undefined,
+            buildStats: stats("complete"),
           }));
           return;
         }
@@ -345,15 +385,29 @@ export async function startBuild(
           wish: opts.wish,
           keep,
           current: opts.wish ? current : undefined,
+          // Checks written again for the same activity keep their ids.
+          previous: current,
           teaching,
           brief: card.brief,
+          resources: sources,
+          theme: card.theme,
         }).catch((e) => {
           // Said plainly: nothing on the card changed, the plan included.
           throw new Error(`The slides could not be written: ${message(e)} Your lesson is as it was.`);
         });
+        step("slides");
         const old = card.materials;
         const drawing = picturesOn();
         const ages = students.map((x) => x.profile?.age).filter((n): n is number => typeof n === "number");
+        const { recovery } = built;
+        // Partial: the lesson is there, but part of it is plain where it was
+        // meant to be more, or was written without its plan. Said in words.
+        const outcome: BuildStats["outcome"] = note || recovery.fellBack || recovery.dropped ? "partial" : "complete";
+        const counts = {
+          slides: built.slides.length,
+          ...(recovery.repaired && { repaired: recovery.repaired }),
+          ...(recovery.fellBack && { fellBack: recovery.fellBack }),
+        };
         await updateCard(planId, cardId, (now) => ({
           audience: { ages, ...(students[0]?.profile?.level && { level: students[0].profile.level }) },
           visibility: "private",
@@ -364,7 +418,10 @@ export async function startBuild(
           // results as they are now.
           review: built.review.length ? built.review : undefined,
           materials: asMaterials(built, opts.wish, design.blueprint),
-          buildNote: note,
+          // Which excerpts this build was given, by reference (F09).
+          sources: sources?.references,
+          buildNote: [note, recovery.note].filter(Boolean).join(" ") || undefined,
+          buildStats: stats(outcome, counts),
           // The design the materials were written from; the one it replaces is kept.
           ...(!approved && design.blueprint && {
             blueprint: design.blueprint,
@@ -376,11 +433,14 @@ export async function startBuild(
         await dropUnused(plan.tutorId, old);
         if (drawing) {
           await drawForCard(planId, cardId).catch((e) => console.error("[plan images]", e));
-          await updateCard(planId, cardId, () => ({ building: undefined }));
+          step("pictures");
+          await updateCard(planId, cardId, () => ({ building: undefined, buildStats: stats(outcome, counts) }));
         }
       } catch (e) {
-        await updateCard(planId, cardId, () => ({ building: undefined, buildError: message(e) }));
+        step("failed");
+        await updateCard(planId, cardId, () => ({ building: undefined, buildError: message(e), buildStats: stats("failed") }));
       }
+      });
     }),
   );
   return marked.card;
@@ -425,6 +485,7 @@ export async function remakeActivitySlides(plan: LessonPlan, card: PlanCard, act
     card,
     slides: card.materials.slides,
     teaching: await teachingOf(plan.tutorId, students),
+    theme: card.theme,
   });
   return updateCard(plan.id, card.id, (now) =>
     now.materials && now.blueprint?.version === bp.version
@@ -454,6 +515,7 @@ export async function remakeSlide(plan: LessonPlan, card: PlanCard, slideId: str
     wish,
     teaching: await teachingOf(plan.tutorId, students),
     blueprint: card.blueprint,
+    theme: card.theme,
   });
   return updateCard(plan.id, card.id, (now) =>
     now.materials

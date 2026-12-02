@@ -16,7 +16,7 @@ import type { ExerciseKind, MemoryState, Skill, SkillEvidence, SkillMistake, Ski
  *   skill is missing, nor that it is mastered.
  */
 
-const EVIDENCE_KEPT = 30;
+export const EVIDENCE_KEPT = 30;
 const MISTAKES_KEPT = 12;
 /** Days between reviews, growing as the child keeps getting it right. */
 export const REVIEW_DAYS = [2, 4, 7, 14, 30, 60];

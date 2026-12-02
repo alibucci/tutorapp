@@ -1,14 +1,15 @@
 import { z } from "zod";
 import type { Session } from "./auth";
-import { activityOf } from "./evidence";
+import { KIND_ASSESSMENT, activityOf } from "./evidence";
 import { attributionOf } from "./learningEvidence";
-import { findSkill, mergeSkills, recordCorrection, recordGame, sortSkills, withIds, type Practice } from "./memory";
+import { EVIDENCE_KEPT, findSkill, mergeSkills, recordCorrection, recordGame, sortSkills, withIds, type Practice } from "./memory";
 import { applySkillChanges } from "./skills";
 import { stampProfile } from "./profile";
 import { SUGGESTION_LABEL, onProfile, profileAfterAccept, staleReason } from "./suggestions";
 import {
   ALL_EXERCISE_KINDS,
   SKILL_AREAS,
+  type Assistance,
   type ExerciseKind,
   type Lesson,
   type MemoryChange,
@@ -31,7 +32,8 @@ import {
  *
  * Two kinds of change:
  * - automatic: facts the app itself observed about one learner - a homework
- *   or Smart Review game marked on the server. These need no approval: asking
+ *   or Smart Review game marked on the server, or a live lesson check marked
+ *   on the server and answered by the child the tutor named (F05-T05). These need no approval: asking
  *   the tutor to confirm every result would be the routine burden SI-08 rules
  *   out. The five learning states (evidence.ts) are never stored at all; they
  *   are worked out from the evidence each time, so they follow automatically.
@@ -60,6 +62,13 @@ import {
 export const WRITE_POLICY = {
   /** A homework or Smart Review game, first play, marked on the server, one learner. */
   practice_result: "automatic",
+  /**
+   * A live lesson's check, marked on the server, answered by the one child the
+   * tutor named while it happened (F05 LI-06). The class's answers, or nobody
+   * named, never come here. Recorded again whenever the tutor corrects the
+   * answers it is made from (live.ts), so a struck-out answer stops counting.
+   */
+  live_result: "automatic",
   /** A homework finished. Recorded on the lesson (homework results), not here. */
   activity_completed: "automatic",
   /** What of the plan a lesson reached. Recorded on the lesson (planCheck); "unclear" waits for the tutor. */
@@ -88,6 +97,7 @@ export type WriteKind = keyof typeof WRITE_POLICY;
 /** What a tutor's change is, for the log. */
 const TUTOR_SOURCE: Record<WriteKind, MemoryChangeSource> = {
   practice_result: "automatic",
+  live_result: "automatic",
   activity_completed: "automatic",
   coverage_confirmed: "automatic",
   lesson_changes: "accepted_suggestion",
@@ -173,7 +183,7 @@ export const SkillChangesIn = z.object({ changes: z.array(SkillChangeIn).max(30)
 /** Points at one piece of evidence on a skill, by what it records. */
 export const EvidenceRefIn = z.object({
   at: z.string().max(40),
-  source: z.enum(["lesson", "homework", "review", "tutor"]),
+  source: z.enum(["lesson", "homework", "review", "tutor", "live"]),
   lessonId: z.string().max(80),
   kind: z.custom<ExerciseKind>((v) => typeof v === "string" && ALL_EXERCISE_KINDS.includes(v as ExerciseKind)).optional(),
 });
@@ -241,6 +251,28 @@ export type MemoryWrite =
       practice: Practice;
     }
   | {
+      kind: "live_result";
+      /** The child the tutor named. Only their own record may take it. */
+      studentId: string;
+      /** The check on the plan card: one activity, whatever its version. */
+      ref: NonNullable<SkillEvidence["live"]>;
+      exerciseKind: ExerciseKind;
+      topic: string;
+      /**
+       * Where to record it, in order: the exercise's own skill ids, then the
+       * skill names and taxonomy concepts of the objectives it checks. Only
+       * skills the learner already has: none is ever made up. The topic is
+       * the last resort, as for homework (memory.ts skillsOfGame).
+       */
+      skillRefs: string[];
+      /**
+       * The first answer to each round, now (live.ts liveEvidenceOf). Null when
+       * nothing countable is left - every answer struck out or given to another
+       * child - and the entry made earlier comes off the skills.
+       */
+      result: { at: string; right: number; total: number; assistance: Assistance } | null;
+    }
+  | {
       kind: "lesson_changes";
       lessonId: string;
       changes: SkillChange[];
@@ -304,6 +336,8 @@ function run(student: Student, write: MemoryWrite, by: string, now: string, acco
   switch (write.kind) {
     case "practice_result":
       return practiceResult(student, write);
+    case "live_result":
+      return liveResult(student, write);
     case "lesson_changes":
       return lessonChanges(student, write, now);
     case "skill_correction":
@@ -385,6 +419,106 @@ function practiceResult(student: Student, w: Extract<MemoryWrite, { kind: "pract
       lessonId: w.lesson.id,
       skillIds: hit,
       summary: `${p.right} of ${p.total} right first go (${p.source === "review" ? "Smart Review" : "homework"}${p.kind ? `, ${p.kind}` : ""})`,
+    },
+  };
+}
+
+// --- automatic: a live lesson's check -------------------------------------------
+
+/**
+ * A live check's result on the learner's skills (F05-T05).
+ *
+ * One entry per check per child, worked out again from the answers on the
+ * card every time something changes - a new answer, a struck-out one, one
+ * given to another child - so it is idempotent (the same answers give the
+ * same entry, and the same entry is "already recorded") and correctable
+ * without anything being deleted: the answers themselves stay on the card,
+ * struck out, and every change to the entry is in the log with what it was.
+ *
+ * Not touched: the review clock and the mistakes list. A lesson's check is
+ * evidence for the states (evidence.ts); when to practise again stays with
+ * homework and the tutor. One the tutor took out on the student page
+ * (Skill.removed) is never put back.
+ */
+function liveResult(student: Student, w: Extract<MemoryWrite, { kind: "live_result" }>): Step {
+  // Only the child the tutor named, never a class answer (LI-06, LE-06).
+  if (w.studentId !== student.id) return { refused: "This result is not attributed to this learner." };
+  const all = withIds(student.skills);
+  const activity = activityOf({ at: "", source: "live", lessonId: "", live: w.ref });
+  const isThis = (e: SkillEvidence) => e.source === "live" && activityOf(e) === activity;
+  if (all.some((s) => (s.removed ?? []).some((r) => r.evidence && isThis(r.evidence)))) {
+    return { ignored: "The tutor took this result out." };
+  }
+
+  const holding = all.filter((s) => (s.evidence ?? []).some(isThis));
+  if (!w.result || w.result.total < 1) {
+    if (!holding.length) return { ignored: "Nothing to record." };
+    const before = holding.flatMap((s) => (s.evidence ?? []).filter(isThis));
+    return {
+      patch: { skills: all.map((s) => (holding.includes(s) ? { ...s, evidence: (s.evidence ?? []).filter((e) => !isThis(e)) } : s)) },
+      log: {
+        key: `${activity}:none`,
+        skillIds: holding.map((s) => s.id!),
+        reason: "The answers it was made from were struck out or given to another child.",
+        summary: `Live lesson check no longer counted (${w.exerciseKind})`,
+        before: { evidence: before[0] ?? null },
+      },
+    };
+  }
+
+  const matched = new Set<string>();
+  for (const ref of w.skillRefs) {
+    const s = findSkill(all, ref);
+    if (s) matched.add(s.id!);
+  }
+  if (!matched.size) {
+    const s = findSkill(all, w.topic);
+    if (s) matched.add(s.id!);
+  }
+  // Skills that hold it already keep being updated, even if a rename means
+  // the refs no longer find them.
+  for (const s of holding) matched.add(s.id!);
+  if (!matched.size) return { ignored: "The check practised no tracked skill." };
+
+  const r = w.result;
+  const entry = (skillId: string): SkillEvidence => {
+    const others = [...matched].filter((id) => id !== skillId);
+    return {
+      at: r.at,
+      source: "live",
+      // Kept empty on purpose: homework games are matched by lessonId
+      // (memory.ts recordPractice), and a check in the lesson the homework
+      // came from must never replace that homework's result. `live` says
+      // where this came from.
+      lessonId: "",
+      right: r.right,
+      total: r.total,
+      kind: w.exerciseKind,
+      assessment: KIND_ASSESSMENT[w.exerciseKind],
+      assistance: r.assistance,
+      ...(others.length && { sharedWith: others }),
+      live: w.ref,
+    };
+  };
+  let changed = false;
+  const skills = all.map((s) => {
+    if (!matched.has(s.id!)) return s;
+    const next = entry(s.id!);
+    const current = (s.evidence ?? []).filter(isThis);
+    if (current.length === 1 && same(current[0], next)) return s;
+    changed = true;
+    return { ...s, evidence: [...(s.evidence ?? []).filter((e) => !isThis(e)), next].slice(-EVIDENCE_KEPT) };
+  });
+  if (!changed) return { ignored: "This result is already recorded." };
+  const previous = holding.flatMap((s) => (s.evidence ?? []).filter(isThis))[0];
+  const help = r.assistance === "assisted" ? ", with help" : r.assistance === "independent" ? ", on their own" : "";
+  return {
+    patch: { skills },
+    log: {
+      key: `${activity}:${hash(JSON.stringify([r, [...matched].sort()]))}`,
+      skillIds: [...matched],
+      summary: `${r.right} of ${r.total} right first go (live lesson, ${w.exerciseKind}${help})`,
+      ...(previous && { before: { evidence: previous } }),
     },
   };
 }
@@ -604,7 +738,9 @@ function evidenceRemoval(student: Student, w: Extract<MemoryWrite, { kind: "evid
     taken = (s.evidence ?? []).find(isEvidence(w.evidence));
     if (!taken) return "Already taken out.";
     const e = taken;
-    const fromGame = (m: { lessonId: string; kind?: ExerciseKind }) => e.source !== "lesson" && e.source !== "tutor" && m.lessonId === e.lessonId && m.kind === e.kind;
+    // A live check writes no mistakes (memoryPolicy liveResult): none go with it.
+    const fromGame = (m: { lessonId: string; kind?: ExerciseKind }) =>
+      e.source !== "lesson" && e.source !== "tutor" && e.source !== "live" && m.lessonId === e.lessonId && m.kind === e.kind;
     const mistakes = (s.mistakes ?? []).filter(fromGame);
     const next: Skill = {
       ...s,

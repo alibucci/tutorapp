@@ -23,6 +23,13 @@ const nextConfig: NextConfig = {
   outputFileTracingExcludes: {
     "**/*": ["./data/**"],
   },
+
+  /**
+   * The PDF reader for uploaded resources (F09) is loaded from node_modules
+   * as it is, not bundled: it brings its own copy of pdf.js, which loads its
+   * parts at run time. The standalone build copies it in.
+   */
+  serverExternalPackages: ["unpdf"],
 };
 
 export default nextConfig;

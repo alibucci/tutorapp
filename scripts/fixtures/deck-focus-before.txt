@@ -1,0 +1,54 @@
+--- room 1/5
+tutor: <div><div class="slide room"><div class="part">Warm-up</div><img class="pic" src="/api/plan-images/farm.png"></img><p class="t">Hello, farm!</p><p class="x">Who lives here?</p><button class="say">🔊 Listen</button></div></div>
+next: <div><div class="slide room"><div class="part">New words</div><div class="emo">🐄</div><p class="t">cow</p><p class="x">A cow says moo.</p><button class="say">🔊 Listen</button></div></div>
+notes: Point at the barn. Ask: what can you see?
+child: <div><div class="slide room"><div class="part">Warm-up</div><img class="pic" src="/api/plan-images/farm.png"></img><p class="t">Hello, farm!</p><p class="x">Who lives here?</p><button class="say">🔊 Listen</button></div></div>
+--- room 2/5
+tutor: <div><div class="slide room"><div class="part">New words</div><div class="emo">🐄</div><p class="t">cow</p><p class="x">A cow says moo.</p><button class="say">🔊 Listen</button></div></div>
+next: <div><div class="slide room"><div class="part">Game</div><img class="pic" src="/christianity/x.svg"></img><p class="t">Find the hen &lt;b&gt;now&lt;/b&gt;</p></div></div>
+notes: Moo together.
+child: <div><div class="slide room"><div class="part">New words</div><div class="emo">🐄</div><p class="t">cow</p><p class="x">A cow says moo.</p><button class="say">🔊 Listen</button></div></div>
+harder tutor: <div><div class="slide room up"><div class="part">New words</div><div class="emo">🐄</div><p class="t">cow</p><p class="x">A cow says moo.</p><button class="say">🔊 Listen</button><div class="harder"><div class="tag">Harder</div><p class="t2">The cow is in the field.</p><p class="x">Where is the cow?</p><button class="say">🔊 Listen</button></div></div></div>
+harder child: <div><div class="slide room up"><div class="part">New words</div><div class="emo">🐄</div><p class="t">cow</p><p class="x">A cow says moo.</p><button class="say">🔊 Listen</button><div class="harder"><div class="tag">Harder</div><p class="t2">The cow is in the field.</p><p class="x">Where is the cow?</p><button class="say">🔊 Listen</button></div></div></div>
+--- room 3/5
+tutor: <div><div class="slide room"><div class="part">Game</div><img class="pic" src="/christianity/x.svg"></img><p class="t">Find the hen &lt;b&gt;now&lt;/b&gt;</p></div></div>
+next: <div><div class="slide room"><div class="part">Speaking</div><p class="x">What do you like?</p></div></div>
+notes: No notes for this slide.
+child: <div><div class="slide room"><div class="part">Game</div><img class="pic" src="/christianity/x.svg"></img><p class="t">Find the hen &lt;b&gt;now&lt;/b&gt;</p></div></div>
+--- room 4/5
+tutor: <div><div class="slide room"><div class="part">Speaking</div><p class="x">What do you like?</p></div></div>
+next: <div><div class="slide room"><div class="part">Today</div><p class="t">Goodbye!</p><button class="say">🔊 Listen</button></div></div>
+notes: No notes for this slide.
+child: <div><div class="slide room"><div class="part">Speaking</div><p class="x">What do you like?</p></div></div>
+--- room 5/5
+tutor: <div><div class="slide room"><div class="part">Today</div><p class="t">Goodbye!</p><button class="say">🔊 Listen</button></div></div>
+next: <div><div class="slide room">End of the lesson</div></div>
+notes: Wave & smile "bye"
+child: <div><div class="slide room"><div class="part">Today</div><p class="t">Goodbye!</p><button class="say">🔊 Listen</button></div></div>
+--- online 1/5
+tutor: <div><div class="slide online"><div class="part">Warm-up</div><img class="pic" src="/api/plan-images/farm.png"></img><p class="t">Hello, farm!</p><p class="x">Who lives here?</p><button class="say">🔊 Listen</button></div></div>
+next: <div><div class="slide online"><div class="part">New words</div><div class="emo">🐄</div><p class="t">cow</p><p class="x">A cow says moo.</p><button class="say">🔊 Listen</button></div></div>
+notes: Point at the barn. Ask: what can you see?
+child: <div><div class="slide online"><div class="part">Warm-up</div><img class="pic" src="/api/plan-images/farm.png"></img><p class="t">Hello, farm!</p><p class="x">Who lives here?</p><button class="say">🔊 Listen</button></div></div>
+--- online 2/5
+tutor: <div><div class="slide online"><div class="part">New words</div><div class="emo">🐄</div><p class="t">cow</p><p class="x">A cow says moo.</p><button class="say">🔊 Listen</button></div></div>
+next: <div><div class="slide online"><div class="part">Game</div><img class="pic" src="/christianity/x.svg"></img><p class="t">Find the hen &lt;b&gt;now&lt;/b&gt;</p></div></div>
+notes: Moo together.
+child: <div><div class="slide online"><div class="part">New words</div><div class="emo">🐄</div><p class="t">cow</p><p class="x">A cow says moo.</p><button class="say">🔊 Listen</button></div></div>
+harder tutor: <div><div class="slide online up"><div class="part">New words</div><div class="emo">🐄</div><p class="t">cow</p><p class="x">A cow says moo.</p><button class="say">🔊 Listen</button><div class="harder"><div class="tag">Harder</div><p class="t2">The cow is in the field.</p><p class="x">Where is the cow?</p><button class="say">🔊 Listen</button></div></div></div>
+harder child: <div><div class="slide online up"><div class="part">New words</div><div class="emo">🐄</div><p class="t">cow</p><p class="x">A cow says moo.</p><button class="say">🔊 Listen</button><div class="harder"><div class="tag">Harder</div><p class="t2">The cow is in the field.</p><p class="x">Where is the cow?</p><button class="say">🔊 Listen</button></div></div></div>
+--- online 3/5
+tutor: <div><div class="slide online"><div class="part">Game</div><img class="pic" src="/christianity/x.svg"></img><p class="t">Find the hen &lt;b&gt;now&lt;/b&gt;</p></div></div>
+next: <div><div class="slide online"><div class="part">Speaking</div><p class="x">What do you like?</p></div></div>
+notes: No notes for this slide.
+child: <div><div class="slide online"><div class="part">Game</div><img class="pic" src="/christianity/x.svg"></img><p class="t">Find the hen &lt;b&gt;now&lt;/b&gt;</p></div></div>
+--- online 4/5
+tutor: <div><div class="slide online"><div class="part">Speaking</div><p class="x">What do you like?</p></div></div>
+next: <div><div class="slide online"><div class="part">Today</div><p class="t">Goodbye!</p><button class="say">🔊 Listen</button></div></div>
+notes: No notes for this slide.
+child: <div><div class="slide online"><div class="part">Speaking</div><p class="x">What do you like?</p></div></div>
+--- online 5/5
+tutor: <div><div class="slide online"><div class="part">Today</div><p class="t">Goodbye!</p><button class="say">🔊 Listen</button></div></div>
+next: <div><div class="slide online">End of the lesson</div></div>
+notes: Wave & smile "bye"
+child: <div><div class="slide online"><div class="part">Today</div><p class="t">Goodbye!</p><button class="say">🔊 Listen</button></div></div>

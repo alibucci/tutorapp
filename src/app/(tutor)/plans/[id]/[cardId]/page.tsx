@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CardEditor } from "@/components/plans/CardEditor";
+import { ResourcePicker } from "@/components/resources/ResourcePicker";
+import { resourcesOpenTo } from "@/lib/tutorList";
 import { ChevronLeft } from "@/components/ui";
 import { picturesOn } from "@/lib/planImages";
 import { checkLesson, programmeOf } from "@/lib/lessonCheck";
@@ -55,6 +57,10 @@ export default async function PlanCardPage({ params }: { params: Promise<{ id: s
         checks={checks}
         names={names}
       />
+      {/* Teaching resources (F09): only for the pilot tutors (tutorList.ts resourcesOpenTo), never on a Bible story. */}
+      {!card.story && (await resourcesOpenTo(found.plan.tutorId)) && (
+        <ResourcePicker planId={id} cardId={card.id} attached={card.resources ?? []} sources={card.sources} building={isBuilding(card)} />
+      )}
     </div>
   );
 }

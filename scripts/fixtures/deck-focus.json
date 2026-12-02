@@ -1,0 +1,35 @@
+{
+  "title": "At the farm",
+  "card": { "topic": "At the farm", "words": ["cow", "hen", "pig"], "goal": "Name five farm animals" },
+  "slides": [
+    {
+      "id": "s1",
+      "part": "warmup",
+      "title": "Hello, farm!",
+      "text": "Who lives here?",
+      "say": "Hello, farm",
+      "emoji": "🐄",
+      "image": "farm.png",
+      "notes": "Point at the barn. Ask: what can you see?"
+    },
+    {
+      "id": "s2",
+      "part": "words",
+      "title": "cow",
+      "text": "A cow says moo.",
+      "say": "cow",
+      "emoji": "🐄",
+      "notes": "Moo together.",
+      "harder": { "title": "The cow is in the field.", "text": "Where is the cow?", "say": "The cow is in the field" }
+    },
+    {
+      "id": "s3",
+      "part": "activity",
+      "title": "Find the hen <b>now</b>",
+      "emoji": "🐔",
+      "art": "/christianity/x.svg"
+    },
+    { "id": "s4", "part": "speaking", "title": "", "text": "What do you like?" },
+    { "id": "s5", "part": "wrapup", "title": "Goodbye!", "say": "Goodbye", "notes": "Wave & smile \"bye\"" }
+  ]
+}

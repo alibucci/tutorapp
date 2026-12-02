@@ -2,6 +2,7 @@ import { promises as fs } from "fs";
 import path from "path";
 import { randomBytes, randomUUID } from "crypto";
 import type { LearningPolicy, Lesson, LessonPlan, ParentReport, Student, StudentGroup, Tutor } from "./types";
+import type { Resource, ResourceText } from "./types";
 
 /**
  * File-backed store. One JSON file per record, plus homework pictures.
@@ -533,4 +534,83 @@ export async function saveLearningPolicy(policy: LearningPolicy): Promise<Learni
     await writeJson(POLICY_FILE, policy);
     return policy;
   });
+}
+
+// --- teaching resources (F09) ----------------------------------------------
+
+/**
+ * A tutor's uploaded books and worksheets: the record in resources/, the file
+ * itself in resources/files/, and the text read from it in resources/text/,
+ * each its own file. The record is written last, so a resource either has
+ * all three or does not exist yet. The rules - who may see one, duplicates,
+ * revisions - are in resources.ts.
+ */
+const RESOURCE_DIR = path.join(DATA_DIR, "resources");
+const RESOURCE_FILE_DIR = path.join(RESOURCE_DIR, "files");
+const RESOURCE_TEXT_DIR = path.join(RESOURCE_DIR, "text");
+/** Our own file names only: the record's id and an extension we chose. */
+const RESOURCE_FILE_NAME = /^[A-Za-z0-9_-]{1,80}\.(pdf|docx|txt|jpg|png|webp|gif)$/;
+
+async function ensureResourceDirs() {
+  await fs.mkdir(RESOURCE_FILE_DIR, { recursive: true });
+  await fs.mkdir(RESOURCE_TEXT_DIR, { recursive: true });
+}
+
+/**
+ * One upload at a time per tutor: two copies of the same file sent together
+ * must end up as one resource, not two, so the duplicate check and the write
+ * happen under one lock.
+ */
+export function withResourceLock<T>(tutorId: string, fn: () => Promise<T>): Promise<T> {
+  return withLock(`resources:${tutorId}`, fn);
+}
+
+export async function saveResource(resource: Resource, file: Uint8Array, text: ResourceText): Promise<Resource> {
+  if (!SAFE_ID.test(resource.id) || !RESOURCE_FILE_NAME.test(resource.fileName)) throw new Error("Bad resource id.");
+  await ensureResourceDirs();
+  await fs.writeFile(path.join(RESOURCE_FILE_DIR, resource.fileName), file);
+  await writeJson(path.join(RESOURCE_TEXT_DIR, `${resource.id}.json`), text);
+  await writeJson(path.join(RESOURCE_DIR, `${resource.id}.json`), resource);
+  return resource;
+}
+
+export async function getResource(id: string): Promise<Resource | null> {
+  return readJson<Resource>(recordPath(RESOURCE_DIR, id));
+}
+
+export async function updateResource(id: string, change: Change<Resource>): Promise<Resource | null> {
+  return updateRecord<Resource>(RESOURCE_DIR, id, change);
+}
+
+/** One tutor's resources, archived and deleted markers included: the caller filters. */
+export async function listResources(tutorId: string): Promise<Resource[]> {
+  await ensureResourceDirs();
+  const rows = await readAll<Resource>(RESOURCE_DIR);
+  return rows.filter((r) => r.tutorId === tutorId).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+/** Every tutor's, for permanent deletion of a child or a group. */
+export async function listAllResources(): Promise<Resource[]> {
+  await ensureResourceDirs();
+  return readAll<Resource>(RESOURCE_DIR);
+}
+
+export async function readResourceText(id: string): Promise<ResourceText | null> {
+  return readJson<ResourceText>(recordPath(RESOURCE_TEXT_DIR, id));
+}
+
+export async function readResourceFile(name: string): Promise<Buffer | null> {
+  if (!RESOURCE_FILE_NAME.test(name)) return null;
+  try {
+    return await fs.readFile(path.join(RESOURCE_FILE_DIR, name));
+  } catch {
+    return null;
+  }
+}
+
+/** The file and its text, gone for good. The record is the caller's to mark. */
+export async function removeResourceContent(id: string, fileName: string): Promise<void> {
+  if (RESOURCE_FILE_NAME.test(fileName)) await fs.rm(path.join(RESOURCE_FILE_DIR, fileName), { force: true });
+  const text = recordPath(RESOURCE_TEXT_DIR, id);
+  if (text) await fs.rm(text, { force: true });
 }
