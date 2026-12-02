@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { AppHeader } from "@/components/AppHeader";
 import { OfflineSync } from "@/components/OfflineSync";
 import { requireSession } from "@/lib/auth";
-import { plansOpenTo } from "@/lib/tutorList";
+import { plansOpenTo, resourcesOpenTo } from "@/lib/tutorList";
 
 /**
  * The tutor's workspace. Default (compact) density: this is a tool someone is
@@ -23,7 +23,10 @@ export default async function TutorLayout({
         action={{ href: "/lesson/new", label: "New lesson" }}
         accountHref="/account"
         helpHref="/help"
-        links={(await plansOpenTo(session.id)) ? [{ href: "/plans", label: "Plans" }] : []}
+        links={[
+          ...((await plansOpenTo(session.id)) ? [{ href: "/plans", label: "Plans" }] : []),
+          ...((await resourcesOpenTo(session.id)) ? [{ href: "/resources", label: "Resources" }] : []),
+        ]}
       />
       <div className="page page-wide flex-1 py-8">
         <OfflineSync />

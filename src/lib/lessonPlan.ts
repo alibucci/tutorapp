@@ -438,6 +438,8 @@ export async function buildBlueprint(opts: {
   brief?: LessonBrief;
   /** A saved group's shared objectives, in the tutor's words (F01-T09). */
   groupObjectives?: string;
+  /** The tutor's attached resources, quoted as data (F09, resourceGrounding.ts). */
+  resources?: { prompt: string };
 }): Promise<BlueprintResult> {
   const topic = opts.card.topic.trim();
   // The tutor said no review in this lesson: the record is not sent at all.
@@ -467,6 +469,7 @@ export async function buildBlueprint(opts: {
     opts.previous ? describePrevious(opts.previous) : "",
     describeTeaching(opts.teaching, "lesson"),
     describeBrief(opts.brief),
+    opts.resources?.prompt ?? "",
     opts.wish ? `The tutor asks: ${opts.wish}` : "",
   ]
     .filter(Boolean)
@@ -626,6 +629,8 @@ export async function buildMaterials(opts: {
   teaching?: Teaching;
   /** What the tutor set for this lesson only. */
   brief?: LessonBrief;
+  /** The tutor's attached resources, quoted as data (F09, resourceGrounding.ts). */
+  resources?: { prompt: string };
 }): Promise<BuiltMaterials> {
   const max = slidesMax(opts.minutes);
   const keep = (opts.keep ?? []).filter((k) => k.index < max);
@@ -651,6 +656,7 @@ export async function buildMaterials(opts: {
           .join("\n")}\nWrite the other slides, in order, to fit around them.`
       : "",
     describeTeaching(opts.teaching, "lesson"),
+    opts.resources?.prompt ?? "",
     opts.wish ? `The tutor asks: ${opts.wish}` : "",
   ]
     .filter(Boolean)

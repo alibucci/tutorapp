@@ -39,3 +39,12 @@ export function plansOpenTo(tutorId: string): Promise<boolean> {
 export function learningOpenTo(tutorId: string): Promise<boolean> {
   return tutorListed("LEARNING_TUTORS", tutorId);
 }
+
+/**
+ * Teaching resources - uploaded textbooks and worksheets that lessons are
+ * built from (F09) - for the tutors listed in RESOURCES_TUTORS who also have
+ * lesson plans. Unset: nobody, and builds are asked exactly as before.
+ */
+export async function resourcesOpenTo(tutorId: string): Promise<boolean> {
+  return (await tutorListed("RESOURCES_TUTORS", tutorId)) && (await plansOpenTo(tutorId));
+}

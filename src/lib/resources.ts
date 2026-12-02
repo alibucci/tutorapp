@@ -1,0 +1,386 @@
+import { createHash, randomUUID } from "crypto";
+import { extractResource, sniffResource } from "./resourceFiles";
+import { groundingFor, withDeletedSource, type Grounding, type GroundingDoc } from "./resourceGrounding";
+import {
+  getGroup,
+  getResource,
+  getStudent,
+  listAllResources,
+  listPlans,
+  listResources,
+  listStudents,
+  readResourceText,
+  removeResourceContent,
+  saveResource,
+  updatePlan,
+  updateResource,
+  withResourceLock,
+} from "./store";
+import { resourcesOpenTo } from "./tutorList";
+import {
+  RESOURCE_KINDS,
+  type CardResource,
+  type LessonPlan,
+  type PlanCard,
+  type Resource,
+  type ResourceKind,
+  type ResourceScope,
+} from "./types";
+
+/**
+ * The tutor's resource library (F09): uploaded textbooks, worksheets and
+ * curricula, who may use them, their revisions, and their removal.
+ *
+ * There is one authority for a resource: its record here. Homework pictures
+ * (data/images) and slide pictures (data/plan-images) stay what they are -
+ * pictures made for one lesson - and are not resources.
+ *
+ * Access is the owner's only. A resource scoped to a group or a child is
+ * offered only on that group's or that child's plan. An archived one is
+ * neither offered nor used; a deleted one is gone, file and text.
+ */
+
+export { resourcesOpenTo };
+
+/** Per tutor: enough for a shelf of textbooks, not enough to fill the server's disk. */
+export const TUTOR_RESOURCE_MAX = 300;
+export const TUTOR_BYTES_MAX = 1024 * 1024 * 1024;
+/** Resources on one lesson card. */
+export const CARD_RESOURCES_MAX = 5;
+
+const TEXT_MAX = { title: 120, edition: 60, unit: 120, source: 160 } as const;
+
+// ---------------------------------------------------------------------------
+// The rules, pure
+// ---------------------------------------------------------------------------
+
+/** The tutor's own, and not deleted. Everything else is "not found" - never "not yours". */
+export function ownResource(r: Resource | null | undefined, tutorId: string): r is Resource {
+  return Boolean(r && r.tutorId === tutorId && !r.deletedAt);
+}
+
+/** Whether a resource's scope covers a plan: the tutor's whole library, or this plan's group or child. */
+export function scopeFits(scope: ResourceScope, plan: Pick<LessonPlan, "tutorId" | "studentId" | "groupId">): boolean {
+  if (scope.kind === "tutor") return scope.id === plan.tutorId;
+  if (scope.kind === "group") return Boolean(plan.groupId) && plan.groupId === scope.id;
+  return Boolean(plan.studentId) && plan.studentId === scope.id;
+}
+
+/** Offered for this plan and used by its builds: owned, in scope, not archived, not deleted. */
+export function usableFor(r: Resource | null | undefined, plan: Pick<LessonPlan, "tutorId" | "studentId" | "groupId">): r is Resource {
+  return ownResource(r, plan.tutorId) && !r.archivedAt && scopeFits(r.scope, plan);
+}
+
+/** The newest revision of each book, from a list of one tutor's resources. */
+export function latestRevisions(rows: Resource[]): Resource[] {
+  const best = new Map<string, Resource>();
+  for (const r of rows) {
+    const now = best.get(r.family);
+    if (!now || r.revision > now.revision) best.set(r.family, r);
+  }
+  return rows.filter((r) => best.get(r.family) === r);
+}
+
+/** A card's attachments, checked: known shape, no repeats, at most CARD_RESOURCES_MAX. */
+export function cleanAttachments(raw: unknown): CardResource[] | null {
+  if (!Array.isArray(raw)) return null;
+  const out: CardResource[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object") return null;
+    const { id, use, pages } = item as Record<string, unknown>;
+    if (typeof id !== "string" || !/^[A-Za-z0-9_-]{1,80}$/.test(id)) return null;
+    if (use !== "mandatory" && use !== "optional") return null;
+    if (pages !== undefined && (typeof pages !== "string" || pages.length > 60)) return null;
+    if (out.some((o) => o.id === id)) continue;
+    const p = typeof pages === "string" ? pages.trim() : "";
+    out.push({ id, use, ...(p && { pages: p }) });
+  }
+  return out.length > CARD_RESOURCES_MAX ? null : out;
+}
+
+export type ResourceMeta = {
+  title: string;
+  kind: ResourceKind;
+  edition?: string;
+  unit?: string;
+  source?: string;
+};
+
+/** The tutor's metadata, trimmed and checked. Null where something required is missing or wrong. */
+export function cleanMeta(raw: Record<string, unknown>, partial = false): Partial<ResourceMeta> | null {
+  const out: Partial<ResourceMeta> = {};
+  const text = (key: keyof typeof TEXT_MAX) => {
+    const v = raw[key];
+    if (v === undefined) return undefined;
+    if (typeof v !== "string") return null;
+    return v.trim().slice(0, TEXT_MAX[key]);
+  };
+  const title = text("title");
+  if (title === null || (!partial && !title) || (partial && title === "")) return null;
+  if (title) out.title = title;
+  const kind = raw.kind;
+  if (kind !== undefined) {
+    if (typeof kind !== "string" || !(RESOURCE_KINDS as readonly string[]).includes(kind)) return null;
+    out.kind = kind as ResourceKind;
+  } else if (!partial) out.kind = "other";
+  for (const key of ["edition", "unit", "source"] as const) {
+    const v = text(key);
+    if (v === null) return null;
+    // An emptied field is cleared, not kept.
+    if (v !== undefined) out[key] = v || undefined;
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// Scope: only the tutor's own group or child
+// ---------------------------------------------------------------------------
+
+/** A scope the tutor may set: their library, or one of their own groups or children. */
+export async function checkScope(tutorId: string, raw: { kind?: unknown; id?: unknown }): Promise<ResourceScope | null> {
+  const kind = raw.kind ?? "tutor";
+  if (kind === "tutor") return { kind: "tutor", id: tutorId };
+  if (typeof raw.id !== "string") return null;
+  if (kind === "group") {
+    const g = await getGroup(raw.id);
+    return g && g.tutorId === tutorId ? { kind: "group", id: g.id } : null;
+  }
+  if (kind === "student") {
+    const s = await getStudent(raw.id);
+    return s && s.tutorId === tutorId ? { kind: "student", id: s.id } : null;
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------------------
+// Upload
+// ---------------------------------------------------------------------------
+
+export type AddResult =
+  | { ok: true; resource: Resource; duplicate: boolean; notes: string[] }
+  | { ok: false; status: number; error: string };
+
+/**
+ * Keep an uploaded file: checked by its bytes, read for text, stored. The
+ * same file again (same bytes) is the resource already there - said, not
+ * stored twice. `replaces` makes it the next revision of that book; the old
+ * one stays readable.
+ */
+export async function addResource(input: {
+  tutorId: string;
+  bytes: Uint8Array;
+  name: string;
+  meta: ResourceMeta;
+  scope: ResourceScope;
+  rightsConfirmed: boolean;
+  replaces?: string;
+}): Promise<AddResult> {
+  if (!input.rightsConfirmed) {
+    return { ok: false, status: 400, error: "Confirm that you may use this material for your teaching." };
+  }
+  const sniffed = sniffResource(input.bytes, input.name);
+  if (!sniffed.ok) return sniffed;
+  const hash = createHash("sha256").update(input.bytes).digest("hex");
+
+  // The same file again: answered before the slow reading, and again under the lock below.
+  const same = (rows: Resource[]) => rows.find((r) => r.hash === hash && !r.deletedAt);
+  const already = same(await listResources(input.tutorId));
+  if (already) return { ok: true, resource: already, duplicate: true, notes: [] };
+
+  let previous: Resource | null = null;
+  if (input.replaces) {
+    previous = await getResource(input.replaces);
+    if (!ownResource(previous, input.tutorId)) return { ok: false, status: 404, error: "No such resource." };
+  }
+
+  const started = performance.now();
+  const extracted = await extractResource(sniffed.format, input.bytes);
+  if ("error" in extracted) return { ok: false, status: 422, error: extracted.error };
+  const ms = Math.round(performance.now() - started);
+
+  return withResourceLock(input.tutorId, async (): Promise<AddResult> => {
+    const mine = await listResources(input.tutorId);
+    const dup = same(mine);
+    if (dup) return { ok: true, resource: dup, duplicate: true, notes: [] };
+    const live = mine.filter((r) => !r.deletedAt);
+    if (live.length >= TUTOR_RESOURCE_MAX) {
+      return { ok: false, status: 409, error: `Your library holds ${TUTOR_RESOURCE_MAX} files at most. Delete ones you no longer use first.` };
+    }
+    if (live.reduce((n, r) => n + r.size, 0) + input.bytes.length > TUTOR_BYTES_MAX) {
+      return { ok: false, status: 409, error: "Your library is full (1 GB). Delete files you no longer use first." };
+    }
+    const id = randomUUID();
+    const family = previous?.family ?? id;
+    const revision = previous ? Math.max(...mine.filter((r) => r.family === family).map((r) => r.revision)) + 1 : 1;
+    const read = extracted.pages.length ? extracted.pages.filter((p) => p.read).length : extracted.chunks.length ? 1 : 0;
+    const total = extracted.pages.length || 1;
+    const now = new Date().toISOString();
+    const resource: Resource = {
+      id,
+      tutorId: input.tutorId,
+      scope: input.scope,
+      title: input.meta.title,
+      kind: input.meta.kind,
+      ...(input.meta.edition && { edition: input.meta.edition }),
+      ...(input.meta.unit && { unit: input.meta.unit }),
+      ...(input.meta.source && { source: input.meta.source }),
+      rightsConfirmedAt: now,
+      family,
+      revision,
+      hash,
+      mime: sniffed.mime,
+      format: sniffed.format,
+      size: input.bytes.length,
+      pages: extracted.pageCount,
+      text: read === 0 || !extracted.chunks.length ? "none" : read < total ? "partial" : "ok",
+      fileName: `${id}.${sniffed.ext}`,
+      originalName: input.name.replace(/[\u0000-\u001f\u007f/\\]/g, "").slice(0, 120) || undefined,
+      createdAt: now,
+    };
+    await saveResource(resource, input.bytes, {
+      resourceId: id,
+      extractedAt: now,
+      pages: extracted.pages,
+      ...(extracted.pagesApprox && { pagesApprox: true }),
+      chunks: extracted.chunks,
+      notes: extracted.notes,
+      ms,
+    });
+    return { ok: true, resource, duplicate: false, notes: extracted.notes };
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Listing and changing
+// ---------------------------------------------------------------------------
+
+/** The tutor's library: every revision not deleted, newest first. */
+export async function libraryOf(tutorId: string): Promise<Resource[]> {
+  return (await listResources(tutorId)).filter((r) => !r.deletedAt);
+}
+
+/**
+ * What the picker offers on one plan: the newest revision of each usable
+ * book, and an older revision where the card already has it attached (a
+ * lesson built from the 1st edition stays on it until the tutor switches).
+ */
+export async function offeredFor(
+  plan: Pick<LessonPlan, "tutorId" | "studentId" | "groupId">,
+  attached: string[] = [],
+): Promise<Resource[]> {
+  const usable = (await listResources(plan.tutorId)).filter((r) => usableFor(r, plan));
+  const latest = new Set(latestRevisions(usable));
+  return usable.filter((r) => latest.has(r) || attached.includes(r.id));
+}
+
+/** Metadata, scope or archive. Null when it is not the tutor's. */
+export async function changeResource(
+  tutorId: string,
+  id: string,
+  change: Partial<ResourceMeta> & { scope?: ResourceScope; archived?: boolean },
+): Promise<Resource | null> {
+  const r = await getResource(id);
+  if (!ownResource(r, tutorId)) return null;
+  return updateResource(id, (current) => {
+    if (!ownResource(current, tutorId)) return null;
+    const patch: Partial<Resource> = { updatedAt: new Date().toISOString() };
+    if (change.title !== undefined) patch.title = change.title;
+    if (change.kind !== undefined) patch.kind = change.kind;
+    for (const key of ["edition", "unit", "source"] as const) {
+      if (key in change) patch[key] = change[key] || undefined;
+    }
+    if (change.scope) patch.scope = change.scope;
+    if (change.archived !== undefined) patch.archivedAt = change.archived ? (current.archivedAt ?? new Date().toISOString()) : undefined;
+    return patch;
+  });
+}
+
+/**
+ * Delete for good: the file and its text go, and the record keeps only a
+ * marker (no title, no hash, no name) so a card that used it can say "Deleted
+ * resource" rather than point at nothing. Cards stop attaching it; the
+ * lessons already written from it stay the tutor's. Returns how many cards
+ * were changed, or null when it is not the tutor's.
+ */
+export async function deleteResource(tutorId: string, id: string): Promise<{ cards: number } | null> {
+  const r = await getResource(id);
+  if (!ownResource(r, tutorId)) return null;
+  const marked = await updateResource(id, (current) =>
+    ownResource(current, tutorId)
+      ? {
+          title: "Deleted resource",
+          edition: undefined,
+          unit: undefined,
+          source: undefined,
+          originalName: undefined,
+          hash: "",
+          size: 0,
+          pages: 0,
+          text: "none",
+          deletedAt: new Date().toISOString(),
+        }
+      : null,
+  );
+  if (!marked?.deletedAt) return null;
+  await removeResourceContent(id, r.fileName);
+  return { cards: await unlinkFromCards(tutorId, id) };
+}
+
+/** Every card of the tutor's that attached or quoted it: unattached, and its references relabelled. */
+async function unlinkFromCards(tutorId: string, id: string): Promise<number> {
+  let cards = 0;
+  for (const plan of await listPlans(tutorId)) {
+    if (!plan.cards.some((c) => c.resources?.some((a) => a.id === id) || c.sources?.some((s) => s.resourceId === id))) continue;
+    await updatePlan(plan.id, (current) => ({
+      cards: current.cards.map((c) => {
+        const attached = c.resources?.some((a) => a.id === id);
+        const quoted = c.sources?.some((s) => s.resourceId === id);
+        if (!attached && !quoted) return c;
+        cards += 1;
+        const resources = c.resources?.filter((a) => a.id !== id);
+        return { ...c, resources: resources?.length ? resources : undefined, sources: withDeletedSource(c.sources, id) };
+      }),
+    }));
+  }
+  return cards;
+}
+
+/**
+ * Everything scoped to one child or group, deleted for good: called when the
+ * child is deleted permanently (deleteRun.ts), so a worksheet kept for that
+ * child does not outlive them.
+ */
+export async function deleteResourcesScopedTo(scope: ResourceScope): Promise<number> {
+  const rows = (await listAllResources()).filter((r) => !r.deletedAt && r.scope.kind === scope.kind && r.scope.id === scope.id);
+  for (const r of rows) await deleteResource(r.tutorId, r.id);
+  return rows.length;
+}
+
+// ---------------------------------------------------------------------------
+// Grounding a build
+// ---------------------------------------------------------------------------
+
+/**
+ * The excerpts a card's build is given, and the references to record on it.
+ * Undefined when the card has nothing attached or resources are not open to
+ * the tutor: the prompts are then exactly what they were before F09.
+ *
+ * Every resource is checked again here, at build time: one archived, deleted,
+ * re-scoped or someone else's since it was attached is not sent. Names of
+ * all the tutor's children are taken out of the excerpts.
+ */
+export async function resourceContext(
+  plan: Pick<LessonPlan, "tutorId" | "studentId" | "groupId">,
+  card: Pick<PlanCard, "resources" | "topic" | "words" | "goal" | "brief" | "blueprint" | "carried">,
+): Promise<Grounding | undefined> {
+  if (!card.resources?.length || !(await resourcesOpenTo(plan.tutorId))) return undefined;
+  const docs: GroundingDoc[] = await Promise.all(
+    card.resources.map(async (attach) => {
+      const r = await getResource(attach.id);
+      if (!usableFor(r, plan)) return { attach, resource: null, text: null };
+      return { attach, resource: r, text: await readResourceText(r.id) };
+    }),
+  );
+  const names = [...(await listStudents(plan.tutorId, "active")), ...(await listStudents(plan.tutorId, "archived"))].map((s) => s.name);
+  return groundingFor(docs, card, { names });
+}
