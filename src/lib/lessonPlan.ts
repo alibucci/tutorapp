@@ -107,6 +107,8 @@ const RULES = `Rules for everything you write:
   of a picture never names a brand, game, film, character or real person -
   say what it looks like instead. No religion, politics, fear or violence.
 - Nothing about any particular child: no names, no personal details.
+- The learner's gender is never given: in the tutor's notes say "the
+  student" or "they", never "he", "she", "his" or "her".
 - Correct, natural English everywhere, the tutor's notes and answers
   included: questions in the right order ("Where did you go yesterday?",
   never "Where went you yesterday?").`;
