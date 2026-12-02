@@ -81,7 +81,7 @@ function resultsOf(skill: Skill, now: string): string[] {
   return (skill.evidence ?? [])
     .filter((e) => e.source !== "lesson" && (e.total ?? 0) > 0 && e.at >= since)
     .slice(-RESULTS_PER_POINT)
-    .map((e) => `${e.right ?? 0} of ${e.total} right first time (${e.source === "review" ? "Smart Review" : "homework"}, ${SHORT.format(new Date(e.at))})`);
+    .map((e) => `${e.right ?? 0} of ${e.total} right first time (${e.source === "review" ? "Smart Review" : e.source === "live" ? "in a lesson" : "homework"}, ${SHORT.format(new Date(e.at))})`);
 }
 
 /**

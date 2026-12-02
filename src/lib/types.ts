@@ -303,8 +303,12 @@ export type EvidenceReliability = "reliable" | "uncertain" | "missing" | "confli
  */
 export type SkillEvidence = {
   at: string;
-  /** "tutor": the tutor corrected the status outside a lesson (memoryPolicy.ts). */
-  source: "lesson" | "homework" | "review" | "tutor";
+  /**
+   * "tutor": the tutor corrected the status outside a lesson (memoryPolicy.ts).
+   * "live": a check played in a live lesson, answered by a child the tutor
+   * named (F05-T05); `lessonId` is "" and `live` says where it came from.
+   */
+  source: "lesson" | "homework" | "review" | "tutor" | "live";
   lessonId: string;
   /** Homework: first-attempt rounds right out of rounds marked. */
   right?: number;
@@ -330,6 +334,22 @@ export type SkillEvidence = {
   by?: string;
   /** Absent: reliable. Set by a source that cannot vouch for it (F02-T04); then it never moves a state. */
   reliability?: EvidenceReliability;
+  /**
+   * A live lesson's check (source "live", F05-T05): which plan card, which
+   * check and which version of it, so the result can be traced back to the
+   * answers kept on the card (PlanCard.live). `attempts` is every answer
+   * counted, first goes and retries; right/total are first goes only.
+   */
+  live?: {
+    planId: string;
+    cardId: string;
+    checkId: string;
+    version: number;
+    attempts: number;
+    /** The lesson taught from the card, when one was linked at the time. */
+    lessonId?: string;
+    objectiveIds?: string[];
+  };
 };
 
 /**
@@ -1392,7 +1412,34 @@ export type LiveResult = {
   attempt: number;
   /** Struck out by the tutor (wrong child, a slip of the finger): kept, never counted. */
   voidedAt?: string;
+  // --- Added by F05-T02/T04 (additive).
+  /** Who struck it out ("tutor:<id>") and why, in the tutor's words or the app's. */
+  voidedBy?: string;
+  voidReason?: string;
+  /**
+   * The tutor said what was seen instead of an answer (F05 LI-06, safeguard D):
+   * nobody answered, or the answer could not be judged. Never wrong: such a
+   * result is `skipped`, `right` false, `attempt` 0, and is never counted.
+   */
+  unmarked?: LiveUnmarked;
+  /**
+   * Which run of the check this was: 1 the first time it was played, 2 after
+   * the tutor's Reset, and so on (safeguard B: a replay is not a first go).
+   * Absent: 1.
+   */
+  play?: number;
+  /**
+   * A tutor's correction (live.ts reattribute): this copy replaces the result
+   * with this id, which is kept, struck out, beside it. `at` stays the time
+   * the answer was given; `correctedAt` is when it was corrected.
+   */
+  correctionOf?: string;
+  correctedAt?: string;
 };
+
+/** What the tutor saw instead of a markable answer. */
+export const LIVE_UNMARKED = ["not_observed", "unable_to_assess"] as const;
+export type LiveUnmarked = (typeof LIVE_UNMARKED)[number];
 
 export const SHEET_KINDS = ["wordcards", "worksheet", "coloring", "match", "wordsearch", "order", "reading"] as const;
 export type SheetKind = (typeof SHEET_KINDS)[number];
