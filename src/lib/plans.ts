@@ -29,6 +29,7 @@ import { drawForCard, dropUnused, picturesOn } from "./planImages";
 import { childMemory } from "./planMemory";
 import { learnerFacts, plannerLearner } from "./learnerContext";
 import { legacyPlanWishes } from "./profile";
+import { resourceContext } from "./resources";
 import { buildStorySlides, storyFor, storyOpen } from "./storySlides";
 import { teachingFor, type Teaching } from "./teaching";
 import { plansOpenTo } from "./tutorList";
@@ -292,6 +293,8 @@ export async function startBuild(
         const learners = await learnersOf(students);
         const teaching = await teachingOf(plan.tutorId, students);
         const minutes = lessonMinutes(plan, card);
+        // The tutor's attached textbook pages, as quoted data (F09); undefined when none.
+        const sources = await resourceContext(plan, card);
         const approved = !opts.outline && keepApproved(card.blueprint, opts.wish);
         let design: { blueprint?: LessonBlueprint; topic: string; words: string[]; goal: string };
         let note: string | undefined;
@@ -311,6 +314,7 @@ export async function startBuild(
               refs: refsOf(students),
               brief: card.brief,
               groupObjectives: group?.objectives,
+              resources: sources,
             });
           } catch (e) {
             if (opts.outline || card.blueprint) {
@@ -347,6 +351,7 @@ export async function startBuild(
           current: opts.wish ? current : undefined,
           teaching,
           brief: card.brief,
+          resources: sources,
         }).catch((e) => {
           // Said plainly: nothing on the card changed, the plan included.
           throw new Error(`The slides could not be written: ${message(e)} Your lesson is as it was.`);
@@ -364,6 +369,8 @@ export async function startBuild(
           // results as they are now.
           review: built.review.length ? built.review : undefined,
           materials: asMaterials(built, opts.wish, design.blueprint),
+          // Which excerpts this build was given, by reference (F09).
+          sources: sources?.references,
           buildNote: note,
           // The design the materials were written from; the one it replaces is kept.
           ...(!approved && design.blueprint && {

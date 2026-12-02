@@ -1,6 +1,7 @@
 import type { Session } from "./auth";
 import { deletionCounts, lessonDeletion, studentDeletion, withoutLessons, type StudentDeletion } from "./deletion";
 import { membershipWithout } from "./groupContext";
+import { deleteResourcesScopedTo } from "./resources";
 import {
   deleteReport,
   getLesson,
@@ -129,7 +130,10 @@ export async function deleteStudentForever(student: Student, session: Session): 
     }));
   }
 
-  const counts = { ...deletionCounts(plan), images };
+  // Files the tutor kept for this child only (F09): file, text and attachments go too.
+  const resources = await deleteResourcesScopedTo({ kind: "student", id: student.id });
+
+  const counts = { ...deletionCounts(plan), images, resources };
   await logDeletion({ what: "student", id: student.id, by: who(session), counts });
   console.log(`[delete] student ${student.id} by ${who(session)}`, counts);
   return counts;

@@ -1742,6 +1742,10 @@ export type PlanCard = {
   theme?: DeckTheme;
   /** Answers given on this card's check slides in live lessons (F05). */
   live?: LiveResult[];
+  /** Teaching resources the tutor attached (F09): every build of this card is given their excerpts. */
+  resources?: CardResource[];
+  /** Where the last build's excerpts came from, by reference (F09 TR-05). Never the text itself. */
+  sources?: SourceRef[];
   updatedAt: string;
 };
 
@@ -1895,4 +1899,116 @@ export type PronouncedWord = {
   missed?: boolean;
   /** The sounds that went wrong, with what was heard instead when known. */
   sounds?: { sound: string; heard?: string }[];
+};
+
+// ---------------------------------------------------------------------------
+// Teaching resources (F09): the tutor's own textbooks, worksheets, curricula
+// ---------------------------------------------------------------------------
+
+export const RESOURCE_KINDS = ["textbook", "worksheet", "curriculum", "other"] as const;
+export type ResourceKind = (typeof RESOURCE_KINDS)[number];
+
+/** What the file is, decided from its bytes, never from its name alone. */
+export type ResourceFormat = "pdf" | "docx" | "text" | "image";
+
+/**
+ * Who a resource is for. "tutor": any of the tutor's lessons. "group" and
+ * "student": only plans for that saved group or that child.
+ */
+export type ResourceScope = { kind: "tutor" | "group" | "student"; id: string };
+
+/**
+ * One uploaded file, one revision. A new edition of a book is a new record in
+ * the same family with the next revision number; the old one stays readable,
+ * so a lesson built from it can still be checked against it.
+ */
+export type Resource = {
+  id: string;
+  /** The owner. Nobody else sees it, by id or by URL. */
+  tutorId: string;
+  scope: ResourceScope;
+  title: string;
+  kind: ResourceKind;
+  /** "2nd edition", "2024". */
+  edition?: string;
+  /** What part of the book this file is, in the tutor's words: "Units 3-4, pp. 30-52". */
+  unit?: string;
+  /** Where it came from: "the school's teacher pack", "made by me". */
+  source?: string;
+  /** When the tutor confirmed they may use it for teaching (TR-06). */
+  rightsConfirmedAt: string;
+  /** The first revision's id: every revision of one book shares it. */
+  family: string;
+  revision: number;
+  /** SHA-256 of the file: the same file uploaded twice is one resource. */
+  hash: string;
+  mime: string;
+  format: ResourceFormat;
+  size: number;
+  /** Pages in a PDF (or Word's own page breaks); 0 where a file has none. */
+  pages: number;
+  /** How much text could be read: all of it, some pages, or none (a scan, a picture). */
+  text: "ok" | "partial" | "none";
+  /** The stored file's own name under data/resources/files: never the uploaded name. */
+  fileName: string;
+  /** The name it was uploaded with, shown to its tutor only and never sent to a model. */
+  originalName?: string;
+  createdAt: string;
+  updatedAt?: string;
+  /** Out of use: not offered for lessons and not used by a build, kept on disk. */
+  archivedAt?: string;
+  /** Deleted: the file and its text are gone; only this marker is left. */
+  deletedAt?: string;
+};
+
+/** A piece of a resource's text with where it came from. */
+export type ResourceChunk = {
+  id: string;
+  page?: number;
+  /** The nearest heading above it: "Unit 3: Animals at the Farm". */
+  section?: string;
+  /** Read from a table, row by row, cells split by " | ". */
+  table?: boolean;
+  text: string;
+};
+
+/** What extraction made of one file: kept beside it, its own JSON. */
+export type ResourceText = {
+  resourceId: string;
+  extractedAt: string;
+  /** Each page and whether any text could be read from it. */
+  pages: { n: number; read: boolean }[];
+  /** Pages counted from Word's own breaks: close to the printed page, not certain. */
+  pagesApprox?: boolean;
+  chunks: ResourceChunk[];
+  /** Plain-words notes for the tutor: "Could not read text from page 3." */
+  notes: string[];
+  /** How long reading it took, for the cost and latency record. */
+  ms: number;
+};
+
+/** A resource attached to a lesson card, and how the build must use it. */
+export type CardResource = {
+  id: string;
+  use: "mandatory" | "optional";
+  /** "34-36, 40": only these pages. Absent: the whole file, best matches first. */
+  pages?: string;
+};
+
+/** One source a build was given, recorded on the card so the tutor can check the lesson against it. */
+export type SourceRef = {
+  /** "S1": how the tutor's notes refer to it. Empty where nothing was quoted. */
+  ref: string;
+  resourceId: string;
+  revision: number;
+  /** "Farm Friends Book 2, 2nd ed., p. 34", or "Deleted resource". */
+  label: string;
+  use: "mandatory" | "optional";
+  /**
+   * used: quoted to the model. unreadable: no text in it. no-match: nothing in
+   * it fitted this lesson. unavailable: archived, deleted or out of scope, so
+   * not sent. deleted: deleted after the build that used it.
+   */
+  status: "used" | "unreadable" | "no-match" | "unavailable" | "deleted";
+  page?: number;
 };
