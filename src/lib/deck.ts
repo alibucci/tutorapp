@@ -347,7 +347,7 @@ line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere;text-align:left;mar
 <button class="exit" id="exit" type="button" aria-label="Leave full screen" title="Leave full screen (Esc)" hidden>&#10005;</button>
 <div class="sheets${theme ? ` th-${theme}` : ""}">${input.sheets.map((s) => renderSheet(s, input)).join("")}</div>
 <script type="application/json" id="deck">${safeJson(data)}</script>
-${input.live ? `<script>window.ALOUDLI_LIVE=${safeJson(input.live)};</script>\n` : ""}${LIVE_SCRIPT ? `<script>${scriptText(LIVE_SCRIPT)}</script>\n` : ""}<script>
+${input.live ? `<script>window.ALOUDLI_LIVE=${safeJson(input.live)};</script>\n` : ""}${LIVE_SCRIPT ? `<script data-live>${scriptText(LIVE_SCRIPT)}</script>\n` : ""}<script>
 (function(){
   var D=JSON.parse(document.getElementById("deck").textContent);
   var S=D.slides, i=0, mode="room", child=null, up=false, TH=D.theme?" th-"+D.theme:"";

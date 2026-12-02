@@ -166,13 +166,18 @@ function makeDoc() {
   return doc;
 }
 
-/** The text content of the page's plain <script> elements, in order. */
-export function pageScripts(html) {
-  return [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+/**
+ * The text content of the page's plain <script> elements, in order. The live
+ * check script (deckLive.ts, `<script data-live>`) runs only with `withLive`:
+ * the renderer's own tests put a stand-in AloudliLive on the window instead.
+ */
+export function pageScripts(html, withLive = false) {
+  const re = withLive ? /<script(?: data-live)?>([\s\S]*?)<\/script>/g : /<script>([\s\S]*?)<\/script>/g;
+  return [...html.matchAll(re)].map((m) => m[1]);
 }
 
 /** Run a rendered deck's scripts. `extra` goes onto window first (AloudliLive, for one). */
-export function runDeck(html, { mode, extra = {} } = {}) {
+export function runDeck(html, { mode, extra = {}, withLive = false } = {}) {
   const doc = makeDoc();
   doc.css = html.match(/<style>([\s\S]*?)<\/style>/)?.[1] ?? "";
   const json = html.match(/<script type="application\/json" id="deck">([\s\S]*?)<\/script>/)?.[1] ?? "{}";
@@ -188,7 +193,7 @@ export function runDeck(html, { mode, extra = {} } = {}) {
   };
   const localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
   const location = { search: "" };
-  for (const src of pageScripts(html)) {
+  for (const src of pageScripts(html, withLive)) {
     new Function("window", "document", "localStorage", "location", "alert", "setTimeout", src)(
       window,
       doc,

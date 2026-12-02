@@ -208,7 +208,8 @@ test("a live script that fails leaves the plain task on the slide", () => {
 test("where live answers go is in the tutor's page only when given, and cannot break out of its script", () => {
   const live = { endpoint: "/api/plans/p1/cards/c1/live", learners: [{ id: "s1", name: "Pip</script><b>x" }] };
   const plain = renderDeck(deckInput(LAYOUTS));
-  assert.ok(!plain.includes("ALOUDLI_LIVE"));
+  // The live script itself names ALOUDLI_LIVE; what must be absent is the setting.
+  assert.ok(!plain.includes("window.ALOUDLI_LIVE="));
   const html = renderDeck(deckInput(LAYOUTS, { live }));
   assert.ok(!html.includes("Pip</script>"));
   const page = runDeck(html);
@@ -299,5 +300,27 @@ test("text on the slide reads at 4.5:1 in every palette, on the panel, the accen
     assert.ok(contrast(p.ink, p.panel) >= 4.5, `${style.name}: ink on panel`);
     assert.ok(contrast(p.ink, p.soft) >= 4.5, `${style.name}: ink on the card tint`);
     assert.ok(contrast(p.accentInk, p.accent) >= 4.5, `${style.name}: text on the accent`);
+  }
+});
+
+// --- with the real live script (deckLive.ts) -------------------------------------
+
+test("with the real live script, a check slide plays in both windows and the class never sees the answer", () => {
+  const live = { endpoint: "/api/plans/p1/cards/c1/live", learners: [{ id: "s1", name: "Pip" }] };
+  const html = renderDeck(deckInput(LAYOUTS, { live }));
+  const k = LAYOUTS.slides.findIndex((s) => s.layout === "check");
+  const check = LAYOUTS.slides[k].check;
+  const page = runDeck(html, { withLive: true });
+  for (let n = 0; n < k; n++) page.click("next");
+  assert.ok(page.window.AloudliLive, "the live script is loaded");
+  const tutor = serialize(page.byId("cur"));
+  assert.match(tutor, /al-live/, "the tutor's slide is drawn by the live script");
+  const screen = page.openChild();
+  const shown = serialize(screen);
+  assert.match(shown, /al-live/, "the class's slide is drawn by the live script");
+  assert.ok(!shown.includes("Pip"), "no name on the class's screen");
+  const round = check.exercise.rounds[0];
+  if (typeof round.answer === "number" && round.why) {
+    assert.ok(!shown.includes(round.why), "no explanation on the class's screen before the tutor shows it");
   }
 });
