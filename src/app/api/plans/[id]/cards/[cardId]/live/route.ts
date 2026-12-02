@@ -5,6 +5,7 @@ import { AnswerIn, FixIn, liveSummary, liveWriteFor, reattribute, recordAnswer, 
 import { actorName, applyMemoryWrite, tutorActor, type Actor } from "@/lib/memoryPolicy";
 import { planFor, storyCardOpen, studentsOf, updateCard } from "@/lib/plans";
 import { getPlan, updateStudent } from "@/lib/store";
+import { learningOpenTo } from "@/lib/tutorList";
 import type { LessonPlan } from "@/lib/types";
 
 type Params = { params: Promise<{ id: string; cardId: string }> };
@@ -112,7 +113,12 @@ export async function GET(_request: Request, { params }: Params) {
  */
 const queues = new Map<string, Promise<unknown>>();
 
-function syncEvidence(plan: LessonPlan, cardId: string, checkId: string, studentIds: (string | undefined)[], actor: Actor) {
+async function syncEvidence(plan: LessonPlan, cardId: string, checkId: string, studentIds: (string | undefined)[], actor: Actor) {
+  // Live answers reach a child's learning record only for the pilot tutors
+  // (LEARNING_TUTORS). Everyone else's answers are still marked and kept on
+  // the card, and are written the next time the check changes once the
+  // tutor is on the list.
+  if (!(await learningOpenTo(plan.tutorId))) return;
   const runs = [...new Set(studentIds.filter((s): s is string => Boolean(s)))].map((studentId) => {
     const key = `live:${studentId}`;
     const run = (queues.get(key) ?? Promise.resolve()).then(async () => {

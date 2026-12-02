@@ -18,7 +18,7 @@ import { PNG_1X1, SAMPLE_BOOK, makeDocx, makePdf } from "./fixtures/resourceFile
 
 const ROOT = mkdtempSync(path.join(tmpdir(), "aloudli-resources-"));
 process.chdir(ROOT);
-process.env.RESOURCES_TUTORS = "*";
+process.env.LEARNING_TUTORS = "*";
 process.env.LESSON_PLANS_TUTORS = "*";
 
 const files = await import("../src/lib/resourceFiles.ts");
@@ -305,11 +305,11 @@ test("nothing attached, or resources not open to the tutor: no context, the prom
   assert.equal(await resources.resourceContext(plan, plan.cards[0]), undefined);
   const a = await add(makePdf([["Unit 12: Fruit", "An orange is juicy. A lemon is sour."]]), "fruit.pdf");
   const withOne = await planFor(TUTOR_A, { studentId: "stu-1" }, { resources: [{ id: a.resource.id, use: "optional" }] });
-  process.env.RESOURCES_TUTORS = "someone-else@example.com";
+  process.env.LEARNING_TUTORS = "someone-else@example.com";
   try {
     assert.equal(await resources.resourceContext(withOne, withOne.cards[0]), undefined);
   } finally {
-    process.env.RESOURCES_TUTORS = "*";
+    process.env.LEARNING_TUTORS = "*";
   }
 });
 

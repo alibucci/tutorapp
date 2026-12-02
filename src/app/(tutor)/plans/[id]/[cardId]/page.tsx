@@ -57,7 +57,7 @@ export default async function PlanCardPage({ params }: { params: Promise<{ id: s
         checks={checks}
         names={names}
       />
-      {/* Teaching resources (F09): only for tutors on RESOURCES_TUTORS, never on a Bible story. */}
+      {/* Teaching resources (F09): only for the pilot tutors (tutorList.ts resourcesOpenTo), never on a Bible story. */}
       {!card.story && (await resourcesOpenTo(found.plan.tutorId)) && (
         <ResourcePicker planId={id} cardId={card.id} attached={card.resources ?? []} sources={card.sources} building={isBuilding(card)} />
       )}

@@ -63,7 +63,7 @@ feature is hidden, not broken. `.env.example` lists every key and what it does.
 | `CHRISTIANITY_TUTORS` | which tutors see the Bible-story programme |
 | `PARENT_QUOTE_TUTORS` | which tutors' parent messages quote the child (tried with Victor first) |
 | `LESSON_PLANS_TUTORS` | lesson plans, slides, sheets, offline file, saved groups, library (Victor first) |
-| `RESOURCES_TUTORS` | teaching resources: uploaded textbooks and worksheets that lessons are built from (also needs `LESSON_PLANS_TUTORS`) |
+| `LEARNING_TUTORS` | the pilot list: continuous learning (memory, Smart Review, schedule); with `LESSON_PLANS_TUTORS` also teaching resources and live-lesson answers written to the child's learning record |
 | `PLAN_IMAGES_PER_CARD`, `PLAN_IMAGES_PER_MONTH` | caps on plan pictures (default 6 a lesson, 150 a tutor a month) |
 | `PRICE_<MODEL>_IN` / `_OUT` (per million tokens, e.g. `PRICE_DEEPSEEK_V4_PRO_IN`), `PRICE_IMAGE`, `PRICE_ASR_PER_MIN`, `PRICE_PRONOUNCE` | the prices the admin's Usage page estimates costs with. The defaults in `src/lib/usageCost.ts` are placeholders: set the real ones. |
 
