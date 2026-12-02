@@ -1,0 +1,126 @@
+{
+  "title": "Weekend plans",
+  "card": { "topic": "Weekend plans", "words": ["visit", "cook", "play"], "goal": "Talk about last weekend in the past simple" },
+  "slides": [
+    {
+      "id": "f1",
+      "part": "warmup",
+      "title": "Last weekend",
+      "text": "What did you do?",
+      "say": "What did you do last weekend?",
+      "emoji": "🏖️",
+      "image": "beach.png",
+      "notes": "Ask each learner one question. Keep it light."
+    },
+    {
+      "id": "c1",
+      "part": "words",
+      "layout": "concept",
+      "title": "Past simple: regular verbs",
+      "text": "Add -ed to the verb.",
+      "points": ["play → played", "visit → visited", "cook → cooked", "Spelling: stop → stopped"],
+      "emoji": "🕰️",
+      "say": "played, visited, cooked",
+      "notes": "Clap the -ed ending.",
+      "answers": ["played", "visited", "cooked"]
+    },
+    {
+      "id": "v1",
+      "part": "words",
+      "layout": "vocab",
+      "title": "Weekend words",
+      "terms": [
+        { "word": "beach", "meaning": "sand by the sea", "emoji": "🏖️" },
+        { "word": "picnic", "meaning": "food eaten outside", "emoji": "🧺" },
+        { "word": "museum", "meaning": "a building with old things", "emoji": "🏛️" },
+        { "word": "cinema", "meaning": "where you watch films", "emoji": "🎬" },
+        { "word": "market", "meaning": "where you buy food", "emoji": "🛒" },
+        { "word": "park", "meaning": "trees and grass in a town", "emoji": "🌳", "say": "the park" }
+      ],
+      "notes": "Point and say each word twice."
+    },
+    {
+      "id": "r1",
+      "part": "activity",
+      "layout": "reading",
+      "title": "Mia's Saturday",
+      "passage": "On Saturday Mia visited her grandmother. They cooked pancakes and played cards in the garden. In the afternoon it started to rain, so they watched a film about a dog who travelled around the world. Mia laughed a lot. In the evening her dad picked her up and they walked home in the rain.",
+      "points": ["Who did Mia visit?", "What did they cook?", "What did they watch?"],
+      "notes": "Read it once together, then ask the questions.",
+      "answers": ["Her grandmother", "Pancakes", "A film about a dog"]
+    },
+    {
+      "id": "d1",
+      "part": "speaking",
+      "layout": "dialogue",
+      "title": "On Monday morning",
+      "lines": [
+        { "who": "Sam", "line": "Hi Lee! How was your weekend?" },
+        { "who": "Lee", "line": "Great, thanks. I visited the museum." },
+        { "who": "Sam", "line": "Cool! What did you see?" },
+        { "who": "Lee", "line": "Old cars and a huge dinosaur." },
+        { "who": "Sam", "line": "Wow. I played football in the park." },
+        { "who": "Lee", "line": "Did you win?" }
+      ],
+      "notes": "Act it out in pairs, then swap."
+    },
+    {
+      "id": "t1",
+      "part": "words",
+      "layout": "compare",
+      "title": "Now and then",
+      "table": {
+        "head": ["Now", "Last weekend", "Example"],
+        "rows": [
+          ["play", "played", "I played chess."],
+          ["visit", "visited", "We visited Gran."],
+          ["watch", "watched", "She watched a film."],
+          ["walk", "walked", "They walked home."]
+        ]
+      }
+    },
+    {
+      "id": "q1",
+      "part": "speaking",
+      "layout": "discussion",
+      "title": "Let's talk",
+      "points": [
+        "What is the best thing you did last weekend?",
+        "Do you prefer weekends at home or out? Why?",
+        "Plan a perfect weekend for a friend."
+      ],
+      "notes": "Give thinking time. Teens: ask for a reason each time."
+    },
+    {
+      "id": "k1",
+      "part": "activity",
+      "layout": "check",
+      "title": "Quick check",
+      "check": {
+        "id": "chk-1",
+        "version": 1,
+        "mode": "check",
+        "exercise": {
+          "kind": "choose",
+          "title": "Pick the past",
+          "topic": "past simple",
+          "rounds": [
+            { "sentence": "Yesterday I ___ football.", "options": ["play", "played", "playing"], "answer": 1, "why": "Yesterday: past." },
+            { "sentence": "We ___ Gran on Sunday.", "options": ["visited", "visit", "visits"], "answer": 0, "why": "On Sunday: past." },
+            { "sentence": "She ___ a film last night.", "options": ["watches", "watching", "watched"], "answer": 2, "why": "Last night: past." }
+          ]
+        }
+      },
+      "notes": "Let everyone answer before you show the answer.",
+      "answers": ["played", "visited", "watched"]
+    },
+    {
+      "id": "w1",
+      "part": "wrapup",
+      "layout": "recap",
+      "title": "Today we learnt",
+      "points": ["The past simple of regular verbs ends in -ed", "Six weekend words", "How to ask about the weekend"],
+      "say": "Well done!"
+    }
+  ]
+}
