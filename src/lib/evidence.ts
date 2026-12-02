@@ -101,9 +101,14 @@ export function isObservation(e: Pick<SkillEvidence, "source">): boolean {
   return e.source === "lesson" || e.source === "tutor";
 }
 
-/** One activity, whichever skills it was recorded on: a lesson, or one game in one homework. */
-export function activityOf(e: Pick<SkillEvidence, "at" | "source" | "lessonId" | "kind">): string {
+/**
+ * One activity, whichever skills it was recorded on: a lesson, one game in one
+ * homework, or one check on one lesson card played live (whichever version of
+ * it, and however often it is recorded again after a correction).
+ */
+export function activityOf(e: Pick<SkillEvidence, "at" | "source" | "lessonId" | "kind"> & Partial<Pick<SkillEvidence, "live">>): string {
   if (e.source === "tutor") return `tutor:${e.at}`;
+  if (e.source === "live") return `live:${e.live?.cardId ?? e.lessonId}:${e.live?.checkId ?? e.kind ?? ""}`;
   return e.source === "lesson" ? `lesson:${e.lessonId}` : `${e.source}:${e.lessonId}:${e.kind ?? ""}`;
 }
 

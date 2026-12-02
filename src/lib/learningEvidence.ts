@@ -22,8 +22,10 @@ import type {
  * - the tutor's correction on the student page (memoryPolicy.ts);
  * - homework and Smart Review games, marked on the server (homework results);
  * - plan coverage: what of the plan a lesson reached (planCheck.ts).
- * Live in-class activities (F05) and debrief extraction (F10) are not built
- * yet; they come in through this same record when they are.
+ * - live lesson checks a child answered and the tutor named them for (F05-T05,
+ *   live.ts), kept on the skills as source "live".
+ * Debrief extraction (F10) is not built yet; it comes in through this same
+ * record when it is.
  *
  * One rule decides what may change a child's learning states (admit, below):
  * the evidence is that child's own, it is about performance, and it is
@@ -37,7 +39,7 @@ import type {
  */
 
 /** Where a piece of evidence came from. */
-export type EvidenceSource = "observation" | "correction" | "homework" | "review" | "coverage";
+export type EvidenceSource = "observation" | "correction" | "homework" | "review" | "coverage" | "live";
 
 /**
  * Whose it is.
@@ -148,6 +150,7 @@ const SOURCE_OF: Record<SkillEvidence["source"], EvidenceSource> = {
   tutor: "correction",
   homework: "homework",
   review: "review",
+  live: "live",
 };
 
 /** The record id for one skill's evidence entry: a game is one activity, a tutor's word is per skill. */
@@ -193,7 +196,9 @@ export function learnerEvidence(
     for (const e of s.evidence ?? []) {
       const id = recordIdOf(e, s.id!);
       const lesson = byId.get(e.lessonId);
-      const attribution = e.source === "tutor" ? "individual" : own(lesson);
+      // A tutor's word is about the one child; so is a live answer, which is
+      // only ever recorded for the child the tutor named (memoryPolicy.ts).
+      const attribution = e.source === "tutor" || e.source === "live" ? "individual" : own(lesson);
       const prev = out.get(id);
       if (prev) {
         // The same game on another skill: one attempt, now about both. A

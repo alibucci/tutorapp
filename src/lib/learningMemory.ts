@@ -95,6 +95,7 @@ export type SkillMemory = {
 function labelOf(e: SkillEvidence): string {
   if (e.source === "tutor") return "Tutor's correction";
   if (e.source === "lesson") return "Lesson";
+  if (e.source === "live") return e.kind ? `Live lesson · ${e.kind}` : "Live lesson";
   const where = e.source === "review" ? "Smart Review" : "Homework";
   return e.kind ? `${where} · ${e.kind}` : where;
 }
