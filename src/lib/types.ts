@@ -1698,6 +1698,8 @@ export type BuildStats = {
   repaired?: number;
   /** Slides kept as plain one-idea slides because a repair did not work either. */
   fellBack?: number;
+  /** A failed build: what kind of failure (llm.ts failureKind), never the payload. */
+  failure?: "timeout" | "unreachable" | "busy" | "truncated" | "invalid" | "other";
 };
 
 export type PlanCard = {
@@ -1743,8 +1745,10 @@ export type PlanCard = {
   building?: { since: string; step: string };
   buildError?: string;
   /**
-   * The lesson plan step failed on a first build and the slides were
-   * written without one, the way lessons were made before blueprints.
+   * What the last build could not do as asked, in plain words: slides that
+   * had to be written again or kept plain. Cards built before 3 Dec 2026 may
+   * still say their plan step failed and the slides were written the older
+   * way; that fallback no longer exists (F04-T06): the build stops instead.
    */
   buildNote?: string;
   /** What the last build took: calls, tokens, cost, time, retries (F04). */

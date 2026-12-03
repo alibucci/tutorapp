@@ -664,7 +664,7 @@ function OutlineEditor({
             <span className="pt-2 t-small">{i + 1}.</span>
             <input
               className="field"
-              maxLength={160}
+              maxLength={200}
               value={o.text}
               onChange={(e) => setObjectives((all) => all.map((x) => (x.id === o.id ? { ...x, text: e.target.value } : x)))}
             />
@@ -684,7 +684,7 @@ function OutlineEditor({
         {activities.map((a, i) => (
           <div key={a.id} className="rounded-[var(--radius)] bg-sunken p-3 stack-sm">
             <div className="grid gap-2 sm:grid-cols-[1fr_6rem_10rem]">
-              <input className="field" maxLength={60} value={a.title} onChange={(e) => setA(i, { title: e.target.value })} aria-label="Title" />
+              <input className="field" maxLength={80} value={a.title} onChange={(e) => setA(i, { title: e.target.value })} aria-label="Title" />
               <label className="flex items-center gap-1 t-small">
                 <input
                   className="field w-16"
@@ -706,7 +706,7 @@ function OutlineEditor({
             <textarea
               className="field"
               rows={2}
-              maxLength={600}
+              maxLength={900}
               value={a.instructions}
               onChange={(e) => setA(i, { instructions: e.target.value })}
               aria-label="What to do and say"

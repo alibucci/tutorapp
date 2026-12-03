@@ -37,14 +37,40 @@ import {
 
 const LEVELS = ["recognition", "recall", "application"] as const;
 
+/** The longest topic a card takes (planShared.ts TOPIC_MAX): the plan echoes it back. */
+export const BLUEPRINT_TOPIC_MAX = 120;
+
+/**
+ * Text cut to `max` characters at a word boundary, the cut marked with "…".
+ * Wording a little over a limit is kept rather than failing the whole plan
+ * (F04-T06, H019): one long goal used to throw the lesson plan away.
+ */
+export function clip(text: string | undefined, max: number): string {
+  const t = (text ?? "").trim().replace(/\s+/g, " ");
+  if (t.length <= max) return t;
+  const room = t.slice(0, max - 1);
+  const space = room.lastIndexOf(" ");
+  return `${(space > max * 0.6 ? room.slice(0, space) : room).replace(/[\s,;:.\-–—]+$/, "")}…`;
+}
+
+/** A string field the model may overrun: shown to it with its limit, cut to it when read. */
+function fits(max: number, min = 0) {
+  return z.preprocess((v) => (typeof v === "string" ? clip(v, max) : v), z.string().min(min).max(max));
+}
+
+/** Clipped text marks: anything ending in "…" was cut to fit (clip). */
+export function wasClipped(text: string | undefined): boolean {
+  return Boolean(text?.endsWith("…"));
+}
+
 const RawObjective = z.object({
   id: z
     .string()
     .max(40)
     .catch("")
     .describe('The earlier id when this objective stays from the earlier version; a new one gets "n1", "n2"...'),
-  text: z.string().min(5).max(160).describe("What the learners will be able to do by the end, concrete and checkable"),
-  skill: z.string().max(60).catch("").describe('The skill it builds, by name: "Past simple"'),
+  text: fits(200, 5).describe("What the learners will be able to do by the end, concrete and checkable"),
+  skill: fits(60).catch("").describe('The skill it builds, by name: "Past simple"'),
   concept: z.string().max(60).catch("").describe("The id of a listed concept when the skill is one of them, else empty"),
   review: z.boolean().catch(false).describe("Going back over something from the practice record, not new learning"),
 });
@@ -52,16 +78,19 @@ const RawObjective = z.object({
 const RawActivity = z.object({
   id: z.string().max(40).catch("").describe('The earlier id when this activity stays; a new one gets "a1", "a2"...'),
   type: z.enum(ACTIVITY_TYPES).catch("independent_practice"),
-  title: z.string().min(2).max(60),
+  title: fits(80, 2),
   minutes: z.number().catch(0).describe("Whole minutes, explaining, answers and feedback included"),
   objectives: z.array(z.string().max(40)).catch([]).describe("The ids of the objectives it serves"),
-  instructions: z.string().min(5).max(600).describe("For the tutor: what to do and say"),
-  materials: z.array(z.string().max(60)).max(6).catch([]).describe('What it needs: "slides", "word cards", "a ball"'),
-  differentiation: z.string().max(300).catch("").describe("Support for whoever needs it and a step up for whoever is ready"),
-  check: z.string().max(240).catch("").describe("How the tutor sees it was understood, or empty"),
+  instructions: fits(900, 5).describe("For the tutor: what to do and say"),
+  materials: z
+    .preprocess((v) => (Array.isArray(v) ? v.slice(0, 6) : v), z.array(fits(60)).max(6))
+    .catch([])
+    .describe('What it needs: "slides", "word cards", "a ball"'),
+  differentiation: fits(400).catch("").describe("Support for whoever needs it and a step up for whoever is ready"),
+  check: fits(240).catch("").describe("How the tutor sees it was understood, or empty"),
   practice: z.enum(LEVELS).nullable().catch(null).describe("recognition, recall or application, or null"),
   optional: z.boolean().catch(false).describe("An extension, only if there is time"),
-  ifShort: z.string().max(160).catch("").describe("How to shorten or skip it if time runs short"),
+  ifShort: fits(160).catch("").describe("How to shorten or skip it if time runs short"),
   // A broken entry is dropped on its own, not the whole list with it.
   support: z
     .array(RawSupport.nullable().catch(null))
@@ -73,15 +102,24 @@ const RawActivity = z.object({
 export { RawActivity };
 export type RawActivityT = z.infer<typeof RawActivity>;
 
+/** A list the model may make too long: the first `max` are kept. */
+function upTo<T extends z.ZodType>(item: T, max: number, min = 0) {
+  return z.preprocess((v) => (Array.isArray(v) ? v.slice(0, max) : v), z.array(item).min(min).max(max));
+}
+
 export const BlueprintSchema = z.object({
-  topic: z.string().min(2).max(60),
-  words: z.array(z.string().trim().min(1).max(24)).min(3).max(6),
-  goal: z.string().min(5).max(140),
-  approach: z.string().max(240).catch("").describe("One line: why this way of teaching suits these learners"),
-  objectives: z.array(RawObjective).min(1).max(6),
-  skills: z.array(z.string().max(60)).max(6).catch([]),
-  prerequisites: z.array(z.string().max(120)).max(5).catch([]),
-  activities: z.array(RawActivity).min(1).max(14),
+  topic: fits(BLUEPRINT_TOPIC_MAX, 2),
+  // A "word" too long to be one is dropped, not cut: half a phrase teaches nothing.
+  words: z.preprocess(
+    (v) => (Array.isArray(v) ? v.filter((w) => typeof w !== "string" || w.trim().length <= 24).slice(0, 6) : v),
+    z.array(z.string().trim().min(1).max(24)).min(3).max(6),
+  ),
+  goal: fits(140, 5),
+  approach: fits(240).catch("").describe("One line: why this way of teaching suits these learners"),
+  objectives: upTo(RawObjective, 6, 1),
+  skills: upTo(fits(60), 6).catch([]),
+  prerequisites: upTo(fits(120), 5).catch([]),
+  activities: upTo(RawActivity, 14, 1),
 });
 
 export type RawBlueprint = z.infer<typeof BlueprintSchema>;
@@ -211,11 +249,6 @@ function settleId(
 // Cleaning a blueprint
 // ---------------------------------------------------------------------------
 
-function clip(text: string | undefined, max: number): string {
-  const t = (text ?? "").trim().replace(/\s+/g, " ");
-  return t.length > max ? `${t.slice(0, max - 1).trimEnd()}…` : t;
-}
-
 const list = (items: string[], max: number, len: number) =>
   [...new Set(items.map((i) => clip(i, len)).filter(Boolean))].slice(0, max);
 
@@ -253,7 +286,7 @@ export function cleanBlueprint(raw: RawBlueprint, opts: CleanOptions): LessonBlu
   const byRaw = new Map<string, string>();
   const objectives: BlueprintObjective[] = [];
   for (const o of raw.objectives) {
-    const text = clip(o.text, 160);
+    const text = clip(o.text, 200);
     if (!text || objectives.some((x) => norm(x.text) === norm(text))) continue;
     if (objectives.length >= OBJECTIVES_MAX) break;
     const skill = clip(o.skill, 60);
@@ -275,8 +308,8 @@ export function cleanBlueprint(raw: RawBlueprint, opts: CleanOptions): LessonBlu
   const known = new Set(objectives.map((o) => o.id));
   const drafts: BlueprintActivity[] = [];
   for (const a of raw.activities) {
-    const title = clip(a.title, 60);
-    const instructions = clip(a.instructions, 600);
+    const title = clip(a.title, 80);
+    const instructions = clip(a.instructions, 900);
     if (!title || !instructions) continue;
     let refs = [...new Set(a.objectives.map((r) => byRaw.get(r.trim()) ?? r.trim()).filter((r) => known.has(r)))];
     // One objective in the lesson: anything in it serves that one.
@@ -286,7 +319,7 @@ export function cleanBlueprint(raw: RawBlueprint, opts: CleanOptions): LessonBlu
       continue;
     }
     const id = settleId(a.id.trim(), { key: norm(title) }, priorActivities, taken, "a", newId);
-    const differentiation = clip(a.differentiation, 300);
+    const differentiation = clip(a.differentiation, 400);
     const check = clip(a.check, 240);
     const ifShort = clip(a.ifShort, 160);
     const support = cleanSupport(a.support?.filter((x) => x !== null), opts.learners);
@@ -565,7 +598,7 @@ export function editOutline(
   const ids = new Map<string, string>();
   const objectives: BlueprintObjective[] = [];
   for (const o of edit.objectives) {
-    const text = clip(o.text, 160);
+    const text = clip(o.text, 200);
     if (!text || objectives.length >= OBJECTIVES_MAX) continue;
     const old = bp.objectives.find((x) => x.id === o.id && !objectives.some((y) => y.id === x.id));
     const id = old?.id ?? fresh("o");
@@ -576,7 +609,7 @@ export function editOutline(
 
   const activities: BlueprintActivity[] = [];
   for (const a of edit.activities) {
-    const title = clip(a.title, 60);
+    const title = clip(a.title, 80);
     if (!title) continue;
     const old = bp.activities.find((x) => x.id === a.id && !activities.some((y) => y.id === x.id));
     let refs = [...new Set(a.objectives.map((r) => ids.get(r) ?? r).filter((r) => known.has(r)))];
@@ -584,7 +617,7 @@ export function editOutline(
     const minutes = Number.isFinite(a.minutes)
       ? Math.min(EDIT_MINUTES_MAX, Math.max(1, Math.round(a.minutes)))
       : (old?.minutes ?? 5);
-    const differentiation = a.differentiation === undefined ? old?.differentiation : clip(a.differentiation, 300);
+    const differentiation = a.differentiation === undefined ? old?.differentiation : clip(a.differentiation, 400);
     const check = a.check === undefined ? old?.check : clip(a.check, 240);
     const type = a.type && (ACTIVITY_TYPES as readonly string[]).includes(a.type) ? a.type : (old?.type ?? "independent_practice");
     const next: BlueprintActivity = {
@@ -594,7 +627,7 @@ export function editOutline(
       title,
       minutes,
       objectives: refs,
-      instructions: clip(a.instructions, 600) || old?.instructions || title,
+      instructions: clip(a.instructions, 900) || old?.instructions || title,
       materials: old?.materials ?? [],
     };
     // Cleared in the editor means cleared, not kept from before.
