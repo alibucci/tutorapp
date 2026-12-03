@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { BLUEPRINT_TOPIC_MAX, BlueprintSchema, clip, wasClipped } from "../src/lib/blueprint.ts";
-import { InvalidOutput, ModelUnavailable, complete, failureKind } from "../src/lib/llm.ts";
+import { InvalidOutput, MODEL, MODEL_FAST, ModelUnavailable, WRITING, complete, failureKind } from "../src/lib/llm.ts";
 import { TOPIC_MAX } from "../src/lib/planShared.ts";
 import { planFailure } from "../src/lib/plans.ts";
 import { z } from "zod";
@@ -170,6 +170,19 @@ test("no answer in time is a timeout, told apart from a cut-off answer", async (
   await assert.rejects(call(), (e) => failureKind(e) === "timeout");
   stub([new TypeError("fetch failed")]);
   await assert.rejects(call(), (e) => failureKind(e) === "unreachable");
+});
+
+test("lessons and homework are written by the fast model first; the thinking one only when it fails", async () => {
+  assert.equal(WRITING.model, MODEL_FAST);
+  assert.equal(WRITING.fallbackModel, MODEL);
+  assert.ok(WRITING.fallbackTimeoutMs >= 150_000, "the thinking model needs about two minutes for a plan");
+  const ok = { content: '{"answer": "ok"}' };
+  let sent = stub([ok]);
+  await complete({ system: "T.", user: "A.", schema: Small, schemaName: "Small", ...WRITING });
+  assert.deepEqual(sent.map((b) => b.model), [MODEL_FAST]);
+  sent = stub([new DOMException("timed out", "TimeoutError"), ok]);
+  await complete({ system: "T.", user: "A.", schema: Small, schemaName: "Small", ...WRITING });
+  assert.deepEqual(sent.map((b) => b.model), [MODEL_FAST, MODEL]);
 });
 
 // --- what the tutor is told ---------------------------------------------------

@@ -68,6 +68,21 @@ export type Effort = "low" | "high" | "max";
 const TIMEOUT_MS = 120_000;
 
 /**
+ * The models for writing lessons and homework: the fast one first, the
+ * thinking one only when it fails (F04-T06).
+ *
+ * Measured 3 Dec 2026 on the same real request, streamed: the lesson plan
+ * took deepseek-v4-pro 105-115 s (about 90 s of thinking before the first
+ * word, whatever the effort), deepseek-flash 28-35 s; the slides 99 s against
+ * 21 s. On production in December v4-pro timed out on 12 of 17 lesson plans
+ * and 2 of 2 homework builds, and flash - then the fallback - wrote them
+ * anyway, after the wait. Side by side, flash's plans were as good or
+ * better. So flash goes first; v4-pro is the fallback, with the time it
+ * actually needs.
+ */
+export const WRITING = { model: MODEL_FAST, fallbackModel: MODEL, fallbackTimeoutMs: 180_000 } as const;
+
+/**
  * The model was too slow, overloaded or out of reach - not wrong. Another
  * model may well answer.
  */
@@ -218,6 +233,8 @@ export async function complete<T>(opts: {
    * shape - for a step whose failure costs the tutor the whole build.
    */
   fallbackOnInvalid?: boolean;
+  /** How long the fallback model may take. Default TIMEOUT_MS. */
+  fallbackTimeoutMs?: number;
 }): Promise<T> {
   const first = opts.model ?? MODEL;
   const models =
@@ -225,7 +242,7 @@ export async function complete<T>(opts: {
   for (let i = 0; i < models.length; i++) {
     try {
       // The fallback gets the full limit: it is the last chance.
-      return await completeWith(models[i], i === 0 ? (opts.timeoutMs ?? TIMEOUT_MS) : TIMEOUT_MS, opts);
+      return await completeWith(models[i], i === 0 ? (opts.timeoutMs ?? TIMEOUT_MS) : (opts.fallbackTimeoutMs ?? TIMEOUT_MS), opts);
     } catch (e) {
       const retry = e instanceof ModelUnavailable || (opts.fallbackOnInvalid && e instanceof InvalidOutput);
       if (!retry || i === models.length - 1) throw e;

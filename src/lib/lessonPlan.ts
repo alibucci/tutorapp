@@ -1,6 +1,7 @@
 import { randomUUID } from "crypto";
 import { z } from "zod";
-import { MODEL_FAST, complete } from "./llm";
+import { ICON_NAMES, isIconName } from "./icons";
+import { MODEL_FAST, WRITING, complete } from "./llm";
 import {
   BlueprintSchema,
   RawActivity,
@@ -26,6 +27,7 @@ import {
   EXERCISE_LABEL,
   LIVE_KINDS,
   SLIDE_LAYOUTS,
+  SLIDE_VARIANTS,
   SLIDE_PARTS,
   type BlueprintActivity,
   type BlueprintLearner,
@@ -200,7 +202,7 @@ export async function suggestMonth(opts: {
     maxTokens: 6000,
     effort: "low",
     timeoutMs: 110_000,
-    fallbackModel: MODEL_FAST,
+    ...WRITING,
   });
   const seen = new Set(opts.had.map((t) => t.trim().toLowerCase()));
   const cards: MonthCard[] = [];
@@ -283,6 +285,7 @@ const SlideSchema = z.object({
   text: clipped(L.text).describe("A short line under the title, or empty"),
   say: clipped(80).describe("A word or phrase the Listen button reads aloud, or empty"),
   emoji: clipped(16).describe("One or two emoji that show the slide, or empty"),
+  icon: z.string().max(40).catch("").describe("One name from the Icons list that shows the slide's idea, or empty"),
   picture: clipped(300).describe("What a picture for this slide shows, for an image model; empty if none is needed"),
   notes: clipped(500).describe("For the tutor only: what to do and say on this slide"),
   points: upTo(clipped(L.points.length), L.points.count)
@@ -587,7 +590,7 @@ export async function buildBlueprint(opts: {
     maxTokens: 12000,
     effort: "low",
     timeoutMs: 90_000,
-    fallbackModel: MODEL_FAST,
+    ...WRITING,
     // A plan in the wrong shape twice costs the tutor the whole build: the
     // fallback model gets one go before the build says it failed.
     fallbackOnInvalid: true,
@@ -646,6 +649,10 @@ only that component's fields (leave the others out):
   adults; for younger learners, a focus slide with one question instead.
 - check: a task the learners answer on screen, marked by the app (below).
 - recap: what the lesson covered, 2 to 4 "points", at the end.
+
+Icons: teenagers and adults see a drawn icon instead of the emoji. Give
+"icon" one name from this list that shows the slide's idea, or leave it
+empty when none fits: ${ICON_NAMES.join(", ")}.
 
 The words for the learners go in these fields, never inside a picture. A
 picture is optional: describe one ("picture") only where it helps.
@@ -968,7 +975,7 @@ export async function buildMaterials(opts: {
     maxTokens: 12000,
     effort: "low",
     timeoutMs: 110_000,
-    fallbackModel: MODEL_FAST,
+    ...WRITING,
   });
   const lessonTopic = topic || parsed.topic.trim();
 
@@ -1092,7 +1099,7 @@ export async function buildExtraSheets(opts: {
     maxTokens: 2000,
     effort: "low",
     timeoutMs: 60_000,
-    fallbackModel: MODEL_FAST,
+    ...WRITING,
   });
   return extraSheets(opts.card.topic, parsed);
 }
@@ -1198,7 +1205,7 @@ async function writeOneSlide(opts: {
     maxTokens: 3000,
     effort: "low",
     timeoutMs: 60_000,
-    fallbackModel: MODEL_FAST,
+    ...WRITING,
   });
   return cleanSlideReport(fromModel(parsed), opts.ctx);
 }
@@ -1285,6 +1292,10 @@ export type SlideInput = {
   table?: { head?: (string | null)[]; rows?: ((string | null)[] | null)[] } | null;
   answers?: (string | null | undefined)[];
   exercise?: unknown;
+  /** The composition the tutor chose (types.ts SLIDE_VARIANTS); the deck picks one otherwise. */
+  variant?: string;
+  /** A name from the bundled icon set (icons.ts); anything else is dropped. */
+  icon?: string;
 };
 
 export type CleanContext = {
@@ -1519,6 +1530,8 @@ export function cleanSlideReport(raw: SlideInput, ctx: CleanContext = {}): { sli
   const say = clip(raw.say, 80);
   const harder = cleanStep(raw.harder);
   const answers = items(raw.answers, L.answers.count, L.answers.length);
+  // Only a composition of this slide's own layout; anything else is the deck's to choose.
+  const variant = typeof raw.variant === "string" && SLIDE_VARIANTS[layout].includes(raw.variant) ? raw.variant : undefined;
   const slide: SlideDraft = {
     part: (SLIDE_PARTS as readonly string[]).includes(raw.part) ? (raw.part as SlidePart) : "activity",
     ...(layout !== "focus" && { layout }),
@@ -1531,6 +1544,8 @@ export function cleanSlideReport(raw: SlideInput, ctx: CleanContext = {}): { sli
     ...fields,
     ...(answers.length && { answers }),
     ...(harder && { harder }),
+    ...(variant && { variant }),
+    ...(isIconName(raw.icon) && { icon: raw.icon }),
   };
   return { slide, ...(problem && { problem }) };
 }
@@ -1737,7 +1752,7 @@ export async function rebuildActivity(opts: {
     maxTokens: 3000,
     effort: "low",
     timeoutMs: 60_000,
-    fallbackModel: MODEL_FAST,
+    ...WRITING,
   });
 }
 
@@ -1781,7 +1796,7 @@ export async function writeActivitySlides(opts: {
     maxTokens: 5000,
     effort: "low",
     timeoutMs: 90_000,
-    fallbackModel: MODEL_FAST,
+    ...WRITING,
   });
   // In the request, so no repair round: a slide that came back unusable is
   // a plain one, and the tutor can rewrite it.
