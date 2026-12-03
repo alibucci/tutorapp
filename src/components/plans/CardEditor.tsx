@@ -9,6 +9,7 @@ import {
   BLOCKING_CODES,
   COMPONENT_LIMITS,
   LAYOUT_LABEL,
+  VARIANT_LABEL,
   PART_LABEL,
   SHEET_LABEL,
   SUPPORT_LABEL,
@@ -27,6 +28,7 @@ import {
   ACTIVITY_TYPES,
   DECK_THEMES,
   SLIDE_PARTS,
+  SLIDE_VARIANTS,
   type ActivityType,
   type Exercise,
   type LiveCheck,
@@ -664,7 +666,7 @@ function OutlineEditor({
             <span className="pt-2 t-small">{i + 1}.</span>
             <input
               className="field"
-              maxLength={160}
+              maxLength={200}
               value={o.text}
               onChange={(e) => setObjectives((all) => all.map((x) => (x.id === o.id ? { ...x, text: e.target.value } : x)))}
             />
@@ -684,7 +686,7 @@ function OutlineEditor({
         {activities.map((a, i) => (
           <div key={a.id} className="rounded-[var(--radius)] bg-sunken p-3 stack-sm">
             <div className="grid gap-2 sm:grid-cols-[1fr_6rem_10rem]">
-              <input className="field" maxLength={60} value={a.title} onChange={(e) => setA(i, { title: e.target.value })} aria-label="Title" />
+              <input className="field" maxLength={80} value={a.title} onChange={(e) => setA(i, { title: e.target.value })} aria-label="Title" />
               <label className="flex items-center gap-1 t-small">
                 <input
                   className="field w-16"
@@ -706,7 +708,7 @@ function OutlineEditor({
             <textarea
               className="field"
               rows={2}
-              maxLength={600}
+              maxLength={900}
               value={a.instructions}
               onChange={(e) => setA(i, { instructions: e.target.value })}
               aria-label="What to do and say"
@@ -1205,6 +1207,19 @@ function SlidesEditor({
                 ))}
               </select>
               {d.layout && d.layout !== "focus" && <span className="tag tag-info">{LAYOUT_LABEL[d.layout]}</span>}
+              {SLIDE_VARIANTS[d.layout ?? "focus"].length > 1 && (
+                <select
+                  className="field w-auto"
+                  aria-label="How the slide is laid out"
+                  value={d.variant ?? ""}
+                  onChange={(e) => set(d.key, { variant: e.target.value || undefined })}
+                >
+                  <option value="">Layout: automatic</option>
+                  {SLIDE_VARIANTS[d.layout ?? "focus"].map((v) => (
+                    <option key={v} value={v}>Layout: {VARIANT_LABEL[v] ?? v}</option>
+                  ))}
+                </select>
+              )}
               {slides.find((s) => s.id === d.id)?.editedAt && <span className="tag tag-quiet">Changed by you</span>}
               <span className="ml-auto flex gap-1">
                 <button className="btn btn-ghost btn-sm" aria-label="Move up" disabled={i === 0} onClick={() => move(i, -1)}>↑</button>

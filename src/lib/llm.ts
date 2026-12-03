@@ -68,10 +68,51 @@ export type Effort = "low" | "high" | "max";
 const TIMEOUT_MS = 120_000;
 
 /**
+ * The models for writing lessons and homework: the fast one first, the
+ * thinking one only when it fails (F04-T06).
+ *
+ * Measured 3 Dec 2026 on the same real request, streamed: the lesson plan
+ * took deepseek-v4-pro 105-115 s (about 90 s of thinking before the first
+ * word, whatever the effort), deepseek-flash 28-35 s; the slides 99 s against
+ * 21 s. On production in December v4-pro timed out on 12 of 17 lesson plans
+ * and 2 of 2 homework builds, and flash - then the fallback - wrote them
+ * anyway, after the wait. Side by side, flash's plans were as good or
+ * better. So flash goes first; v4-pro is the fallback, with the time it
+ * actually needs.
+ */
+export const WRITING = { model: MODEL_FAST, fallbackModel: MODEL, fallbackTimeoutMs: 180_000 } as const;
+
+/**
  * The model was too slow, overloaded or out of reach - not wrong. Another
  * model may well answer.
  */
-class ModelUnavailable extends Error {}
+/**
+ * Why a call came to nothing, in kinds the caller can act on (F04-T06): a
+ * build says which happened instead of one blanket failure, and only the
+ * kinds another model might fix are handed to the fallback.
+ * - timeout: no answer in time; unreachable: no connection;
+ * - busy: DeepSeek's side (5xx, 429);
+ * - truncated: the answer ran into the token limit, twice.
+ */
+export type FailureKind = "timeout" | "unreachable" | "busy" | "truncated";
+
+export class ModelUnavailable extends Error {
+  readonly kind: FailureKind;
+  constructor(message: string, kind: FailureKind = "busy") {
+    super(message);
+    this.kind = kind;
+  }
+}
+
+/** The model answered, but twice not in the shape asked for. */
+export class InvalidOutput extends Error {}
+
+/** A failure in one word, for logs and build stats; never the payload. */
+export function failureKind(e: unknown): FailureKind | "invalid" | "other" {
+  if (e instanceof ModelUnavailable) return e.kind;
+  if (e instanceof InvalidOutput) return "invalid";
+  return "other";
+}
 
 async function chat(
   messages: Message[],
@@ -79,7 +120,7 @@ async function chat(
   maxTokens: number,
   effort: Effort | undefined,
   timeoutMs: number,
-): Promise<{ content: string; usage?: Usage }> {
+): Promise<{ content: string; usage?: Usage; finish?: string }> {
   let res: Response;
   let body: ChatResponse;
   try {
@@ -107,10 +148,12 @@ async function chat(
     // Nothing came back to count; a timed-out call may still be billed, but
     // there is no way to know how much.
     meter(model, undefined, false);
+    const timedOut = e instanceof Error && e.name === "TimeoutError";
     throw new ModelUnavailable(
-      e instanceof Error && e.name === "TimeoutError"
+      timedOut
         ? `${model} took longer than ${Math.round(timeoutMs / 1000)} s - DeepSeek may be busy. Try again in a minute.`
         : `${model} could not be reached. Try again in a minute.`,
+      timedOut ? "timeout" : "unreachable",
     );
   }
 
@@ -130,14 +173,12 @@ async function chat(
       meter(model, body.usage, false);
       // A thinking model can spend the whole limit thinking. The fallback,
       // where there is one, is worth asking rather than giving up.
-      throw new ModelUnavailable(
-        `${model} hit the token limit before answering. Raise maxTokens.`,
-      );
+      throw new ModelUnavailable(`${model} hit the token limit before answering.`, "truncated");
     }
     // Happens now and then for no reason the API reports. Worth one more go.
     return { content: "", usage: body.usage };
   }
-  return { content, usage: body.usage };
+  return { content, usage: body.usage, finish: choice?.finish_reason };
 }
 
 function schemaBlock(schema: z.ZodType, name: string): string {
@@ -187,6 +228,13 @@ export async function complete<T>(opts: {
    * which is English - and the people reading this do not necessarily read it.
    */
   outputLanguage?: string;
+  /**
+   * Also ask the fallback model when the first one answers twice in the wrong
+   * shape - for a step whose failure costs the tutor the whole build.
+   */
+  fallbackOnInvalid?: boolean;
+  /** How long the fallback model may take. Default TIMEOUT_MS. */
+  fallbackTimeoutMs?: number;
 }): Promise<T> {
   const first = opts.model ?? MODEL;
   const models =
@@ -194,9 +242,10 @@ export async function complete<T>(opts: {
   for (let i = 0; i < models.length; i++) {
     try {
       // The fallback gets the full limit: it is the last chance.
-      return await completeWith(models[i], i === 0 ? (opts.timeoutMs ?? TIMEOUT_MS) : TIMEOUT_MS, opts);
+      return await completeWith(models[i], i === 0 ? (opts.timeoutMs ?? TIMEOUT_MS) : (opts.fallbackTimeoutMs ?? TIMEOUT_MS), opts);
     } catch (e) {
-      if (!(e instanceof ModelUnavailable) || i === models.length - 1) throw e;
+      const retry = e instanceof ModelUnavailable || (opts.fallbackOnInvalid && e instanceof InvalidOutput);
+      if (!retry || i === models.length - 1) throw e;
       console.warn(`[llm] ${e.message} Asking ${models[i + 1]} instead.`);
     }
   }
@@ -230,8 +279,23 @@ async function completeWith<T>(
   ];
 
   let lastError = "";
+  let truncated = 0;
   for (let attempt = 0; attempt < 2; attempt++) {
-    const { content: raw, usage } = await chat(messages, model, maxTokens, opts.effort, timeoutMs);
+    const { content: raw, usage, finish } = await chat(messages, model, maxTokens, opts.effort, timeoutMs);
+    if (raw && finish === "length") {
+      // Cut off mid-answer: not a mistake in the JSON, so asking for "valid
+      // JSON" again only gets the same cut. Ask for the same answer shorter,
+      // and leave the cut-off text out of the conversation (it is paid for
+      // once already).
+      meter(model, usage, false);
+      truncated++;
+      lastError = `${model} ran into the token limit before the answer was complete.`;
+      messages.push({
+        role: "user",
+        content: "Your last answer was cut off at the length limit. Reply again with the whole JSON, shorter: keep every text field brief.",
+      });
+      continue;
+    }
     if (!raw) {
       meter(model, usage, false);
       lastError = `${model} returned an empty response.`;
@@ -263,5 +327,7 @@ async function completeWith<T>(
     });
   }
 
-  throw new Error(`Model could not produce valid output: ${lastError}`);
+  // Cut off both times: another model may fit it in, so the fallback is asked.
+  if (truncated === 2) throw new ModelUnavailable(lastError, "truncated");
+  throw new InvalidOutput(`Model could not produce valid output: ${lastError}`);
 }

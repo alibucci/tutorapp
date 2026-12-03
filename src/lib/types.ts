@@ -1323,6 +1323,49 @@ export type Slide = {
    * responses. Never drawn on the child's screen, never in a student export.
    */
   answers?: string[];
+  /**
+   * Which composition of its layout the slide is drawn in (F04 v1.1, stage
+   * 0): one of SLIDE_VARIANTS[layout]. Set only when the tutor chose one;
+   * otherwise the deck picks it (deckCompose.ts), so older lessons get the
+   * new compositions too and no model is asked.
+   */
+  variant?: string;
+  /** A drawn icon from the bundled set (icons.ts ICON_NAMES), shown instead of the emoji for teens and adults. */
+  icon?: string;
+};
+
+/**
+ * The compositions each layout can be drawn in (F04 v1.1 stage 0). The first
+ * is the one the layout always had. Deterministic: the deck chooses by how
+ * much the slide holds and so that neighbours differ (deckCompose.ts).
+ */
+export const SLIDE_VARIANTS: Record<SlideLayout, readonly string[]> = {
+  focus: ["hero", "split", "statement"],
+  concept: ["list", "steps", "cards", "rule"],
+  vocab: ["grid", "rows", "spotlight"],
+  reading: ["cols", "page"],
+  dialogue: ["chat", "script"],
+  compare: ["table", "versus"],
+  discussion: ["list", "cards", "lead"],
+  check: ["live"],
+  recap: ["list", "checklist", "cards"],
+};
+
+/**
+ * One lesson's art direction (F04 v1.1 stage 0): decided once for the whole
+ * deck, so the slides read as one designed piece rather than nine separate
+ * ones. Worked out by code from the look and the lesson (deckCompose.ts
+ * artFor); never asked of a model, never anything about a learner.
+ */
+export type DeckArt = {
+  /** A named palette of the look (deckTheme.ts). */
+  palette: string;
+  /** Corners and shapes. */
+  shape: "soft" | "round" | "sharp";
+  /** The decoration the deck repeats: a band, a bar, dots, a corner shape, or none. */
+  accent: "band" | "bar" | "dots" | "corner" | "none";
+  /** Heading and body font stacks (system fonts only: nothing is fetched). */
+  type: "sans" | "rounded" | "serif-head" | "condensed-head";
 };
 
 export type SlideStep = { title?: string; text?: string; say?: string };
@@ -1698,6 +1741,8 @@ export type BuildStats = {
   repaired?: number;
   /** Slides kept as plain one-idea slides because a repair did not work either. */
   fellBack?: number;
+  /** A failed build: what kind of failure (llm.ts failureKind), never the payload. */
+  failure?: "timeout" | "unreachable" | "busy" | "truncated" | "invalid" | "other";
 };
 
 export type PlanCard = {
@@ -1743,8 +1788,10 @@ export type PlanCard = {
   building?: { since: string; step: string };
   buildError?: string;
   /**
-   * The lesson plan step failed on a first build and the slides were
-   * written without one, the way lessons were made before blueprints.
+   * What the last build could not do as asked, in plain words: slides that
+   * had to be written again or kept plain. Cards built before 3 Dec 2026 may
+   * still say their plan step failed and the slides were written the older
+   * way; that fallback no longer exists (F04-T06): the build stops instead.
    */
   buildNote?: string;
   /** What the last build took: calls, tokens, cost, time, retries (F04). */
