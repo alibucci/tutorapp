@@ -40,7 +40,7 @@ import { teachingFor, type Teaching } from "./teaching";
 import { plansOpenTo } from "./tutorList";
 import type { BuildStats, LessonBlueprint, LessonPlan, PlanCard, Slide, Student, StudentGroup } from "./types";
 import { newTally, tallied, withUsage } from "./usage";
-import { lessonProposal, proposedSlide, type LessonProposal } from "./slideProposal";
+import { lessonProposal, proposedSlide, rewrittenLesson, type LessonProposal } from "./slideProposal";
 import { heldAfter, SLIDES_MAX } from "./slideSave";
 import { themeFor } from "./deckTheme";
 import { variantsFor } from "./deckCompose";
@@ -535,11 +535,7 @@ export async function proposeActivitySlides(plan: LessonPlan, card: PlanCard, ac
   );
   const after = spliceActivitySlides(slides, bp, activityId, fresh);
   if (after.length > SLIDES_MAX) throw new Error(`A lesson can have at most ${SLIDES_MAX} slides.`);
-  const at = new Date().toISOString();
-  const proposed = fresh.map((slide) => ({ why: "proposed" as const, at, slide }));
-  await updateCard(plan.id, card.id, (now) =>
-    now.materials ? { materials: { ...now.materials, held: heldAfter(now.materials.held, proposed, now.materials.slides) }, updatedAt: now.updatedAt } : null,
-  );
+  await holdProposed(plan, card, fresh);
   return finished(card, students, "activity", slides, after, started, tally);
 }
 
@@ -596,6 +592,64 @@ export async function proposeSlides(plan: LessonPlan, card: PlanCard, slideIds: 
     return next;
   });
   return finished(card, students, ids.length === 1 ? "slide" : "slides", slides, after, started, tally);
+}
+
+/**
+ * Every slide of the lesson written again from its plan as it is, as a
+ * proposal (F06-T03, scope "lesson"): one call, in the request, and nothing
+ * changed in the lesson. Unlike a rebuild it never plans the lesson again and
+ * leaves the worksheets, topic and words alone. Slides the tutor changed by
+ * hand stay exactly as they are; each new slide takes the place of the one it
+ * replaces (slideProposal.ts rewrittenLesson), so it keeps its picture and
+ * quiz. Slides with no partner are held aside until accepted.
+ */
+export async function proposeLessonSlides(plan: LessonPlan, card: PlanCard, wish: string): Promise<LessonProposal | null> {
+  const slides = card.materials?.slides ?? [];
+  if (!card.materials || !slides.length) return null;
+  const bp = card.blueprint;
+  const keep = slides.flatMap((slide, index) => (slide.editedAt ? [{ index, slide }] : []));
+  const started = Date.now();
+  const tally = newTally();
+  const { students } = await studentsOf(plan);
+  const built = await withUsage({ purpose: "regeneration", tutorId: plan.tutorId, studentId: plan.studentId }, () =>
+    tallied(tally, async () =>
+      buildMaterials({
+        learners: await learnersOf(students),
+        minutes: bp ? bp.minutes : lessonMinutes(plan, card),
+        card,
+        blueprint: bp,
+        ...(wish && { wish, current: slides }),
+        keep,
+        // Checks written again for the same activity keep their ids.
+        previous: slides,
+        teaching: await teachingOf(plan.tutorId, students),
+        brief: card.brief,
+        resources: await resourceContext(plan, card),
+        theme: card.theme,
+      }),
+    ),
+  );
+  const { slides: after, added } = rewrittenLesson(slides, built.slides, { topic: card.topic, now: new Date().toISOString() });
+  if (after.length > SLIDES_MAX) throw new Error(`A lesson can have at most ${SLIDES_MAX} slides.`);
+  await holdProposed(plan, card, added);
+  const proposal = finished(card, students, "lesson", slides, after, started, tally);
+  const notes: LessonProposal["notes"] = [];
+  if (built.recovery.note) notes.push({ severity: "check", text: built.recovery.note });
+  if (keep.length) {
+    notes.push({ severity: "note", text: `${keep.length === 1 ? "The slide" : `The ${keep.length} slides`} you changed by hand ${keep.length === 1 ? "stays" : "stay"} exactly as ${keep.length === 1 ? "it is" : "they are"}.` });
+  }
+  notes.push({ severity: "note", text: "The lesson plan and the worksheets stay as they are. To write those again too, use Rebuild." });
+  return { ...proposal, notes: [...proposal.notes, ...notes] };
+}
+
+/** The AI's new slides held aside on the card until the tutor accepts them (LessonMaterials.held). */
+async function holdProposed(plan: LessonPlan, card: PlanCard, fresh: Slide[]) {
+  if (!fresh.length) return;
+  const at = new Date().toISOString();
+  const proposed = fresh.map((slide) => ({ why: "proposed" as const, at, slide }));
+  await updateCard(plan.id, card.id, (now) =>
+    now.materials ? { materials: { ...now.materials, held: heldAfter(now.materials.held, proposed, now.materials.slides) }, updatedAt: now.updatedAt } : null,
+  );
 }
 
 /** A proposal put together, timed and costed, with each slide checked as the deck would draw it. */

@@ -224,6 +224,16 @@ export function CardEditor({
               onRebuild={(wish, keepEdited) =>
                 call("rebuild", `${base}/build`, { method: "POST", json: { wish, keepEdited } })
               }
+              rewriting={busy === "lesson-slides"}
+              blocked={busy !== null || building}
+              onRewrite={
+                materials.slides.length
+                  ? async (wish) => {
+                      const r = await call<Proposal>("lesson-slides", `${base}/build`, { method: "POST", json: { lessonSlides: true, wish } });
+                      if (r.ok) setProposal({ ...r.data, builtAt: materials.builtAt });
+                    }
+                  : undefined
+              }
             />
           )}
           {card.blueprint && !card.story && !card.character && (
@@ -1183,17 +1193,31 @@ function Teach({ planId, card, start }: { planId: string; card: PlanCard; start?
   );
 }
 
+/**
+ * The whole lesson changed with one wish, two ways: Rewrite the slides (F06-T03)
+ * writes every slide again from the plan as it is and shows them first, for
+ * the tutor to accept; Rebuild plans the lesson again and rewrites slides and
+ * worksheets at once, in the background.
+ */
 function Rebuild({
   edited,
   approved,
   busy,
   onRebuild,
+  rewriting,
+  blocked,
+  onRewrite,
 }: {
   edited: number;
   /** The lesson's plan is approved: a wish plans it again, so the tutor is asked first. */
   approved: boolean;
   busy: boolean;
   onRebuild: (wish: string, keepEdited: boolean) => Promise<unknown>;
+  /** The slides are being rewritten as a proposal. */
+  rewriting: boolean;
+  /** Something else runs: nothing new starts. */
+  blocked: boolean;
+  onRewrite?: (wish: string) => Promise<unknown>;
 }) {
   const [wish, setWish] = useState("");
   const [rewriteMine, setRewriteMine] = useState(false);
@@ -1217,22 +1241,36 @@ function Rebuild({
           </span>
         </label>
       )}
-      <button
-        className="btn btn-quiet self-start"
-        disabled={busy || !wish.trim()}
-        onClick={() => {
-          if (rewriteMine && !window.confirm(`Your changes to ${edited} slides will be lost. Rebuild anyway?`)) return;
-          if (
-            approved &&
-            !window.confirm("This plans the lesson again and replaces the plan you approved (it stays in the history). Go on?")
-          ) {
-            return;
-          }
-          void onRebuild(wish, !rewriteMine).then(() => setWish(""));
-        }}
-      >
-        {busy ? "Starting…" : "Rebuild"}
-      </button>
+      <div className="flex flex-wrap gap-2">
+        {onRewrite && (
+          <button className="btn btn-quiet" disabled={blocked || rewriting || busy} onClick={() => void onRewrite(wish.trim())}>
+            {rewriting ? "Writing… (about half a minute)" : "Rewrite the slides"}
+          </button>
+        )}
+        <button
+          className="btn btn-quiet"
+          disabled={busy || rewriting || !wish.trim()}
+          onClick={() => {
+            if (rewriteMine && !window.confirm(`Your changes to ${edited} slides will be lost. Rebuild anyway?`)) return;
+            if (
+              approved &&
+              !window.confirm("This plans the lesson again and replaces the plan you approved (it stays in the history). Go on?")
+            ) {
+              return;
+            }
+            void onRebuild(wish, !rewriteMine).then(() => setWish(""));
+          }}
+        >
+          {busy ? "Starting…" : "Rebuild"}
+        </button>
+      </div>
+      {onRewrite && (
+        <p className="hint">
+          <b>Rewrite the slides</b> writes them again from the lesson plan as it is, with your wish if you give one. You see them
+          first and accept them; slides you changed by hand always stay, and the worksheets stay as they are.{" "}
+          <b>Rebuild</b> plans the lesson again and rewrites the slides and worksheets at once.
+        </p>
+      )}
     </section>
   );
 }
@@ -1887,7 +1925,9 @@ function ProposalReview({
   const teaching = proposal.items.some((i) => i.kind === "teaching");
   const count = (s: ProposalItem["status"]) => proposal.items.filter((i) => i.status === s).length;
   const what =
-    proposal.scope === "activity"
+    proposal.scope === "lesson"
+      ? "the lesson's slides"
+      : proposal.scope === "activity"
       ? "this activity's slides"
       : proposal.scope === "slides"
         ? `the ${proposal.items.length} chosen slides`

@@ -14,7 +14,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { cleanSlide } from "../src/lib/lessonPlan.ts";
 import { acceptLesson, change, opsFor, slideHash, startEditing, takeSaved, undo } from "../src/lib/slideEdit.ts";
-import { lessonProposal, proposedSlide, slideNotes } from "../src/lib/slideProposal.ts";
+import { lessonProposal, proposedSlide, rewrittenLesson, slideNotes } from "../src/lib/slideProposal.ts";
 import { OpsIn, applySlideOps, heldAfter } from "../src/lib/slideSave.ts";
 
 const T0 = "2026-12-04T09:00:00.000Z";
@@ -280,4 +280,74 @@ test("the held list keeps the newest first, nothing in the lesson, and a limit",
   const many = heldAfter(undefined, Array.from({ length: 80 }, (_, i) => one(`h${i}`, NOW)), stored);
   assert.equal(many.length, 60);
   assert.equal(many[0].slide.id, "h0");
+});
+
+/** A whole lesson written again (scope "lesson"): s4 was changed by the tutor and is kept; the AI wrote f1, f3, f5. */
+function rewrite() {
+  const stored = lesson();
+  stored[3] = { ...stored[3], editedAt: T0 };
+  const f1 = made("f1", { part: "warmup", title: "Saturday or Sunday?", text: "Which day was best?" }, { activityId: "a1" });
+  const f3raw = made("f3", { part: "activity", layout: "check", title: "Weekend quiz", exercise: harderQuiz }, { activityId: "a2" });
+  const f3 = { ...f3raw, check: { ...f3raw.check, id: stored[2].check.id } };
+  const f5 = made("f5", { part: "activity", title: "Act it out", text: "Show us your weekend without words." }, { activityId: "a1" });
+  return { stored, written: [f1, f5, f3, stored[3]] };
+}
+
+test("a whole-lesson rewrite pairs each new slide with the one it replaces: same quiz first, then same activity", () => {
+  const { stored, written } = rewrite();
+  const before = structuredClone(stored);
+  const { slides, added } = rewrittenLesson(stored, written, at);
+  assert.deepEqual(slides.map((s) => s.id), ["s1", "f5", "s3", "s4"]);
+  assert.equal(slides[0].title, "Saturday or Sunday?");
+  assert.equal(slides[0].activityId, "a1");
+  assert.equal(slides[2].check.id, stored[2].check.id, "the quiz keeps its id: answers stay with it");
+  assert.equal(slides[2].check.version, stored[2].check.version + 1);
+  assert.equal(slides[3], stored[3], "the slide the tutor changed is the same slide");
+  assert.deepEqual(added.map((s) => s.id), ["f5"]);
+  assert.deepEqual(stored, before, "nothing stored is changed");
+
+  const p = lessonProposal("lesson", stored, slides, { variants: slides.map(() => ""), composed: false, ms: 30000, costUsd: 0.003 });
+  assert.equal(p.scope, "lesson");
+  assert.deepEqual(p.items.map((i) => [i.slideId, i.status]), [["s1", "changed"], ["f5", "new"], ["s3", "changed"], ["s2", "removed"]]);
+  assert.deepEqual(p.added, ["f5"]);
+  assert.ok(!("s4" in p.base), "a kept slide is not part of the change");
+  assert.ok(p.notes.some((n) => /no longer on any slide: went, saw, played/.test(n.text)), JSON.stringify(p.notes));
+});
+
+test("an AI slide that cannot be used in place of its partner comes in as a new slide instead", () => {
+  const { stored } = rewrite();
+  const bad = { ...made("f1", { part: "warmup", title: "Many", layout: "concept", points: ["a"] }, { activityId: "a1" }), points: Array.from({ length: 25 }, (_, i) => `p${i}`) };
+  const { slides, added } = rewrittenLesson(stored, [bad, stored[3]], at);
+  assert.deepEqual(slides.map((s) => s.id), ["f1", "s4"]);
+  assert.deepEqual(added.map((s) => s.id), ["f1"]);
+});
+
+test("a whole-lesson rewrite is accepted as one step, saved with the old quiz id, and Undo puts the lesson back exactly", () => {
+  const { stored, written } = rewrite();
+  const { slides, added } = rewrittenLesson(stored, written, at);
+  const held = heldAfter(undefined, added.map((slide) => ({ why: "proposed", at: NOW, slide })), stored);
+  const p = lessonProposal("lesson", stored, slides, { variants: slides.map(() => ""), composed: false, ms: 1, costUsd: 0 });
+  const st = acceptLesson(startEditing(stored, T0), p);
+  assert.ok(!("error" in st), st.error);
+  assert.equal(st.past.length, 1);
+  let saved = save(st, stored, held);
+  assert.deepEqual(saved.refused, []);
+  assert.deepEqual(saved.stored.map((s) => s.id), ["s1", "f5", "s3", "s4"]);
+  assert.equal(saved.stored[1].activityId, "a1", "the new slide gets its activity from the held list");
+  assert.equal(saved.stored[2].check.id, stored[2].check.id);
+  assert.deepEqual(saved.stored[3], stored[3]);
+  assert.equal(saved.stored[0].image, undefined);
+  assert.equal(saved.stored[2].image, stored[2].image);
+
+  saved = save(undo(saved.st), saved.stored, saved.held, "2026-12-04T10:05:00.000Z");
+  assert.deepEqual(saved.refused, []);
+  // Back as it was: the same slides, words and quiz; the one taken out exactly as it was.
+  assert.deepEqual(saved.stored.map((s) => s.id), ["s1", "s2", "s3", "s4"]);
+  assert.deepEqual(saved.stored.map((s) => s.title), stored.map((s) => s.title));
+  assert.deepEqual(saved.stored[1], stored[1]);
+  assert.equal(saved.stored[2].check.id, stored[2].check.id);
+  assert.deepEqual(saved.stored[2].check.exercise, stored[2].check.exercise);
+  assert.ok(saved.stored[2].check.version > stored[2].check.version, "answers given meanwhile stay with the version they answered");
+  assert.deepEqual(saved.stored[3], stored[3]);
+  assert.deepEqual(saved.held.map((h) => h.slide.id), ["f5"], "the AI's slide is held again, in case of Redo");
 });

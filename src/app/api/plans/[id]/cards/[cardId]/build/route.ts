@@ -7,6 +7,7 @@ import {
   planFor,
   remakeActivity,
   proposeActivitySlides,
+  proposeLessonSlides,
   proposeSlides,
   startBuild,
   startRedraw,
@@ -31,6 +32,8 @@ type Params = { params: Promise<{ id: string; cardId: string }> };
  * - `{ review: true }`        the optional AI read of language and level.
  * - `{ slideId, wish }` or `{ slideIds, wish }`  one slide or several chosen
  *   ones again, as a proposal.
+ * - `{ lessonSlides: true, wish? }`  every slide of the lesson again from its
+ *   plan as it is, as a proposal; the plan and the worksheets stay.
  * A proposal (F06-T03) changes nothing in the lesson: the editor shows it and
  * saves it if the tutor accepts. With it comes the lesson's deck with the
  * proposal in place, to show it as the class would see it.
@@ -53,16 +56,17 @@ export async function POST(request: Request, { params }: Params) {
     activityId?: unknown;
     slides?: unknown;
     review?: unknown;
+    lessonSlides?: unknown;
   }>(request, LIMIT.small);
   if (body instanceof Response) return body;
 
   // A Bible story is told from its card and checked as a whole: no slide is
   // rewritten or drawn on its own, and it has no outline.
-  if (card.story && (typeof body.slideId === "string" || Array.isArray(body.slideIds) || typeof body.activityId === "string" || body.outline || body.review)) {
+  if (card.story && (typeof body.slideId === "string" || Array.isArray(body.slideIds) || typeof body.activityId === "string" || body.outline || body.review || body.lessonSlides)) {
     return NextResponse.json({ error: "A Bible story is rebuilt as a whole, from its card." }, { status: 409 });
   }
   // A Character Development lesson is told from its card as a whole, same as a Bible story.
-  if (card.character && (typeof body.slideId === "string" || Array.isArray(body.slideIds) || typeof body.activityId === "string" || body.outline || body.review)) {
+  if (card.character && (typeof body.slideId === "string" || Array.isArray(body.slideIds) || typeof body.activityId === "string" || body.outline || body.review || body.lessonSlides)) {
     return NextResponse.json({ error: "A Character Development lesson is rebuilt as a whole, from its card." }, { status: 409 });
   }
 
@@ -119,6 +123,19 @@ export async function POST(request: Request, { params }: Params) {
       : Array.isArray(body.slideIds)
         ? body.slideIds.filter((x): x is string => typeof x === "string" && x.length <= 80)
         : null;
+  // Every slide again from the plan as it is: one call, as a proposal.
+  if (body.lessonSlides === true) {
+    if (isBuilding(card)) return NextResponse.json({ error: "The lesson is being written. Wait for it." }, { status: 409 });
+    try {
+      const proposal = await proposeLessonSlides(found.plan, card, wish);
+      if (!proposal) return NextResponse.json({ error: "This lesson has no slides to rewrite yet." }, { status: 404 });
+      return NextResponse.json(await withDeck(found.plan, card, proposal));
+    } catch (e) {
+      console.error("[plans] lesson slides", e);
+      return NextResponse.json({ error: "The AI could not rewrite the slides just now. Nothing was changed; try again." }, { status: 502 });
+    }
+  }
+
   if (slideIds) {
     if (!wish) return NextResponse.json({ error: "Say what to change on the slide." }, { status: 400 });
     if (!slideIds.length || slideIds.length > PROPOSE_MAX) {
