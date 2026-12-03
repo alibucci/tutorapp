@@ -2,10 +2,11 @@ import { NextResponse } from "next/server";
 import { LIMIT, readJson } from "@/lib/http";
 import { CARDS_MAX, MONTH_DEFAULT, MONTH_MAX, isSuggesting, newCard, planFor, startBuild, startMonth, studentsOf } from "@/lib/plans";
 import { nextLiveStory, storyFor, storyOpen } from "@/lib/storySlides";
+import { cardById as characterCardById, characterOpenTo, nextCardInCategory } from "@/lib/character";
 import { updatePlan } from "@/lib/store";
 import { cleanBrief } from "@/lib/blueprint";
 import { TOPIC_MAX } from "@/lib/planShared";
-import type { LessonBlueprint, PlanCard } from "@/lib/types";
+import { CHARACTER_CATEGORIES, type CharacterCategory, type LessonBlueprint, type PlanCard } from "@/lib/types";
 import { randomUUID } from "crypto";
 
 /** A blueprint without its learner letters and the per-learner support tied to them. */
@@ -38,6 +39,8 @@ export async function POST(request: Request, { params }: Params) {
     duplicate?: unknown;
     copyFrom?: unknown;
     storyId?: unknown;
+    category?: unknown;
+    cardId?: unknown;
     brief?: unknown;
     outline?: unknown;
   }>(
@@ -72,6 +75,23 @@ export async function POST(request: Request, { params }: Params) {
     await updatePlan(id, (current) => ({ cards: [...current.cards, card] }));
     return NextResponse.json((await startBuild(id, card.id)) ?? card, { status: 201 });
   }
+  // A Character Development lesson (F09-T06): the tutor picks the category
+  // and, optionally, which of its cards; the next unused one otherwise.
+  if (body.mode === "character") {
+    if (!(await characterOpenTo(plan.tutorId))) {
+      return NextResponse.json({ error: "No such lesson." }, { status: 404 });
+    }
+    const category = body.category as CharacterCategory;
+    if (!(CHARACTER_CATEGORIES as readonly string[]).includes(category)) {
+      return NextResponse.json({ error: "Choose a category." }, { status: 400 });
+    }
+    const usedIds = plan.cards.flatMap((c) => (c.character ? [c.character.cardId] : []));
+    const picked = typeof body.cardId === "string" ? characterCardById(body.cardId) : nextCardInCategory(category, usedIds);
+    if (!picked) return NextResponse.json({ error: "No such lesson." }, { status: 404 });
+    card = newCard({ topic: picked.title, character: { cardId: picked.id, category: picked.category } });
+    await updatePlan(id, (current) => ({ cards: [...current.cards, card] }));
+    return NextResponse.json((await startBuild(id, card.id)) ?? card, { status: 201 });
+  }
   // From the library: a card of one of this tutor's plans, into this one.
   const copy = body.copyFrom as { planId?: unknown; cardId?: unknown } | undefined;
   const fromPlan =
@@ -99,6 +119,7 @@ export async function POST(request: Request, { params }: Params) {
       visibility: "private",
       ...(fromPlan && { copiedFrom: source.id }),
       ...(source.story && { story: source.story }),
+      ...(source.character && { character: source.character }),
       ...(source.brief && { brief: source.brief }),
       // The design the copied slides were written from; its history stays
       // behind. Copied to another plan, its learner letters would point at

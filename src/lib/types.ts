@@ -1702,6 +1702,23 @@ export type BuildStats = {
   failure?: "timeout" | "unreachable" | "busy" | "truncated" | "invalid" | "other";
 };
 
+/**
+ * The eight Character Development categories (F09-T06, D28/D31). Secular by
+ * default; English is assessed independently of the reflection, which is
+ * never scored or used to infer a learner's beliefs or character.
+ */
+export const CHARACTER_CATEGORIES = [
+  "empathy",
+  "honesty",
+  "responsibility",
+  "resilience",
+  "emotional_awareness",
+  "communication",
+  "gratitude",
+  "decision_making",
+] as const;
+export type CharacterCategory = (typeof CHARACTER_CATEGORIES)[number];
+
 export type PlanCard = {
   id: string;
   topic: string;
@@ -1776,6 +1793,13 @@ export type PlanCard = {
    * programme is open to the tutor and switched on for every child.
    */
   story?: { storyId: string };
+  /**
+   * A Character Development lesson (F09-T06): an original reviewed card, or
+   * one built from an attached book/video resource. Secular by default - see
+   * character.ts. Kept apart from the ordinary plan the same way a Bible
+   * story is: the tutor picks it, the model never adds one on its own.
+   */
+  character?: { cardId: string; category: CharacterCategory };
   /** The tutor chose the look; absent: picked from who the lesson is for (F04 PG-03). */
   theme?: DeckTheme;
   /** Answers given on this card's check slides in live lessons (F05). */
@@ -1950,6 +1974,34 @@ export type ResourceKind = (typeof RESOURCE_KINDS)[number];
 export type ResourceFormat = "pdf" | "docx" | "text" | "image";
 
 /**
+ * file: an uploaded document, read for text as today (F09). book: a physical
+ * or e-book the tutor owns, held as metadata only - title, author, where it
+ * is from - never its text, unless a separate authorized excerpt is uploaded
+ * as its own file resource. video: a link the tutor picked, with a time
+ * range and their own notes; never downloaded, scraped or transcribed by the
+ * app. Absent on a resource means "file" (every record before F09-T06).
+ */
+export const RESOURCE_SOURCE_KINDS = ["file", "book", "video"] as const;
+export type ResourceSourceKind = (typeof RESOURCE_SOURCE_KINDS)[number];
+
+/** A physical or e-book held as metadata only (F09-T06). */
+export type BookMeta = {
+  author?: string;
+  isbn?: string;
+  /** "pp. 12-20", "Chapter 3": what part the tutor means, in their words. */
+  range?: string;
+  publisherUrl?: string;
+};
+
+/** A video the tutor links to, never fetched or stored by the app (F09-T06). */
+export type VideoMeta = {
+  url: string;
+  platform?: "YouTube" | "Bilibili" | "other";
+  /** "4:10", "12:00-15:30": where the tutor means, in their words. */
+  range?: string;
+};
+
+/**
  * Who a resource is for. "tutor": any of the tutor's lessons. "group" and
  * "student": only plans for that saved group or that child.
  */
@@ -1973,6 +2025,20 @@ export type Resource = {
   unit?: string;
   /** Where it came from: "the school's teacher pack", "made by me". */
   source?: string;
+  /**
+   * file (absent) read for text as today; book or video held as metadata
+   * only (F09-T06) - never quoted as if it were the source text.
+   */
+  sourceKind?: ResourceSourceKind;
+  book?: BookMeta;
+  video?: VideoMeta;
+  /**
+   * The tutor's own factual notes on a book or video: never the model's.
+   * Named apart from `notes` (ResourceText's extraction notes) and from
+   * StudentProfile's own `tutorNotes` (a private note about a child, guarded
+   * by privacy.test.mjs) - this is about the resource, never a learner.
+   */
+  resourceNotes?: string;
   /** When the tutor confirmed they may use it for teaching (TR-06). */
   rightsConfirmedAt: string;
   /** The first revision's id: every revision of one book shares it. */

@@ -1,6 +1,7 @@
 import { randomUUID } from "crypto";
 import { after } from "next/server";
 import { getSession, type Session } from "./auth";
+import { buildCharacterSlides, cardById as characterCardById, characterOpenTo } from "./character";
 import { interestsOf } from "./exercises";
 import { keepApproved, keepHistory, replaceActivity, spliceActivitySlides } from "./blueprint";
 import { learnerRefs } from "./differentiation";
@@ -337,6 +338,12 @@ export async function startBuild(
           await updateCard(planId, cardId, (now) => ({ buildStats: stats("complete"), updatedAt: now.updatedAt }));
           return;
         }
+        if (card.character) {
+          await buildCharacterCard(plan, card, students);
+          step("slides");
+          await updateCard(planId, cardId, (now) => ({ buildStats: stats("complete"), updatedAt: now.updatedAt }));
+          return;
+        }
         const current = card.materials?.slides ?? [];
         const keep = opts.keepEdited === false
           ? []
@@ -637,4 +644,36 @@ export async function storyCardOpen(plan: LessonPlan, card: PlanCard): Promise<b
   if (!card.story) return true;
   const { students } = await studentsOf(plan);
   return storyOpen(plan.tutorId, students);
+}
+
+/**
+ * A Character Development card (F09-T06): the scenario told at the learners'
+ * age and level, plus (where attached) a book or video resource shown as a
+ * plain, labelled reference. Secular; no sheets or pictures of its own.
+ */
+async function buildCharacterCard(plan: LessonPlan, card: PlanCard, students: Student[]): Promise<void> {
+  const character = characterCardById(card.character?.cardId);
+  if (!character || !(await characterOpenTo(plan.tutorId))) {
+    await updateCard(plan.id, card.id, () => ({ building: undefined, buildError: "Character Development is not open for this account." }));
+    return;
+  }
+  const ages = students.map((x) => x.profile?.age).filter((n): n is number => typeof n === "number");
+  const level = students[0]?.profile?.level;
+  const reference = await resourceContext(plan, card);
+  const slides = await buildCharacterSlides(character, { ages, level, reference });
+  await updateCard(plan.id, card.id, () => ({
+    topic: character.title,
+    goal: `Character development: ${character.category.replace(/_/g, " ")}`,
+    words: character.vocabulary.map((v) => v.word),
+    audience: { ages, ...(level && { level }) },
+    materials: { slides, sheets: [], videos: [], builtAt: new Date().toISOString() },
+    sources: reference?.references,
+    building: undefined,
+  }));
+}
+
+/** A Character Development card may be seen and used: the pilot track is open for this tutor. */
+export async function characterCardOpen(plan: LessonPlan, card: PlanCard): Promise<boolean> {
+  if (!card.character) return true;
+  return characterOpenTo(plan.tutorId);
 }

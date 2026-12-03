@@ -267,6 +267,16 @@ export function groundingFor(
     const pages = parseDocPages(d);
     const where = pages ? ` (pages ${pageList(pages)})` : "";
     if (refs.length) return `- ${mark}${name}${where}: excerpts ${refs.join(", ")}.`;
+    // A book or video held as metadata only (F09-T06): there was never text to
+    // read, by design, not a failed extraction. Say what it is and leave it at
+    // that - never "unreadable", which would wrongly suggest something broke.
+    if (d.resource.sourceKind === "book" || d.resource.sourceKind === "video") {
+      references.push({ ref: "", resourceId: d.resource.id, revision: d.resource.revision, label: resourceName(d.resource, names), use: d.attach.use, status: "no-match" });
+      const detail = d.resource.sourceKind === "book"
+        ? [d.resource.book?.author && `by ${quoteSafe(d.resource.book.author, names)}`, d.resource.book?.range].filter(Boolean).join(", ")
+        : d.resource.video?.range ? `at ${d.resource.video.range}` : "";
+      return `- ${mark}${name}${detail ? ` (${detail})` : ""}: a ${d.resource.sourceKind} held as a reference only, no excerpt to quote. Tell the tutor to assign or show it themselves; never invent what it contains.`;
+    }
     const unreadable = !d.text || d.text.chunks.length === 0;
     references.push({
       ref: "",

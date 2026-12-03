@@ -93,7 +93,7 @@ export function CardEditor({
   return (
     <div className="stack-lg">
       <Basics card={card} onSave={(json) => call("basics", base, { method: "PATCH", json })} busy={busy === "basics"} />
-      {!card.story && (card.review?.length || card.reviewOff) ? (
+      {!card.story && !card.character && (card.review?.length || card.reviewOff) ? (
         <ReviewWorkedIn
           card={card}
           busy={busy === "review"}
@@ -108,7 +108,7 @@ export function CardEditor({
           {materials ? " The slides below already work; pictures appear as they are drawn." : ""}
         </p>
       )}
-      {!card.story && (
+      {!card.story && !card.character && (
         <BriefSection
           card={card}
           busy={busy === "brief"}
@@ -117,7 +117,7 @@ export function CardEditor({
         />
       )}
       {building && !materials ? null : !materials ? (
-        card.blueprint && !card.story ? (
+        card.blueprint && !card.story && !card.character ? (
           // Outline review: the plan is here, the slides wait for the tutor's approval.
           <>
             {card.buildError && <p className="note note-warn">{card.buildError}</p>}
@@ -143,7 +143,7 @@ export function CardEditor({
               >
                 Make the slides
               </button>
-              {!card.story && (
+              {!card.story && !card.character && (
                 <button
                   className="btn btn-quiet"
                   disabled={busy !== null}
@@ -153,7 +153,7 @@ export function CardEditor({
                 </button>
               )}
             </div>
-            {!card.story && (
+            {!card.story && !card.character && (
               <span className="hint">
                 &ldquo;Show me the plan first&rdquo; makes only the outline: you can change it and approve it before any slide
                 is written.
@@ -166,12 +166,13 @@ export function CardEditor({
           {card.buildError && <p className="note note-warn">The last rebuild failed: {card.buildError}</p>}
           {card.buildNote && <p className="note note-warn">{card.buildNote}</p>}
           <Teach planId={planId} card={card} start={start} />
-          {card.story ? (
+          {card.story || card.character ? (
             <section className="card card-pad stack-sm">
-              <h2 className="font-semibold">Bible story</h2>
+              <h2 className="font-semibold">{card.story ? "Bible story" : "Character development"}</h2>
               <p className="t-small t-muted">
-                The story is told from its card and checked: every fact there, nothing added, no forbidden word. The
-                questions, the order of events, today&rsquo;s habit and the pictures come from the card as written.
+                {card.story
+                  ? "The story is told from its card and checked: every fact there, nothing added, no forbidden word. The questions, the order of events, today’s habit and the pictures come from the card as written."
+                  : "The scenario is told from its card and checked: secular, nothing judged, the reflection questions as written. English (the words) is marked the same as any other lesson’s; the reflection itself is never graded."}
               </p>
               <button
                 className="btn btn-quiet self-start"
@@ -194,7 +195,7 @@ export function CardEditor({
               }
             />
           )}
-          {card.blueprint && !card.story && (
+          {card.blueprint && !card.story && !card.character && (
             <Outline
               card={card}
               blueprint={card.blueprint}
@@ -206,7 +207,7 @@ export function CardEditor({
               base={base}
             />
           )}
-          {!card.story && (
+          {!card.story && !card.character && (
             <LanguageCheck
               card={card}
               busy={busy === "language"}
@@ -219,8 +220,8 @@ export function CardEditor({
             // not when a picture lands: unsaved typing must survive that.
             key={materials.builtAt + materials.slides.map((x) => x.id + x.title + (x.text ?? "") + (x.editedAt ?? "")).join("|")}
             slides={materials.slides}
-            group={group && !card.story}
-            story={Boolean(card.story)}
+            group={group && !card.story && !card.character}
+            story={Boolean(card.story) || Boolean(card.character)}
             busy={building ? "building" : busy}
             onSave={(slides) => call("slides", base, { method: "PATCH", json: { slides } })}
             onAsk={(slideId, wish) => call("slide:" + slideId, `${base}/build`, { method: "POST", json: { slideId, wish } })}
@@ -296,7 +297,7 @@ function Basics({
         <input className="field" value={words} onChange={(e) => setWords(e.target.value)} />
       </label>
       {card.link && <p className="t-small t-muted">{card.link}</p>}
-      {!card.story && (() => {
+      {!card.story && !card.character && (() => {
         // What the deck itself would pick (deckTheme.ts), so the label never promises another look.
         const autoLook = themeFor({ audience: card.audience });
         return (

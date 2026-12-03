@@ -10,6 +10,7 @@ import {
   startBuild,
   startRedraw,
   storyCardOpen,
+  characterCardOpen,
 } from "@/lib/plans";
 
 type Params = { params: Promise<{ id: string; cardId: string }> };
@@ -30,7 +31,7 @@ export async function POST(request: Request, { params }: Params) {
   const { id, cardId } = await params;
   const found = await planFor(id);
   const card = found?.plan.cards.find((c) => c.id === cardId);
-  if (!found || !card || !(await storyCardOpen(found.plan, card))) {
+  if (!found || !card || !(await storyCardOpen(found.plan, card)) || !(await characterCardOpen(found.plan, card))) {
     return NextResponse.json({ error: "No such lesson." }, { status: 404 });
   }
   const body = await readJson<{
@@ -49,6 +50,10 @@ export async function POST(request: Request, { params }: Params) {
   // rewritten or drawn on its own, and it has no outline.
   if (card.story && (typeof body.slideId === "string" || typeof body.activityId === "string" || body.outline || body.review)) {
     return NextResponse.json({ error: "A Bible story is rebuilt as a whole, from its card." }, { status: 409 });
+  }
+  // A Character Development lesson is told from its card as a whole, same as a Bible story.
+  if (card.character && (typeof body.slideId === "string" || typeof body.activityId === "string" || body.outline || body.review)) {
+    return NextResponse.json({ error: "A Character Development lesson is rebuilt as a whole, from its card." }, { status: 409 });
   }
 
   // The optional model read of the language and level: one call to the fast model.

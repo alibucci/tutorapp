@@ -19,12 +19,14 @@ import {
 import { resourcesOpenTo } from "./tutorList";
 import {
   RESOURCE_KINDS,
+  type BookMeta,
   type CardResource,
   type LessonPlan,
   type PlanCard,
   type Resource,
   type ResourceKind,
   type ResourceScope,
+  type VideoMeta,
 } from "./types";
 
 /**
@@ -247,6 +249,121 @@ export async function addResource(input: {
       ms,
     });
     return { ok: true, resource, duplicate: false, notes: extracted.notes };
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Metadata-only resources: a physical book or a video link (F09-T06)
+// ---------------------------------------------------------------------------
+
+const BOOK_TEXT_MAX = { author: 120, isbn: 32, range: 80, publisherUrl: 300 } as const;
+const VIDEO_TEXT_MAX = { url: 300, range: 60 } as const;
+const TUTOR_NOTES_MAX = 600;
+
+/** The tutor's book details, trimmed and checked. Null where something is the wrong shape. */
+export function cleanBookMeta(raw: Record<string, unknown>): BookMeta | null {
+  const out: BookMeta = {};
+  for (const key of ["author", "isbn", "range", "publisherUrl"] as const) {
+    const v = raw[key];
+    if (v === undefined || v === "") continue;
+    if (typeof v !== "string") return null;
+    out[key] = v.trim().slice(0, BOOK_TEXT_MAX[key]);
+  }
+  return out;
+}
+
+/** The tutor's video link, trimmed and checked. Null when the link is missing or the wrong shape. */
+export function cleanVideoMeta(raw: Record<string, unknown>): VideoMeta | null {
+  const url = raw.url;
+  if (typeof url !== "string" || !url.trim()) return null;
+  let parsed: URL;
+  try {
+    parsed = new URL(url.trim());
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return null;
+  const platform = raw.platform;
+  const out: VideoMeta = { url: url.trim().slice(0, VIDEO_TEXT_MAX.url) };
+  if (platform === "YouTube" || platform === "Bilibili" || platform === "other") out.platform = platform;
+  const range = raw.range;
+  if (typeof range === "string" && range.trim()) out.range = range.trim().slice(0, VIDEO_TEXT_MAX.range);
+  return out;
+}
+
+export type MetadataInput = {
+  tutorId: string;
+  sourceKind: "book" | "video";
+  meta: ResourceMeta;
+  book?: BookMeta;
+  video?: VideoMeta;
+  resourceNotes?: string;
+  scope: ResourceScope;
+  rightsConfirmed: boolean;
+};
+
+/**
+ * Register a physical book or a video link: no file, no text extraction -
+ * title, author and the tutor's own notes only (F09-T06). Never the book's
+ * or the video's actual contents: a lesson built from one is told to refer
+ * to it, never to invent what it says (resourceGrounding.ts, character.ts).
+ *
+ * The same family/revision/scope/limits machinery as an uploaded file, so
+ * the rest of F09 (the picker, attaching it to a card, deleting it) needs
+ * no special case for where a resource's text came from.
+ */
+export async function addMetadataResource(input: MetadataInput): Promise<AddResult> {
+  if (!input.rightsConfirmed) {
+    return { ok: false, status: 400, error: "Confirm that you own this book or chose this video yourself." };
+  }
+  if (input.sourceKind === "video" && !input.video?.url) {
+    return { ok: false, status: 400, error: "Add the video's link." };
+  }
+  const canonical = input.sourceKind === "book" ? `book:${input.book?.isbn || input.meta.title}` : `video:${input.video?.url}`;
+  const hash = createHash("sha256").update(`${input.tutorId}:${canonical}`).digest("hex");
+  const same = (rows: Resource[]) => rows.find((r) => r.hash === hash && !r.deletedAt);
+  const already = same(await listResources(input.tutorId));
+  if (already) return { ok: true, resource: already, duplicate: true, notes: [] };
+
+  return withResourceLock(input.tutorId, async (): Promise<AddResult> => {
+    const mine = await listResources(input.tutorId);
+    const dup = same(mine);
+    if (dup) return { ok: true, resource: dup, duplicate: true, notes: [] };
+    const live = mine.filter((r) => !r.deletedAt);
+    if (live.length >= TUTOR_RESOURCE_MAX) {
+      return { ok: false, status: 409, error: `Your library holds ${TUTOR_RESOURCE_MAX} files at most. Delete ones you no longer use first.` };
+    }
+    const id = randomUUID();
+    const now = new Date().toISOString();
+    const resource: Resource = {
+      id,
+      tutorId: input.tutorId,
+      scope: input.scope,
+      title: input.meta.title,
+      kind: input.meta.kind,
+      ...(input.meta.edition && { edition: input.meta.edition }),
+      ...(input.meta.unit && { unit: input.meta.unit }),
+      ...(input.meta.source && { source: input.meta.source }),
+      sourceKind: input.sourceKind,
+      ...(input.book && { book: input.book }),
+      ...(input.video && { video: input.video }),
+      ...(input.resourceNotes && { resourceNotes: input.resourceNotes.trim().slice(0, TUTOR_NOTES_MAX) }),
+      rightsConfirmedAt: now,
+      family: id,
+      revision: 1,
+      hash,
+      mime: "text/plain",
+      format: "text",
+      size: 0,
+      pages: 0,
+      text: "none",
+      fileName: `${id}.txt`,
+      createdAt: now,
+    };
+    // No contents to store: a placeholder file keeps saveResource/deleteResource's
+    // own file handling (store.ts) the same for every resource, metadata-only or not.
+    await saveResource(resource, new Uint8Array(0), { resourceId: id, extractedAt: now, pages: [], chunks: [], notes: [], ms: 0 });
+    return { ok: true, resource, duplicate: false, notes: [] };
   });
 }
 

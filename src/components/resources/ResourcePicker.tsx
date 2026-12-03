@@ -129,7 +129,7 @@ export function ResourcePicker({
               <option key={r.id} value={r.id}>
                 {r.title}
                 {r.edition ? `, ${r.edition}` : ""}
-                {r.text === "none" ? " (no text read)" : ""}
+                {r.sourceKind === "book" ? " (book, details only)" : r.sourceKind === "video" ? " (video, details only)" : r.text === "none" ? " (no text read)" : ""}
               </option>
             ))}
           </select>

@@ -5,6 +5,8 @@ import { ChevronLeft } from "@/components/ui";
 import { isBuilding, isSuggesting, planFor, studentsOf } from "@/lib/plans";
 import { PROGRAMME } from "@/lib/christianity";
 import { nextLiveStory, storyOpen } from "@/lib/storySlides";
+import { characterOpenTo } from "@/lib/character";
+import { CHARACTER_CATEGORIES } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -20,6 +22,8 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
   const open = await storyOpen(plan.tutorId, students);
   const shown = open ? plan : { ...plan, cards: plan.cards.filter((c) => !c.story) };
   const next = open ? nextLiveStory(students) : undefined;
+  // Character Development (F09-T06): a pilot track, tutor-picked by category - no per-child switch to check.
+  const characterOpen = await characterOpenTo(plan.tutorId);
 
   return (
     <div className="stack-lg max-w-3xl">
@@ -45,6 +49,7 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
               }
             : undefined
         }
+        characters={characterOpen ? { categories: CHARACTER_CATEGORIES } : undefined}
         building={plan.cards.filter(isBuilding).map((c) => c.id)}
         suggesting={isSuggesting(plan)}
       />
