@@ -282,7 +282,7 @@ test("the tutor's choice wins over the ages; a card without ages goes by the lea
 test("a look is a class on every slide, and on the printed sheets", () => {
   for (const theme of ["young", "primary", "teen", "adult"]) {
     const html = renderDeck(deckInput(LAYOUTS, { theme, sheets: [{ kind: "wordcards", title: "Words", items: ["cow"] }] }));
-    assert.match(html, new RegExp(`<div class="sheets th-${theme}">`));
+    assert.match(html, new RegExp(`<div class="sheets th-${theme}\\b[^"]*">`));
     assert.match(html, /@page\{size:A4;margin:14mm\}/);
     LAYOUTS.slides.forEach((s, k) => {
       const page = at(html, k);

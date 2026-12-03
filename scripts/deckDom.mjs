@@ -7,7 +7,8 @@
  * It knows only what the deck's script uses: making elements, setting text
  * and classes, putting them in a box, buttons, a second window. Layout does
  * not exist here, so anything that measures (fitting long text) sees nothing
- * to fit.
+ * to fit - unless a test passes `measure` (runDeck's option), which says how
+ * big an element is, to play a slide that is too full.
  */
 
 class ClassList {
@@ -55,6 +56,25 @@ class El {
   }
   get children() {
     return this.childNodes;
+  }
+  get firstChild() {
+    return this.childNodes[0] ?? null;
+  }
+  // Sizes only when a test gives them (runDeck `measure`); otherwise none, as before.
+  size(k) {
+    return this.ownerDocument.measure?.(this)?.[k];
+  }
+  get clientHeight() {
+    return this.size("clientHeight");
+  }
+  get clientWidth() {
+    return this.size("clientWidth");
+  }
+  get scrollHeight() {
+    return this.size("scrollHeight");
+  }
+  get scrollWidth() {
+    return this.size("scrollWidth");
   }
   get textContent() {
     if (!this.childNodes.length) return this._html ?? this._text;
@@ -176,15 +196,20 @@ export function pageScripts(html, withLive = false) {
   return [...html.matchAll(re)].map((m) => m[1]);
 }
 
-/** Run a rendered deck's scripts. `extra` goes onto window first (AloudliLive, for one). */
-export function runDeck(html, { mode, extra = {}, withLive = false } = {}) {
+/**
+ * Run a rendered deck's scripts. `extra` goes onto window first (AloudliLive,
+ * for one). `measure(el)` gives an element's sizes, when a test needs them.
+ */
+export function runDeck(html, { mode, extra = {}, withLive = false, measure } = {}) {
   const doc = makeDoc();
+  doc.measure = measure;
   doc.css = html.match(/<style>([\s\S]*?)<\/style>/)?.[1] ?? "";
   const json = html.match(/<script type="application\/json" id="deck">([\s\S]*?)<\/script>/)?.[1] ?? "{}";
   doc.getElementById("deck").textContent = json;
   // Elements the page starts hidden (the full-screen overlay, the Harder button).
   for (const m of html.matchAll(/<\w+[^>]*\bid="([\w-]+)"[^>]*\bhidden\b[^>]*>/g)) doc.getElementById(m[1]).hidden = true;
   const child = { closed: false, document: makeDoc(), focus() {}, close() {}, addEventListener() {} };
+  child.document.measure = measure;
   const store = new Map(mode ? [["aloudli-deck-mode", mode]] : []);
   const window = {
     ...extra,
