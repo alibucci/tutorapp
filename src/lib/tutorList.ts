@@ -50,3 +50,13 @@ export function learningOpenTo(tutorId: string): Promise<boolean> {
 export async function resourcesOpenTo(tutorId: string): Promise<boolean> {
   return (await learningOpenTo(tutorId)) && (await plansOpenTo(tutorId));
 }
+
+/**
+ * Character Development (F09-T06): secular by default, for tutors with
+ * lesson plans open (CHARACTER_TUTORS), the same pilot-list shape as the
+ * others. Unset: nobody, same as every other pilot feature until a founder
+ * opens it.
+ */
+export async function characterOpenTo(tutorId: string): Promise<boolean> {
+  return (await tutorListed("CHARACTER_TUTORS", tutorId)) && (await plansOpenTo(tutorId));
+}

@@ -6,7 +6,7 @@ import { resourcesOpenTo } from "@/lib/tutorList";
 import { ChevronLeft } from "@/components/ui";
 import { picturesOn } from "@/lib/planImages";
 import { checkLesson, programmeOf } from "@/lib/lessonCheck";
-import { isBuilding, lessonMinutes, planFor, storyCardOpen, studentsOf } from "@/lib/plans";
+import { characterCardOpen, isBuilding, lessonMinutes, planFor, storyCardOpen, studentsOf } from "@/lib/plans";
 import { getLesson } from "@/lib/store";
 import { withStorySheets } from "@/lib/storySlides";
 
@@ -18,7 +18,7 @@ export default async function PlanCardPage({ params }: { params: Promise<{ id: s
   const stored = found?.plan.cards.find((c) => c.id === cardId);
   // A Bible story's sheets are made from its card and slides, not stored.
   const card = stored && withStorySheets(stored);
-  if (!found || !card || !(await storyCardOpen(found.plan, card))) notFound();
+  if (!found || !card || !(await storyCardOpen(found.plan, card)) || !(await characterCardOpen(found.plan, card))) notFound();
   const { students, group } = await studentsOf(found.plan);
   const index = found.plan.cards.findIndex((c) => c.id === cardId);
   // A lesson from this card that was never finished is carried on, not made a
@@ -57,7 +57,7 @@ export default async function PlanCardPage({ params }: { params: Promise<{ id: s
         checks={checks}
         names={names}
       />
-      {/* Teaching resources (F09): only for the pilot tutors (tutorList.ts resourcesOpenTo), never on a Bible story. */}
+      {/* Teaching resources (F09): only for the pilot tutors (tutorList.ts resourcesOpenTo), never on a Bible story. A Character Development card may use one as a labelled, metadata-only reference (F09-T06). */}
       {!card.story && (await resourcesOpenTo(found.plan.tutorId)) && (
         <ResourcePicker planId={id} cardId={card.id} attached={card.resources ?? []} sources={card.sources} building={isBuilding(card)} />
       )}

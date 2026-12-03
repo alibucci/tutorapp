@@ -185,6 +185,7 @@ function BookRow({
 }
 
 function ResourceLine({ r, scopeName }: { r: ResourceView; scopeName: (s: ResourceScope) => string }) {
+  const metaOnly = r.sourceKind === "book" || r.sourceKind === "video";
   return (
     <span className="min-w-0 block">
       <span className="block font-semibold">
@@ -192,17 +193,38 @@ function ResourceLine({ r, scopeName }: { r: ResourceView; scopeName: (s: Resour
         {r.edition && <span className="t-muted font-normal"> · {r.edition}</span>}
       </span>
       <span className="block t-small t-muted">
-        {KIND_LABEL[r.kind]} · version {r.revision} · {r.format.toUpperCase()} · {size(r.size)}
-        {r.pages > 0 && ` · ${r.pages} ${r.pagesApprox ? "pages (Word's count)" : "pages"}`}
-        {r.unit && ` · ${r.unit}`}
+        {r.sourceKind === "book" ? (
+          <>
+            {r.book?.author && `by ${r.book.author}`}
+            {r.book?.range && ` · ${r.book.range}`}
+          </>
+        ) : r.sourceKind === "video" ? (
+          <>
+            <a href={r.video?.url} target="_blank" rel="noopener noreferrer" className="underline">
+              {r.video?.platform ?? "Video"} link
+            </a>
+            {r.video?.range && ` · ${r.video.range}`}
+          </>
+        ) : (
+          <>
+            {KIND_LABEL[r.kind]} · version {r.revision} · {r.format.toUpperCase()} · {size(r.size)}
+            {r.pages > 0 && ` · ${r.pages} ${r.pagesApprox ? "pages (Word's count)" : "pages"}`}
+            {r.unit && ` · ${r.unit}`}
+          </>
+        )}
       </span>
       <span className="block t-caption t-muted mt-1">
         {scopeName(r.scope)}
         {r.source && ` · from ${r.source}`}
         {r.originalName && ` · ${r.originalName}`}
+        {r.resourceNotes && ` · ${r.resourceNotes}`}
       </span>
       <span className="mt-1 flex flex-wrap gap-2">
-        <TextTag r={r} />
+        {metaOnly ? (
+          <span className="tag tag-quiet">{r.sourceKind === "book" ? "Book - details only" : "Video link - details only"}</span>
+        ) : (
+          <TextTag r={r} />
+        )}
         {r.archivedAt && <span className="tag tag-quiet">Archived</span>}
       </span>
       {r.notes.map((n) => (
@@ -256,16 +278,21 @@ function ScopeSelect({
 function MetaFields({
   meta,
   set,
+  skipTitle,
 }: {
   meta: { title: string; kind: ResourceKind; edition: string; unit: string; source: string };
   set: (patch: Partial<typeof meta>) => void;
+  /** The upload form shows one title field shared across file/book/video; this skips the duplicate. */
+  skipTitle?: boolean;
 }) {
   return (
     <>
-      <label className="block">
-        <span className="label">Title</span>
-        <input className="field" value={meta.title} maxLength={120} onChange={(e) => set({ title: e.target.value })} placeholder="Farm Friends, Book 2" />
-      </label>
+      {!skipTitle && (
+        <label className="block">
+          <span className="label">Title</span>
+          <input className="field" value={meta.title} maxLength={120} onChange={(e) => set({ title: e.target.value })} placeholder="Farm Friends, Book 2" />
+        </label>
+      )}
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block">
           <span className="label">Kind</span>
@@ -312,6 +339,7 @@ function UploadForm({
   onDone: () => void;
   onCancel?: () => void;
 }) {
+  const [mode, setMode] = useState<"file" | "book" | "video">("file");
   const [file, setFile] = useState<File | null>(null);
   const [meta, setMeta] = useState({
     title: replaces?.title ?? "",
@@ -320,6 +348,10 @@ function UploadForm({
     unit: replaces?.unit ?? "",
     source: replaces?.source ?? "",
   });
+  // A physical book or a video link, held as metadata only - no file, no text read (F09-T06).
+  const [book, setBook] = useState({ author: "", isbn: "", range: "", publisherUrl: "" });
+  const [video, setVideo] = useState({ url: "", platform: "YouTube" as "YouTube" | "Bilibili" | "other", range: "" });
+  const [resourceNotes, setTutorNotes] = useState("");
   const [scope, setScope] = useState(replaces ? scopeKey(replaces.scope) : "tutor");
   const [rights, setRights] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -327,22 +359,37 @@ function UploadForm({
   const [result, setResult] = useState<{ view: ResourceView; duplicate: boolean } | null>(null);
 
   async function upload() {
-    if (!file) return;
+    if (mode === "file" && !file) return;
     setBusy(true);
     setError(null);
     const form = new FormData();
-    form.set("file", file);
+    if (mode === "file") {
+      form.set("file", file!);
+      form.set("edition", meta.edition);
+      form.set("unit", meta.unit);
+      form.set("source", meta.source);
+      if (replaces) form.set("replaces", replaces.id);
+    } else {
+      form.set("sourceKind", mode);
+      if (mode === "book") {
+        form.set("author", book.author);
+        form.set("isbn", book.isbn);
+        form.set("range", book.range);
+        form.set("publisherUrl", book.publisherUrl);
+      } else {
+        form.set("url", video.url);
+        form.set("platform", video.platform);
+        form.set("range", video.range);
+      }
+      if (resourceNotes) form.set("resourceNotes", resourceNotes);
+    }
     form.set("title", meta.title);
     form.set("kind", meta.kind);
-    form.set("edition", meta.edition);
-    form.set("unit", meta.unit);
-    form.set("source", meta.source);
     const s = scopeFromKey(scope);
     form.set("scopeKind", s.kind);
     if (s.id) form.set("scopeId", s.id);
     if (rights) form.set("rights", "yes");
-    if (replaces) form.set("replaces", replaces.id);
-    const res = await api<{ resource: ResourceView; duplicate: boolean }>("/api/resources", { method: "POST", body: form }, "The upload did not work. Try again.");
+    const res = await api<{ resource: ResourceView; duplicate: boolean }>("/api/resources", { method: "POST", body: form }, "That did not work. Try again.");
     setBusy(false);
     if (!res.ok) {
       setError(res.error);
@@ -380,32 +427,119 @@ function UploadForm({
       }}
     >
       <h2 className="t-subtitle">{replaces ? `New version of "${replaces.title}"` : "Upload a resource"}</h2>
+      {!replaces && (
+        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="What to add">
+          {(["file", "book", "video"] as const).map((m) => (
+            <button
+              key={m}
+              type="button"
+              className={`btn btn-sm ${mode === m ? "btn-primary" : "btn-quiet"}`}
+              onClick={() => setMode(m)}
+            >
+              {m === "file" ? "Upload a file" : m === "book" ? "Add a book" : "Add a video"}
+            </button>
+          ))}
+        </div>
+      )}
+      {mode === "file" ? (
+        <label className="block">
+          <span className="label">File</span>
+          <input
+            type="file"
+            accept={ACCEPT}
+            className="field"
+            onChange={(e) => {
+              const f = e.target.files?.[0] ?? null;
+              setFile(f);
+              if (f && !meta.title) setMeta((m) => ({ ...m, title: f.name.replace(/\.[a-z0-9]{1,8}$/i, "") }));
+            }}
+          />
+          <span className="block t-caption t-muted mt-1">
+            PDF up to 25 MB, Word (.docx) up to 15 MB, text up to 2 MB, pictures (JPEG, PNG, WebP) up to 10 MB.
+          </span>
+        </label>
+      ) : (
+        <p className="note note-quiet">
+          Held as {mode === "book" ? "a book's" : "a video's"} details only - never its actual pages or footage. A
+          lesson that uses it points the tutor to it; nothing in it is invented.
+        </p>
+      )}
       <label className="block">
-        <span className="label">File</span>
-        <input
-          type="file"
-          accept={ACCEPT}
-          className="field"
-          onChange={(e) => {
-            const f = e.target.files?.[0] ?? null;
-            setFile(f);
-            if (f && !meta.title) setMeta((m) => ({ ...m, title: f.name.replace(/\.[a-z0-9]{1,8}$/i, "") }));
-          }}
-        />
-        <span className="block t-caption t-muted mt-1">
-          PDF up to 25 MB, Word (.docx) up to 15 MB, text up to 2 MB, pictures (JPEG, PNG, WebP) up to 10 MB.
-        </span>
+        <span className="label">Title</span>
+        <input className="field" value={meta.title} onChange={(e) => setMeta((m) => ({ ...m, title: e.target.value }))} placeholder="The book or video's title" />
       </label>
-      <MetaFields meta={meta} set={(p) => setMeta((m) => ({ ...m, ...p }))} />
+      {mode === "file" && <MetaFields meta={meta} set={(p) => setMeta((m) => ({ ...m, ...p }))} skipTitle />}
+      {mode === "book" && (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="block">
+            <span className="label">Author</span>
+            <input className="field" value={book.author} onChange={(e) => setBook((b) => ({ ...b, author: e.target.value }))} />
+          </label>
+          <label className="block">
+            <span className="label">ISBN (optional)</span>
+            <input className="field" value={book.isbn} onChange={(e) => setBook((b) => ({ ...b, isbn: e.target.value }))} />
+          </label>
+          <label className="block">
+            <span className="label">Pages or chapter</span>
+            <input className="field" value={book.range} onChange={(e) => setBook((b) => ({ ...b, range: e.target.value }))} placeholder="pp. 12-20" />
+          </label>
+          <label className="block">
+            <span className="label">Publisher link (optional)</span>
+            <input className="field" value={book.publisherUrl} onChange={(e) => setBook((b) => ({ ...b, publisherUrl: e.target.value }))} />
+          </label>
+        </div>
+      )}
+      {mode === "video" && (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="block sm:col-span-2">
+            <span className="label">Link</span>
+            <input className="field" value={video.url} onChange={(e) => setVideo((v) => ({ ...v, url: e.target.value }))} placeholder="https://..." />
+          </label>
+          <label className="block">
+            <span className="label">Platform</span>
+            <select className="field" value={video.platform} onChange={(e) => setVideo((v) => ({ ...v, platform: e.target.value as typeof v.platform }))}>
+              <option value="YouTube">YouTube</option>
+              <option value="Bilibili">Bilibili</option>
+              <option value="other">Other</option>
+            </select>
+          </label>
+          <label className="block">
+            <span className="label">Time range (optional)</span>
+            <input className="field" value={video.range} onChange={(e) => setVideo((v) => ({ ...v, range: e.target.value }))} placeholder="2:10-5:30" />
+          </label>
+        </div>
+      )}
+      {mode !== "file" && (
+        <label className="block">
+          <span className="label">Your own notes (optional)</span>
+          <textarea className="field" rows={2} value={resourceNotes} onChange={(e) => setTutorNotes(e.target.value)} placeholder="What it's about, in your own words - never quoted as the source text." />
+        </label>
+      )}
       <ScopeSelect value={scope} onChange={setScope} groups={groups} students={students} />
       <label className="flex items-start gap-2 t-small">
         <input type="checkbox" checked={rights} onChange={(e) => setRights(e.target.checked)} className="mt-1" />
-        <span>I may use this material for my teaching (I own it, made it, or my school or the publisher allows it).</span>
+        <span>
+          {mode === "file"
+            ? "I may use this material for my teaching (I own it, made it, or my school or the publisher allows it)."
+            : mode === "book"
+              ? "I own this book, or it is otherwise fine for me to reference it this way."
+              : "I chose this video myself and it is fine for me to point tutors to it."}
+        </span>
       </label>
       {error && <p className="note note-warn">{error}</p>}
       <div className="flex flex-wrap gap-2">
-        <button type="submit" className="btn btn-primary" disabled={busy || !file || !rights || !meta.title.trim()}>
-          {busy ? "Uploading and reading…" : "Upload"}
+        <button
+          type="submit"
+          className="btn btn-primary"
+          disabled={
+            busy ||
+            !rights ||
+            !meta.title.trim() ||
+            (mode === "file" && !file) ||
+            (mode === "video" && !video.url.trim())
+          }
+        >
+          {busy ? "Saving…" : mode === "file" ? "Upload" : "Add it"}
         </button>
         {onCancel && (
           <button type="button" className="btn btn-quiet" onClick={onCancel} disabled={busy}>

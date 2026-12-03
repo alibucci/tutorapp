@@ -1,0 +1,139 @@
+/**
+ * Character Development (F09-T06): the content library is secular and well
+ * formed, the gate opens only on its own env var, metadata-only book/video
+ * resources register without a file and dedupe, and a metadata-only
+ * resource is described to the lesson writer as a reference, never as a
+ * failed read. No model is called here - the same choice this codebase
+ * already made for the Christianity track (no story/storySlides test
+ * exists either): a card's LLM-told scenario is checked live, by hand.
+ *
+ * The store writes under process.cwd()/data, so this runs in a temp folder.
+ */
+import assert from "node:assert/strict";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { test } from "node:test";
+
+const ROOT = mkdtempSync(path.join(tmpdir(), "aloudli-character-"));
+process.chdir(ROOT);
+process.env.CHARACTER_TUTORS = "*";
+process.env.LESSON_PLANS_TUTORS = "*";
+
+const { CHARACTER_CARDS, cardsByCategory } = await import("../src/content/character/cards.ts");
+const character = await import("../src/lib/character.ts");
+const resources = await import("../src/lib/resources.ts");
+const grounding = await import("../src/lib/resourceGrounding.ts");
+const { CHARACTER_CATEGORIES } = await import("../src/lib/types.ts");
+
+const TUTOR = "tutor-character";
+const mine = { kind: "tutor", id: TUTOR };
+
+test("every category has at least one card, and every card is well formed", () => {
+  for (const category of CHARACTER_CATEGORIES) {
+    const cards = cardsByCategory(category);
+    assert.ok(cards.length >= 1, `no card for ${category}`);
+  }
+  for (const card of CHARACTER_CARDS) {
+    assert.ok(card.scenario.length >= 3, `${card.id}: scenario too short`);
+    assert.ok(card.vocabulary.length >= 3 && card.vocabulary.length <= 5, `${card.id}: vocabulary out of range`);
+    assert.ok(card.reflection.length >= 2, `${card.id}: too few reflection questions`);
+    assert.ok(card.roleplay.lines.length >= 2, `${card.id}: role-play too short`);
+    assert.ok(card.ages.min < card.ages.max, `${card.id}: bad age range`);
+  }
+});
+
+test("the seed cards are already secular and never judge a choice", () => {
+  for (const card of CHARACTER_CARDS) {
+    const text = [...card.scenario, ...card.reflection, card.roleplay.setup, ...card.roleplay.lines.map((l) => l.line)].join(" ");
+    assert.deepEqual(character.forbiddenReligious(text), [], `${card.id} reads as religious`);
+    assert.deepEqual(character.forbiddenJudging(text), [], `${card.id} judges a choice`);
+  }
+});
+
+test("forbiddenReligious finds whole words only, case-insensitive, and leaves secular text alone", () => {
+  assert.deepEqual(character.forbiddenReligious("We prayed at church before the exam."), ["pray", "church"]);
+  assert.deepEqual(character.forbiddenReligious("GOD bless"), ["god"]);
+  // Not "sin" inside "since", not "god" inside "good" - whole words only.
+  assert.deepEqual(character.forbiddenReligious("Since she felt good about it, she smiled."), []);
+});
+
+test("forbiddenJudging catches the exact graded phrases, nothing else", () => {
+  assert.deepEqual(character.forbiddenJudging("That was the right answer."), ["right answer"]);
+  assert.deepEqual(character.forbiddenJudging("She is a good child who always helps."), ["good child"]);
+  assert.deepEqual(character.forbiddenJudging("She made a kind choice."), []);
+});
+
+test("nextCardInCategory skips what the plan already used, and wraps once everything has", () => {
+  const empathy = cardsByCategory("empathy");
+  assert.equal(character.nextCardInCategory("empathy", []).id, empathy[0].id);
+  assert.equal(character.nextCardInCategory("empathy", [empathy[0].id]).id, empathy[0].id, "only one card exists yet, so it wraps");
+});
+
+test("cleanBookMeta trims and drops anything not a string; cleanVideoMeta requires a real http(s) link", () => {
+  assert.deepEqual(resources.cleanBookMeta({ author: "  Jane Doe  ", isbn: "123", range: "pp. 1-10" }), {
+    author: "Jane Doe",
+    isbn: "123",
+    range: "pp. 1-10",
+  });
+  assert.equal(resources.cleanBookMeta({ author: 5 }), null);
+  assert.deepEqual(resources.cleanVideoMeta({ url: "https://example.com/v", platform: "YouTube" }), {
+    url: "https://example.com/v",
+    platform: "YouTube",
+  });
+  assert.equal(resources.cleanVideoMeta({ url: "not a url" }), null);
+  assert.equal(resources.cleanVideoMeta({ url: "javascript:alert(1)" }), null);
+  assert.equal(resources.cleanVideoMeta({}), null);
+});
+
+test("a book registers with no file, and the same book twice is the same resource", async () => {
+  const meta = { title: "The 7 Habits of Happy Kids", kind: "other" };
+  const book = resources.cleanBookMeta({ author: "Sean Covey", range: "Just the Way I Am" });
+  const first = await resources.addMetadataResource({ tutorId: TUTOR, sourceKind: "book", meta, book, scope: mine, rightsConfirmed: true });
+  assert.ok(first.ok && !first.duplicate);
+  assert.equal(first.resource.sourceKind, "book");
+  assert.equal(first.resource.size, 0);
+  const again = await resources.addMetadataResource({ tutorId: TUTOR, sourceKind: "book", meta, book, scope: mine, rightsConfirmed: true });
+  assert.ok(again.ok && again.duplicate);
+  assert.equal(again.resource.id, first.resource.id);
+});
+
+test("a video registers with no file, and rights must be confirmed", async () => {
+  const meta = { title: "A short clip", kind: "other" };
+  const video = resources.cleanVideoMeta({ url: "https://example.com/watch" });
+  const refused = await resources.addMetadataResource({ tutorId: TUTOR, sourceKind: "video", meta, video, scope: mine, rightsConfirmed: false });
+  assert.equal(refused.ok, false);
+  const ok = await resources.addMetadataResource({ tutorId: TUTOR, sourceKind: "video", meta, video, scope: mine, rightsConfirmed: true });
+  assert.ok(ok.ok);
+  assert.equal(ok.resource.sourceKind, "video");
+  assert.equal(ok.resource.video.url, "https://example.com/watch");
+});
+
+test("a metadata-only resource is described to the lesson writer as a reference, never as unreadable", () => {
+  const book = resources.cleanBookMeta({ author: "Sean Covey", range: "pp. 1-10" });
+  const resource = {
+    id: "r1",
+    tutorId: TUTOR,
+    scope: mine,
+    title: "The 7 Habits of Happy Kids",
+    kind: "other",
+    sourceKind: "book",
+    book,
+    rightsConfirmedAt: new Date().toISOString(),
+    family: "r1",
+    revision: 1,
+    hash: "x",
+    mime: "text/plain",
+    format: "text",
+    size: 0,
+    pages: 0,
+    text: "none",
+    fileName: "r1.txt",
+    createdAt: new Date().toISOString(),
+  };
+  const card = { topic: "Honesty", words: ["truth"], goal: "Talk about honesty" };
+  const result = grounding.groundingFor([{ attach: { id: "r1", use: "optional" }, resource, text: null }], card);
+  assert.match(result.prompt, /reference only/);
+  assert.doesNotMatch(result.prompt, /unreadable/);
+  assert.equal(result.references[0].status, "no-match");
+});

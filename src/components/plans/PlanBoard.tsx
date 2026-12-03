@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { api } from "@/lib/api";
 import { packFresh, STATUS_LABEL, TOPIC_MAX } from "@/lib/planShared";
-import type { LessonPlan, PlanCard } from "@/lib/types";
+import type { CharacterCategory, LessonPlan, PlanCard } from "@/lib/types";
 import { BriefFields, briefOf, emptyBrief, type BriefDraft } from "./BriefFields";
 
 const MONTH_DEFAULT = 8;
@@ -26,12 +26,15 @@ export function PlanBoard({
   building,
   suggesting,
   stories,
+  characters,
 }: {
   plan: LessonPlan;
   building: string[];
   suggesting: boolean;
   /** The Bible story track, where it is open for these children. */
   stories?: Stories;
+  /** Character Development (F09-T06), where the pilot track is open for this tutor. */
+  characters?: { categories: readonly CharacterCategory[] };
 }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(plan.suggestError ?? null);
@@ -183,6 +186,16 @@ export function PlanBoard({
       {stories && <StoryTrack stories={stories} busy={busy !== null} onAdd={(storyId) =>
         void call("story", `/api/plans/${plan.id}/cards`, { method: "POST", json: { mode: "story", storyId } })
       } />}
+
+      {characters && (
+        <CharacterTrack
+          categories={characters.categories}
+          busy={busy !== null}
+          onAdd={(category) =>
+            void call("character", `/api/plans/${plan.id}/cards`, { method: "POST", json: { mode: "character", category } })
+          }
+        />
+      )}
 
       {suggesting && <p className="note note-accent">Planning the month - this takes a minute or so.</p>}
       {error && <p className="note note-warn">{error}</p>}
@@ -381,6 +394,7 @@ function CardRow({
           <span className="font-semibold">{card.topic || "Untitled"}</span>
           {isToday && <span className="tag tag-info">Next</span>}
           {card.story && <span className="tag tag-quiet">Bible story</span>}
+          {card.character && <span className="tag tag-quiet">Character: {CATEGORY_LABEL[card.character.category]}</span>}
           {card.status !== "planned" && (
             <span className={`tag ${done ? "tag-done" : "tag-quiet"}`}>{STATUS_LABEL[card.status]}</span>
           )}
@@ -435,6 +449,68 @@ type Stories = {
   /** The children it is switched on for: every child here, or it is not shown. */
   on: string[];
 };
+
+/** How each Character Development category reads on a tag or a picker (F09-T06). */
+const CATEGORY_LABEL: Record<CharacterCategory, string> = {
+  empathy: "Empathy & kindness",
+  honesty: "Honesty & integrity",
+  responsibility: "Responsibility & independence",
+  resilience: "Resilience & perseverance",
+  emotional_awareness: "Emotional awareness",
+  communication: "Communication & respect",
+  gratitude: "Gratitude & generosity",
+  decision_making: "Decision-making",
+};
+
+/**
+ * Character Development, kept apart from the ordinary lessons the same way
+ * the Bible story track is: the tutor picks the category, the model never
+ * adds one on its own. No per-child switch - it is secular by default, open
+ * the same way any other pilot feature is (tutorList.ts).
+ */
+function CharacterTrack({
+  categories,
+  busy,
+  onAdd,
+}: {
+  categories: readonly CharacterCategory[];
+  busy: boolean;
+  onAdd: (category: CharacterCategory) => void;
+}) {
+  const [category, setCategory] = useState<CharacterCategory | "">("");
+  return (
+    <section className="card card-pad stack-sm">
+      <h2 className="font-semibold">Character development</h2>
+      <p className="t-small t-muted">
+        An original, secular scenario at the learner&rsquo;s age and level, with its own vocabulary, role-play and
+        open discussion - never graded, never used to judge the learner.
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <select
+          className="field w-auto"
+          value={category}
+          onChange={(e) => setCategory(e.target.value as CharacterCategory)}
+          aria-label="Character development category"
+        >
+          <option value="">Choose a category…</option>
+          {categories.map((c) => (
+            <option key={c} value={c}>{CATEGORY_LABEL[c]}</option>
+          ))}
+        </select>
+        <button
+          className="btn btn-primary"
+          disabled={busy || !category}
+          onClick={() => {
+            if (category) onAdd(category);
+            setCategory("");
+          }}
+        >
+          Add the lesson
+        </button>
+      </div>
+    </section>
+  );
+}
 
 function StoryTrack({
   stories,

@@ -3,7 +3,17 @@ import { readForm } from "@/lib/http";
 import { planFor } from "@/lib/plans";
 import { resourceTutor, viewOf, viewsOf } from "@/lib/resourceAccess";
 import { UPLOAD_CEILING } from "@/lib/resourceFiles";
-import { addResource, checkScope, cleanMeta, libraryOf, offeredFor, type ResourceMeta } from "@/lib/resources";
+import {
+  addMetadataResource,
+  addResource,
+  checkScope,
+  cleanBookMeta,
+  cleanMeta,
+  cleanVideoMeta,
+  libraryOf,
+  offeredFor,
+  type ResourceMeta,
+} from "@/lib/resources";
 import { readResourceText } from "@/lib/store";
 
 /**
@@ -38,13 +48,42 @@ export async function POST(request: Request) {
       ? NextResponse.json({ error: "That file is too large. The limit is 25 MB for a PDF; upload only the units you need." }, { status: 413 })
       : form;
   }
-  const file = form.get("file");
-  if (!(file instanceof File)) return NextResponse.json({ error: "Choose a file to upload." }, { status: 400 });
-
   const field = (k: string) => {
     const v = form.get(k);
     return typeof v === "string" ? v : undefined;
   };
+
+  // A book or video held as metadata only (F09-T06): no file to read.
+  const sourceKind = field("sourceKind");
+  if (sourceKind === "book" || sourceKind === "video") {
+    const meta = cleanMeta({ title: field("title"), kind: field("kind") || "other" });
+    if (!meta?.title) return NextResponse.json({ error: "Add a title." }, { status: 400 });
+    const scope = await checkScope(session.id, { kind: field("scopeKind") || "tutor", id: field("scopeId") });
+    if (!scope) return NextResponse.json({ error: "Choose who this resource is for." }, { status: 400 });
+    const book = sourceKind === "book" ? cleanBookMeta({ author: field("author"), isbn: field("isbn"), range: field("range"), publisherUrl: field("publisherUrl") }) : null;
+    if (sourceKind === "book" && !book) return NextResponse.json({ error: "Check the book's details." }, { status: 400 });
+    const video = sourceKind === "video" ? cleanVideoMeta({ url: field("url"), platform: field("platform"), range: field("range") }) : null;
+    if (sourceKind === "video" && !video) return NextResponse.json({ error: "Add a working video link." }, { status: 400 });
+    const result = await addMetadataResource({
+      tutorId: session.id,
+      sourceKind,
+      meta: meta as ResourceMeta,
+      ...(book && { book }),
+      ...(video && { video }),
+      ...(field("resourceNotes") && { resourceNotes: field("resourceNotes") }),
+      scope,
+      rightsConfirmed: field("rights") === "yes",
+    });
+    if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
+    return NextResponse.json(
+      { resource: viewOf(result.resource, await readResourceText(result.resource.id)), duplicate: result.duplicate },
+      { status: result.duplicate ? 200 : 201 },
+    );
+  }
+
+  const file = form.get("file");
+  if (!(file instanceof File)) return NextResponse.json({ error: "Choose a file to upload." }, { status: 400 });
+
   const meta = cleanMeta({
     title: field("title") || file.name.replace(/\.[a-z0-9]{1,8}$/i, ""),
     kind: field("kind") || "other",
