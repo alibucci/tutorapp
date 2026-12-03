@@ -10,12 +10,38 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Shared Notion / GitHub protocol
 
-Two founders, distinct responsibility: Viktor — product, business
-strategy, sales, partnerships, product acceptance. Alibi — technical
-architecture, engineering implementation, technical testing, release
-execution. Each founder's Claude Code session follows its own
-CLAUDE.local.md for role-specific scope; this file is shared ground rules
-for any agent working in this repo.
+Two founders: Viktor — product, business strategy, sales, partnerships,
+product acceptance, and (as of D29, 3 Dec 2026) authorized technical
+implementation alongside Alibi. Alibi — technical architecture, engineering
+implementation, technical testing, release execution, and sole technical
+ownership: architecture, release authorization and conflict resolution stay
+his regardless of who implements a task. D29 lets Viktor's Claude Code take
+and implement authorized engineering tasks under the same rules as Alibi's
+(task claiming, isolated branches, evidence, no unilateral merge/deploy) —
+it does not transfer any of Alibi's architecture or release authority, and
+it does not grant either founder's Claude standing permission to touch a
+task the other has already claimed. Each founder's Claude Code session
+follows its own CLAUDE.local.md for role-specific scope; this file is
+shared ground rules for any agent working in this repo.
+
+## Task claiming (shared, both founders)
+
+Before taking any task from the Tasks Tracker: read its current approved
+specification and subtasks; verify implementation authorization; check
+dependencies; check in-progress tasks, recent handoffs, active branches and
+open PRs for overlap; if work overlaps the other founder's active area,
+coordinate before claiming, not after.
+
+When taking a task: set Status to In progress; set Owner and Assignee using
+the Tracker's existing properties; add a signed, dated, timed status line at
+the top of the task page (name, timezone, plan, branch/worktree, and an
+agreed ETA only if one was actually agreed — never invent a due date);
+record the claim in 08 — AI Handoff Log; re-read the task afterward to
+confirm it wasn't claimed simultaneously by the other side.
+
+Never take over a task already In progress under the other founder without
+first coordinating with them. On a blocker or scope change, append a new
+signed status line — don't overwrite someone else's.
 
 Authority: Notion is authoritative for approved product requirements,
 business decisions, priorities and tasks. GitHub source code and test
@@ -39,9 +65,15 @@ product specification (06) and explicit implementation authorization. Bug
 fixes, security patches, technical maintenance, infrastructure
 improvements and refactoring may be authorized by Alibi alone, without a
 full product specification, provided they do not materially alter approved
-product behavior. Viktor's Claude Code session must not independently
-implement production engineering work assigned to Alibi, including these
-maintenance categories, without Alibi's authorization.
+product behavior. As of D29 (3 Dec 2026), either founder's Claude Code may
+implement an authorized engineering task it has claimed under "Task
+claiming" above — Viktor's session is no longer categorically barred from
+production engineering work, but claiming a task the other founder is
+already working, or one without the authorization this paragraph requires,
+is still not allowed. Alibi's authorization is still required for anything
+materially altering approved product behavior; architecture, cross-feature
+contracts, schema/migrations and release execution still route through him
+regardless of who wrote the code.
 
 Branch/worktree isolation: one branch (or worktree) per task, following
 the existing worktree-agent-* convention; no direct edits to main.
