@@ -133,7 +133,7 @@ export type OpIn = z.infer<typeof OpIn>;
  * slide the tutor's, so a rebuild may still write it again.
  */
 const LOOKS = ["variant", "icon", "emoji", "image"] as const;
-function sameTeaching(a: Slide, b: Omit<Slide, "id">): boolean {
+export function sameTeaching(a: Slide, b: Omit<Slide, "id">): boolean {
   const strip = (s: Omit<Slide, "id">) => Object.fromEntries(Object.entries(s).filter(([k]) => !(LOOKS as readonly string[]).includes(k)));
   return sameSlide(strip(a) as Slide, strip(b) as Omit<Slide, "id">);
 }

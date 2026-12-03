@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { deckFor } from "@/lib/deckFor";
 import { LIMIT, readJson } from "@/lib/http";
 import {
   checkLanguage,
@@ -6,7 +7,7 @@ import {
   planFor,
   remakeActivity,
   remakeActivitySlides,
-  remakeSlide,
+  proposeSlide,
   startBuild,
   startRedraw,
   storyCardOpen,
@@ -24,7 +25,10 @@ type Params = { params: Promise<{ id: string; cardId: string }> };
  * - `{ activityId, wish? }`   one activity of the plan designed again.
  * - `{ activityId, slides }`  that activity's slides written again.
  * - `{ review: true }`        the optional AI read of language and level.
- * - `{ slideId, wish }`       one slide, answered straight away.
+ * - `{ slideId, wish }`       one slide, answered straight away as a proposal:
+ *   nothing is written; the editor shows it and saves it if the tutor
+ *   accepts (F06-T03). With it, the lesson's deck with the proposal in place,
+ *   to show it as the class would see it.
  * - `{ slideId, redraw }`     a new picture for one slide, in the background.
  */
 export async function POST(request: Request, { params }: Params) {
@@ -105,9 +109,11 @@ export async function POST(request: Request, { params }: Params) {
     if (!wish) return NextResponse.json({ error: "Say what to change on the slide." }, { status: 400 });
     if (isBuilding(card)) return NextResponse.json({ error: "The lesson is being written. Wait for it." }, { status: 409 });
     try {
-      const done = await remakeSlide(found.plan, card, body.slideId, wish);
-      if (!done) return NextResponse.json({ error: "No such slide." }, { status: 404 });
-      return NextResponse.json(done.card);
+      const proposal = await proposeSlide(found.plan, card, body.slideId, wish);
+      if (!proposal) return NextResponse.json({ error: "No such slide." }, { status: 404 });
+      const slides = card.materials!.slides.map((s) => (s.id === proposal.slideId ? proposal.slide : s));
+      const deck = await deckFor(found.plan, { ...card, materials: { ...card.materials!, slides } }, false, { measure: true });
+      return NextResponse.json({ ...proposal, deck });
     } catch (e) {
       console.error("[plans] slide", e);
       return NextResponse.json({ error: "Could not write the slide. Try again." }, { status: 502 });

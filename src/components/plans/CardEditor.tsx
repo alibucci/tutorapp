@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { api } from "@/lib/api";
+import { api, type ApiResult } from "@/lib/api";
 import { hiddenStopsCapture } from "@/lib/capture";
 import {
   ACTIVITY_LABEL,
@@ -24,7 +24,10 @@ import {
   videoSearchUrl,
 } from "@/lib/planShared";
 import { themeFor } from "@/lib/deckTheme";
+import { crowded } from "@/lib/deckQuality";
+import type { SlideProposal } from "@/lib/slideProposal";
 import {
+  acceptProposal,
   canon,
   change,
   duplicate,
@@ -250,7 +253,7 @@ export function CardEditor({
             busy={building ? "building" : busy}
             writing={building && card.building?.step !== FIT_STEP}
             onSaved={() => router.refresh()}
-            onAsk={(slideId, wish) => call("slide:" + slideId, `${base}/build`, { method: "POST", json: { slideId, wish } })}
+            onAsk={(slideId, wish) => call<Proposal>("slide:" + slideId, `${base}/build`, { method: "POST", json: { slideId, wish } })}
             onRedraw={
               canDraw
                 ? (slideId) => call("draw:" + slideId, `${base}/build`, { method: "POST", json: { slideId, redraw: true } })
@@ -1246,10 +1249,13 @@ function SlidesEditor({
   /** The lesson is being written: changes wait here until it is done. */
   writing: boolean;
   onSaved: () => void;
-  onAsk: (slideId: string, wish: string) => Promise<unknown>;
+  onAsk: (slideId: string, wish: string) => Promise<ApiResult<Proposal>>;
   onRedraw?: (slideId: string) => Promise<unknown>;
 }) {
   const [st, setSt] = useState<EditState>(() => startEditing(slides, stamp));
+  // The AI's version of one slide, waiting for the tutor (F06-T03): shown
+  // beside the slide, written only when accepted.
+  const [proposal, setProposal] = useState<(Proposal & { key: string }) | null>(null);
   // New slides from the server (a refresh after a rewrite, the app's
   // shortening): taken in where the tutor has nothing unsaved.
   const [seen, setSeen] = useState(slides);
@@ -1485,11 +1491,37 @@ function SlidesEditor({
                 </button>
               </span>
             </div>
-            <SlidePreview base={base} stamp={st.stamp} slideId={idOf(st, d)} />
+            {proposal?.key === d.key ? (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="flex flex-col gap-1">
+                  <span className="label">Now</span>
+                  <SlidePreview base={base} stamp={st.stamp} slideId={idOf(st, d)} />
+                </div>
+                <div className="flex flex-col gap-1">
+                  <span className="label">The AI&rsquo;s version</span>
+                  <ProposalPreview html={proposal.deck} slideId={proposal.slideId} />
+                </div>
+              </div>
+            ) : (
+              <SlidePreview base={base} stamp={st.stamp} slideId={idOf(st, d)} />
+            )}
             <p className="hint">
               As the class sees it, from what is saved{unsaved(st, d) ? " - your latest change shows once it is saved" : ""}. Your notes never show on
               the slide.
             </p>
+            {proposal?.key === d.key && (
+              <ProposalReview
+                proposal={proposal}
+                disabled={writing}
+                onAccept={() => {
+                  const r = acceptProposal(st, proposal.key, proposal.slide, proposal.was);
+                  if ("error" in r) setNote(r.error);
+                  else setSt(r);
+                  setProposal(null);
+                }}
+                onDiscard={() => setProposal(null)}
+              />
+            )}
           </div>
 
           <fieldset disabled={writing} className="stack-sm" key={`${d.key}:${st.epoch}`}>
@@ -1606,7 +1638,18 @@ function SlidesEditor({
                 </button>
               )}
             </div>
-            {idOf(st, d) && !story && !dirty && <AskSlide busy={busy === "slide:" + idOf(st, d)} onAsk={(wish) => onAsk(idOf(st, d)!, wish)} />}
+            {idOf(st, d) && !story && !dirty && (
+              <AskSlide
+                busy={busy === "slide:" + idOf(st, d)}
+                again={proposal?.key === d.key}
+                onAsk={async (wish) => {
+                  const key = d.key;
+                  const r = await onAsk(idOf(st, d)!, wish);
+                  if (r.ok) setProposal({ ...r.data, key });
+                  return r.ok;
+                }}
+              />
+            )}
           </fieldset>
         </div>
       )}
@@ -1647,27 +1690,149 @@ function SlidePreview({ base, stamp, slideId }: { base: string; stamp: string; s
   );
 }
 
-function AskSlide({ busy, onAsk }: { busy: boolean; onAsk: (wish: string) => Promise<unknown> }) {
+/** The tutor's wish for one slide. The wish stays after asking, so the next try can start from it. */
+function AskSlide({ busy, again, onAsk }: { busy: boolean; again: boolean; onAsk: (wish: string) => Promise<boolean> }) {
   const [wish, setWish] = useState("");
   return (
     <form
-      className="flex gap-2"
+      className="flex flex-col gap-1"
       onSubmit={(e) => {
         e.preventDefault();
-        if (wish.trim()) void onAsk(wish).then(() => setWish(""));
+        if (wish.trim()) void onAsk(wish);
       }}
     >
-      <input
-        className="field"
-        value={wish}
-        maxLength={400}
-        placeholder="Ask for a different slide here, e.g. a guessing game"
-        onChange={(e) => setWish(e.target.value)}
-      />
-      <button className="btn btn-quiet" disabled={busy || !wish.trim()}>
-        {busy ? "Writing…" : "Rewrite"}
-      </button>
+      <div className="flex gap-2">
+        <input
+          className="field"
+          value={wish}
+          maxLength={400}
+          placeholder="Ask the AI for a different slide, e.g. a guessing game"
+          aria-label="What to change on this slide"
+          onChange={(e) => setWish(e.target.value)}
+        />
+        <button className="btn btn-quiet" disabled={busy || !wish.trim()}>
+          {busy ? "Writing…" : again ? "Ask again" : "Rewrite"}
+        </button>
+      </div>
+      <span className="hint">You see the AI&rsquo;s version first. Nothing changes until you accept it.</span>
     </form>
+  );
+}
+
+/** A rewrite as the server sends it: the proposal and the lesson's deck with it in place. */
+type Proposal = SlideProposal & { deck: string };
+
+/** How the tutor's page reaches into a deck it shows. */
+type DeckWindow = Window & {
+  AloudliDeck?: { view?: (id: string) => boolean; quality?: () => { id: string; fit: number; scrolls: boolean }[] };
+};
+
+/**
+ * The AI's version drawn by the lesson's own deck with the proposal in its
+ * place, so it looks exactly as it would in the lesson. The deck is the copy
+ * without live answers or names, made by the server.
+ */
+function ProposalPreview({ html, slideId }: { html: string; slideId: string }) {
+  return (
+    <div className="relative aspect-video w-full overflow-hidden rounded-[var(--radius)] border border-accent bg-sunken">
+      <iframe
+        srcDoc={html}
+        title="The AI's version of the slide, as the class would see it"
+        className="absolute inset-0 h-full w-full"
+        onLoad={(e) => (e.currentTarget.contentWindow as DeckWindow | null)?.AloudliDeck?.view?.(slideId)}
+      />
+    </div>
+  );
+}
+
+/**
+ * Whether the AI's version is too full for the screen, measured the way the
+ * lesson's checks measure (F04-T06): in a frame the size of a tutor's screen,
+ * out of sight. Undefined when it could not be measured.
+ */
+function useProposalFit(html: string, slideId: string): boolean | undefined {
+  const [full, setFull] = useState<{ html: string; full: boolean } | null>(null);
+  useEffect(() => {
+    let over = false;
+    const frame = document.createElement("iframe");
+    frame.setAttribute("aria-hidden", "true");
+    frame.tabIndex = -1;
+    Object.assign(frame.style, { position: "fixed", left: "-20000px", top: "0", width: "1280px", height: "800px", border: "0", visibility: "hidden", pointerEvents: "none" });
+    frame.addEventListener("load", async () => {
+      try {
+        const win = frame.contentWindow as DeckWindow | null;
+        await win?.document.fonts?.ready;
+        await new Promise((r) => window.setTimeout(r, 400));
+        const m = over ? undefined : win?.AloudliDeck?.quality?.().find((x) => x.id === slideId);
+        if (m && !over) setFull({ html, full: crowded(m) });
+      } catch {
+        // A measurement helps; the tutor never waits on it.
+      } finally {
+        frame.remove();
+      }
+    });
+    frame.srcdoc = html;
+    document.body.appendChild(frame);
+    return () => {
+      over = true;
+      frame.remove();
+    };
+  }, [html, slideId]);
+  return full?.html === html ? full.full : undefined;
+}
+
+const NOTE_TAG: Record<SlideProposal["notes"][number]["severity"], string> = { problem: "tag-warn", check: "tag-info", note: "tag-quiet" };
+const NOTE_WORD: Record<SlideProposal["notes"][number]["severity"], string> = { problem: "Problem", check: "Check", note: "Note" };
+
+/** What the AI's version changes and what to look at, with Accept and Discard (F06 PE-04). */
+function ProposalReview({
+  proposal,
+  disabled,
+  onAccept,
+  onDiscard,
+}: {
+  proposal: Proposal;
+  disabled: boolean;
+  onAccept: () => void;
+  onDiscard: () => void;
+}) {
+  const full = useProposalFit(proposal.deck, proposal.slideId);
+  const notes = [
+    ...proposal.notes,
+    ...(full ? [{ severity: "problem" as const, text: "It is too full for the screen: its text would be made much smaller to fit." }] : []),
+  ];
+  return (
+    <div className="flex flex-col gap-2 rounded-[var(--radius)] border border-accent bg-accent-soft p-3" role="region" aria-label="The AI's version">
+      <p className="t-small font-medium">
+        {proposal.kind === "same"
+          ? "The AI gave back the same slide."
+          : proposal.kind === "look"
+            ? "The AI's version changes only how the slide looks."
+            : "The AI's version changes what the slide teaches. Read it before you accept it."}
+      </p>
+      {proposal.changed.length > 0 && <p className="t-small">Changes: {proposal.changed.join(", ")}.</p>}
+      {notes.length > 0 && (
+        <ul className="flex flex-col gap-1">
+          {notes.map((n) => (
+            <li key={n.text} className="t-small">
+              <span className={`tag ${NOTE_TAG[n.severity]} mr-2`}>{NOTE_WORD[n.severity]}</span>
+              {n.text}
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        <button className="btn btn-primary btn-sm" disabled={disabled || proposal.kind === "same"} onClick={onAccept}>
+          Accept
+        </button>
+        <button className="btn btn-ghost btn-sm" onClick={onDiscard}>
+          Discard
+        </button>
+        <span className="hint ml-auto">
+          Written in {(proposal.ms / 1000).toFixed(1)} s. After you accept, Undo takes it back.
+        </span>
+      </div>
+    </div>
   );
 }
 
