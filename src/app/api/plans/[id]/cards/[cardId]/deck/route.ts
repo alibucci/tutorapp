@@ -12,6 +12,8 @@ type Params = { params: Promise<{ id: string; cardId: string }> };
  *   file to save - it opens with a double click and needs no internet;
  * - `?theme=teen` (young, primary, teen, adult): drawn in that look without
  *   saving it, so the tutor can see a look before choosing it.
+ * - `?measure=1`: the copy the tutor's editor measures out of sight
+ *   (deckQuality.ts): no live answers, no names.
  * In the app the deck also carries where live answers go and the learners'
  * first names (deckFor.ts); a saved pack carries neither.
  */
@@ -28,7 +30,8 @@ export async function GET(request: Request, { params }: Params) {
   const query = new URL(request.url).searchParams;
   const pack = query.get("pack") === "1";
   const theme = query.get("theme");
-  const html = await deckFor(found.plan, card, pack, { theme: isDeckTheme(theme) ? theme : undefined });
+  const measure = !pack && query.get("measure") === "1";
+  const html = await deckFor(found.plan, card, pack, { theme: isDeckTheme(theme) ? theme : undefined, measure });
   // Saved: the board shows it ready offline until the lesson changes.
   if (pack) await updateCard(id, cardId, (c) => ({ packAt: new Date().toISOString(), updatedAt: c.updatedAt }));
   return new NextResponse(html, {

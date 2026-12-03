@@ -6,6 +6,8 @@ import { resourcesOpenTo } from "@/lib/tutorList";
 import { ChevronLeft } from "@/components/ui";
 import { picturesOn } from "@/lib/planImages";
 import { checkLesson, programmeOf } from "@/lib/lessonCheck";
+import { deckVersion } from "@/lib/deckQuality";
+import { themeFor } from "@/lib/deckTheme";
 import { characterCardOpen, isBuilding, lessonMinutes, planFor, storyCardOpen, studentsOf } from "@/lib/plans";
 import { getLesson } from "@/lib/store";
 import { withStorySheets } from "@/lib/storySlides";
@@ -32,7 +34,17 @@ export default async function PlanCardPage({ params }: { params: Promise<{ id: s
   // names are for the tutor's page only: the plan itself holds letters.
   const minutes = lessonMinutes(found.plan, card);
   const names = Object.fromEntries(students.map((s) => [s.id, s.name]));
-  const checks = checkLesson(card, { minutes, programme: programmeOf(students.map((s) => s.profile)), names });
+  // The look the deck is drawn in, as deckFor.ts picks it: the compositions the checks read.
+  const theme = themeFor(card, students.map((s) => s.profile?.age).filter((a): a is number => typeof a === "number"));
+  const checks = checkLesson(card, { minutes, programme: programmeOf(students.map((s) => s.profile)), names, theme });
+  // The slides are measured in the tutor's browser (deckQuality.ts) - an
+  // ordinary lesson only: a Bible story or Character Development card is
+  // told from checked text and is never shortened.
+  const slides = card.materials?.slides ?? [];
+  const measure =
+    slides.length && !card.story && !card.character
+      ? { version: deckVersion(slides), measured: card.rendered?.version }
+      : undefined;
 
   return (
     <div className="stack-lg max-w-3xl">
@@ -56,6 +68,7 @@ export default async function PlanCardPage({ params }: { params: Promise<{ id: s
         start={start}
         checks={checks}
         names={names}
+        measure={measure}
       />
       {/* Teaching resources (F09): only for the pilot tutors (tutorList.ts resourcesOpenTo), never on a Bible story. A Character Development card may use one as a labelled, metadata-only reference (F09-T06). */}
       {!card.story && (await resourcesOpenTo(found.plan.tutorId)) && (

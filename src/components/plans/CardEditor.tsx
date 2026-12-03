@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { hiddenStopsCapture } from "@/lib/capture";
 import {
@@ -58,6 +58,7 @@ export function CardEditor({
   start,
   checks = [],
   names = {},
+  measure,
 }: {
   planId: string;
   card: PlanCard;
@@ -72,6 +73,8 @@ export function CardEditor({
   checks?: LessonCheckItem[];
   /** Student id -> name, to show learner letters with names on this page only. */
   names?: Record<string, string>;
+  /** The slides' version now, and the one last measured (deckQuality.ts); absent: not measured here. */
+  measure?: { version: string; measured?: string };
 }) {
   const router = useRouter();
   useRefreshWhile(building);
@@ -94,6 +97,9 @@ export function CardEditor({
 
   return (
     <div className="stack-lg">
+      {measure && !building && measure.measured !== measure.version && (
+        <MeasureSlides key={measure.version} base={base} version={measure.version} onDone={() => router.refresh()} />
+      )}
       <Basics card={card} onSave={(json) => call("basics", base, { method: "PATCH", json })} busy={busy === "basics"} />
       {!card.story && !card.character && (card.review?.length || card.reviewOff) ? (
         <ReviewWorkedIn
@@ -946,6 +952,66 @@ export type StartInfo = {
   /** ...and it was already recording. */
   started?: boolean;
 };
+
+/** What the deck's page script gives for each slide (deck.ts `quality()`). */
+type Measured = { id: string; fit: number; scrolls: boolean };
+
+/**
+ * The slides measured as they really draw (F04-T06 v1.1): the deck opens out
+ * of sight in this page, its own script fits every slide the way it does on
+ * a projector, and the result goes to the server, which checks it and may
+ * shorten a slide that does not fit (deckQuality.ts). Once per version of
+ * the slides; nothing is shown here - the lesson checks say what it found.
+ */
+function MeasureSlides({ base, version, onDone }: { base: string; version: string; onDone: () => void }) {
+  const done = useRef(onDone);
+  useEffect(() => {
+    done.current = onDone;
+  }, [onDone]);
+
+  // The frame is made here, in the browser, with its listener on before it
+  // loads: a frame in the server's HTML can finish loading before React
+  // listens for it, and would then never be measured.
+  useEffect(() => {
+    let over = false;
+    const frame = document.createElement("iframe");
+    frame.title = "Measuring the slides";
+    frame.setAttribute("aria-hidden", "true");
+    frame.tabIndex = -1;
+    Object.assign(frame.style, { position: "fixed", left: "-20000px", top: "0", width: "1280px", height: "800px", border: "0", visibility: "hidden", pointerEvents: "none" });
+    const finish = () => {
+      over = true;
+      frame.remove();
+    };
+    frame.addEventListener("load", async () => {
+      if (over) return;
+      try {
+        const win = frame.contentWindow as (Window & { AloudliDeck?: { quality?: () => Measured[] } }) | null;
+        await win?.document.fonts?.ready;
+        // Pictures and emoji fonts settle before the measurement.
+        await new Promise((r) => window.setTimeout(r, 400));
+        const slides = over ? undefined : win?.AloudliDeck?.quality?.();
+        if (!slides?.length) return;
+        const result = await api<{ fitting: boolean }>(`${base}/rendered`, { method: "POST", json: { version, slides } });
+        if (result.ok) done.current();
+      } catch {
+        // A measurement is a help, never a step the tutor waits on.
+      } finally {
+        finish();
+      }
+    });
+    frame.src = `${base}/deck?measure=1`;
+    document.body.appendChild(frame);
+    // Give up quietly if the deck never answers: the checks simply have no measurement.
+    const t = window.setTimeout(finish, 20_000);
+    return () => {
+      window.clearTimeout(t);
+      finish();
+    };
+  }, [base, version]);
+
+  return null;
+}
 
 const MODE_KEY = "aloudli-start-mode";
 

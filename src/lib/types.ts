@@ -1690,6 +1690,34 @@ export type LessonCheckItem = {
   text: string;
 };
 
+/** One slide as the deck's own page script fitted it in a real browser (deck.ts `quality()`). */
+export type SlideMeasure = {
+  id: string;
+  /** How far the text was turned down to fit: 1 is not at all; the deck stops at 0.56. */
+  fit: number;
+  /** Still too long at the smallest size: the slide scrolls. */
+  scrolls: boolean;
+};
+
+/** Every slide of one version of a lesson, as measured (F04-T06 v1.1). */
+export type RenderedSlides = {
+  /** deckVersion() of the slides that were measured. */
+  version: string;
+  at: string;
+  slides: SlideMeasure[];
+};
+
+/** What the app did about slides that did not fit (F04-T06 v1.1). */
+export type FittedSlides = {
+  at: string;
+  /** Slides asked to be shorter, once each: never asked again. */
+  tried: string[];
+  /** The ones that came back shorter and replaced the slide. */
+  shortened: string[];
+  /** What the shortening cost, from the usage log's own figures. */
+  costUsd?: number;
+};
+
 /** The optional model read of a lesson's language and level (F03-T05). */
 export type LanguageReview = {
   at: string;
@@ -1815,6 +1843,14 @@ export type PlanCard = {
   buildStats?: BuildStats;
   /** The last optional model read of the language and level. */
   languageReview?: LanguageReview;
+  /**
+   * How the slides really drew when the tutor's editor last measured them
+   * (F04-T06 v1.1, deckQuality.ts), for the version of the slides they were
+   * then. Ids and numbers only. Not an edit: the offline file stays fresh.
+   */
+  rendered?: RenderedSlides;
+  /** Slides the app shortened because they did not fit (deckQuality.ts); a full build starts afresh. */
+  fitted?: FittedSlides;
   /** When the offline pack was last downloaded; stale once updatedAt passes it. */
   packAt?: string;
   /** The sheets the tutor ticked to print; DEFAULT_SHEETS until they choose. */
