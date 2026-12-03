@@ -2,47 +2,16 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { LIMIT, readJson } from "@/lib/http";
 import { cleanBrief, editOutline, keepHistory } from "@/lib/blueprint";
-import { buildExtraSheets, cleanSlide } from "@/lib/lessonPlan";
+import { buildExtraSheets } from "@/lib/lessonPlan";
 import { approvalBlocks, checkLesson, programmeOf } from "@/lib/lessonCheck";
 import { isBuilding, learnersOf, lessonMinutes, planFor, storyCardOpen, studentsOf, teachingOf, updateCard } from "@/lib/plans";
 import { recordLiveStory, storyFor } from "@/lib/storySlides";
 import { deletePlanImage, listPlans, updatePlan } from "@/lib/store";
 import { TOPIC_MAX, readTheme } from "@/lib/planShared";
-import { ACTIVITY_TYPES, SHEET_KINDS, SLIDE_LAYOUTS, SLIDE_PARTS, type PlanCard, type Sheet, type Slide } from "@/lib/types";
-import { randomUUID } from "crypto";
+import { SlideIn, savedSlides } from "@/lib/slideSave";
+import { ACTIVITY_TYPES, SHEET_KINDS, type PlanCard, type Sheet } from "@/lib/types";
 
 type Params = { params: Promise<{ id: string; cardId: string }> };
-
-const SlideIn = z.object({
-  id: z.string().max(80).optional(),
-  part: z.enum(SLIDE_PARTS),
-  title: z.string().max(200).default(""),
-  text: z.string().max(400).optional(),
-  say: z.string().max(200).optional(),
-  emoji: z.string().max(32).optional(),
-  notes: z.string().max(1000).optional(),
-  harder: z
-    .object({ title: z.string().max(200).optional(), text: z.string().max(400).optional(), say: z.string().max(200).optional() })
-    .nullable()
-    .optional(),
-  image: z.string().max(120).optional(),
-  removeImage: z.boolean().optional(),
-  // The components (F04): the editor sends them back as the tutor left them;
-  // cleanSlide holds them to their limits. Loose here on purpose, so a tutor's
-  // half-finished quiz is saved and the checks say what is missing.
-  layout: z.enum(SLIDE_LAYOUTS).optional(),
-  points: z.array(z.string().max(1000)).max(20).optional(),
-  terms: z
-    .array(z.object({ word: z.string().max(200), meaning: z.string().max(400).optional(), emoji: z.string().max(32).optional(), say: z.string().max(200).optional() }))
-    .max(20)
-    .optional(),
-  passage: z.string().max(3000).optional(),
-  lines: z.array(z.object({ who: z.string().max(200), line: z.string().max(1000) })).max(20).optional(),
-  table: z.object({ head: z.array(z.string().max(200)).max(6), rows: z.array(z.array(z.string().max(200)).max(6)).max(12) }).nullable().optional(),
-  answers: z.array(z.string().max(1000)).max(20).optional(),
-  /** Only the exercise: the check's id, version and mode stay the server's. */
-  check: z.object({ exercise: z.unknown() }).nullable().optional(),
-});
 
 const CardIn = z.object({
   topic: z.string().max(TOPIC_MAX).optional(),
@@ -109,18 +78,6 @@ function reviewPatch(card: PlanCard, body: { review?: string[]; reviewOff?: bool
     if (body.reviewOff) patch.review = undefined;
   }
   return patch;
-}
-
-/** Same words on screen and in the notes: not a change worth keeping on a rebuild. */
-function sameSlide(a: Slide, b: Omit<Slide, "id">): boolean {
-  const keys = ["part", "layout", "title", "text", "say", "emoji", "notes", "image", "passage", "variant", "icon"] as const;
-  const parts = ["harder", "points", "terms", "lines", "table", "answers"] as const;
-  return (
-    keys.every((k) => (a[k] ?? "") === (b[k] ?? "")) &&
-    parts.every((k) => JSON.stringify(a[k] ?? null) === JSON.stringify(b[k] ?? null)) &&
-    // The check's id and version are the server's: same task, same check.
-    JSON.stringify(a.check ?? null) === JSON.stringify(b.check ?? null)
-  );
 }
 
 /** The tutor's edits: card fields, or the whole slide list from the editor. */
@@ -206,28 +163,7 @@ export async function PATCH(request: Request, { params }: Params) {
       }
     }
     if (body.slides && card.materials) {
-      const before = new Map(card.materials.slides.map((s) => [s.id, s]));
-      // A picture can only be one this lesson already has: never a path or a
-      // file of somebody else's.
-      const ownImages = new Set(card.materials.slides.map((s) => s.image).filter(Boolean));
-      const now = new Date().toISOString();
-      const slides: Slide[] = [];
-      for (const s of body.slides) {
-        const old = s.id ? before.get(s.id) : undefined;
-        // A check edited by hand keeps its id; a changed task is one version
-        // up, so answers say which version they were given to (F06 PE-08).
-        const { check, ...rest } = s;
-        const clean = cleanSlide(
-          { ...rest, title: s.title || "", ...(check && { exercise: check.exercise }) },
-          { topic: card.topic, old: old?.check },
-        );
-        if (!clean) continue;
-        const image = s.removeImage ? undefined : s.image && ownImages.has(s.image) ? s.image : old?.image;
-        // A slide edited by hand stays tied to the activity it was written for.
-        const next = { ...clean, picture: old?.picture, ...(old?.activityId && { activityId: old.activityId }), ...(image && { image }) };
-        if (old && sameSlide(old, next)) slides.push(old);
-        else slides.push({ id: old?.id ?? randomUUID(), ...next, editedAt: now });
-      }
+      const slides = savedSlides(card.materials.slides, body.slides, { topic: card.topic, now: new Date().toISOString() });
       patch.materials = { ...(patch.materials ?? card.materials), slides };
     }
     if (body.brief !== undefined) patch.brief = brief;
