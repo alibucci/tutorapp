@@ -638,7 +638,16 @@ ${input.live ? `<script>window.ALOUDLI_LIVE=${safeJson(input.live)};</script>\n`
     if(child&&!child.closed){var box=child.document.getElementById("screen");if(box)put(box,child.document,i,up,"child")}
     document.querySelectorAll("[data-mode]").forEach(function(b){b.classList.toggle("on",b.dataset.mode===mode)});
   }
-  window.AloudliDeck={redraw:draw,quality:quality};
+  // The editor's preview (F06-T02): one slide as the class sees it, laid
+  // over the tutor's page - no notes, no step up, no live check. By id, so a
+  // reorder never shows the wrong slide.
+  var pv=null;
+  function view(id){var k=-1;for(var n=0;n<S.length;n++)if(S[n]&&S[n].id===id){k=n;break}
+    if(!pv){pv=document.createElement("div");pv.className="screen";pv.style.zIndex="20";document.body.appendChild(pv);
+      window.addEventListener("resize",function(){fit(pv.firstChild)})}
+    if(k<0){pv.replaceChildren();return false}
+    pv.replaceChildren(slideEl(document,k,false));fit(pv.firstChild);return true}
+  window.AloudliDeck={redraw:draw,quality:quality,view:view};
   // A click on the class's screen moves on - except on a control, or on a
   // check slide, where a click is an answer.
   function advance(ev){var t=ev&&ev.target;if(t&&t.closest&&t.closest("button,input,select,textarea,a,label,.live"))return;

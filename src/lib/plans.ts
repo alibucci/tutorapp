@@ -1,4 +1,5 @@
 import { randomUUID } from "crypto";
+import { FIT_STEP } from "./planShared";
 import { after } from "next/server";
 import { getSession, type Session } from "./auth";
 import { buildCharacterSlides, cardById as characterCardById, characterOpenTo } from "./character";
@@ -558,7 +559,7 @@ export async function remakeSlide(plan: LessonPlan, card: PlanCard, slideId: str
 }
 
 /** What the card shows while slides that did not fit are written shorter. */
-export const FIT_STEP = "Making full slides shorter";
+export { FIT_STEP };
 
 /**
  * Slides measured too full for the screen, written shorter once each by the

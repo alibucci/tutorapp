@@ -1,7 +1,7 @@
 import { randomUUID } from "crypto";
 import { z } from "zod";
 import { cleanSlide } from "./lessonPlan";
-import { SLIDE_LAYOUTS, SLIDE_PARTS, type Slide } from "./types";
+import { SLIDE_LAYOUTS, SLIDE_PARTS, type Exercise, type LiveCheck, type Slide } from "./types";
 
 /**
  * The slide list as the tutor's editor saves it (the card PATCH), and how it
@@ -91,4 +91,148 @@ export function savedSlides(stored: Slide[], input: SlideIn[], ctx: { topic: str
     else slides.push({ id: old?.id ?? randomUUID(), ...next, editedAt: ctx.now });
   }
   return slides;
+}
+
+// ---------------------------------------------------------------------------
+// Edit operations (F06-T02): what the slide workspace sends
+// ---------------------------------------------------------------------------
+
+/** At most this many slides in a lesson, however they got there. */
+export const SLIDES_MAX = 40;
+
+const Ref = z.string().min(1).max(80);
+export const OpIn = z.discriminatedUnion("op", [
+  z.object({ op: z.literal("set"), id: Ref, was: z.string().max(20), slide: SlideIn }),
+  z.object({
+    op: z.literal("add"),
+    key: Ref,
+    after: Ref.nullable(),
+    id: Ref.optional(),
+    from: Ref.optional(),
+    /** A quiz put back by Undo: its own id and version, so answers already given still point at it. */
+    restore: z
+      .object({
+        id: Ref,
+        version: z.number().int().min(1).max(100_000),
+        mode: z.enum(["practice", "check"]),
+        objectiveIds: z.array(z.string().max(80)).max(16).optional(),
+        exercise: z.unknown(),
+      })
+      .optional(),
+    slide: SlideIn,
+  }),
+  z.object({ op: z.literal("delete"), id: Ref }),
+  z.object({ op: z.literal("order"), refs: z.array(Ref).max(SLIDES_MAX * 2) }),
+]);
+export const OpsIn = z.object({ ops: z.array(OpIn).min(1).max(120) });
+export type OpIn = z.infer<typeof OpIn>;
+
+/**
+ * A change that only rearranges how a slide looks (F06 PE-04): its
+ * composition, its drawn icon, its emoji, its picture. It does not make the
+ * slide the tutor's, so a rebuild may still write it again.
+ */
+const LOOKS = ["variant", "icon", "emoji", "image"] as const;
+function sameTeaching(a: Slide, b: Omit<Slide, "id">): boolean {
+  const strip = (s: Omit<Slide, "id">) => Object.fromEntries(Object.entries(s).filter(([k]) => !(LOOKS as readonly string[]).includes(k)));
+  return sameSlide(strip(a) as Slide, strip(b) as Omit<Slide, "id">);
+}
+
+/** One slide as the tutor left it, cleaned, with what only the server sets carried from `old` (or the slide it was copied from). */
+function merged(
+  input: SlideIn,
+  old: Slide | undefined,
+  ctx: { topic: string; ownImages: Set<string | undefined> },
+  source?: Slide,
+  restore?: LiveCheck,
+) {
+  const { check, ...rest } = input;
+  const clean = cleanSlide(
+    { ...rest, title: input.title || "", ...(check && { exercise: check.exercise }) },
+    { topic: ctx.topic, old: old?.check ?? restore },
+  );
+  if (!clean) return null;
+  // A copied quiz is a new one (its own id, version 1) that checks what the original checked.
+  if (clean.check && !old && !restore && source?.check) {
+    clean.check = { ...clean.check, mode: source.check.mode, ...(source.check.objectiveIds && { objectiveIds: [...source.check.objectiveIds] }) };
+  }
+  const base = old ?? source;
+  const image = input.removeImage ? undefined : input.image && ctx.ownImages.has(input.image) ? input.image : base?.image;
+  return {
+    ...clean,
+    picture: base?.picture,
+    ...(base?.art && { art: base.art }),
+    ...(base?.activityId && { activityId: base.activityId }),
+    ...(image && { image }),
+  };
+}
+
+/**
+ * The workspace's operations on the stored slides, in order. A change to a
+ * slide that is not as the tutor last saw it (`was`) is refused and the
+ * stored slide kept: the app may have shortened it, or another tab saved it
+ * (F06 safeguard D). Deleting is always done; a slide put back by Undo keeps
+ * its old id when nothing else has it. Only a change to what a slide teaches
+ * marks it the tutor's (editedAt); its look and its place do not.
+ */
+export function applySlideOps(
+  stored: Slide[],
+  ops: OpIn[],
+  ctx: { topic: string; now: string; hashOf: (s: Slide) => string; newId?: () => string },
+): { slides: Slide[]; keys: Record<string, string>; refused: { id: string; reason: "changed" | "gone" }[] } | { error: string } {
+  const newId = ctx.newId ?? randomUUID;
+  const ownImages = new Set(stored.map((s) => s.image).filter(Boolean));
+  const original = new Map(stored.map((s) => [s.id, s]));
+  let slides = [...stored];
+  const keys: Record<string, string> = {};
+  const refused: { id: string; reason: "changed" | "gone" }[] = [];
+  const resolve = (ref: string) => keys[ref] ?? ref;
+  const cleanCtx = { topic: ctx.topic, ownImages };
+
+  for (const op of ops) {
+    if (op.op === "set") {
+      const at = slides.findIndex((s) => s.id === op.id);
+      if (at < 0) {
+        refused.push({ id: op.id, reason: "gone" });
+        continue;
+      }
+      const old = slides[at];
+      if (ctx.hashOf(old) !== op.was) {
+        refused.push({ id: op.id, reason: "changed" });
+        continue;
+      }
+      const next = merged(op.slide, old, cleanCtx);
+      if (!next) continue;
+      if (sameSlide(old, next)) continue;
+      const editedAt = sameTeaching(old, next) ? old.editedAt : ctx.now;
+      slides[at] = { id: old.id, ...next, ...(editedAt && { editedAt }) };
+    } else if (op.op === "add") {
+      const source = op.from ? (slides.find((s) => s.id === op.from) ?? original.get(op.from)) : undefined;
+      const id = op.id && !slides.some((s) => s.id === op.id) ? op.id : newId();
+      // Its old quiz id only when it came back with its old slide id and no other slide has that quiz.
+      const restore =
+        op.restore && id === op.id && !slides.some((s) => s.check?.id === op.restore!.id)
+          ? ({ ...op.restore, exercise: op.restore.exercise as Exercise } as LiveCheck)
+          : undefined;
+      const next = merged(op.slide, undefined, cleanCtx, source, restore);
+      if (!next) continue;
+      keys[op.key] = id;
+      const after = op.after === null ? -1 : slides.findIndex((s) => s.id === resolve(op.after!));
+      const at = op.after === null ? 0 : after < 0 ? slides.length : after + 1;
+      // Made by the tutor: a rebuild keeps it.
+      slides.splice(at, 0, { id, ...next, editedAt: ctx.now });
+    } else if (op.op === "delete") {
+      slides = slides.filter((s) => s.id !== op.id);
+    } else {
+      const place = new Map(op.refs.map((r, n) => [resolve(r), n]));
+      // Slides the editor did not list (added elsewhere meanwhile) keep their place after the listed ones.
+      slides = slides
+        .map((s, n) => ({ s, n }))
+        .sort((a, b) => (place.get(a.s.id) ?? op.refs.length + a.n) - (place.get(b.s.id) ?? op.refs.length + b.n))
+        .map((x) => x.s);
+    }
+  }
+  if (slides.length > SLIDES_MAX) return { error: `A lesson can have at most ${SLIDES_MAX} slides.` };
+  if (!slides.length) return { error: "A lesson needs at least one slide." };
+  return { slides, keys, refused };
 }
