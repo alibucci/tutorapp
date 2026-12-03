@@ -4,6 +4,7 @@ import { getSession, type Session } from "./auth";
 import { interestsOf } from "./exercises";
 import { keepApproved, keepHistory, replaceActivity, spliceActivitySlides } from "./blueprint";
 import { learnerRefs } from "./differentiation";
+import { failureKind } from "./llm";
 import {
   asMaterials,
   buildBlueprint,
@@ -265,6 +266,22 @@ export function refsOf(students: Student[]) {
  *   are written without one, the way lessons were made before, and the card
  *   says so. On a card that had one, nothing changes and the tutor is told.
  */
+/** Why the plan step failed, for the tutor: what happened and what to do, no internals. */
+export function planFailure(e: unknown): string {
+  switch (failureKind(e)) {
+    case "timeout":
+    case "busy":
+    case "unreachable":
+      return "the writing service (DeepSeek) is busy or did not answer in time. Wait a minute.";
+    case "truncated":
+      return "the plan came out too long to finish. Try a shorter lesson, or fewer wishes for it.";
+    case "invalid":
+      return "the plan came back in a shape the app could not use, twice.";
+    default:
+      return message(e);
+  }
+}
+
 export async function startBuild(
   planId: string,
   cardId: string,
@@ -331,7 +348,6 @@ export async function startBuild(
         const sources = await resourceContext(plan, card);
         const approved = !opts.outline && keepApproved(card.blueprint, opts.wish);
         let design: { blueprint?: LessonBlueprint; topic: string; words: string[]; goal: string };
-        let note: string | undefined;
         if (approved) {
           design = { blueprint: card.blueprint, topic: card.topic, words: card.words, goal: card.goal };
         } else {
@@ -351,13 +367,12 @@ export async function startBuild(
               resources: sources,
             });
           } catch (e) {
-            if (opts.outline || card.blueprint) {
-              throw new Error(`The lesson plan could not be made: ${message(e)} Your lesson is as it was.`);
-            }
-            // A first build: a lesson the older way rather than none, and said.
-            console.error(`[plans] blueprint for ${cardId}, writing without one`, e);
-            note = `The lesson plan step did not work (${message(e)}), so these slides were written without a plan, the older way. Plan the lesson again when you can.`;
-            design = { topic: card.topic, words: card.words, goal: card.goal };
+            // No quiet fallback to the older way of writing a lesson (F04-T06,
+            // H019): slides without a plan looked finished and were not. The
+            // build stops, says why in plain words, and leaves the card as it
+            // was, so pressing the button again is safe.
+            console.error(`[plans] blueprint for ${cardId} (${failureKind(e)})`, e);
+            throw new Error(`The lesson plan could not be made: ${planFailure(e)} Your lesson is as it was - press the button again to try once more.`, { cause: e });
           }
           step("plan");
         }
@@ -401,8 +416,8 @@ export async function startBuild(
         const ages = students.map((x) => x.profile?.age).filter((n): n is number => typeof n === "number");
         const { recovery } = built;
         // Partial: the lesson is there, but part of it is plain where it was
-        // meant to be more, or was written without its plan. Said in words.
-        const outcome: BuildStats["outcome"] = note || recovery.fellBack || recovery.dropped ? "partial" : "complete";
+        // meant to be more. Said in words.
+        const outcome: BuildStats["outcome"] = recovery.fellBack || recovery.dropped ? "partial" : "complete";
         const counts = {
           slides: built.slides.length,
           ...(recovery.repaired && { repaired: recovery.repaired }),
@@ -420,7 +435,7 @@ export async function startBuild(
           materials: asMaterials(built, opts.wish, design.blueprint),
           // Which excerpts this build was given, by reference (F09).
           sources: sources?.references,
-          buildNote: [note, recovery.note].filter(Boolean).join(" ") || undefined,
+          buildNote: recovery.note || undefined,
           buildStats: stats(outcome, counts),
           // The design the materials were written from; the one it replaces is kept.
           ...(!approved && design.blueprint && {
@@ -438,7 +453,8 @@ export async function startBuild(
         }
       } catch (e) {
         step("failed");
-        await updateCard(planId, cardId, () => ({ building: undefined, buildError: message(e), buildStats: stats("failed") }));
+        const failure = failureKind(e instanceof Error && e.cause ? e.cause : e);
+        await updateCard(planId, cardId, () => ({ building: undefined, buildError: message(e), buildStats: stats("failed", { failure }) }));
       }
       });
     }),

@@ -124,7 +124,8 @@ activity stays shared.`;
 export const RawSupport = z.object({
   learner: z.string().max(20).describe('The learner\'s letter: "A"'),
   kind: z.enum(SUPPORT_KINDS).describe("scaffolding, difficulty, extension or focus"),
-  text: z.string().max(240).describe("What the tutor does for this learner inside the shared activity"),
+  // Cut to fit rather than lose the learner's support (F04-T06).
+  text: z.preprocess((v) => (typeof v === "string" && v.length > 240 ? `${v.slice(0, 239).replace(/\s+\S*$/, "")}…` : v), z.string().max(240)).describe("What the tutor does for this learner inside the shared activity"),
   check: z.string().max(160).catch("").describe("How the tutor sees this learner got it, or empty"),
 });
 

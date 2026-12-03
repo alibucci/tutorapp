@@ -12,6 +12,7 @@ import {
   reviewLines,
   slidesMax,
   stageLine,
+  wasClipped,
   type RawActivityT,
 } from "./blueprint";
 import { SUPPORT_RULES, describeGroupLearners, pitchOf } from "./differentiation";
@@ -581,10 +582,15 @@ export async function buildBlueprint(opts: {
     user,
     schema: BlueprintSchema,
     schemaName: "LessonBlueprint",
-    maxTokens: 6000,
+    // 6000 was cut off on real lessons (H019): a fuller plan for a long
+    // lesson, plus the thinking a reasoning model does first, did not fit.
+    maxTokens: 12000,
     effort: "low",
     timeoutMs: 90_000,
     fallbackModel: MODEL_FAST,
+    // A plan in the wrong shape twice costs the tutor the whole build: the
+    // fallback model gets one go before the build says it failed.
+    fallbackOnInvalid: true,
   });
 
   const blueprint = cleanBlueprint(parsed, {
@@ -595,6 +601,14 @@ export async function buildBlueprint(opts: {
     wish: opts.wish,
     ...(refs && { learners: refs, pitch: pitchOf(opts.learners.map((l) => l.level)) }),
   });
+  // Wording cut to fit the plan's limits is said, never silent (F04-T06).
+  const cut = [parsed.goal, ...blueprint.objectives.map((o) => o.text), ...blueprint.activities.flatMap((a) => [a.title, a.instructions])];
+  if (cut.some(wasClipped)) {
+    blueprint.issues = [
+      ...(blueprint.issues ?? []),
+      "Some wording was longer than the plan allows and was shortened where it ends with \"…\". Check it before you approve.",
+    ];
+  }
   return {
     blueprint,
     topic: topic || parsed.topic.trim(),
