@@ -7,6 +7,7 @@ import { hiddenStopsCapture } from "@/lib/capture";
 import {
   ACTIVITY_LABEL,
   BLOCKING_CODES,
+  FIT_STEP,
   COMPONENT_LIMITS,
   LAYOUT_LABEL,
   VARIANT_LABEL,
@@ -23,6 +24,23 @@ import {
   videoSearchUrl,
 } from "@/lib/planShared";
 import { themeFor } from "@/lib/deckTheme";
+import {
+  canon,
+  change,
+  duplicate,
+  idOf,
+  moved,
+  opsFor,
+  redo,
+  startEditing,
+  takeSaved,
+  takeServer,
+  undo,
+  unsaved,
+  type Draft,
+  type EditState,
+  type SlidesSaved,
+} from "@/lib/slideEdit";
 import { LEVELS } from "@/lib/profile";
 import {
   ACTIVITY_TYPES,
@@ -45,9 +63,6 @@ import { useRefreshWhile } from "./PlanBoard";
 
 const LEVEL_NAME: Record<string, string> = Object.fromEntries(LEVELS.map((l) => [l.id, l.label]));
 
-type Draft = Omit<Slide, "id" | "editedAt"> & { id?: string; key: string; removeImage?: boolean };
-
-const draftsOf = (slides: Slide[]): Draft[] => slides.map((s) => ({ ...s, key: s.id }));
 
 export function CardEditor({
   planId,
@@ -224,14 +239,17 @@ export function CardEditor({
             />
           )}
           <SlidesEditor
-            // Reset from the server when the words change (a rewrite, a save),
-            // not when a picture lands: unsaved typing must survive that.
-            key={materials.builtAt + materials.slides.map((x) => x.id + x.title + (x.text ?? "") + (x.editedAt ?? "")).join("|")}
+            // A new build starts the workspace afresh; anything else - a
+            // rewrite, a save, the app's shortening - is taken in while editing.
+            key={materials.builtAt}
+            base={base}
             slides={materials.slides}
+            stamp={card.updatedAt}
             group={group && !card.story && !card.character}
             story={Boolean(card.story) || Boolean(card.character)}
             busy={building ? "building" : busy}
-            onSave={(slides) => call("slides", base, { method: "PATCH", json: { slides } })}
+            writing={building && card.building?.step !== FIT_STEP}
+            onSaved={() => router.refresh()}
             onAsk={(slideId, wish) => call("slide:" + slideId, `${base}/build`, { method: "POST", json: { slideId, wish } })}
             onRedraw={
               canDraw
@@ -1197,80 +1215,290 @@ function Rebuild({
   );
 }
 
+/**
+ * The slide workspace (F06-T02, v1.1): one slide at a time, with the real
+ * slide beside its fields and every slide in a strip to pick from, drag or
+ * move with the keyboard. Changes save on their own a moment after the tutor
+ * stops, as small operations (slideEdit.ts), and can be undone. A change the
+ * server refuses - the slide changed meanwhile, e.g. the app shortened it -
+ * is put back to the server's version and said so, never written over.
+ */
 function SlidesEditor({
+  base,
   slides,
+  stamp,
   group,
   story,
   busy,
-  onSave,
+  writing,
+  onSaved,
   onAsk,
   onRedraw,
 }: {
+  base: string;
   slides: Slide[];
+  /** The card's updatedAt: older news of the slides is ignored. */
+  stamp: string;
   group: boolean;
-  /** A Bible story: no slide is rewritten or drawn by the model on its own. */
+  /** A Bible story or Character Development: no slide is rewritten or drawn by the model on its own. */
   story: boolean;
   busy: string | null;
-  onSave: (slides: unknown[]) => Promise<unknown>;
+  /** The lesson is being written: changes wait here until it is done. */
+  writing: boolean;
+  onSaved: () => void;
   onAsk: (slideId: string, wish: string) => Promise<unknown>;
   onRedraw?: (slideId: string) => Promise<unknown>;
 }) {
-  const [drafts, setDrafts] = useState<Draft[]>(() => draftsOf(slides));
-  const [dirty, setDirty] = useState(false);
+  const [st, setSt] = useState<EditState>(() => startEditing(slides, stamp));
+  // New slides from the server (a refresh after a rewrite, the app's
+  // shortening): taken in where the tutor has nothing unsaved.
+  const [seen, setSeen] = useState(slides);
+  if (seen !== slides) {
+    setSeen(slides);
+    setSt((s) => takeServer(s, slides, stamp));
+  }
+  const [saving, setSaving] = useState<"idle" | "saving" | "failed">("idle");
+  const [note, setNote] = useState<string | null>(null);
+  const [dragKey, setDragKey] = useState<string | null>(null);
+  const latest = useRef(st);
+  useEffect(() => {
+    latest.current = st;
+  });
+  const savedRef = useRef(onSaved);
+  useEffect(() => {
+    savedRef.current = onSaved;
+  });
+
+  const pending = opsFor(st);
+  const pendingKey = pending.length ? canon(pending) : "";
+  const dirty = pending.length > 0 || saving === "saving";
+
+  useEffect(() => {
+    if (!pendingKey || saving === "saving" || writing) return;
+    const save = async () => {
+      const now = latest.current;
+      const ops = opsFor(now);
+      if (!ops.length) return;
+      setSaving("saving");
+      const result = await api<SlidesSaved>(`${base}/slides`, { method: "PATCH", json: { ops } });
+      if (!result.ok) {
+        setSaving("failed");
+        setNote(result.error);
+        return;
+      }
+      const refused = result.data.refused;
+      setSt((s) => takeSaved(s, now.drafts, result.data));
+      setSaving("idle");
+      setNote(
+        refused.length
+          ? `${refused.length === 1 ? "One slide" : `${refused.length} slides`} changed while you were editing (for example, the app made a slide shorter). Your change to ${refused.length === 1 ? "it" : "them"} was not saved: the slide now shows what was saved. Make the change again if you still want it.`
+          : null,
+      );
+      savedRef.current();
+    };
+    const t = setTimeout(() => void save(), saving === "failed" ? 5000 : 900);
+    return () => clearTimeout(t);
+  }, [pendingKey, saving, writing, base]);
+
+  // Leaving with changes not saved yet: the browser asks first.
+  useEffect(() => {
+    if (!dirty) return;
+    const stay = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", stay);
+    return () => window.removeEventListener("beforeunload", stay);
+  }, [dirty]);
+
+  const at = Math.max(0, st.drafts.findIndex((d) => d.key === st.selected));
+  const d = st.drafts[at];
+  const newKey = () => `new-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+  const select = (key: string) => setSt((s) => ({ ...s, selected: key }));
+  const edit = (key: string, patch: Partial<Draft>) =>
+    setSt((s) => change(s, s.drafts.map((x) => (x.key === key ? { ...x, ...patch } : x)), { key }));
+  const moveTo = (key: string, to: number) => setSt((s) => change(s, moved(s.drafts, key, to)));
+  const addAfter = (key: string) =>
+    setSt((s) => {
+      const i = s.drafts.findIndex((x) => x.key === key);
+      const fresh: Draft = { key: newKey(), part: s.drafts[i]?.part ?? "activity", title: "New slide" };
+      const drafts = [...s.drafts];
+      drafts.splice(i + 1, 0, fresh);
+      return { ...change(s, drafts), selected: fresh.key };
+    });
+  const copy = (key: string) =>
+    setSt((s) => {
+      const k = newKey();
+      return { ...change(s, duplicate(s, key, k)), selected: k };
+    });
+  const remove = (key: string) =>
+    setSt((s) => {
+      if (s.drafts.length <= 1) return s;
+      const i = s.drafts.findIndex((x) => x.key === key);
+      const drafts = s.drafts.filter((x) => x.key !== key);
+      return { ...change(s, drafts), selected: drafts[Math.min(i, drafts.length - 1)].key };
+    });
+
+  // Undo and redo from the keyboard, outside text fields (those keep their own).
+  useEffect(() => {
+    const keys = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "z") return;
+      const t = e.target as HTMLElement | null;
+      if (t && /INPUT|TEXTAREA|SELECT/.test(t.tagName)) return;
+      e.preventDefault();
+      setSt((s) => (e.shiftKey ? redo(s) : undo(s)));
+    };
+    window.addEventListener("keydown", keys);
+    return () => window.removeEventListener("keydown", keys);
+  }, []);
+
+  const strip = useRef<HTMLOListElement>(null);
+  const focusThumb = (key: string) => requestAnimationFrame(() => strip.current?.querySelector<HTMLElement>(`[data-key="${key}"]`)?.focus());
+  const thumbKeys = (e: React.KeyboardEvent, key: string, i: number) => {
+    const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+    if (!step) return;
+    e.preventDefault();
+    if (e.altKey) {
+      moveTo(key, i + step);
+      focusThumb(key);
+    } else {
+      const next = st.drafts[Math.max(0, Math.min(st.drafts.length - 1, i + step))];
+      if (next) {
+        select(next.key);
+        focusThumb(next.key);
+      }
+    }
+  };
+
+  const serverOf = (x: Draft) => {
+    const id = idOf(st, x);
+    return id ? st.server.find((s) => s.id === id) : undefined;
+  };
   /** The picture as the server has it now: drawn ones arrive while editing. */
-  const live = (d: Draft) => (d.id ? slides.find((s) => s.id === d.id)?.image : undefined) ?? d.image;
-  const set = (key: string, patch: Partial<Draft>) => {
-    setDirty(true);
-    setDrafts((all) => all.map((d) => (d.key === key ? { ...d, ...patch } : d)));
-  };
-  const move = (i: number, d: number) => {
-    const j = i + d;
-    if (j < 0 || j >= drafts.length) return;
-    setDirty(true);
-    setDrafts((all) => {
-      const next = [...all];
-      [next[i], next[j]] = [next[j], next[i]];
-      return next;
-    });
-  };
-  const add = (i: number) => {
-    setDirty(true);
-    setDrafts((all) => {
-      const next = [...all];
-      next.splice(i + 1, 0, { key: `new-${Date.now()}`, part: all[i]?.part ?? "activity", title: "New slide" });
-      return next;
-    });
-  };
-  const remove = (i: number) => {
-    setDirty(true);
-    setDrafts((all) => all.filter((_, n) => n !== i));
-  };
-  // The editor's own key stays here; the server gets the slide.
-  const save = () =>
-    void onSave(drafts.map((d) => Object.fromEntries(Object.entries(d).filter(([k]) => k !== "key")))).then(() =>
-      setDirty(false),
-    );
+  const picture = (x: Draft) => serverOf(x)?.image ?? x.image;
+  const status =
+    writing ? "Waiting for the lesson to be written" : saving === "saving" ? "Saving…" : saving === "failed" ? "Not saved yet - trying again" : pending.length ? "Changes not saved yet" : "All changes saved";
+  const quiet = busy !== null || dirty || writing;
 
   return (
-    <section className="stack-sm">
-      <div className="sticky top-0 z-[5] -mx-4 flex items-center justify-between gap-3 border-b border-line bg-background px-4 py-2">
-        <h2 className="t-title">Slides ({drafts.length})</h2>
-        <button className="btn btn-primary btn-sm" disabled={!dirty || busy === "slides"} onClick={save}>
-          {busy === "slides" ? "Saving…" : dirty ? "Save changes" : "Saved"}
+    <section className="stack-sm" aria-label="Slides">
+      <div className="sticky top-0 z-[5] -mx-4 flex flex-wrap items-center gap-2 border-b border-line bg-background px-4 py-2">
+        <h2 className="t-title mr-auto">Slides ({st.drafts.length})</h2>
+        <span className={`t-small ${saving === "failed" ? "text-warn" : "text-muted"}`} role="status" aria-live="polite">
+          {status}
+        </span>
+        <button className="btn btn-ghost btn-sm" disabled={!st.past.length} onClick={() => setSt(undo)} title="Undo (⌘Z / Ctrl+Z)">
+          Undo
+        </button>
+        <button className="btn btn-ghost btn-sm" disabled={!st.future.length} onClick={() => setSt(redo)} title="Redo (⇧⌘Z / Ctrl+Shift+Z)">
+          Redo
         </button>
       </div>
-      <ol className="stack-sm">
-        {drafts.map((d, i) => (
-          <li key={d.key} className="card card-pad stack-sm">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-semibold">{i + 1}.</span>
-              <select
-                className="field w-auto"
-                value={d.part}
-                onChange={(e) => set(d.key, { part: e.target.value as SlidePart })}
+      {note && (
+        <p className="t-small rounded-[var(--radius)] bg-warn-soft p-2" role="alert">
+          {note}{" "}
+          <button className="btn btn-ghost btn-sm" onClick={() => setNote(null)}>
+            OK
+          </button>
+        </p>
+      )}
+
+      <ol
+        ref={strip}
+        className="flex gap-2 overflow-x-auto pb-2"
+        aria-label="All slides: arrow keys to pick, Alt with an arrow to move one"
+      >
+        {st.drafts.map((x, i) => {
+          const on = x.key === st.selected;
+          const title = x.title || x.check?.exercise.title || "(no words yet)";
+          return (
+            <li key={x.key} className="shrink-0">
+              <button
+                data-key={x.key}
+                draggable
+                onDragStart={() => setDragKey(x.key)}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  if (dragKey && dragKey !== x.key) moveTo(dragKey, i);
+                  setDragKey(null);
+                }}
+                onDragEnd={() => setDragKey(null)}
+                onClick={() => select(x.key)}
+                onKeyDown={(e) => thumbKeys(e, x.key, i)}
+                aria-current={on ? "true" : undefined}
+                aria-label={`Slide ${i + 1}: ${title}`}
+                className={`flex h-[4.5rem] w-32 flex-col items-start gap-0.5 overflow-hidden rounded-[var(--radius)] border p-1.5 text-left t-small ${
+                  on ? "border-accent bg-accent-soft" : "border-line bg-surface"
+                } ${dragKey === x.key ? "opacity-50" : ""}`}
               >
+                <span className="flex w-full items-center gap-1">
+                  <b>{i + 1}</b>
+                  {x.layout && x.layout !== "focus" && <span className="truncate text-muted">{LAYOUT_LABEL[x.layout]}</span>}
+                  {unsaved(st, x) && <span className="ml-auto" title="Not saved yet">•</span>}
+                </span>
+                <span className="line-clamp-2 leading-tight">{title}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+
+      {d && (
+        <div className="stack">
+          <div className="stack-sm">
+            <div className="flex flex-wrap items-center gap-1">
+              <button className="btn btn-ghost btn-sm" disabled={at === 0} onClick={() => select(st.drafts[at - 1].key)} aria-label="Previous slide">
+                ‹ Previous
+              </button>
+              <span className="t-small text-muted">
+                {at + 1} / {st.drafts.length}
+              </span>
+              <button
+                className="btn btn-ghost btn-sm"
+                disabled={at === st.drafts.length - 1}
+                onClick={() => select(st.drafts[at + 1].key)}
+                aria-label="Next slide"
+              >
+                Next ›
+              </button>
+              <span className="ml-auto flex flex-wrap gap-1">
+                <button className="btn btn-ghost btn-sm" disabled={at === 0} onClick={() => moveTo(d.key, at - 1)} aria-label="Move this slide earlier">
+                  ← Move
+                </button>
+                <button
+                  className="btn btn-ghost btn-sm"
+                  disabled={at === st.drafts.length - 1}
+                  onClick={() => moveTo(d.key, at + 1)}
+                  aria-label="Move this slide later"
+                >
+                  Move →
+                </button>
+                <button className="btn btn-ghost btn-sm" onClick={() => copy(d.key)}>
+                  Duplicate
+                </button>
+                <button className="btn btn-ghost btn-sm" onClick={() => addAfter(d.key)}>
+                  + New after
+                </button>
+                <button className="btn btn-ghost btn-sm" disabled={st.drafts.length <= 1} onClick={() => remove(d.key)}>
+                  Delete
+                </button>
+              </span>
+            </div>
+            <SlidePreview base={base} stamp={st.stamp} slideId={idOf(st, d)} />
+            <p className="hint">
+              As the class sees it, from what is saved{unsaved(st, d) ? " - your latest change shows once it is saved" : ""}. Your notes never show on
+              the slide.
+            </p>
+          </div>
+
+          <fieldset disabled={writing} className="stack-sm" key={`${d.key}:${st.epoch}`}>
+            <div className="flex flex-wrap items-center gap-2">
+              <select className="field w-auto" aria-label="Part of the lesson" value={d.part} onChange={(e) => edit(d.key, { part: e.target.value as SlidePart })}>
                 {SLIDE_PARTS.map((p) => (
-                  <option key={p} value={p}>{PART_LABEL[p]}</option>
+                  <option key={p} value={p}>
+                    {PART_LABEL[p]}
+                  </option>
                 ))}
               </select>
               {d.layout && d.layout !== "focus" && <span className="tag tag-info">{LAYOUT_LABEL[d.layout]}</span>}
@@ -1279,30 +1507,26 @@ function SlidesEditor({
                   className="field w-auto"
                   aria-label="How the slide is laid out"
                   value={d.variant ?? ""}
-                  onChange={(e) => set(d.key, { variant: e.target.value || undefined })}
+                  onChange={(e) => edit(d.key, { variant: e.target.value || undefined })}
                 >
                   <option value="">Layout: automatic</option>
                   {SLIDE_VARIANTS[d.layout ?? "focus"].map((v) => (
-                    <option key={v} value={v}>Layout: {VARIANT_LABEL[v] ?? v}</option>
+                    <option key={v} value={v}>
+                      Layout: {VARIANT_LABEL[v] ?? v}
+                    </option>
                   ))}
                 </select>
               )}
-              {slides.find((s) => s.id === d.id)?.editedAt && <span className="tag tag-quiet">Changed by you</span>}
-              <span className="ml-auto flex gap-1">
-                <button className="btn btn-ghost btn-sm" aria-label="Move up" disabled={i === 0} onClick={() => move(i, -1)}>↑</button>
-                <button className="btn btn-ghost btn-sm" aria-label="Move down" disabled={i === drafts.length - 1} onClick={() => move(i, 1)}>↓</button>
-                <button className="btn btn-ghost btn-sm" onClick={() => add(i)}>+ After</button>
-                <button className="btn btn-ghost btn-sm" onClick={() => remove(i)}>Delete</button>
-              </span>
+              {serverOf(d)?.editedAt && <span className="tag tag-quiet">Changed by you</span>}
             </div>
             <div className="grid gap-3 sm:grid-cols-[1fr_6rem]">
               <label className="block">
                 <span className="label">On screen</span>
-                <input className="field" value={d.title} maxLength={60} onChange={(e) => set(d.key, { title: e.target.value })} />
+                <input className="field" value={d.title} maxLength={60} onChange={(e) => edit(d.key, { title: e.target.value })} />
               </label>
               <label className="block">
                 <span className="label">Emoji</span>
-                <input className="field" value={d.emoji ?? ""} maxLength={16} onChange={(e) => set(d.key, { emoji: e.target.value })} />
+                <input className="field" value={d.emoji ?? ""} maxLength={16} onChange={(e) => edit(d.key, { emoji: e.target.value })} />
               </label>
             </div>
             <input
@@ -1310,70 +1534,64 @@ function SlidesEditor({
               value={d.text ?? ""}
               maxLength={200}
               placeholder="A short line under it (optional)"
-              onChange={(e) => set(d.key, { text: e.target.value })}
+              aria-label="A short line under it"
+              onChange={(e) => edit(d.key, { text: e.target.value })}
             />
             <input
               className="field"
               value={d.say ?? ""}
               maxLength={80}
               placeholder="Word or phrase for the Listen button (optional)"
-              onChange={(e) => set(d.key, { say: e.target.value })}
+              aria-label="Word or phrase for the Listen button"
+              onChange={(e) => edit(d.key, { say: e.target.value })}
             />
-            <ComponentFields d={d} set={(patch) => set(d.key, patch)} />
+            <ComponentFields d={d} set={(patch) => edit(d.key, patch)} />
             <label className="block">
               <span className="label">Your notes - only you see them</span>
-              <textarea
-                className="field"
-                rows={2}
-                maxLength={500}
-                value={d.notes ?? ""}
-                onChange={(e) => set(d.key, { notes: e.target.value })}
-              />
+              <textarea className="field" rows={2} maxLength={500} value={d.notes ?? ""} onChange={(e) => edit(d.key, { notes: e.target.value })} />
             </label>
             {((d.layout && d.layout !== "focus") || d.answers?.length) && (
               <LinesField
                 label="Expected answers and model responses - only you see them (one per line)"
                 initial={(d.answers ?? []).join("\n")}
-                onChange={(text) => set(d.key, { answers: text.split("\n") })}
+                onChange={(text) => edit(d.key, { answers: text.split("\n") })}
               />
             )}
             {(group || d.harder) && (
               <details className="rounded-[var(--radius)] bg-sunken p-3" open={Boolean(d.harder)}>
-                <summary className="cursor-pointer t-small font-medium">
-                  Harder step, for the stronger children {d.harder ? "" : "(none)"}
-                </summary>
+                <summary className="cursor-pointer t-small font-medium">Harder step, for the stronger children {d.harder ? "" : "(none)"}</summary>
                 <div className="stack-sm mt-2">
                   <input
                     className="field"
                     value={d.harder?.title ?? ""}
                     maxLength={60}
                     placeholder="On screen, one step up"
-                    onChange={(e) => set(d.key, { harder: { ...d.harder, title: e.target.value } })}
+                    onChange={(e) => edit(d.key, { harder: { ...d.harder, title: e.target.value } })}
                   />
                   <input
                     className="field"
                     value={d.harder?.text ?? ""}
                     maxLength={200}
                     placeholder="A short line under it (optional)"
-                    onChange={(e) => set(d.key, { harder: { ...d.harder, text: e.target.value } })}
+                    onChange={(e) => edit(d.key, { harder: { ...d.harder, text: e.target.value } })}
                   />
                   <input
                     className="field"
                     value={d.harder?.say ?? ""}
                     maxLength={80}
                     placeholder="For the Listen button (optional)"
-                    onChange={(e) => set(d.key, { harder: { ...d.harder, say: e.target.value } })}
+                    onChange={(e) => edit(d.key, { harder: { ...d.harder, say: e.target.value } })}
                   />
                   <span className="hint">The slide stays easy; you show this on top of it with &ldquo;Harder&rdquo; or the H key.</span>
                 </div>
               </details>
             )}
             <div className="flex flex-wrap items-center gap-3">
-              {live(d) && !d.removeImage && (
+              {picture(d) && !d.removeImage && (
                 <>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={`/api/plan-images/${encodeURIComponent(live(d)!)}`} alt="" className="h-16 w-24 rounded object-cover" />
-                  <button className="btn btn-ghost btn-sm" onClick={() => set(d.key, { removeImage: true })}>
+                  <img src={`/api/plan-images/${encodeURIComponent(picture(d)!)}`} alt="" className="h-16 w-24 rounded object-cover" />
+                  <button className="btn btn-ghost btn-sm" onClick={() => edit(d.key, { removeImage: true })}>
                     Remove picture
                   </button>
                 </>
@@ -1382,21 +1600,50 @@ function SlidesEditor({
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={d.art} alt="" className="h-16 w-24 rounded bg-white object-contain" />
               )}
-              {onRedraw && !story && d.id && d.picture && !dirty && (
-                <button
-                  className="btn btn-ghost btn-sm"
-                  disabled={busy !== null}
-                  onClick={() => void onRedraw(d.id!)}
-                >
-                  {busy === "draw:" + d.id ? "Asking…" : live(d) ? "New picture" : "Draw a picture"}
+              {onRedraw && !story && idOf(st, d) && d.picture && (
+                <button className="btn btn-ghost btn-sm" disabled={quiet} onClick={() => void onRedraw(idOf(st, d)!)}>
+                  {busy === "draw:" + idOf(st, d) ? "Asking…" : picture(d) ? "New picture" : "Draw a picture"}
                 </button>
               )}
             </div>
-            {d.id && !dirty && !story && <AskSlide busy={busy === "slide:" + d.id} onAsk={(wish) => onAsk(d.id!, wish)} />}
-          </li>
-        ))}
-      </ol>
+            {idOf(st, d) && !story && !dirty && <AskSlide busy={busy === "slide:" + idOf(st, d)} onAsk={(wish) => onAsk(idOf(st, d)!, wish)} />}
+          </fieldset>
+        </div>
+      )}
     </section>
+  );
+}
+
+/**
+ * The selected slide drawn by the lesson's own deck, as the class sees it
+ * (deck.ts AloudliDeck.view): the copy without live answers or names. It
+ * reloads when the saved slides change and switches slides without reloading.
+ */
+function SlidePreview({ base, stamp, slideId }: { base: string; stamp: string; slideId?: string }) {
+  const frame = useRef<HTMLIFrameElement>(null);
+  const shown = useRef(slideId);
+  useEffect(() => {
+    shown.current = slideId;
+    const view = (frame.current?.contentWindow as (Window & { AloudliDeck?: { view?: (id: string) => boolean } }) | null)?.AloudliDeck?.view;
+    if (view && slideId) view(slideId);
+  }, [slideId]);
+  useEffect(() => {
+    const f = frame.current;
+    if (!f) return;
+    // Listening before the page is asked for, so a fast load is not missed.
+    const show = () => {
+      const deck = (f.contentWindow as (Window & { AloudliDeck?: { view?: (id: string) => boolean } }) | null)?.AloudliDeck;
+      if (deck?.view && shown.current) deck.view(shown.current);
+    };
+    f.addEventListener("load", show);
+    f.src = `${base}/deck?measure=1&at=${encodeURIComponent(stamp)}`;
+    return () => f.removeEventListener("load", show);
+  }, [base, stamp]);
+  return (
+    <div className="relative aspect-video w-full overflow-hidden rounded-[var(--radius)] border border-line bg-sunken">
+      <iframe ref={frame} title="The slide, as the class sees it" className="absolute inset-0 h-full w-full" />
+      {!slideId && <p className="absolute inset-0 grid place-items-center t-small text-muted">A new slide shows here once it is saved.</p>}
+    </div>
   );
 }
 

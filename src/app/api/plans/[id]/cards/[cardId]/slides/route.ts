@@ -1,0 +1,65 @@
+import { NextResponse } from "next/server";
+import { LIMIT, readJson } from "@/lib/http";
+import { FIT_STEP, characterCardOpen, isBuilding, planFor, storyCardOpen, updateCard } from "@/lib/plans";
+import { slideHash, type SlidesSaved } from "@/lib/slideEdit";
+import { OpsIn, applySlideOps } from "@/lib/slideSave";
+
+type Params = { params: Promise<{ id: string; cardId: string }> };
+
+/**
+ * The slide workspace's edits (F06-T02): a batch of operations on the
+ * lesson's slides (slideEdit.ts). Only the plan's own tutor, on the release
+ * list (planFor), can reach it. Each change names the slide as the tutor last
+ * saw it; one that changed since is refused, not written over, and the
+ * answer carries the slides as they now are, so the editor can show them.
+ *
+ * Refused while the lesson is being written; allowed while the app shortens
+ * slides that did not fit, which never touches a slide changed meanwhile.
+ */
+export async function PATCH(request: Request, { params }: Params) {
+  const { id, cardId } = await params;
+  const found = await planFor(id);
+  const card = found?.plan.cards.find((c) => c.id === cardId);
+  if (!found || !card || !(await storyCardOpen(found.plan, card)) || !(await characterCardOpen(found.plan, card))) {
+    return NextResponse.json({ error: "No such lesson." }, { status: 404 });
+  }
+  const raw = await readJson<unknown>(request, LIMIT.medium);
+  if (raw instanceof Response) return raw;
+  const parsed = OpsIn.safeParse(raw);
+  if (!parsed.success) return NextResponse.json({ error: "Those changes could not be read." }, { status: 400 });
+
+  let failure: { error: string; status: number } | undefined;
+  let outcome: Omit<SlidesSaved, "slides" | "updatedAt"> = { keys: {}, refused: [] };
+  const done = await updateCard(id, cardId, (now) => {
+    if (!now.materials) {
+      failure = { error: "This lesson has no slides yet.", status: 409 };
+      return null;
+    }
+    if (isBuilding(now) && now.building?.step !== FIT_STEP) {
+      failure = { error: "The lesson is being written. Your changes are kept here; they save when it is done.", status: 409 };
+      return null;
+    }
+    const applied = applySlideOps(now.materials.slides, parsed.data.ops, {
+      topic: now.topic,
+      now: new Date().toISOString(),
+      hashOf: slideHash,
+    });
+    if ("error" in applied) {
+      failure = { error: applied.error, status: 400 };
+      return null;
+    }
+    outcome = { keys: applied.keys, refused: applied.refused };
+    const same = JSON.stringify(applied.slides) === JSON.stringify(now.materials.slides);
+    // Nothing changed (every change refused, or the same words again): not an edit.
+    if (same) return null;
+    return { materials: { ...now.materials, slides: applied.slides } };
+  });
+  if (failure) return NextResponse.json({ error: failure.error }, { status: failure.status });
+  if (!done) return NextResponse.json({ error: "No such lesson." }, { status: 404 });
+  const saved: SlidesSaved = {
+    slides: done.card.materials?.slides ?? [],
+    updatedAt: done.card.updatedAt,
+    ...outcome,
+  };
+  return NextResponse.json(saved);
+}

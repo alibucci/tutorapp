@@ -422,3 +422,6 @@ export function checkSheets(slides: Pick<Slide, "check">[]): Sheet[] {
     .filter((s): s is Sheet => s !== null)
     .slice(0, 4);
 }
+
+/** What the card shows while slides that did not fit are written shorter (plans.ts startFit); edits go on meanwhile. */
+export const FIT_STEP = "Making full slides shorter";
