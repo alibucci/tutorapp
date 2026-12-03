@@ -1,0 +1,276 @@
+{
+  "title": "A day in the city",
+  "card": { "id": "card-city-01", "topic": "A day in the city", "words": ["station", "museum", "bridge", "market"], "goal": "Ask for and give simple directions in town" },
+  "slides": [
+    {
+      "id": "f-hero",
+      "part": "warmup",
+      "layout": "focus",
+      "variant": "hero",
+      "title": "A trip to the city",
+      "text": "What can you see in a big city?",
+      "emoji": "🏙️",
+      "icon": "landmark",
+      "say": "What can you see in a big city?",
+      "notes": "Show the picture. Let everyone name one thing.",
+      "harder": { "title": "Describe your town", "text": "Use three words.", "say": "Describe your town in three words" }
+    },
+    {
+      "id": "f-split",
+      "part": "words",
+      "variant": "split",
+      "title": "Getting around",
+      "text": "Buses, trains and bikes take us across town.",
+      "emoji": "🚌",
+      "icon": "bus",
+      "image": "city.png",
+      "say": "Getting around"
+    },
+    { "id": "f-statement", "part": "activity", "variant": "statement", "title": "Let's go exploring!", "emoji": "🧭", "icon": "compass" },
+    {
+      "id": "c-list",
+      "part": "words",
+      "layout": "concept",
+      "variant": "list",
+      "title": "Asking for directions",
+      "text": "A polite question starts with a short phrase.",
+      "points": ["Excuse me, where is the station?", "How do I get to the museum?", "Is it far from here?", "Can you show me on the map?"],
+      "emoji": "🗺️",
+      "icon": "map",
+      "say": "Excuse me, where is the station?",
+      "notes": "Model the rising tone on each question."
+    },
+    {
+      "id": "c-steps",
+      "part": "words",
+      "layout": "concept",
+      "variant": "steps",
+      "title": "How to buy a train ticket",
+      "points": ["First, choose where you are going.", "Then, pick a time.", "Next, pay at the machine.", "Finally, keep your ticket safe."],
+      "emoji": "🚆",
+      "icon": "train-front"
+    },
+    {
+      "id": "c-cards",
+      "part": "words",
+      "layout": "concept",
+      "variant": "cards",
+      "title": "Places in town",
+      "text": "Four places we visit every week.",
+      "points": ["The library is quiet.", "The market is busy.", "The park is green.", "The café is cosy."],
+      "emoji": "🏘️"
+    },
+    {
+      "id": "c-rule",
+      "part": "words",
+      "layout": "concept",
+      "variant": "rule",
+      "title": "Next to",
+      "points": ["Use next to when two things are side by side.", "The bank is next to the post office.", "The café is next to the park.", "My house is next to a shop."],
+      "answers": ["next to"]
+    },
+    {
+      "id": "v-grid",
+      "part": "words",
+      "layout": "vocab",
+      "variant": "grid",
+      "title": "City words",
+      "terms": [
+        { "word": "station", "meaning": "where trains stop", "emoji": "🚉" },
+        { "word": "bridge", "meaning": "a way over a river", "emoji": "🌉" },
+        { "word": "museum", "meaning": "a building with old things", "emoji": "🏛️" },
+        { "word": "library", "meaning": "where you borrow books", "emoji": "📚" },
+        { "word": "market", "meaning": "where you buy fruit", "emoji": "🛒" },
+        { "word": "square", "meaning": "an open place in town", "emoji": "⛲" }
+      ],
+      "notes": "Point and say each word twice."
+    },
+    {
+      "id": "v-rows",
+      "part": "words",
+      "layout": "vocab",
+      "variant": "rows",
+      "title": "Words for directions",
+      "terms": [
+        { "word": "turn left", "meaning": "go to the left at the corner or the crossing", "emoji": "⬅️" },
+        { "word": "go straight on", "meaning": "keep walking the same way without turning", "emoji": "⬆️" },
+        { "word": "opposite", "meaning": "on the other side of the street, facing it", "emoji": "↔️" },
+        { "word": "between", "meaning": "in the middle of two buildings or places", "emoji": "🏢" },
+        { "word": "corner", "meaning": "the place where two streets meet", "emoji": "📐" }
+      ]
+    },
+    {
+      "id": "v-spot",
+      "part": "words",
+      "layout": "vocab",
+      "variant": "spotlight",
+      "title": "Two big words",
+      "terms": [
+        { "word": "skyscraper", "meaning": "a very tall building with many floors", "emoji": "🏢" },
+        { "word": "underground", "meaning": "a train that runs under the city", "emoji": "🚇" }
+      ]
+    },
+    {
+      "id": "r-cols",
+      "part": "activity",
+      "layout": "reading",
+      "variant": "cols",
+      "title": "Leo's Saturday",
+      "passage": "On Saturday Leo took the early train into the city with his aunt. First they walked across the old stone bridge and watched the boats. Then they visited the science museum, where Leo touched a real meteorite. At lunchtime they ate noodles at the busy market. In the evening they took the underground home, tired and happy.",
+      "points": ["How did Leo get to the city?", "What did he touch at the museum?", "Where did they eat lunch?"],
+      "answers": ["By train", "A meteorite", "At the market"],
+      "notes": "Read it once together, then ask the questions."
+    },
+    {
+      "id": "r-page",
+      "part": "activity",
+      "layout": "reading",
+      "variant": "page",
+      "title": "A postcard",
+      "passage": "Dear Sam, the city is amazing! Our hotel is opposite a huge park, and the station is just round the corner. Tomorrow we are going up the tallest tower to see the river. Wish you were here! Love, Nina",
+      "points": ["Where is the hotel?", "What will Nina do tomorrow?"]
+    },
+    {
+      "id": "d-chat",
+      "part": "speaking",
+      "layout": "dialogue",
+      "variant": "chat",
+      "title": "Excuse me…",
+      "lines": [
+        { "who": "Ana", "line": "Excuse me, where is the museum?" },
+        { "who": "Ben", "line": "Go straight on and turn left at the bank." },
+        { "who": "Ana", "line": "Is it far?" },
+        { "who": "Ben", "line": "No, it's about five minutes on foot." },
+        { "who": "Ana", "line": "Thank you so much!" },
+        { "who": "Ben", "line": "You're welcome. Enjoy it!" }
+      ],
+      "notes": "Act it out in pairs, then swap."
+    },
+    {
+      "id": "d-script",
+      "part": "speaking",
+      "layout": "dialogue",
+      "variant": "script",
+      "title": "At the ticket office",
+      "lines": [
+        { "who": "Clerk", "line": "Good morning. Where would you like to go?" },
+        { "who": "Mia", "line": "Two tickets to the harbour, please." },
+        { "who": "Tom", "line": "And can we come back this evening?" },
+        { "who": "Clerk", "line": "Yes, a return ticket is cheaper." },
+        { "who": "Mia", "line": "Great, two returns then." }
+      ]
+    },
+    {
+      "id": "t-table",
+      "part": "words",
+      "layout": "compare",
+      "variant": "table",
+      "title": "Where do you go?",
+      "table": {
+        "head": ["Place", "What you do", "Example"],
+        "rows": [
+          ["library", "borrow books", "I borrow a comic."],
+          ["market", "buy food", "We buy apples."],
+          ["station", "catch a train", "They catch the 9:15."],
+          ["park", "play and relax", "She plays football."]
+        ]
+      }
+    },
+    {
+      "id": "t-versus",
+      "part": "words",
+      "layout": "compare",
+      "variant": "versus",
+      "title": "City or country?",
+      "table": {
+        "head": ["In the city", "In the country"],
+        "rows": [
+          ["tall buildings", "fields and farms"],
+          ["busy streets", "quiet lanes"],
+          ["the underground", "the village bus"],
+          ["lots of shops", "one small shop"]
+        ]
+      }
+    },
+    {
+      "id": "q-list",
+      "part": "speaking",
+      "layout": "discussion",
+      "variant": "list",
+      "title": "Let's talk",
+      "points": [
+        "What is your favourite place in your town, and why?",
+        "Would you rather live in a big city or a small village?",
+        "How do you usually get to school?",
+        "What would you show a visitor in your town?"
+      ],
+      "notes": "Give thinking time. Ask for a reason each time."
+    },
+    {
+      "id": "q-cards",
+      "part": "speaking",
+      "layout": "discussion",
+      "variant": "cards",
+      "title": "Your town",
+      "points": ["What is the best place to meet friends?", "What would you change about your street?", "Where do tourists go first?"]
+    },
+    {
+      "id": "q-lead",
+      "part": "speaking",
+      "layout": "discussion",
+      "variant": "lead",
+      "title": "Big question",
+      "points": ["If you could build one new place in your town, what would it be?", "Who would use it, and when?"]
+    },
+    {
+      "id": "k-check",
+      "part": "activity",
+      "layout": "check",
+      "title": "Quick check",
+      "check": {
+        "id": "chk-city",
+        "version": 1,
+        "mode": "check",
+        "exercise": {
+          "kind": "choose",
+          "title": "Pick the word",
+          "topic": "directions",
+          "rounds": [
+            { "sentence": "The bank is ___ the café.", "options": ["next to", "under", "into"], "answer": 0, "why": "Side by side." },
+            { "sentence": "Turn ___ at the corner.", "options": ["up", "left", "over"], "answer": 1, "why": "A direction." },
+            { "sentence": "The park is ___ the school.", "options": ["opposite", "inside", "above"], "answer": 0, "why": "Across the street." }
+          ]
+        }
+      },
+      "notes": "Let everyone answer before you show the answer.",
+      "answers": ["next to", "left", "opposite"]
+    },
+    {
+      "id": "w-list",
+      "part": "wrapup",
+      "layout": "recap",
+      "variant": "list",
+      "title": "Today we learnt",
+      "points": ["How to ask for directions politely", "Six words for places in town", "Next to, opposite and between"],
+      "emoji": "🎉",
+      "icon": "sparkles"
+    },
+    {
+      "id": "w-check",
+      "part": "wrapup",
+      "layout": "recap",
+      "variant": "checklist",
+      "title": "I can…",
+      "points": ["ask where a place is", "say turn left and go straight on", "name places in my town", "read a short postcard"]
+    },
+    {
+      "id": "w-cards",
+      "part": "wrapup",
+      "layout": "recap",
+      "variant": "cards",
+      "title": "Three things to remember",
+      "points": ["Start with Excuse me", "Listen for left and right", "Say thank you"],
+      "say": "Well done!"
+    }
+  ]
+}
