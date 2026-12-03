@@ -222,3 +222,11 @@ test("every field is text, never markup, in a composed deck", () => {
     });
   }
 });
+
+test("two emoji on one slide stay on one line, drawn smaller, so they never run into the title", () => {
+  const slides = [{ id: "p", part: "activity", title: "Put the frog on green!", emoji: "🐸🟢" }, { id: "s", part: "activity", title: "A frog", emoji: "🐸" }];
+  const html = renderDeck(deckInput({ title: "Frogs", card: { id: "c-frog", topic: "Frogs", words: [], goal: "" }, slides }, { theme: "young" }));
+  const drawnAt = (k) => { const page = runDeck(html); for (let n = 0; n < k; n++) page.click("next"); return serialize(page.byId("cur")); };
+  assert.match(drawnAt(0), /emo2 pair/);
+  assert.doesNotMatch(drawnAt(1), /emo2 pair/);
+});

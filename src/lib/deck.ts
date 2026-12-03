@@ -448,7 +448,10 @@ ${input.live ? `<script>window.ALOUDLI_LIVE=${safeJson(input.live)};</script>\n`
     w.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">'+IC[name]+"</svg>";return w}
   // Teens and adults see the drawn icon in place of the emoji; younger
   // children keep their emoji, and get the icon only when there is none.
-  function glyph(doc,s,cls){var g=s.icon&&(PLAIN||!s.emoji)?icon(doc,s.icon,cls+" ic"):null;return g||(s.emoji?e(doc,"div",cls+" emo2",s.emoji):null)}
+  // Two emoji ("one or two" may be asked for) sit side by side at a smaller
+  // size: at full size the pair wraps onto two lines and runs into the title.
+  function glyphs(t){try{if(typeof Intl!=="undefined"&&Intl.Segmenter)return Array.from(new Intl.Segmenter(undefined,{granularity:"grapheme"}).segment(t)).filter(function(g){return g.segment.trim()}).length}catch(x){}return Array.from(t.replace(/\s|\uFE0F|\u200D/g,"")).length}
+  function glyph(doc,s,cls){var g=s.icon&&(PLAIN||!s.emoji)?icon(doc,s.icon,cls+" ic"):null;return g||(s.emoji?e(doc,"div",cls+" emo2"+(glyphs(s.emoji)>1?" pair":""),s.emoji):null)}
   function artVis(doc,s,cls){
     if(s.image){var img=doc.createElement("img");img.className=cls;img.alt="";img.src=s.image;
       img.onload=function(){var sl=img.closest&&img.closest(".slide");fit(sl);qnote()};
@@ -831,7 +834,7 @@ margin:0;overflow-wrap:anywhere;text-wrap:balance}
 .art .more{font-size:calc(var(--sm)*var(--fit));font-weight:700;color:var(--muted);margin:0;flex:none}
 .art li.more{background:none!important;border:0!important;box-shadow:none!important;padding-left:0}.art li.more::before{content:none!important}
 .art .ic{display:inline-flex;color:var(--accent);flex:none}.art .ic svg{width:100%;height:100%;display:block}
-.art .emo2{line-height:1;flex:none}
+.art .emo2{line-height:1;flex:none;white-space:nowrap}.art .emo2.pair{--pr:.58;letter-spacing:.04em}
 /* Decoration, one kind per lesson (DeckArt.accent): behind the text, and never a colour text cannot be read on. */
 .art.ac-bar .head::before{content:"";display:block;width:7cqw;height:1cqh;border-radius:var(--pill);background:var(--accent);margin-bottom:calc(var(--s2)*var(--fit))}
 .art.ac-band::before{left:0;top:0;bottom:0;width:1.4cqw;background:var(--accent)}
@@ -866,7 +869,7 @@ background:var(--panel);color:var(--ink);border:.4cqh solid var(--accent);border
 .art .stage{display:grid;place-items:center;flex:none}
 .art .stage.blob{width:calc(36cqh*var(--g)*var(--fit));height:calc(36cqh*var(--g)*var(--fit));border-radius:50%;background:var(--soft);box-shadow:0 0 0 2.2cqh var(--ground)}
 .art.sh-sharp .stage.blob{border-radius:0}
-.art .stage .emo2{font-size:calc(21cqh*var(--g)*var(--fit))}
+.art .stage .emo2{font-size:calc(21cqh*var(--g)*var(--fit)*var(--pr,1))}
 .art .stage .ic{width:calc(19cqh*var(--g)*var(--fit));height:calc(19cqh*var(--g)*var(--fit))}
 .art .stage img{max-height:calc(44cqh*var(--fit));max-width:62cqw;border-radius:var(--r);object-fit:contain;background:#fff}
 .art.V-hero.th-teen,.art.V-hero.th-adult{align-items:flex-start;text-align:left;justify-content:flex-end;padding-bottom:11cqh}
@@ -874,7 +877,7 @@ background:var(--panel);color:var(--ink);border:.4cqh solid var(--accent);border
 .art.V-hero.th-teen .say,.art.V-hero.th-adult .say,.art.V-hero.th-teen .harder,.art.V-hero.th-adult .harder{align-self:flex-start}
 .art.V-hero.th-teen .stage.blob,.art.V-hero.th-adult .stage.blob{width:auto;height:auto;background:none;box-shadow:none}
 .art.V-hero.th-teen .stage .ic,.art.V-hero.th-adult .stage .ic{width:calc(15cqh*var(--fit));height:calc(15cqh*var(--fit))}
-.art.V-hero.th-teen .stage .emo2,.art.V-hero.th-adult .stage .emo2{font-size:calc(13cqh*var(--fit))}
+.art.V-hero.th-teen .stage .emo2,.art.V-hero.th-adult .stage .emo2{font-size:calc(13cqh*var(--fit)*var(--pr,1))}
 /* focus: split - the words on the left, the picture on a full-height panel on the right. */
 .art.V-split{justify-content:center;padding-right:calc(44cqw + var(--px))}
 .art .copy{display:flex;flex-direction:column;gap:calc(var(--s3)*var(--fit));min-width:0}
@@ -882,7 +885,7 @@ background:var(--panel);color:var(--ink);border:.4cqh solid var(--accent);border
 .art .media{position:absolute;top:0;right:0;bottom:0;width:44cqw;background:var(--soft);display:grid;place-items:center;overflow:hidden}
 .art.sh-round .media,.art.sh-soft .media{top:4.4cqh;bottom:4.4cqh;right:2.6cqw;width:41cqw;border-radius:calc(var(--r)*1.6)}
 .art .media img{max-width:86%;max-height:84%;object-fit:contain;border-radius:var(--r);background:#fff}
-.art .media .emo2{font-size:calc(34cqh*var(--g))}
+.art .media .emo2{font-size:calc(34cqh*var(--g)*var(--pr,1))}
 .art .media .ic{width:30cqh;height:30cqh}
 .art.th-teen .media,.art.th-adult .media{background:var(--accent)}
 .art.th-teen .media .ic,.art.th-adult .media .ic{color:var(--accent-ink)}
@@ -894,7 +897,7 @@ background:var(--panel);color:var(--ink);border:.4cqh solid var(--accent);border
 .art.V-statement .disp .hd{font-size:calc(var(--disp)*1.15*var(--fit))}
 .art.V-statement .head::before{background:currentColor!important}
 .art.V-statement .ic{color:inherit}.art.V-statement .sv.ic{width:calc(12cqh*var(--fit));height:calc(12cqh*var(--fit))}
-.art.V-statement .sv.emo2{font-size:calc(14cqh*var(--g)*var(--fit))}
+.art.V-statement .sv.emo2{font-size:calc(14cqh*var(--g)*var(--fit)*var(--pr,1))}
 .art.V-statement img.sv{max-height:calc(32cqh*var(--fit));max-width:50cqw;object-fit:contain;border-radius:var(--r);background:#fff}
 .art.V-statement .say{background:var(--panel);color:var(--ink);align-self:inherit}
 .art.V-statement .harder{align-self:inherit}
@@ -907,7 +910,7 @@ background:var(--panel);color:var(--ink);border:.4cqh solid var(--accent);border
 .art .pts2.dense li{font-size:calc(var(--bd)*.84*var(--fit)*var(--m))}
 .art.L-recap .pts2 li::before{content:"\2713";top:.05em;width:auto;height:auto;background:none;color:var(--accent);font-weight:900}
 .art .tile{flex:none;display:grid;place-items:center;width:calc(38cqh*var(--g)*var(--fit));height:calc(38cqh*var(--g)*var(--fit));max-width:36cqw;background:var(--soft);border-radius:var(--r)}
-.art .tile.emo2{font-size:calc(19cqh*var(--g)*var(--fit))}
+.art .tile.emo2{font-size:calc(19cqh*var(--g)*var(--fit)*var(--pr,1))}
 .art .tile.ic{padding:calc(9cqh*var(--g)*var(--fit))}
 .art img.tile{width:auto;height:auto;max-height:calc(48cqh*var(--fit));max-width:36cqw;object-fit:contain;background:#fff}
 /* concept: steps - big numerals over a rule, a column a step. */
@@ -943,7 +946,7 @@ box-shadow:inset .6cqh 0 0 var(--accent)}
 .art .terms2.dense{--tk:.8}.art .terms2.denser{--tk:.64}
 .art .term2{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:calc(var(--s1)*var(--fit)*var(--tk));min-width:0;
 background:var(--soft);border-radius:var(--r);padding:calc(var(--s3)*var(--fit)*var(--tk)) calc(var(--s2)*var(--fit))}
-.art .term2 .tg.emo2{font-size:calc(11cqh*var(--g)*var(--fit)*var(--tk))}
+.art .term2 .tg.emo2{font-size:calc(11cqh*var(--g)*var(--fit)*var(--tk)*var(--pr,1))}
 .art .term2 .tw{font-family:var(--fh);font-weight:var(--hw);font-size:calc(5.6cqh*var(--fit)*var(--m)*var(--tk));line-height:1.06;overflow-wrap:anywhere;max-width:100%}
 .art .term2 .tm{font-size:calc(var(--sm)*var(--fit)*var(--m)*var(--tk));line-height:1.25;color:var(--muted);overflow-wrap:anywhere;max-width:100%}
 .art .term2 .say.mini{position:absolute;top:calc(1.4cqh*var(--tk));right:calc(1.4cqh*var(--tk));width:calc(4.8cqh*var(--fit)*var(--tk));height:calc(4.8cqh*var(--fit)*var(--tk))}
@@ -966,7 +969,7 @@ padding:calc(var(--s2)*var(--fit)) 0;border-bottom:.3cqh solid var(--line)}
 .art .sp{display:flex;flex-direction:column;align-items:center;text-align:center;gap:calc(var(--s2)*var(--fit));min-width:0}
 .art .sp .sg{display:grid;place-items:center;width:calc(20cqh*var(--sz)*var(--g)*var(--fit));height:calc(20cqh*var(--sz)*var(--g)*var(--fit));border-radius:50%;background:var(--soft)}
 .art.sh-sharp .sp .sg{border-radius:0}
-.art .sp .sg.emo2{font-size:calc(11cqh*var(--sz)*var(--g)*var(--fit))}
+.art .sp .sg.emo2{font-size:calc(11cqh*var(--sz)*var(--g)*var(--fit)*var(--pr,1))}
 .art .sp .sg.ic{padding:calc(4.4cqh*var(--sz)*var(--fit))}
 .art .sp .tw{font-family:var(--fh);font-weight:var(--hw);font-size:calc(7cqh*var(--sz)*var(--fit)*var(--m));line-height:1;letter-spacing:var(--ls);overflow-wrap:anywhere;max-width:100%}
 .art .sp .tm{font-size:calc(var(--bd)*.9*var(--fit)*var(--m));line-height:1.3;color:var(--muted);overflow-wrap:anywhere;max-width:100%}
