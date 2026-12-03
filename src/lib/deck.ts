@@ -206,6 +206,7 @@ a.btn{text-decoration:none;display:inline-block}
 .exit{position:fixed;top:12px;right:12px;z-index:10;width:44px;height:44px;border-radius:99px;border:0;background:rgba(0,0,0,.35);
 color:#fff;font-size:22px;line-height:44px;text-align:center;opacity:.55}.exit:hover,.exit:focus-visible{opacity:1}.exit[hidden]{display:none}
 .notes .ans{margin-top:10px;padding-top:8px;border-top:1px solid #dfe3e8;white-space:normal}.notes .ans ol{margin:4px 0 0;padding-left:20px}
+.notes .qnote{margin-top:10px;padding:8px 10px;border-radius:8px;background:#fff4d6;color:#5c4400;font-size:14px;line-height:1.4;white-space:normal}
 /* Slide components (F04). Every size is in units of the slide's own box, so
    the tutor's small preview and a projector show the same slide; --fit is
    turned down by the script when a long text would not fit, before anything
@@ -487,7 +488,7 @@ ${input.live ? `<script>window.ALOUDLI_LIVE=${safeJson(input.live)};</script>\n`
       else if(V==="rule"&&p.length){var r=e(doc,"div","rulebox");r.appendChild(e(doc,"span","tag","The rule"));r.appendChild(item(doc,"p","rx",p[0],"points.0"));b.appendChild(r);
         if(p.length>1){var x2=e(doc,"ul","ex");p.slice(1,6).forEach(function(t,k){x2.appendChild(item(doc,"li",null,t,"points."+(k+1)))});
           if(p.length>6)x2.appendChild(e(doc,"li","more","+ "+(p.length-6)+" more"));b.appendChild(x2)}}
-      else{if(p.length)b.appendChild(aList(doc,"ul","pts2",p,8,4));var v=artVis(doc,s,"tile");if(v)b.appendChild(v)}
+      else{if(p.length)b.appendChild(aList(doc,"ul","pts2",p,8,5));var v=artVis(doc,s,"tile");if(v)b.appendChild(v)}
       el.appendChild(b);if(s.say)el.appendChild(aSay(doc,s.say))},
     vocab:function(doc,s,V,el){var t=s.terms,b=body(doc);el.appendChild(aHead(doc,s));
       if(V==="spotlight"){var n=Math.min(t.length,3),g=e(doc,"div","spot n"+n);g.style.setProperty("--n",String(n));
@@ -534,12 +535,12 @@ ${input.live ? `<script>window.ALOUDLI_LIVE=${safeJson(input.live)};</script>\n`
         if(p[1])q.appendChild(item(doc,"p","q2",p[1],"points.1"));b.appendChild(q);var v=artVis(doc,s,"tile");if(v)b.appendChild(v)}
       else{el.appendChild(aHead(doc,s));
         if(V==="cards"&&p.length){b.appendChild(cards(doc,p,function(){return "\\u201C"},"quote"));if(p.length>4){b.classList.add("col");b.appendChild(e(doc,"p","more","+ "+(p.length-4)+" more"))}}
-        else{if(p.length)b.appendChild(aList(doc,"ol","prom",p,6,3));var v3=artVis(doc,s,"tile");if(v3)b.appendChild(v3)}}
+        else{if(p.length)b.appendChild(aList(doc,"ol","prom",p,6,4));var v3=artVis(doc,s,"tile");if(v3)b.appendChild(v3)}}
       el.appendChild(b);if(s.say)el.appendChild(aSay(doc,s.say))},
     recap:function(doc,s,V,el){var p=s.points||[],b=body(doc);el.appendChild(aHead(doc,s));
       if(V==="checklist"&&p.length){var l=aList(doc,"ul","checks",p,7,99);l.style.setProperty("--c",p.length>3?"2":"1");b.appendChild(l)}
       else if(V==="cards"&&p.length){b.appendChild(cards(doc,p,two));if(p.length>4){b.classList.add("col");b.appendChild(e(doc,"p","more","+ "+(p.length-4)+" more"))}}
-      else{if(p.length)b.appendChild(aList(doc,"ul","pts2",p,7,4));var v=artVis(doc,s,"tile");if(v)b.appendChild(v)}
+      else{if(p.length)b.appendChild(aList(doc,"ul","pts2",p,7,5));var v=artVis(doc,s,"tile");if(v)b.appendChild(v)}
       el.appendChild(b);if(s.say)el.appendChild(aSay(doc,s.say))},
     check:function(doc,s,V,el){el.appendChild(aHead(doc,{title:s.title||s.check.exercise.title}));el.appendChild(DRAW.check(doc,s))}
   };
@@ -793,7 +794,7 @@ const ART_CSS = String.raw`
 --cond:"Avenir Next Condensed","Helvetica Neue Condensed","Roboto Condensed","Arial Narrow","Bahnschrift SemiCondensed",system-ui,var(--cjk),sans-serif}
 .slide.art{--s1:1.2cqh;--s2:2.4cqh;--s3:3.6cqh;--s4:5.4cqh;--s5:8cqh;--px:6.4cqw;--py:6.4cqh;--top:13.5cqh;
 --r:1.4cqh;--pill:1.2cqh;--hw:800;--ls:-.02em;--tt:none;--fh:var(--sans);--fb:var(--sans);
---hd:7.4cqh;--bd:4.3cqh;--sm:3.1cqh;--disp:12cqh;--num:11cqh;--g:1;
+--hd:7.4cqh;--bd:4.3cqh;--sm:3.1cqh;--disp:12cqh;--num:11cqh;--g:1;--font:var(--fb);
 display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;text-align:left;gap:calc(var(--s3)*var(--fit));
 padding:var(--top) var(--px) var(--py);box-shadow:none;background:var(--panel);color:var(--ink);font-family:var(--fb);overflow:hidden}
 .slide.art.scroll{overflow:auto}
@@ -801,8 +802,8 @@ padding:var(--top) var(--px) var(--py);box-shadow:none;background:var(--panel);c
 .slide.art::before,.slide.art::after{content:"";position:absolute;pointer-events:none;z-index:0}
 .art.th-young{--hd:8.8cqh;--bd:5.3cqh;--sm:3.8cqh;--disp:14.5cqh;--num:11cqh;--g:1.3}
 .art.th-primary{--hd:8cqh;--bd:4.8cqh;--sm:3.5cqh;--disp:13cqh;--num:11cqh;--g:1.1}
-.art.th-teen{--hd:7.6cqh;--bd:4.3cqh;--sm:3.1cqh;--disp:13cqh;--num:13cqh;--g:.9}
-.art.th-adult{--hd:6.6cqh;--bd:3.9cqh;--sm:2.9cqh;--disp:10.5cqh;--num:10cqh;--g:.8}
+.art.th-teen{--hd:7.6cqh;--bd:4.6cqh;--sm:3.1cqh;--disp:13cqh;--num:13cqh;--g:.9}
+.art.th-adult{--hd:6.8cqh;--bd:4.2cqh;--sm:2.9cqh;--disp:10.5cqh;--num:10cqh;--g:.8}
 .art.ty-sans{--fh:var(--sans);--fb:var(--sans)}
 .art.ty-rounded{--fh:var(--round);--fb:var(--round)}
 .art.ty-serif-head{--fh:var(--serif);--hw:700;--ls:-.012em}
@@ -840,7 +841,7 @@ margin:0;overflow-wrap:anywhere;text-wrap:balance}
 .art.ac-dots::before{right:2.4cqw;top:3cqh;width:17cqw;height:21cqh;background-image:radial-gradient(var(--pop) 26%,transparent 28%);background-size:3.4cqh 3.4cqh;opacity:.6}
 .art.ac-dots{background:radial-gradient(circle at 0 100%,color-mix(in srgb,var(--pop) 35%,var(--panel)) 17cqh,transparent calc(17cqh + 1px)),var(--panel)}
 .art.ac-corner{background:radial-gradient(circle at 100% 0,var(--ground) 37cqh,transparent calc(37cqh + 1px)),var(--panel)}
-.art.sh-sharp.ac-corner{background:linear-gradient(to bottom left,var(--ground) 24%,transparent calc(24% + 1px)),var(--panel)}
+.art.sh-sharp.ac-corner{background:linear-gradient(to bottom left,var(--ground) 15%,transparent calc(15% + 1px)),var(--panel)}
 .art.ac-corner::after{right:24.5cqh;top:24.5cqh;width:3.4cqh;height:3.4cqh;border-radius:50%;background:var(--pop)}
 .art.sh-sharp.ac-corner::after{display:none}
 .art.V-split.ac-dots::before,.art.V-split.ac-corner::after{display:none}
