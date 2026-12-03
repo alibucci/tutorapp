@@ -1,7 +1,7 @@
 import { randomUUID } from "crypto";
 import { z } from "zod";
 import { cleanSlide } from "./lessonPlan";
-import { SLIDE_LAYOUTS, SLIDE_PARTS, type Exercise, type LiveCheck, type Slide } from "./types";
+import { SLIDE_LAYOUTS, SLIDE_PARTS, type Exercise, type HeldSlide, type LiveCheck, type Slide } from "./types";
 
 /**
  * The slide list as the tutor's editor saves it (the card PATCH), and how it
@@ -121,7 +121,8 @@ export const OpIn = z.discriminatedUnion("op", [
       .optional(),
     slide: SlideIn,
   }),
-  z.object({ op: z.literal("delete"), id: Ref }),
+  /** `was`: the slide as the tutor last saw it; one that changed since is not deleted. */
+  z.object({ op: z.literal("delete"), id: Ref, was: z.string().max(20).optional() }),
   z.object({ op: z.literal("order"), refs: z.array(Ref).max(SLIDES_MAX * 2) }),
 ]);
 export const OpsIn = z.object({ ops: z.array(OpIn).min(1).max(120) });
@@ -167,23 +168,45 @@ function merged(
   };
 }
 
+/** At most this many slides are held aside for a lesson (HeldSlide). */
+export const HELD_MAX = 60;
+
+/**
+ * The slides held aside after a change: the ones just taken out first, then
+ * the rest, none that is in the lesson again, at most HELD_MAX.
+ */
+export function heldAfter(held: readonly HeldSlide[] | undefined, add: readonly HeldSlide[], slides: readonly Slide[]): HeldSlide[] {
+  const inLesson = new Set(slides.map((s) => s.id));
+  const seen = new Set<string>();
+  return [...add, ...(held ?? [])]
+    .filter((h) => !inLesson.has(h.slide.id) && !seen.has(h.slide.id) && seen.add(h.slide.id))
+    .slice(0, HELD_MAX);
+}
+
 /**
  * The workspace's operations on the stored slides, in order. A change to a
  * slide that is not as the tutor last saw it (`was`) is refused and the
  * stored slide kept: the app may have shortened it, or another tab saved it
- * (F06 safeguard D). Deleting is always done; a slide put back by Undo keeps
- * its old id when nothing else has it. Only a change to what a slide teaches
- * marks it the tutor's (editedAt); its look and its place do not.
+ * (F06 safeguard D); so is deleting one. A slide that comes back with an id
+ * the lesson held aside (`held`: taken out by the tutor, or proposed by the
+ * AI) gets what only the server sets from there - its picture, plan activity
+ * and quiz - and one put back unchanged by Undo is exactly as it was. Only a
+ * change to what a slide teaches marks it the tutor's (editedAt); its look
+ * and its place do not. `removed`: the slides this batch took out.
  */
 export function applySlideOps(
   stored: Slide[],
   ops: OpIn[],
-  ctx: { topic: string; now: string; hashOf: (s: Slide) => string; newId?: () => string },
-): { slides: Slide[]; keys: Record<string, string>; refused: { id: string; reason: "changed" | "gone" }[] } | { error: string } {
+  ctx: { topic: string; now: string; hashOf: (s: Slide) => string; newId?: () => string; held?: readonly HeldSlide[] },
+):
+  | { slides: Slide[]; keys: Record<string, string>; refused: { id: string; reason: "changed" | "gone" }[]; removed: Slide[] }
+  | { error: string } {
   const newId = ctx.newId ?? randomUUID;
   const ownImages = new Set(stored.map((s) => s.image).filter(Boolean));
   const original = new Map(stored.map((s) => [s.id, s]));
+  const held = new Map((ctx.held ?? []).map((h) => [h.slide.id, h]));
   let slides = [...stored];
+  const removed: Slide[] = [];
   const keys: Record<string, string> = {};
   const refused: { id: string; reason: "changed" | "gone" }[] = [];
   const resolve = (ref: string) => keys[ref] ?? ref;
@@ -207,21 +230,28 @@ export function applySlideOps(
       const editedAt = sameTeaching(old, next) ? old.editedAt : ctx.now;
       slides[at] = { id: old.id, ...next, ...(editedAt && { editedAt }) };
     } else if (op.op === "add") {
-      const source = op.from ? (slides.find((s) => s.id === op.from) ?? original.get(op.from)) : undefined;
       const id = op.id && !slides.some((s) => s.id === op.id) ? op.id : newId();
+      const back = id === op.id ? held.get(id) : undefined;
+      const source = back?.slide ?? (op.from ? (slides.find((s) => s.id === op.from) ?? original.get(op.from)) : undefined);
       // Its old quiz id only when it came back with its old slide id and no other slide has that quiz.
-      const restore =
-        op.restore && id === op.id && !slides.some((s) => s.check?.id === op.restore!.id)
-          ? ({ ...op.restore, exercise: op.restore.exercise as Exercise } as LiveCheck)
-          : undefined;
+      const quiz = back?.slide.check ?? (op.restore && { ...op.restore, exercise: op.restore.exercise as Exercise });
+      const restore = quiz && id === op.id && !slides.some((s) => s.check?.id === quiz.id) ? (quiz as LiveCheck) : undefined;
       const next = merged(op.slide, undefined, cleanCtx, source, restore);
       if (!next) continue;
       keys[op.key] = id;
       const after = op.after === null ? -1 : slides.findIndex((s) => s.id === resolve(op.after!));
       const at = op.after === null ? 0 : after < 0 ? slides.length : after + 1;
-      // Made by the tutor: a rebuild keeps it.
-      slides.splice(at, 0, { id, ...next, editedAt: ctx.now });
+      // Put back unchanged: exactly as it was. Otherwise made or accepted by the tutor: a rebuild keeps it.
+      const slide = back?.why === "removed" && sameSlide(back.slide, next) ? back.slide : { id, ...next, editedAt: ctx.now };
+      slides.splice(at, 0, slide);
     } else if (op.op === "delete") {
+      const gone = slides.find((s) => s.id === op.id);
+      if (!gone) continue;
+      if (op.was && ctx.hashOf(gone) !== op.was) {
+        refused.push({ id: op.id, reason: "changed" });
+        continue;
+      }
+      removed.push(gone);
       slides = slides.filter((s) => s.id !== op.id);
     } else {
       const place = new Map(op.refs.map((r, n) => [resolve(r), n]));
@@ -234,5 +264,5 @@ export function applySlideOps(
   }
   if (slides.length > SLIDES_MAX) return { error: `A lesson can have at most ${SLIDES_MAX} slides.` };
   if (!slides.length) return { error: "A lesson needs at least one slide." };
-  return { slides, keys, refused };
+  return { slides, keys, refused, removed: removed.filter((s) => !slides.some((x) => x.id === s.id)) };
 }

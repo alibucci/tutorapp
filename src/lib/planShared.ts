@@ -146,6 +146,9 @@ export function sheetsToPrint(
  */
 export const TOPIC_MAX = 120;
 
+/** At most this many slides are rewritten by the AI in one go (F06-T03). */
+export const PROPOSE_MAX = 8;
+
 /**
  * What one slide component can hold and still be read from the back of a
  * room (F04 PG-02/PG-04). Every component is cut to these when it is saved,

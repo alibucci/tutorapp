@@ -56,7 +56,7 @@ export type SlideOp =
       restore?: { id: string; version: number; mode: "practice" | "check"; objectiveIds?: string[]; exercise: unknown };
       slide: SlideFields;
     }
-  | { op: "delete"; id: string }
+  | { op: "delete"; id: string; was?: string }
   | { op: "order"; refs: string[] };
 
 /** The server's answer to a batch of operations. */
@@ -204,7 +204,8 @@ export function opsFor(st: EditState): SlideOp[] {
       prev = d.key;
     }
   }
-  for (const s of st.server) if (!kept.has(s.id)) ops.push({ op: "delete", id: s.id });
+  // Deletes first: a slide that replaces one taken out (an accepted AI proposal) can then keep its quiz.
+  ops.unshift(...st.server.filter((s) => !kept.has(s.id)).map((s): SlideOp => ({ op: "delete", id: s.id, was: slideHash(s) })));
   const want = st.drafts.map((d) => idOf(st, d)).filter((id): id is string => Boolean(id && kept.has(id)));
   const have = st.server.map((s) => s.id).filter((id) => kept.has(id));
   if (want.join("|") !== have.join("|")) {
@@ -309,23 +310,61 @@ export function redo(st: EditState): EditState {
 }
 
 /**
- * An AI proposal for one slide, accepted (F06-T03): it takes the slide's
- * place in the working copy as one step to undo, and is saved like the
- * tutor's own change. Refused when the slide is not as it was when the AI was
- * asked (`was`): the tutor typed in it since, or the app changed it - the
- * proposal was written from an older slide and would undo that work.
+ * An AI proposal accepted (F06-T03): the lesson as the AI would have it,
+ * taken into the working copy as one step to undo, and saved like the
+ * tutor's own changes. Slides it does not touch stay as the tutor has them,
+ * in their place. Refused when a slide it changes or takes out is not as it
+ * was when the AI was asked (`base`): the tutor typed in it since, or the app
+ * changed it - the proposal was written from an older slide and would undo
+ * that work.
  */
-export function acceptProposal(st: EditState, key: string, slide: Slide, was: string): EditState | { error: string } {
-  const at = st.drafts.findIndex((d) => d.key === key);
-  const d = st.drafts[at];
-  const id = d && idOf(st, d);
-  const stored = id ? st.server.find((s) => s.id === id) : undefined;
-  if (!d || !stored || id !== slide.id) return { error: "This slide is no longer in the lesson." };
-  if (unsaved(st, d)) return { error: "You changed this slide while the AI was writing. Ask again to get a version of your changes." };
-  if (slideHash(stored) !== was) return { error: "This slide changed while the AI was writing (for example, the app made it shorter). Ask again." };
-  const drafts = [...st.drafts];
-  drafts[at] = draftOf(slide, key);
-  return { ...change(st, drafts), selected: key, epoch: st.epoch + 1 };
+export function acceptLesson(st: EditState, p: { base: Record<string, string>; slides: Slide[]; added: string[] }): EditState | { error: string } {
+  const byId = new Map<string, Draft>();
+  for (const d of st.drafts) {
+    const id = idOf(st, d);
+    if (id) byId.set(id, d);
+  }
+  for (const [id, was] of Object.entries(p.base)) {
+    const stored = st.server.find((s) => s.id === id);
+    const d = byId.get(id);
+    if (!stored || !d) return { error: "A slide this change is for is no longer in the lesson. Ask again." };
+    if (unsaved(st, d)) return { error: "You changed a slide here while the AI was writing. Ask again to get a version with your changes." };
+    if (slideHash(stored) !== was) return { error: "A slide here changed while the AI was writing (for example, the app made it shorter). Ask again." };
+  }
+  const added = new Set(p.added);
+  const out: Draft[] = [];
+  const used = new Set<string>();
+  let first: string | undefined;
+  for (const s of p.slides) {
+    const d = byId.get(s.id);
+    if (d && !used.has(d.key)) {
+      const fresh = s.id in p.base;
+      out.push(fresh ? draftOf(s, d.key) : d);
+      used.add(d.key);
+      if (fresh) first ??= d.key;
+    } else if (added.has(s.id) && !byId.has(s.id)) {
+      // The AI's new slide: it keeps the id the server holds it under, so it comes back whole.
+      const n = draftOf(s, `ai-${s.id}`);
+      out.push(n);
+      first ??= n.key;
+    }
+  }
+  // The tutor's slides the proposal did not know about (made since): after the slide they followed.
+  st.drafts.forEach((d, i) => {
+    const id = idOf(st, d);
+    if (used.has(d.key) || (id && id in p.base)) return;
+    let at = 0;
+    for (let j = i - 1; j >= 0; j--) {
+      const k = out.findIndex((x) => x.key === st.drafts[j].key);
+      if (k >= 0) {
+        at = k + 1;
+        break;
+      }
+    }
+    out.splice(at, 0, d);
+  });
+  if (!out.length) return { error: "That would leave the lesson with no slides." };
+  return { ...change(st, out), selected: first ?? st.selected, epoch: st.epoch + 1 };
 }
 
 /** Move the slide with `key` to position `to`. */
