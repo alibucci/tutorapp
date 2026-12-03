@@ -2,7 +2,7 @@ import { skillsOfGame, withIds } from "./memory";
 import { z } from "zod";
 import { LESSON_CONTEXT_RULES, describeLessonContext, type LessonContext } from "./coverage";
 import { lessonContext } from "./lessonContext";
-import { MODEL, MODEL_FAST, complete } from "./llm";
+import { MODEL, MODEL_FAST, WRITING, complete } from "./llm";
 import { describeLearner } from "./learnerContext";
 import { PREFERENCE_RULES, describePreferences, formatsFor, isChild } from "./profile";
 import { getTutor, listLessons } from "./store";
@@ -651,7 +651,7 @@ export async function buildExercises(
     // taken over two; the fast one builds games about as good in a third of
     // the time.
     timeoutMs: 60_000,
-    fallbackModel: MODEL_FAST,
+    ...WRITING,
     outputLanguage: "English",
   })) as Parsed;
 
