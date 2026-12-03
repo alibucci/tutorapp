@@ -412,3 +412,10 @@ test("a composition the tutor chose is kept when it belongs to the slide's layou
   assert.equal(cleanSlide({ ...concept, variant: "<b>x</b>" })?.variant, undefined);
   assert.equal(cleanSlide({ ...concept })?.variant, undefined, "unset: the deck chooses");
 });
+
+test("an icon is kept only when it is one of the bundled set", () => {
+  const focus = { part: "warmup", title: "A trip to the city" };
+  assert.equal(cleanSlide({ ...focus, icon: "bus" })?.icon, "bus");
+  assert.equal(cleanSlide({ ...focus, icon: "not-an-icon" })?.icon, undefined);
+  assert.equal(cleanSlide({ ...focus, icon: "<svg onload=alert(1)>" })?.icon, undefined);
+});

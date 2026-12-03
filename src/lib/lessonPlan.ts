@@ -1,5 +1,6 @@
 import { randomUUID } from "crypto";
 import { z } from "zod";
+import { ICON_NAMES, isIconName } from "./icons";
 import { MODEL_FAST, WRITING, complete } from "./llm";
 import {
   BlueprintSchema,
@@ -284,6 +285,7 @@ const SlideSchema = z.object({
   text: clipped(L.text).describe("A short line under the title, or empty"),
   say: clipped(80).describe("A word or phrase the Listen button reads aloud, or empty"),
   emoji: clipped(16).describe("One or two emoji that show the slide, or empty"),
+  icon: z.string().max(40).catch("").describe("One name from the Icons list that shows the slide's idea, or empty"),
   picture: clipped(300).describe("What a picture for this slide shows, for an image model; empty if none is needed"),
   notes: clipped(500).describe("For the tutor only: what to do and say on this slide"),
   points: upTo(clipped(L.points.length), L.points.count)
@@ -647,6 +649,10 @@ only that component's fields (leave the others out):
   adults; for younger learners, a focus slide with one question instead.
 - check: a task the learners answer on screen, marked by the app (below).
 - recap: what the lesson covered, 2 to 4 "points", at the end.
+
+Icons: teenagers and adults see a drawn icon instead of the emoji. Give
+"icon" one name from this list that shows the slide's idea, or leave it
+empty when none fits: ${ICON_NAMES.join(", ")}.
 
 The words for the learners go in these fields, never inside a picture. A
 picture is optional: describe one ("picture") only where it helps.
@@ -1288,6 +1294,8 @@ export type SlideInput = {
   exercise?: unknown;
   /** The composition the tutor chose (types.ts SLIDE_VARIANTS); the deck picks one otherwise. */
   variant?: string;
+  /** A name from the bundled icon set (icons.ts); anything else is dropped. */
+  icon?: string;
 };
 
 export type CleanContext = {
@@ -1537,6 +1545,7 @@ export function cleanSlideReport(raw: SlideInput, ctx: CleanContext = {}): { sli
     ...(answers.length && { answers }),
     ...(harder && { harder }),
     ...(variant && { variant }),
+    ...(isIconName(raw.icon) && { icon: raw.icon }),
   };
   return { slide, ...(problem && { problem }) };
 }
