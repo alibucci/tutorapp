@@ -7,25 +7,40 @@ import { draftOf, fieldsOf, slideHash } from "./slideEdit";
 import type { Slide } from "./types";
 
 /**
- * An AI rewrite of one slide as a proposal (F06-T03, PE-03/PE-04): what the
- * slide would become, what changes on it and what to look at, and nothing
- * written. The tutor accepts it in the editor, where it becomes an ordinary
- * change to the slide - the same operation as typing it, checked against the
- * slide as it was when the AI was asked (`was`), so a slide that changed
- * meanwhile is never written over (safeguard D).
+ * AI rewrites as proposals (F06-T03, PE-03/PE-04): one slide, several chosen
+ * slides, or one activity's slides. A proposal is the lesson as it would be,
+ * what changes on each slide and what to look at - and nothing written. The
+ * tutor accepts it in the editor, where it becomes ordinary changes to the
+ * slides (slideEdit.ts acceptLesson), checked against each slide as it was
+ * when the AI was asked (`base`), so a slide that changed meanwhile is never
+ * written over (safeguard D).
+ *
+ * Nothing here calls a model or reads a file; plans.ts asks the AI.
  */
 export type ProposalNote = { severity: "problem" | "check" | "note"; text: string };
 
-export type SlideProposal = {
+export type ProposalItem = {
   slideId: string;
-  /** The stored slide's fingerprint when the AI was asked. */
-  was: string;
-  /** The slide as it would be stored if accepted. */
-  slide: Slide;
+  /** changed: the AI's version of a slide; new: a slide the AI adds; removed: one it takes out. */
+  status: "changed" | "new" | "removed";
   /** "same": nothing changes; "look": only how it looks; "teaching": what it teaches. */
   kind: "same" | "look" | "teaching";
   /** What changes, in the editor's words. */
   changed: string[];
+  notes: ProposalNote[];
+};
+
+export type LessonProposal = {
+  scope: "slide" | "slides" | "activity";
+  /** Every slide it changes or takes out, by id: its fingerprint when the AI was asked. */
+  base: Record<string, string>;
+  /** The lesson as it would be if accepted. */
+  slides: Slide[];
+  /** Slides the AI adds, by id: held aside on the server until accepted. */
+  added: string[];
+  /** In the lesson's order, then the ones taken out. */
+  items: ProposalItem[];
+  /** About the proposal as a whole: words to learn or quizzes it loses. */
   notes: ProposalNote[];
   /** How long the AI took and what it cost: measured for every rewrite (PE-03). */
   ms: number;
@@ -74,41 +89,82 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stri
 const word = (t: string | undefined) => (t ?? "").trim().toLowerCase();
 
 /**
- * What changes between the slide and its proposal, and what the tutor should
- * look at before accepting (safeguards C and F): words to learn left out, a
- * quiz changed or gone, a note meant for the tutor on screen, part of the
- * slide not drawn. `variant` is the composition the deck would draw it in
- * ("" without a look).
+ * One slide of a proposal: what changes against the slide it replaces (none
+ * for a new one) and what to look at before accepting (safeguards C and F) -
+ * a quiz changed, a layout change, a note meant for the tutor on screen, part
+ * of the slide not drawn. `variant` is the composition the deck would draw it
+ * in ("" without a look).
  */
-export function proposalNotes(old: Slide, next: Slide, variant: string, composed: boolean): Pick<SlideProposal, "kind" | "changed" | "notes"> {
-  const { editedAt: _a, ...a } = old;
-  const { editedAt: _b, ...b } = next;
-  void _a;
-  void _b;
-  const kind = sameSlide(old, b) ? "same" : sameTeaching(old, b) ? "look" : "teaching";
-  const changed = LABELS.filter(([k]) => (k === "check" ? !same(a.check?.exercise, b.check?.exercise) : !same(a[k], b[k]))).map(([, l]) => l);
+export function slideNotes(old: Slide | undefined, next: Slide, variant: string, composed: boolean): Pick<ProposalItem, "kind" | "changed" | "notes"> {
   const notes: ProposalNote[] = [];
   const add = (severity: ProposalNote["severity"], text: string) => notes.push({ severity, text });
-
-  if (old.check && !next.check) add("problem", "The quiz is gone from this slide.");
-  else if (old.check && next.check && next.check.version !== old.check.version) {
-    add("note", "The quiz changes. Answers already given stay with the old version.");
-  } else if (!old.check && next.check) add("note", "It adds a quiz.");
-
-  const kept = new Set((next.terms ?? []).map((t) => word(t.word)));
-  const lost = (old.terms ?? []).map((t) => t.word).filter((w) => w && !kept.has(word(w)));
-  if (lost.length) add("check", `It leaves out ${lost.length === 1 ? "a word" : "words"} to learn: ${lost.join(", ")}.`);
-
-  const from = drawnLayout(old);
-  const to = drawnLayout(next);
-  if (from !== to) add("note", `The layout changes from ${LAYOUT_LABEL[from]} to ${LAYOUT_LABEL[to]}.`);
-
-  if (leaksToScreen(next) && !leaksToScreen(old)) add("problem", "It shows on screen something meant for you: an answer or a line of your notes.");
+  let kind: ProposalItem["kind"] = "teaching";
+  let changed: string[] = [];
+  if (old) {
+    const { editedAt: _b, ...b } = next;
+    void _b;
+    kind = sameSlide(old, b) ? "same" : sameTeaching(old, b) ? "look" : "teaching";
+    changed = LABELS.filter(([k]) => (k === "check" ? !same(old.check?.exercise, b.check?.exercise) : !same(old[k], b[k]))).map(([, l]) => l);
+    if (old.check && next.check && next.check.version !== old.check.version) add("note", "The quiz changes. Answers already given stay with the old version.");
+    else if (!old.check && next.check) add("note", "It adds a quiz.");
+    const from = drawnLayout(old);
+    const to = drawnLayout(next);
+    if (from !== to) add("note", `The layout changes from ${LAYOUT_LABEL[from]} to ${LAYOUT_LABEL[to]}.`);
+  }
+  if (leaksToScreen(next) && !(old && leaksToScreen(old))) add("problem", "It shows on screen something meant for you: an answer or a line of your notes.");
   const hidden = hiddenOn(next, variant, composed);
   if (hidden.items) add("problem", `Only part of it is drawn: ${hidden.items} left out as "+ ${hidden.items} more".`);
   if (hidden.columns) add("problem", "The table has more columns than this layout shows.");
-  if (next.layout && next.layout !== "focus" && to === "focus") add("check", "It shows as a plain slide: what its layout needs is missing.");
+  if (next.layout && next.layout !== "focus" && drawnLayout(next) === "focus") add("check", "It shows as a plain slide: what its layout needs is missing.");
   if (repeatsWithin(next)) add("check", "It has the same line twice.");
   if (kind === "same") add("note", "The AI gave back the same slide.");
   return { kind, changed, notes };
+}
+
+/**
+ * The proposal for the lesson `before` becoming `after`, as the tutor reads
+ * it. `variants`: the composition of each slide of `after` as the deck would
+ * draw it. Words to learn and quizzes are counted over the whole lesson, so a
+ * word moved to another slide is not reported lost.
+ */
+export function lessonProposal(
+  scope: LessonProposal["scope"],
+  before: Slide[],
+  after: Slide[],
+  ctx: { variants: string[]; composed: boolean; ms: number; costUsd: number },
+): LessonProposal {
+  const old = new Map(before.map((s) => [s.id, s]));
+  const kept = new Set(after.map((s) => s.id));
+  const base: Record<string, string> = {};
+  const added: string[] = [];
+  const items: ProposalItem[] = [];
+  after.forEach((s, i) => {
+    const was = old.get(s.id);
+    if (was && was === s) return;
+    if (was && slideHash(was) === slideHash(s)) return;
+    if (was) base[s.id] = slideHash(was);
+    else added.push(s.id);
+    items.push({ slideId: s.id, status: was ? "changed" : "new", ...slideNotes(was, s, ctx.variants[i] ?? "", ctx.composed) });
+  });
+  for (const s of before) {
+    if (kept.has(s.id)) continue;
+    base[s.id] = slideHash(s);
+    items.push({ slideId: s.id, status: "removed", kind: "teaching", changed: [], notes: [] });
+  }
+
+  const notes: ProposalNote[] = [];
+  const terms = (list: Slide[]) => new Set(list.flatMap((s) => (s.terms ?? []).map((t) => word(t.word))).filter(Boolean));
+  const now = terms(after);
+  const touched = before.filter((s) => s.id in base);
+  const lost = [...new Set(touched.flatMap((s) => (s.terms ?? []).map((t) => t.word)).filter((w) => w && !now.has(word(w))))];
+  if (lost.length) notes.push({ severity: "check", text: `${lost.length === 1 ? "A word" : "Words"} to learn no longer on any slide: ${lost.join(", ")}.` });
+  const quizzes = new Set(after.flatMap((s) => (s.check ? [s.check.id] : [])));
+  const gone = touched.filter((s) => s.check && !quizzes.has(s.check.id));
+  if (gone.length) {
+    notes.push({
+      severity: "problem",
+      text: `${gone.length === 1 ? "A quiz is" : `${gone.length} quizzes are`} gone: ${gone.map((s) => `"${s.title || s.check!.exercise.title}"`).join(", ")}.`,
+    });
+  }
+  return { scope, base, slides: after, added, items, notes, ms: ctx.ms, costUsd: ctx.costUsd };
 }

@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { api, type ApiResult } from "@/lib/api";
+import { api } from "@/lib/api";
 import { hiddenStopsCapture } from "@/lib/capture";
 import {
   ACTIVITY_LABEL,
@@ -15,6 +15,7 @@ import {
   SHEET_LABEL,
   SUPPORT_LABEL,
   THEME_LABEL,
+  PROPOSE_MAX,
   TOPIC_MAX,
   chosenKinds,
   exerciseProblems,
@@ -25,9 +26,9 @@ import {
 } from "@/lib/planShared";
 import { themeFor } from "@/lib/deckTheme";
 import { crowded } from "@/lib/deckQuality";
-import type { SlideProposal } from "@/lib/slideProposal";
+import type { LessonProposal, ProposalItem } from "@/lib/slideProposal";
 import {
-  acceptProposal,
+  acceptLesson,
   canon,
   change,
   duplicate,
@@ -99,6 +100,10 @@ export function CardEditor({
   const base = `/api/plans/${planId}/cards/${card.id}`;
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  // The AI's version of some slides, waiting for the tutor (F06-T03): shown in
+  // the slide workspace, written only when accepted. For the slides it was
+  // made from: a new build drops it.
+  const [proposal, setProposal] = useState<(Proposal & { builtAt: string }) | null>(null);
 
   async function call<T>(label: string, url: string, init: RequestInit & { json?: unknown }) {
     setBusy(label);
@@ -231,6 +236,10 @@ export function CardEditor({
               disabled={busy !== null || building}
               call={call}
               base={base}
+              onActivitySlides={async (activityId) => {
+                const r = await call<Proposal>(`slides:${activityId}`, `${base}/build`, { method: "POST", json: { activityId, slides: true } });
+                if (r.ok) setProposal({ ...r.data, builtAt: materials.builtAt });
+              }}
             />
           )}
           {!card.story && !card.character && (
@@ -253,7 +262,13 @@ export function CardEditor({
             busy={building ? "building" : busy}
             writing={building && card.building?.step !== FIT_STEP}
             onSaved={() => router.refresh()}
-            onAsk={(slideId, wish) => call<Proposal>("slide:" + slideId, `${base}/build`, { method: "POST", json: { slideId, wish } })}
+            onAsk={async (slideIds, wish) => {
+              const r = await call<Proposal>("slide:" + slideIds.join(","), `${base}/build`, { method: "POST", json: { slideIds, wish } });
+              if (r.ok) setProposal({ ...r.data, builtAt: materials.builtAt });
+              return r.ok;
+            }}
+            proposal={proposal?.builtAt === materials.builtAt ? proposal : null}
+            onDiscard={() => setProposal(null)}
             onRedraw={
               canDraw
                 ? (slideId) => call("draw:" + slideId, `${base}/build`, { method: "POST", json: { slideId, redraw: true } })
@@ -417,6 +432,7 @@ function Outline({
   disabled,
   call,
   base,
+  onActivitySlides,
 }: {
   card: PlanCard;
   blueprint: LessonBlueprint;
@@ -426,6 +442,8 @@ function Outline({
   disabled: boolean;
   call: Call;
   base: string;
+  /** An activity's slides written again, as a proposal for the slide workspace. */
+  onActivitySlides?: (activityId: string) => Promise<void>;
 }) {
   const [editing, setEditing] = useState(false);
   const number = new Map(bp.objectives.map((o, i) => [o.id, i + 1]));
@@ -527,7 +545,7 @@ function Outline({
                     activityId={a.id}
                     hasSlides={hasSlides}
                     onRedo={(wish) => call(`activity:${a.id}`, `${base}/build`, { method: "POST", json: { activityId: a.id, wish } })}
-                    onSlides={() => call(`slides:${a.id}`, `${base}/build`, { method: "POST", json: { activityId: a.id, slides: true } })}
+                    onSlides={onActivitySlides ? () => onActivitySlides(a.id) : undefined}
                   />
                 </div>
               </details>
@@ -596,7 +614,8 @@ function ActivityActions({
   activityId: string;
   hasSlides: boolean;
   onRedo: (wish: string) => Promise<unknown>;
-  onSlides: () => Promise<unknown>;
+  /** Absent before there are slides to change. */
+  onSlides?: () => Promise<unknown>;
 }) {
   const [wish, setWish] = useState("");
   return (
@@ -619,7 +638,7 @@ function ActivityActions({
           {busy === `activity:${activityId}` ? "Planning…" : "Plan again"}
         </button>
       </form>
-      {hasSlides && (
+      {hasSlides && onSlides && (
         <button className="btn btn-ghost btn-sm self-start" disabled={disabled} onClick={() => void onSlides()}>
           {busy === `slides:${activityId}` ? "Writing…" : "Rewrite this activity's slides"}
         </button>
@@ -1237,6 +1256,8 @@ function SlidesEditor({
   onSaved,
   onAsk,
   onRedraw,
+  proposal,
+  onDiscard,
 }: {
   base: string;
   slides: Slide[];
@@ -1249,13 +1270,22 @@ function SlidesEditor({
   /** The lesson is being written: changes wait here until it is done. */
   writing: boolean;
   onSaved: () => void;
-  onAsk: (slideId: string, wish: string) => Promise<ApiResult<Proposal>>;
+  /** The AI asked for these slides again; true when a proposal came back. */
+  onAsk: (slideIds: string[], wish: string) => Promise<boolean>;
   onRedraw?: (slideId: string) => Promise<unknown>;
+  /** The AI's version of some slides, waiting for the tutor (F06-T03): written only when accepted. */
+  proposal: Proposal | null;
+  onDiscard: () => void;
 }) {
   const [st, setSt] = useState<EditState>(() => startEditing(slides, stamp));
-  // The AI's version of one slide, waiting for the tutor (F06-T03): shown
-  // beside the slide, written only when accepted.
-  const [proposal, setProposal] = useState<(Proposal & { key: string }) | null>(null);
+  // Several slides chosen for one request to the AI, by key.
+  const [choosing, setChoosing] = useState(false);
+  const [chosen, setChosen] = useState<string[]>([]);
+  const review = useRef<HTMLDivElement>(null);
+  // A new proposal is brought into view.
+  useEffect(() => {
+    if (proposal) review.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+  }, [proposal]);
   // New slides from the server (a refresh after a rewrite, the app's
   // shortening): taken in where the tutor has nothing unsaved.
   const [seen, setSeen] = useState(slides);
@@ -1385,6 +1415,10 @@ function SlidesEditor({
   const status =
     writing ? "Waiting for the lesson to be written" : saving === "saving" ? "Saving…" : saving === "failed" ? "Not saved yet - trying again" : pending.length ? "Changes not saved yet" : "All changes saved";
   const quiet = busy !== null || dirty || writing;
+  // What the AI is asked about: the chosen slides, or the one shown.
+  const chosenIds = choosing ? st.drafts.filter((x) => chosen.includes(x.key)).flatMap((x) => idOf(st, x) ?? []) : [];
+  const shownId = d ? idOf(st, d) : undefined;
+  const askIds = chosenIds.length ? chosenIds : shownId ? [shownId] : [];
 
   return (
     <section className="stack-sm" aria-label="Slides">
@@ -1409,6 +1443,30 @@ function SlidesEditor({
         </p>
       )}
 
+      {proposal && (
+        <div ref={review} className="scroll-mt-16">
+          <ProposalReview
+            proposal={proposal}
+            base={base}
+            stamp={st.stamp}
+            numberOf={(id) => {
+              const i = st.drafts.findIndex((x) => idOf(st, x) === id);
+              return i < 0 ? undefined : i + 1;
+            }}
+            disabled={writing}
+            onAccept={() => {
+              const r = acceptLesson(st, proposal);
+              if ("error" in r) setNote(r.error);
+              else setSt(r);
+              setChosen([]);
+              setChoosing(false);
+              onDiscard();
+            }}
+            onDiscard={onDiscard}
+          />
+        </div>
+      )}
+
       <ol
         ref={strip}
         className="flex gap-2 overflow-x-auto pb-2"
@@ -1430,15 +1488,21 @@ function SlidesEditor({
                   setDragKey(null);
                 }}
                 onDragEnd={() => setDragKey(null)}
-                onClick={() => select(x.key)}
+                onClick={() =>
+                  choosing
+                    ? setChosen((c) => (c.includes(x.key) ? c.filter((k) => k !== x.key) : c.length < PROPOSE_MAX ? [...c, x.key] : c))
+                    : select(x.key)
+                }
                 onKeyDown={(e) => thumbKeys(e, x.key, i)}
                 aria-current={on ? "true" : undefined}
+                aria-pressed={choosing ? chosen.includes(x.key) : undefined}
                 aria-label={`Slide ${i + 1}: ${title}`}
                 className={`flex h-[4.5rem] w-32 flex-col items-start gap-0.5 overflow-hidden rounded-[var(--radius)] border p-1.5 text-left t-small ${
                   on ? "border-accent bg-accent-soft" : "border-line bg-surface"
-                } ${dragKey === x.key ? "opacity-50" : ""}`}
+                } ${dragKey === x.key ? "opacity-50" : ""} ${choosing && chosen.includes(x.key) ? "ring-2 ring-accent" : ""}`}
               >
                 <span className="flex w-full items-center gap-1">
+                  {choosing && <span aria-hidden="true">{chosen.includes(x.key) ? "☑" : "☐"}</span>}
                   <b>{i + 1}</b>
                   {x.layout && x.layout !== "focus" && <span className="truncate text-muted">{LAYOUT_LABEL[x.layout]}</span>}
                   {unsaved(st, x) && <span className="ml-auto" title="Not saved yet">•</span>}
@@ -1489,39 +1553,25 @@ function SlidesEditor({
                 <button className="btn btn-ghost btn-sm" disabled={st.drafts.length <= 1} onClick={() => remove(d.key)}>
                   Delete
                 </button>
+                {!story && (
+                  <button
+                    className="btn btn-ghost btn-sm"
+                    aria-pressed={choosing}
+                    onClick={() => {
+                      setChoosing(!choosing);
+                      setChosen(choosing ? [] : [d.key]);
+                    }}
+                  >
+                    {choosing ? "Done choosing" : "Choose several"}
+                  </button>
+                )}
               </span>
             </div>
-            {proposal?.key === d.key ? (
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="flex flex-col gap-1">
-                  <span className="label">Now</span>
-                  <SlidePreview base={base} stamp={st.stamp} slideId={idOf(st, d)} />
-                </div>
-                <div className="flex flex-col gap-1">
-                  <span className="label">The AI&rsquo;s version</span>
-                  <ProposalPreview html={proposal.deck} slideId={proposal.slideId} />
-                </div>
-              </div>
-            ) : (
-              <SlidePreview base={base} stamp={st.stamp} slideId={idOf(st, d)} />
-            )}
+            <SlidePreview base={base} stamp={st.stamp} slideId={idOf(st, d)} />
             <p className="hint">
               As the class sees it, from what is saved{unsaved(st, d) ? " - your latest change shows once it is saved" : ""}. Your notes never show on
               the slide.
             </p>
-            {proposal?.key === d.key && (
-              <ProposalReview
-                proposal={proposal}
-                disabled={writing}
-                onAccept={() => {
-                  const r = acceptProposal(st, proposal.key, proposal.slide, proposal.was);
-                  if ("error" in r) setNote(r.error);
-                  else setSt(r);
-                  setProposal(null);
-                }}
-                onDiscard={() => setProposal(null)}
-              />
-            )}
           </div>
 
           <fieldset disabled={writing} className="stack-sm" key={`${d.key}:${st.epoch}`}>
@@ -1640,14 +1690,10 @@ function SlidesEditor({
             </div>
             {idOf(st, d) && !story && !dirty && (
               <AskSlide
-                busy={busy === "slide:" + idOf(st, d)}
-                again={proposal?.key === d.key}
-                onAsk={async (wish) => {
-                  const key = d.key;
-                  const r = await onAsk(idOf(st, d)!, wish);
-                  if (r.ok) setProposal({ ...r.data, key });
-                  return r.ok;
-                }}
+                busy={busy === "slide:" + askIds.join(",")}
+                count={askIds.length}
+                again={Boolean(proposal)}
+                onAsk={(wish) => onAsk(askIds, wish)}
               />
             )}
           </fieldset>
@@ -1690,8 +1736,8 @@ function SlidePreview({ base, stamp, slideId }: { base: string; stamp: string; s
   );
 }
 
-/** The tutor's wish for one slide. The wish stays after asking, so the next try can start from it. */
-function AskSlide({ busy, again, onAsk }: { busy: boolean; again: boolean; onAsk: (wish: string) => Promise<boolean> }) {
+/** The tutor's wish for the slide shown, or for the chosen ones. The wish stays after asking, so the next try can start from it. */
+function AskSlide({ busy, count, again, onAsk }: { busy: boolean; count: number; again: boolean; onAsk: (wish: string) => Promise<boolean> }) {
   const [wish, setWish] = useState("");
   return (
     <form
@@ -1706,12 +1752,12 @@ function AskSlide({ busy, again, onAsk }: { busy: boolean; again: boolean; onAsk
           className="field"
           value={wish}
           maxLength={400}
-          placeholder="Ask the AI for a different slide, e.g. a guessing game"
-          aria-label="What to change on this slide"
+          placeholder={count > 1 ? `Ask the AI to change the ${count} chosen slides, e.g. easier words` : "Ask the AI for a different slide, e.g. a guessing game"}
+          aria-label={count > 1 ? `What to change on the ${count} chosen slides` : "What to change on this slide"}
           onChange={(e) => setWish(e.target.value)}
         />
-        <button className="btn btn-quiet" disabled={busy || !wish.trim()}>
-          {busy ? "Writing…" : again ? "Ask again" : "Rewrite"}
+        <button className="btn btn-quiet" disabled={busy || !wish.trim() || !count}>
+          {busy ? "Writing…" : again ? "Ask again" : count > 1 ? `Rewrite ${count}` : "Rewrite"}
         </button>
       </div>
       <span className="hint">You see the AI&rsquo;s version first. Nothing changes until you accept it.</span>
@@ -1720,7 +1766,7 @@ function AskSlide({ busy, again, onAsk }: { busy: boolean; again: boolean; onAsk
 }
 
 /** A rewrite as the server sends it: the proposal and the lesson's deck with it in place. */
-type Proposal = SlideProposal & { deck: string };
+type Proposal = LessonProposal & { deck: string };
 
 /** How the tutor's page reaches into a deck it shows. */
 type DeckWindow = Window & {
@@ -1733,25 +1779,33 @@ type DeckWindow = Window & {
  * without live answers or names, made by the server.
  */
 function ProposalPreview({ html, slideId }: { html: string; slideId: string }) {
+  const frame = useRef<HTMLIFrameElement>(null);
+  const shown = useRef(slideId);
+  useEffect(() => {
+    shown.current = slideId;
+    (frame.current?.contentWindow as DeckWindow | null)?.AloudliDeck?.view?.(slideId);
+  }, [slideId]);
   return (
     <div className="relative aspect-video w-full overflow-hidden rounded-[var(--radius)] border border-accent bg-sunken">
       <iframe
+        ref={frame}
         srcDoc={html}
         title="The AI's version of the slide, as the class would see it"
         className="absolute inset-0 h-full w-full"
-        onLoad={(e) => (e.currentTarget.contentWindow as DeckWindow | null)?.AloudliDeck?.view?.(slideId)}
+        onLoad={(e) => (e.currentTarget.contentWindow as DeckWindow | null)?.AloudliDeck?.view?.(shown.current)}
       />
     </div>
   );
 }
 
 /**
- * Whether the AI's version is too full for the screen, measured the way the
- * lesson's checks measure (F04-T06): in a frame the size of a tutor's screen,
- * out of sight. Undefined when it could not be measured.
+ * The slides of a proposal too full for the screen, by id, measured the way
+ * the lesson's checks measure (F04-T06): in a frame the size of a tutor's
+ * screen, out of sight. Empty until measured, and when it could not be.
  */
-function useProposalFit(html: string, slideId: string): boolean | undefined {
-  const [full, setFull] = useState<{ html: string; full: boolean } | null>(null);
+function useProposalFit(html: string, ids: string[]): Set<string> {
+  const [full, setFull] = useState<{ html: string; ids: Set<string> } | null>(null);
+  const want = ids.join("|");
   useEffect(() => {
     let over = false;
     const frame = document.createElement("iframe");
@@ -1763,8 +1817,9 @@ function useProposalFit(html: string, slideId: string): boolean | undefined {
         const win = frame.contentWindow as DeckWindow | null;
         await win?.document.fonts?.ready;
         await new Promise((r) => window.setTimeout(r, 400));
-        const m = over ? undefined : win?.AloudliDeck?.quality?.().find((x) => x.id === slideId);
-        if (m && !over) setFull({ html, full: crowded(m) });
+        const asked = new Set(want.split("|"));
+        const m = over ? undefined : win?.AloudliDeck?.quality?.().filter((x) => asked.has(x.id) && crowded(x));
+        if (m && !over) setFull({ html, ids: new Set(m.map((x) => x.id)) });
       } catch {
         // A measurement helps; the tutor never waits on it.
       } finally {
@@ -1777,53 +1832,148 @@ function useProposalFit(html: string, slideId: string): boolean | undefined {
       over = true;
       frame.remove();
     };
-  }, [html, slideId]);
-  return full?.html === html ? full.full : undefined;
+  }, [html, want]);
+  return full?.html === html ? full.ids : new Set();
 }
 
-const NOTE_TAG: Record<SlideProposal["notes"][number]["severity"], string> = { problem: "tag-warn", check: "tag-info", note: "tag-quiet" };
-const NOTE_WORD: Record<SlideProposal["notes"][number]["severity"], string> = { problem: "Problem", check: "Check", note: "Note" };
+const NOTE_TAG: Record<LessonProposal["notes"][number]["severity"], string> = { problem: "tag-warn", check: "tag-info", note: "tag-quiet" };
+const NOTE_WORD: Record<LessonProposal["notes"][number]["severity"], string> = { problem: "Problem", check: "Check", note: "Note" };
+const STATUS_WORD: Record<ProposalItem["status"], string> = { changed: "Changed", new: "New", removed: "Taken out" };
 
-/** What the AI's version changes and what to look at, with Accept and Discard (F06 PE-04). */
+function Notes({ notes }: { notes: LessonProposal["notes"] }) {
+  if (!notes.length) return null;
+  return (
+    <ul className="flex flex-col gap-1">
+      {notes.map((n) => (
+        <li key={n.text} className="t-small">
+          <span className={`tag ${NOTE_TAG[n.severity]} mr-2`}>{NOTE_WORD[n.severity]}</span>
+          {n.text}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * The AI's version of one slide, of several chosen ones or of an activity's
+ * slides, with Accept and Discard (F06 PE-04): what changes on each slide and
+ * what to look at, each slide shown now and as the AI would have it.
+ * `numberOf`: a slide's place in the lesson as the tutor has it now.
+ */
 function ProposalReview({
   proposal,
+  base,
+  stamp,
+  numberOf,
   disabled,
   onAccept,
   onDiscard,
 }: {
   proposal: Proposal;
+  base: string;
+  stamp: string;
+  numberOf: (id: string) => number | undefined;
   disabled: boolean;
   onAccept: () => void;
   onDiscard: () => void;
 }) {
-  const full = useProposalFit(proposal.deck, proposal.slideId);
-  const notes = [
-    ...proposal.notes,
-    ...(full ? [{ severity: "problem" as const, text: "It is too full for the screen: its text would be made much smaller to fit." }] : []),
-  ];
+  const [pick, setPick] = useState<{ of: Proposal; at: number }>({ of: proposal, at: 0 });
+  const at = pick.of === proposal ? Math.min(pick.at, Math.max(0, proposal.items.length - 1)) : 0;
+  const item = proposal.items[at];
+  const full = useProposalFit(
+    proposal.deck,
+    proposal.items.filter((i) => i.status !== "removed").map((i) => i.slideId),
+  );
+  const teaching = proposal.items.some((i) => i.kind === "teaching");
+  const count = (s: ProposalItem["status"]) => proposal.items.filter((i) => i.status === s).length;
+  const what =
+    proposal.scope === "activity"
+      ? "this activity's slides"
+      : proposal.scope === "slides"
+        ? `the ${proposal.items.length} chosen slides`
+        : "this slide";
+  const summary = [
+    count("changed") && `${count("changed")} changed`,
+    count("new") && `${count("new")} new`,
+    count("removed") && `${count("removed")} taken out`,
+  ].filter(Boolean);
+  const label = (i: ProposalItem) => {
+    const n = numberOf(i.slideId);
+    const s = proposal.slides.find((x) => x.id === i.slideId);
+    return n ? `Slide ${n}` : `New: ${s?.title || s?.check?.exercise.title || "slide"}`;
+  };
+  const itemNotes = item
+    ? [
+        ...item.notes,
+        ...(full.has(item.slideId) ? [{ severity: "problem" as const, text: "It is too full for the screen: its text would be made much smaller to fit." }] : []),
+      ]
+    : [];
   return (
-    <div className="flex flex-col gap-2 rounded-[var(--radius)] border border-accent bg-accent-soft p-3" role="region" aria-label="The AI's version">
-      <p className="t-small font-medium">
-        {proposal.kind === "same"
-          ? "The AI gave back the same slide."
-          : proposal.kind === "look"
-            ? "The AI's version changes only how the slide looks."
-            : "The AI's version changes what the slide teaches. Read it before you accept it."}
-      </p>
-      {proposal.changed.length > 0 && <p className="t-small">Changes: {proposal.changed.join(", ")}.</p>}
-      {notes.length > 0 && (
-        <ul className="flex flex-col gap-1">
-          {notes.map((n) => (
-            <li key={n.text} className="t-small">
-              <span className={`tag ${NOTE_TAG[n.severity]} mr-2`}>{NOTE_WORD[n.severity]}</span>
-              {n.text}
-            </li>
-          ))}
-        </ul>
+    <section className="flex flex-col gap-3 rounded-[var(--radius)] border border-accent bg-accent-soft p-3" aria-label="The AI's version">
+      <div className="flex flex-col gap-1">
+        <h3 className="t-small font-semibold">
+          The AI&rsquo;s version of {what}
+          {summary.length > 0 && proposal.scope !== "slide" ? `: ${summary.join(", ")}` : ""}
+        </h3>
+        <p className="t-small">
+          {!proposal.items.length
+            ? "The AI gave back the same slides."
+            : teaching
+              ? "It changes what the lesson teaches. Look through it before you accept it."
+              : "It changes only how the slides look."}
+        </p>
+        <Notes notes={proposal.notes} />
+      </div>
+      {proposal.items.length > 1 && (
+        <ol className="flex flex-wrap gap-1" aria-label="Slides in this change">
+          {proposal.items.map((i, n) => {
+            const worry = i.notes.some((x) => x.severity === "problem") || full.has(i.slideId);
+            return (
+              <li key={i.slideId}>
+                <button
+                  className={`btn btn-sm ${n === at ? "btn-quiet" : "btn-ghost"}`}
+                  aria-current={n === at ? "true" : undefined}
+                  onClick={() => setPick({ of: proposal, at: n })}
+                >
+                  {label(i)} · {STATUS_WORD[i.status]}
+                  {worry ? " ⚠" : ""}
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+      {item && (
+        <>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="flex flex-col gap-1">
+              <span className="label">Now</span>
+              {item.status === "new" ? (
+                <div className="grid aspect-video place-items-center rounded-[var(--radius)] border border-line bg-sunken t-small text-muted">
+                  Not in the lesson yet
+                </div>
+              ) : (
+                <SlidePreview base={base} stamp={stamp} slideId={item.slideId} />
+              )}
+            </div>
+            <div className="flex flex-col gap-1">
+              <span className="label">The AI&rsquo;s version</span>
+              {item.status === "removed" ? (
+                <div className="grid aspect-video place-items-center rounded-[var(--radius)] border border-accent bg-sunken t-small text-muted">
+                  Taken out of the lesson
+                </div>
+              ) : (
+                <ProposalPreview html={proposal.deck} slideId={item.slideId} />
+              )}
+            </div>
+          </div>
+          {item.changed.length > 0 && <p className="t-small">Changes: {item.changed.join(", ")}.</p>}
+          <Notes notes={itemNotes} />
+        </>
       )}
       <div className="flex flex-wrap items-center gap-2">
-        <button className="btn btn-primary btn-sm" disabled={disabled || proposal.kind === "same"} onClick={onAccept}>
-          Accept
+        <button className="btn btn-primary btn-sm" disabled={disabled || !proposal.items.length} onClick={onAccept}>
+          {proposal.items.length > 1 ? "Accept all" : "Accept"}
         </button>
         <button className="btn btn-ghost btn-sm" onClick={onDiscard}>
           Discard
@@ -1832,7 +1982,7 @@ function ProposalReview({
           Written in {(proposal.ms / 1000).toFixed(1)} s. After you accept, Undo takes it back.
         </span>
       </div>
-    </div>
+    </section>
   );
 }
 

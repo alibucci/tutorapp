@@ -1737,7 +1737,17 @@ export type LessonMaterials = {
   wish?: string;
   /** The blueprint version they were written from; absent without one. */
   blueprintVersion?: number;
+  /**
+   * Slides held aside, newest first (F06-T03): ones the tutor took out, and
+   * ones the AI proposed. A slide that comes back by id - Undo, or accepting
+   * the proposal - gets its picture, plan activity and quiz from here, never
+   * from the browser. Never shown or sent to a model; dropped on a rebuild.
+   */
+  held?: HeldSlide[];
 };
+
+/** A slide held aside (LessonMaterials.held), and why. */
+export type HeldSlide = { why: "removed" | "proposed"; at: string; slide: Slide };
 
 /**
  * What one build of a card took (F04 safeguard F): model calls, tokens, cost,

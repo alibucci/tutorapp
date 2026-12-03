@@ -130,11 +130,14 @@ export async function drawForCard(planId: string, cardId: string, only?: string)
 /** Pictures the old materials had that nothing shows any more: deleted. */
 export async function dropUnused(tutorId: string, old: LessonMaterials | undefined): Promise<void> {
   if (!old) return;
-  const before = [...old.slides, ...old.sheets].map((x) => x.image).filter((n): n is string => Boolean(n));
+  // Slides held aside (Undo, the AI's proposals) are the lesson's too.
+  const before = [...old.slides, ...old.sheets, ...(old.held ?? []).map((h) => h.slide)].map((x) => x.image).filter((n): n is string => Boolean(n));
   if (!before.length) return;
   const inUse = new Set(
     (await listPlans(tutorId)).flatMap((p: { cards: PlanCard[] }) =>
-      p.cards.flatMap((c) => [...(c.materials?.slides ?? []), ...(c.materials?.sheets ?? [])].map((x) => x.image)),
+      p.cards.flatMap((c) =>
+        [...(c.materials?.slides ?? []), ...(c.materials?.sheets ?? []), ...(c.materials?.held ?? []).map((h) => h.slide)].map((x) => x.image),
+      ),
     ),
   );
   await Promise.all(before.filter((n) => !inUse.has(n)).map((n) => deletePlanImage(n)));

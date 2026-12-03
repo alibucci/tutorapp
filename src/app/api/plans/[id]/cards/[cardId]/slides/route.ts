@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { LIMIT, readJson } from "@/lib/http";
 import { FIT_STEP, characterCardOpen, isBuilding, planFor, storyCardOpen, updateCard } from "@/lib/plans";
 import { slideHash, type SlidesSaved } from "@/lib/slideEdit";
-import { OpsIn, applySlideOps } from "@/lib/slideSave";
+import { OpsIn, applySlideOps, heldAfter } from "@/lib/slideSave";
 
 type Params = { params: Promise<{ id: string; cardId: string }> };
 
@@ -39,10 +39,12 @@ export async function PATCH(request: Request, { params }: Params) {
       failure = { error: "The lesson is being written. Your changes are kept here; they save when it is done.", status: 409 };
       return null;
     }
+    const at = new Date().toISOString();
     const applied = applySlideOps(now.materials.slides, parsed.data.ops, {
       topic: now.topic,
-      now: new Date().toISOString(),
+      now: at,
       hashOf: slideHash,
+      held: now.materials.held,
     });
     if ("error" in applied) {
       failure = { error: applied.error, status: 400 };
@@ -52,7 +54,9 @@ export async function PATCH(request: Request, { params }: Params) {
     const same = JSON.stringify(applied.slides) === JSON.stringify(now.materials.slides);
     // Nothing changed (every change refused, or the same words again): not an edit.
     if (same) return null;
-    return { materials: { ...now.materials, slides: applied.slides } };
+    // What was taken out is held aside, so Undo can put it back whole.
+    const held = heldAfter(now.materials.held, applied.removed.map((slide) => ({ why: "removed" as const, at, slide })), applied.slides);
+    return { materials: { ...now.materials, slides: applied.slides, held } };
   });
   if (failure) return NextResponse.json({ error: failure.error }, { status: failure.status });
   if (!done) return NextResponse.json({ error: "No such lesson." }, { status: 404 });
