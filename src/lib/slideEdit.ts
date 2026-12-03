@@ -308,6 +308,26 @@ export function redo(st: EditState): EditState {
   return { ...st, drafts: next, future: st.future.slice(0, -1), past: [...st.past, st.drafts], selected, epoch: st.epoch + 1, lastStep: null };
 }
 
+/**
+ * An AI proposal for one slide, accepted (F06-T03): it takes the slide's
+ * place in the working copy as one step to undo, and is saved like the
+ * tutor's own change. Refused when the slide is not as it was when the AI was
+ * asked (`was`): the tutor typed in it since, or the app changed it - the
+ * proposal was written from an older slide and would undo that work.
+ */
+export function acceptProposal(st: EditState, key: string, slide: Slide, was: string): EditState | { error: string } {
+  const at = st.drafts.findIndex((d) => d.key === key);
+  const d = st.drafts[at];
+  const id = d && idOf(st, d);
+  const stored = id ? st.server.find((s) => s.id === id) : undefined;
+  if (!d || !stored || id !== slide.id) return { error: "This slide is no longer in the lesson." };
+  if (unsaved(st, d)) return { error: "You changed this slide while the AI was writing. Ask again to get a version of your changes." };
+  if (slideHash(stored) !== was) return { error: "This slide changed while the AI was writing (for example, the app made it shorter). Ask again." };
+  const drafts = [...st.drafts];
+  drafts[at] = draftOf(slide, key);
+  return { ...change(st, drafts), selected: key, epoch: st.epoch + 1 };
+}
+
 /** Move the slide with `key` to position `to`. */
 export function moved(drafts: Draft[], key: string, to: number): Draft[] {
   const from = drafts.findIndex((d) => d.key === key);

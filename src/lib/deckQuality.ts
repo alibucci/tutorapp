@@ -159,7 +159,7 @@ function slideList(indexes: number[]): string {
 const Cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** The same line twice on one slide: points, questions, words or dialogue lines. */
-function repeatsWithin(s: Slide): boolean {
+export function repeatsWithin(s: Slide): boolean {
   const lists = [
     (s.points ?? []).map(norm),
     (s.terms ?? []).map((t) => norm(t?.word)),

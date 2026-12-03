@@ -40,6 +40,10 @@ import { teachingFor, type Teaching } from "./teaching";
 import { plansOpenTo } from "./tutorList";
 import type { BuildStats, LessonBlueprint, LessonPlan, PlanCard, Slide, Student, StudentGroup } from "./types";
 import { newTally, tallied, withUsage } from "./usage";
+import { proposalNotes, proposedSlide, type SlideProposal } from "./slideProposal";
+import { slideHash } from "./slideEdit";
+import { themeFor } from "./deckTheme";
+import { variantsFor } from "./deckCompose";
 
 /**
  * Lesson plans: who may see one, who it is for, and the slow work of writing
@@ -530,32 +534,49 @@ export async function checkLanguage(plan: LessonPlan, card: PlanCard) {
   return updateCard(plan.id, card.id, () => ({ languageReview: review, updatedAt: card.updatedAt }));
 }
 
-/** One slide again, in the request: a single call, well under a minute. */
-export async function remakeSlide(plan: LessonPlan, card: PlanCard, slideId: string, wish: string) {
+/**
+ * One slide again, as a proposal (F06-T03): a single call, well under a
+ * minute, and nothing written. The tutor sees it beside the slide and accepts
+ * it in the editor, where it is saved like their own edit (slideProposal.ts).
+ * Null when there is no such slide; throws when the AI's slide cannot be used.
+ */
+export async function proposeSlide(plan: LessonPlan, card: PlanCard, slideId: string, wish: string): Promise<SlideProposal | null> {
   const slides = card.materials?.slides ?? [];
   const index = slides.findIndex((s) => s.id === slideId);
   if (index < 0) return null;
+  const old = slides[index];
+  const started = Date.now();
+  const tally = newTally();
   const { students } = await studentsOf(plan);
-  const slide = await rebuildSlide({
-    learners: await learnersOf(students),
-    card,
-    slides,
-    index,
-    wish,
-    teaching: await teachingOf(plan.tutorId, students),
-    blueprint: card.blueprint,
-    theme: card.theme,
-  });
-  return updateCard(plan.id, card.id, (now) =>
-    now.materials
-      ? {
-          materials: {
-            ...now.materials,
-            slides: now.materials.slides.map((s) => (s.id === slideId ? slide : s)),
-          },
-        }
-      : null,
+  const ai = await withUsage({ purpose: "regeneration", tutorId: plan.tutorId, studentId: plan.studentId }, () =>
+    tallied(tally, async () =>
+      rebuildSlide({
+        learners: await learnersOf(students),
+        card,
+        slides,
+        index,
+        wish,
+        teaching: await teachingOf(plan.tutorId, students),
+        blueprint: card.blueprint,
+        theme: card.theme,
+      }),
+    ),
   );
+  const slide = proposedSlide(slides, slideId, ai, { topic: card.topic, now: new Date().toISOString() });
+  if (!slide) throw new Error("The AI's slide could not be used.");
+  const theme = themeFor(card, students.map((s) => s.profile?.age).filter((a): a is number => typeof a === "number"));
+  const lesson = slides.map((s) => (s.id === slideId ? slide : s));
+  const variant = theme ? (variantsFor(lesson, theme)[index] ?? "") : "";
+  const ms = Date.now() - started;
+  console.info(`[plans] slide proposal ${card.id}/${slideId}: ${ms} ms, ${tally.calls} call(s), $${tally.costUsd.toFixed(4)}`);
+  return {
+    slideId,
+    was: slideHash(old),
+    slide,
+    ...proposalNotes(old, slide, variant, Boolean(theme)),
+    ms,
+    costUsd: Number(tally.costUsd.toFixed(5)),
+  };
 }
 
 /** What the card shows while slides that did not fit are written shorter. */
