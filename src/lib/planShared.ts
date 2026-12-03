@@ -187,6 +187,29 @@ export const LAYOUT_LABEL: Record<SlideLayout, string> = {
   recap: "Recap",
 };
 
+/** Each composition as the tutor reads it (types.ts SLIDE_VARIANTS). */
+export const VARIANT_LABEL: Record<string, string> = {
+  hero: "centred",
+  split: "picture beside text",
+  statement: "big statement",
+  list: "list",
+  steps: "numbered steps",
+  cards: "cards",
+  rule: "rule and examples",
+  grid: "word cards",
+  rows: "word list",
+  spotlight: "one word large",
+  cols: "text and questions side by side",
+  page: "page",
+  chat: "chat",
+  script: "script",
+  table: "table",
+  versus: "side by side",
+  lead: "one big question",
+  checklist: "checklist",
+  live: "quiz",
+};
+
 /** The looks as the tutor picks them. */
 export const THEME_LABEL: Record<DeckTheme, string> = {
   young: "Young children",

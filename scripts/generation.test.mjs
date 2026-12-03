@@ -404,3 +404,11 @@ test("nothing usable at all: one plain slide per activity of the plan, never no 
   assert.equal(recoveryNote([], 0), undefined);
   assert.match(recoveryNote([1, 4], 0), /Slides 2 and 5/);
 });
+
+test("a composition the tutor chose is kept when it belongs to the slide's layout, dropped otherwise", () => {
+  const concept = { part: "words", layout: "concept", title: "Past simple", points: ["Add -ed: play, played", "Some are irregular: go, went"] };
+  assert.equal(cleanSlide({ ...concept, variant: "steps" })?.variant, "steps");
+  assert.equal(cleanSlide({ ...concept, variant: "spotlight" })?.variant, undefined, "a vocab composition on an explanation");
+  assert.equal(cleanSlide({ ...concept, variant: "<b>x</b>" })?.variant, undefined);
+  assert.equal(cleanSlide({ ...concept })?.variant, undefined, "unset: the deck chooses");
+});

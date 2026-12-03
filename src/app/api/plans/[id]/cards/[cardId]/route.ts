@@ -113,7 +113,7 @@ function reviewPatch(card: PlanCard, body: { review?: string[]; reviewOff?: bool
 
 /** Same words on screen and in the notes: not a change worth keeping on a rebuild. */
 function sameSlide(a: Slide, b: Omit<Slide, "id">): boolean {
-  const keys = ["part", "layout", "title", "text", "say", "emoji", "notes", "image", "passage"] as const;
+  const keys = ["part", "layout", "title", "text", "say", "emoji", "notes", "image", "passage", "variant", "icon"] as const;
   const parts = ["harder", "points", "terms", "lines", "table", "answers"] as const;
   return (
     keys.every((k) => (a[k] ?? "") === (b[k] ?? "")) &&

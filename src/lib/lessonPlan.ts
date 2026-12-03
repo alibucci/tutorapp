@@ -26,6 +26,7 @@ import {
   EXERCISE_LABEL,
   LIVE_KINDS,
   SLIDE_LAYOUTS,
+  SLIDE_VARIANTS,
   SLIDE_PARTS,
   type BlueprintActivity,
   type BlueprintLearner,
@@ -1285,6 +1286,8 @@ export type SlideInput = {
   table?: { head?: (string | null)[]; rows?: ((string | null)[] | null)[] } | null;
   answers?: (string | null | undefined)[];
   exercise?: unknown;
+  /** The composition the tutor chose (types.ts SLIDE_VARIANTS); the deck picks one otherwise. */
+  variant?: string;
 };
 
 export type CleanContext = {
@@ -1519,6 +1522,8 @@ export function cleanSlideReport(raw: SlideInput, ctx: CleanContext = {}): { sli
   const say = clip(raw.say, 80);
   const harder = cleanStep(raw.harder);
   const answers = items(raw.answers, L.answers.count, L.answers.length);
+  // Only a composition of this slide's own layout; anything else is the deck's to choose.
+  const variant = typeof raw.variant === "string" && SLIDE_VARIANTS[layout].includes(raw.variant) ? raw.variant : undefined;
   const slide: SlideDraft = {
     part: (SLIDE_PARTS as readonly string[]).includes(raw.part) ? (raw.part as SlidePart) : "activity",
     ...(layout !== "focus" && { layout }),
@@ -1531,6 +1536,7 @@ export function cleanSlideReport(raw: SlideInput, ctx: CleanContext = {}): { sli
     ...fields,
     ...(answers.length && { answers }),
     ...(harder && { harder }),
+    ...(variant && { variant }),
   };
   return { slide, ...(problem && { problem }) };
 }

@@ -9,6 +9,7 @@ import {
   BLOCKING_CODES,
   COMPONENT_LIMITS,
   LAYOUT_LABEL,
+  VARIANT_LABEL,
   PART_LABEL,
   SHEET_LABEL,
   SUPPORT_LABEL,
@@ -27,6 +28,7 @@ import {
   ACTIVITY_TYPES,
   DECK_THEMES,
   SLIDE_PARTS,
+  SLIDE_VARIANTS,
   type ActivityType,
   type Exercise,
   type LiveCheck,
@@ -1205,6 +1207,19 @@ function SlidesEditor({
                 ))}
               </select>
               {d.layout && d.layout !== "focus" && <span className="tag tag-info">{LAYOUT_LABEL[d.layout]}</span>}
+              {SLIDE_VARIANTS[d.layout ?? "focus"].length > 1 && (
+                <select
+                  className="field w-auto"
+                  aria-label="How the slide is laid out"
+                  value={d.variant ?? ""}
+                  onChange={(e) => set(d.key, { variant: e.target.value || undefined })}
+                >
+                  <option value="">Layout: automatic</option>
+                  {SLIDE_VARIANTS[d.layout ?? "focus"].map((v) => (
+                    <option key={v} value={v}>Layout: {VARIANT_LABEL[v] ?? v}</option>
+                  ))}
+                </select>
+              )}
               {slides.find((s) => s.id === d.id)?.editedAt && <span className="tag tag-quiet">Changed by you</span>}
               <span className="ml-auto flex gap-1">
                 <button className="btn btn-ghost btn-sm" aria-label="Move up" disabled={i === 0} onClick={() => move(i, -1)}>↑</button>
