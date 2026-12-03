@@ -1,6 +1,6 @@
 import { randomUUID } from "crypto";
 import { z } from "zod";
-import { MODEL_FAST, complete } from "./llm";
+import { MODEL_FAST, WRITING, complete } from "./llm";
 import {
   BlueprintSchema,
   RawActivity,
@@ -200,7 +200,7 @@ export async function suggestMonth(opts: {
     maxTokens: 6000,
     effort: "low",
     timeoutMs: 110_000,
-    fallbackModel: MODEL_FAST,
+    ...WRITING,
   });
   const seen = new Set(opts.had.map((t) => t.trim().toLowerCase()));
   const cards: MonthCard[] = [];
@@ -587,7 +587,7 @@ export async function buildBlueprint(opts: {
     maxTokens: 12000,
     effort: "low",
     timeoutMs: 90_000,
-    fallbackModel: MODEL_FAST,
+    ...WRITING,
     // A plan in the wrong shape twice costs the tutor the whole build: the
     // fallback model gets one go before the build says it failed.
     fallbackOnInvalid: true,
@@ -968,7 +968,7 @@ export async function buildMaterials(opts: {
     maxTokens: 12000,
     effort: "low",
     timeoutMs: 110_000,
-    fallbackModel: MODEL_FAST,
+    ...WRITING,
   });
   const lessonTopic = topic || parsed.topic.trim();
 
@@ -1092,7 +1092,7 @@ export async function buildExtraSheets(opts: {
     maxTokens: 2000,
     effort: "low",
     timeoutMs: 60_000,
-    fallbackModel: MODEL_FAST,
+    ...WRITING,
   });
   return extraSheets(opts.card.topic, parsed);
 }
@@ -1198,7 +1198,7 @@ async function writeOneSlide(opts: {
     maxTokens: 3000,
     effort: "low",
     timeoutMs: 60_000,
-    fallbackModel: MODEL_FAST,
+    ...WRITING,
   });
   return cleanSlideReport(fromModel(parsed), opts.ctx);
 }
@@ -1737,7 +1737,7 @@ export async function rebuildActivity(opts: {
     maxTokens: 3000,
     effort: "low",
     timeoutMs: 60_000,
-    fallbackModel: MODEL_FAST,
+    ...WRITING,
   });
 }
 
@@ -1781,7 +1781,7 @@ export async function writeActivitySlides(opts: {
     maxTokens: 5000,
     effort: "low",
     timeoutMs: 90_000,
-    fallbackModel: MODEL_FAST,
+    ...WRITING,
   });
   // In the request, so no repair round: a slide that came back unusable is
   // a plain one, and the tutor can rewrite it.
