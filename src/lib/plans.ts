@@ -6,6 +6,8 @@ import { interestsOf } from "./exercises";
 import { keepApproved, keepHistory, replaceActivity, spliceActivitySlides } from "./blueprint";
 import { learnerRefs } from "./differentiation";
 import { failureKind } from "./llm";
+import { leaksToScreen } from "./lessonCheck";
+import { shortenWish, shorterEnough, toShorten } from "./deckQuality";
 import {
   asMaterials,
   buildBlueprint,
@@ -35,7 +37,7 @@ import { resourceContext } from "./resources";
 import { buildStorySlides, storyFor, storyOpen } from "./storySlides";
 import { teachingFor, type Teaching } from "./teaching";
 import { plansOpenTo } from "./tutorList";
-import type { BuildStats, LessonBlueprint, LessonPlan, PlanCard, Student, StudentGroup } from "./types";
+import type { BuildStats, LessonBlueprint, LessonPlan, PlanCard, Slide, Student, StudentGroup } from "./types";
 import { newTally, tallied, withUsage } from "./usage";
 
 /**
@@ -444,6 +446,9 @@ export async function startBuild(
           sources: sources?.references,
           buildNote: recovery.note || undefined,
           buildStats: stats(outcome, counts),
+          // New slides: measured afresh, and any of them may be shortened once.
+          rendered: undefined,
+          fitted: undefined,
           // The design the materials were written from; the one it replaces is kept.
           ...(!approved && design.blueprint && {
             blueprint: design.blueprint,
@@ -550,6 +555,96 @@ export async function remakeSlide(plan: LessonPlan, card: PlanCard, slideId: str
         }
       : null,
   );
+}
+
+/** What the card shows while slides that did not fit are written shorter. */
+export const FIT_STEP = "Making full slides shorter";
+
+/**
+ * Slides measured too full for the screen, written shorter once each by the
+ * fast model (F04-T06 v1.1, deckQuality.ts), in the background. Only the
+ * model's own slides of an ordinary lesson: never a slide the tutor changed,
+ * a quiz, a Bible story or a Character Development card - those are told to
+ * the tutor instead. A shorter version replaces the slide only if it keeps
+ * the layout and every word to learn, is really shorter and shows nothing
+ * meant for the tutor; and only if the slide was not changed meanwhile.
+ * Whatever happens, each slide is tried once: the check shows the rest.
+ * Returns whether a job was started.
+ */
+export async function startFit(plan: LessonPlan, card: PlanCard): Promise<boolean> {
+  if (card.story || card.character || isBuilding(card) || jobs.has(`build:${card.id}`)) return false;
+  const slides = card.materials?.slides ?? [];
+  const ids = toShorten(slides, card.rendered, card.fitted);
+  if (!ids.length) return false;
+  const marked = await updateCard(plan.id, card.id, (now) =>
+    now.building ? null : { building: { since: new Date().toISOString(), step: FIT_STEP }, updatedAt: now.updatedAt },
+  );
+  if (!marked || marked.card.building?.step !== FIT_STEP) return false;
+  after(() =>
+    once(`build:${card.id}`, plan, async () => {
+      const tally = newTally();
+      const done = new Map<string, Slide>();
+      try {
+        await tallied(tally, async () => {
+          const { students } = await studentsOf(plan);
+          const learners = await learnersOf(students);
+          const teaching = await teachingOf(plan.tutorId, students);
+          await Promise.allSettled(
+            ids.map(async (id) => {
+              const index = slides.findIndex((s) => s.id === id);
+              const old = slides[index];
+              const fresh = await rebuildSlide({
+                learners,
+                card,
+                slides,
+                index,
+                wish: shortenWish(old),
+                teaching,
+                blueprint: card.blueprint,
+                theme: card.theme,
+              });
+              // What the tutor or the deck chose for this slide stays.
+              const next: Slide = {
+                ...fresh,
+                ...(old.variant && { variant: old.variant }),
+                ...(old.image && { image: old.image }),
+                ...(old.picture && { picture: old.picture }),
+                ...(old.art && { art: old.art }),
+              };
+              const why = shorterEnough(old, next) ?? (leaksToScreen(next) ? "it showed a note meant for you" : undefined);
+              if (why) console.warn(`[plans] fit ${card.id}/${id}: kept as it was (${why})`);
+              else done.set(id, next);
+            }),
+          );
+        });
+      } finally {
+        await updateCard(plan.id, card.id, (now) => {
+          const was = new Map(slides.map((s) => [s.id, JSON.stringify(s)]));
+          const replaced: string[] = [];
+          const nowSlides = now.materials?.slides.map((s) => {
+            const next = done.get(s.id);
+            // Changed since it was measured (an edit, a rewrite): left alone.
+            if (!next || was.get(s.id) !== JSON.stringify(s)) return s;
+            replaced.push(s.id);
+            return next;
+          });
+          return {
+            ...(now.building?.step === FIT_STEP && { building: undefined }),
+            // A shorter slide is a change to the lesson (the offline file is
+            // then out of date); trying and keeping it as it was is not.
+            ...(now.materials && nowSlides && replaced.length ? { materials: { ...now.materials, slides: nowSlides } } : { updatedAt: now.updatedAt }),
+            fitted: {
+              at: new Date().toISOString(),
+              tried: [...new Set([...(now.fitted?.tried ?? []), ...ids])],
+              shortened: [...new Set([...(now.fitted?.shortened ?? []), ...replaced])],
+              costUsd: (now.fitted?.costUsd ?? 0) + tally.costUsd,
+            },
+          };
+        });
+      }
+    }),
+  );
+  return true;
 }
 
 /**

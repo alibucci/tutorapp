@@ -1,7 +1,8 @@
 import { plannedMinutes } from "./blueprint";
 import { STRETCHES, SUPPORTS } from "./differentiation";
 import { BLOCKING_CODES, READABLE, THEME_LABEL, contentBandOf, exerciseProblems, studentLines } from "./planShared";
-import type { LessonBlueprint, LessonCheckItem, PlanCard, Slide, StudentProfile } from "./types";
+import { slideChecks } from "./deckQuality";
+import type { DeckTheme, LessonBlueprint, LessonCheckItem, PlanCard, Slide, StudentProfile } from "./types";
 
 /**
  * The lesson checks (F03 LD-08, F03-T05): what code can check about a
@@ -209,6 +210,8 @@ export type CheckContext = {
   programme?: Programme;
   /** Student id -> name, for the tutor's eyes only: "Mia (B)" instead of "learner B". */
   names?: Record<string, string>;
+  /** The look the deck is drawn in (deckTheme.ts themeFor): which compositions the slides get. */
+  theme?: DeckTheme;
 };
 
 const LETTER_ON_SCREEN = /\blearner\s+[A-H]\b/i;
@@ -218,7 +221,7 @@ const LETTER_ON_SCREEN = /\blearner\s+[A-H]\b/i;
  * Empty for an old card without a blueprint and for a Bible story.
  */
 export function checkLesson(
-  card: Pick<PlanCard, "blueprint" | "materials" | "story" | "brief" | "topic" | "goal" | "words" | "theme" | "audience">,
+  card: Pick<PlanCard, "blueprint" | "materials" | "story" | "brief" | "topic" | "goal" | "words" | "theme" | "audience" | "rendered" | "fitted">,
   ctx: CheckContext,
 ): LessonCheckItem[] {
   const bp = card.blueprint;
@@ -359,6 +362,8 @@ export function checkLesson(
       }
     }
     out.push(...checkComponents(m.slides, contentBandOf(card)));
+    // The finished slides as the learners see them (F04-T06 v1.1).
+    out.push(...slideChecks(m.slides, { theme: ctx.theme, rendered: card.rendered, fitted: card.fitted }));
   }
   return out;
 }

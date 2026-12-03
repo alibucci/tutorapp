@@ -17,12 +17,14 @@ const TYPES: Record<string, string> = { jpg: "image/jpeg", png: "image/png", web
  * A card's slides as HTML. For the offline pack, every picture is written
  * into the document; otherwise pictures load from the server. `opts.theme`
  * draws it in another look without saving one (a preview for the tutor).
+ * `opts.measure`: the copy the editor measures out of sight (deckQuality.ts),
+ * with no live answers and no learners' names in it.
  */
 export async function deckFor(
   plan: LessonPlan,
   card: PlanCard,
   pack: boolean,
-  opts: { theme?: DeckTheme } = {},
+  opts: { theme?: DeckTheme; measure?: boolean } = {},
 ): Promise<string> {
   const materials = card.materials!;
   const { students, group } = await studentsOf(plan);
@@ -53,7 +55,7 @@ export async function deckFor(
   // only when there is a check slide to answer. A saved pack has neither the
   // address nor any child's name in it.
   const live: DeckLive | undefined =
-    !pack && materials.slides.some((s) => s.layout === "check" && s.check)
+    !pack && !opts.measure && materials.slides.some((s) => s.layout === "check" && s.check)
       ? {
           endpoint: `/api/plans/${encodeURIComponent(plan.id)}/cards/${encodeURIComponent(card.id)}/live`,
           learners: students.map((s) => ({ id: s.id, name: firstName(s.name) })),
