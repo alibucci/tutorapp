@@ -31,7 +31,7 @@ export type ProposalItem = {
 };
 
 export type LessonProposal = {
-  scope: "slide" | "slides" | "activity";
+  scope: "slide" | "slides" | "activity" | "lesson";
   /** Every slide it changes or takes out, by id: its fingerprint when the AI was asked. */
   base: Record<string, string>;
   /** The lesson as it would be if accepted. */
@@ -65,6 +65,39 @@ export function proposedSlide(stored: Slide[], slideId: string, ai: Slide, ctx: 
   const done = applySlideOps(stored, [op.data], { topic: ctx.topic, now: ctx.now, hashOf: slideHash });
   if ("error" in done) return null;
   return done.slides.find((s) => s.id === slideId) ?? null;
+}
+
+/**
+ * A whole lesson's slides written again (scope "lesson"), as the tutor reads
+ * it: each new slide is paired with the one it replaces - the same quiz first,
+ * then the same plan activity, in order - and stored the way proposedSlide
+ * stores the AI's version of that slide, so it keeps its id, picture and quiz
+ * and shows as changed. Slides the tutor kept are the same objects. A new
+ * slide with no partner is added (held aside on the server until accepted);
+ * an old one with no partner is taken out.
+ */
+export function rewrittenLesson(before: Slide[], written: Slide[], ctx: { topic: string; now: string }): { slides: Slide[]; added: Slide[] } {
+  const inLesson = new Set(written.map((s) => s.id));
+  const had = new Set(before.map((s) => s.id));
+  const free = before.filter((s) => !inLesson.has(s.id));
+  const fresh = written.filter((s) => !had.has(s.id));
+  const partner = new Map<string, string>();
+  const take = (s: Slide, old: Slide | undefined) => {
+    if (!old) return;
+    partner.set(s.id, old.id);
+    free.splice(free.indexOf(old), 1);
+  };
+  for (const s of fresh) if (s.check) take(s, free.find((o) => o.check?.id === s.check!.id));
+  for (const s of fresh) if (!partner.has(s.id)) take(s, free.find((o) => (o.activityId ?? "") === (s.activityId ?? "")));
+  const added: Slide[] = [];
+  const slides = written.map((s) => {
+    const old = partner.get(s.id);
+    const next = old ? proposedSlide(before, old, s, ctx) : null;
+    if (next) return next;
+    if (!had.has(s.id)) added.push(s);
+    return s;
+  });
+  return { slides, added };
 }
 
 const LABELS: [Exclude<keyof Slide, "editedAt">, string][] = [
