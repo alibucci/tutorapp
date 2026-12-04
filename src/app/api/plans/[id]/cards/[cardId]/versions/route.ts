@@ -68,7 +68,8 @@ export async function POST(request: Request, { params }: Params) {
       // Other slides now: measured afresh. What was tried shorter stays tried.
       rendered: undefined,
     };
-  });
+    // The version's quizzes are what their numbers say: they keep them.
+  }, { knownChecks: version.slides.flatMap((s) => (s.check ? [s.check] : [])) });
   if (failure) return NextResponse.json({ error: failure.error }, { status: failure.status });
   if (!done) return NextResponse.json({ error: "No such lesson." }, { status: 404 });
   await keepVersion({ tutorId: found.plan.tutorId, planId: id, cardId }, before, "before-restore");

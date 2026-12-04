@@ -38,11 +38,12 @@ import { resourceContext } from "./resources";
 import { buildStorySlides, storyFor, storyOpen } from "./storySlides";
 import { teachingFor, type Teaching } from "./teaching";
 import { plansOpenTo } from "./tutorList";
-import type { BuildStats, LessonBlueprint, LessonMaterials, LessonPlan, PlanCard, Slide, Student, StudentGroup } from "./types";
+import type { BuildStats, LessonBlueprint, LessonMaterials, LessonPlan, LiveCheck, PlanCard, Slide, Student, StudentGroup } from "./types";
 import { newTally, tallied, withUsage } from "./usage";
 import { lessonProposal, proposedSlide, rewrittenLesson, type LessonProposal } from "./slideProposal";
 import { heldAfter, SLIDES_MAX } from "./slideSave";
 import { keepVersion } from "./slideRevisions";
+import { settleChecks } from "./checkVersions";
 import { themeFor } from "./deckTheme";
 import { variantsFor } from "./deckCompose";
 
@@ -215,6 +216,7 @@ export async function updateCard(
   planId: string,
   cardId: string,
   change: (card: PlanCard, plan: LessonPlan) => Partial<PlanCard> | null,
+  opts: { knownChecks?: readonly LiveCheck[] } = {},
 ): Promise<{ plan: LessonPlan; card: PlanCard } | null> {
   let result: PlanCard | undefined;
   const plan = await updatePlan(planId, (current) => {
@@ -227,6 +229,13 @@ export async function updateCard(
     }
     // A patch may keep updatedAt as it was: saving the pack is not an edit.
     result = { ...card, updatedAt: new Date().toISOString(), ...patch, id: card.id };
+    // A quiz version never comes to mean another task (checkVersions.ts).
+    if (patch.materials && patch.materials !== card.materials) {
+      const settled = settleChecks(card, patch.materials, opts.knownChecks);
+      result.materials = settled.materials;
+      if (settled.checkHigh) result.checkHigh = settled.checkHigh;
+      else delete result.checkHigh;
+    }
     return { cards: current.cards.map((c) => (c.id === cardId ? result! : c)) };
   });
   return plan && result ? { plan, card: result } : null;

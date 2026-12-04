@@ -284,8 +284,8 @@ export function helpOf(live: LiveResult[], r: LiveResult): Assistance {
 /**
  * A child's first goes at one check, as one result: per round, the earliest
  * answer still counted (struck-out ones are left out, so after a correction
- * the right child's earliest answer is their first). Only the newest version
- * of the check the child answered, since rounds differ between versions.
+ * the right child's earliest answer is their first). Only the version of
+ * the check the child answered last, since rounds differ between versions.
  *
  * Help: "assisted" when any of those first goes came after a hint or the
  * answer shown, or in a replay of a round the room had already been through
@@ -301,7 +301,9 @@ export function liveEvidenceOf(
 ): { version: number; attempts: number; result: { at: string; right: number; total: number; assistance: Assistance } | null } | null {
   const mine = live.filter((r) => r.checkId === checkId && r.studentId === studentId && counts(r) && !r.skipped);
   if (!mine.length) return null;
-  const version = Math.max(...mine.map((r) => r.checkVersion));
+  // The version of the child's latest answer: after a quiz is put back, its
+  // earlier version can be the newest one answered.
+  const version = [...mine].sort((a, b) => a.at.localeCompare(b.at)).at(-1)!.checkVersion;
   const these = mine.filter((r) => r.checkVersion === version);
   const firsts = new Map<number, LiveResult>();
   for (const r of [...these].sort((a, b) => a.at.localeCompare(b.at) || a.attempt - b.attempt)) {

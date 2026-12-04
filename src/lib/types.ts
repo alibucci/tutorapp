@@ -1893,6 +1893,12 @@ export type PlanCard = {
   theme?: DeckTheme;
   /** Answers given on this card's check slides in live lessons (F05). */
   live?: LiveResult[];
+  /**
+   * The highest version each check has had (checkVersions.ts, F06-T05), so a
+   * quiz put back by Undo or a restore and then changed never takes a number
+   * answers were already given to. Absent on older cards.
+   */
+  checkHigh?: Record<string, number>;
   /** Teaching resources the tutor attached (F09): every build of this card is given their excerpts. */
   resources?: CardResource[];
   /** Where the last build's excerpts came from, by reference (F09 TR-05). Never the text itself. */
