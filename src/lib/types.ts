@@ -150,8 +150,8 @@ export type Lesson = {
    * today: a child who joined later was not there.
    */
   studentGroupId?: string;
-  /** Taught from this card of a lesson plan; `storyId` when it is a Bible story. */
-  planCard?: { planId: string; cardId: string; storyId?: string };
+  /** Taught from this card of a lesson plan; `storyId` for a Bible story, `characterId` for a Character Development card. */
+  planCard?: { planId: string; cardId: string; storyId?: string; characterId?: string };
   /** What of the plan the lesson reached, read from the recording and debrief. */
   planCheck?: PlanCheck;
   createdAt: string;

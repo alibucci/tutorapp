@@ -90,6 +90,20 @@ wrong. If a line's label contradicts its obvious content, trust the content.
 
 ${COMMON}`;
 
+const CHARACTER_GUARD = `This lesson used a Character Development card - a values
+story for English practice, not a grading topic (D28/D34). Never write a
+judgement of the child's character, honesty, empathy, kindness or any other
+trait - whether you think they showed it or lacked it. Write only about their
+English: words used, how they retold the story, participation. If nothing
+English-specific stood out, say so plainly in that field rather than filling
+the gap with a trait judgement.`;
+
+/** The system prompt for one lesson's summary - its own export so this choice is testable without a model call. */
+export function summarySystem(lesson: Pick<Lesson, "kind" | "capture" | "planCard">): string {
+  const base = lesson.kind === "intro" ? SYSTEM_INTRO : lesson.capture === "both" ? SYSTEM_BOTH : SYSTEM_TUTOR_ONLY;
+  return lesson.planCard?.characterId ? `${base}\n\n${CHARACTER_GUARD}` : base;
+}
+
 export function formatMs(ms: number): string {
   const total = Math.floor(ms / 1000);
   const m = String(Math.floor(total / 60)).padStart(2, "0");
@@ -178,12 +192,7 @@ export async function summarizeLesson(
   // in the answer, so the tutor still reads it (redact.ts).
   const masked = maskNameDeep(lesson, student.name);
   const parsed = await complete({
-    system:
-      lesson.kind === "intro"
-        ? SYSTEM_INTRO
-        : lesson.capture === "both"
-          ? SYSTEM_BOTH
-          : SYSTEM_TUTOR_ONLY,
+    system: summarySystem(lesson),
     user: renderLesson(masked, { ...student, name: NAME_STAND_IN }),
     schema: SummarySchema,
     schemaName: "LessonSummary",

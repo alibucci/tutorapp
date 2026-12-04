@@ -2,7 +2,7 @@ import { randomUUID } from "crypto";
 import { FIT_STEP, PROPOSE_MAX } from "./planShared";
 import { after } from "next/server";
 import { getSession, type Session } from "./auth";
-import { buildCharacterSlides, cardById as characterCardById, characterOpenTo } from "./character";
+import { buildCharacterSlides, cardById as characterCardById, characterGoal, characterOpenTo } from "./character";
 import { interestsOf } from "./exercises";
 import { keepApproved, keepHistory, replaceActivity, spliceActivitySlides } from "./blueprint";
 import { learnerRefs } from "./differentiation";
@@ -846,7 +846,7 @@ export async function cardForLesson(
   tutorId: string,
   ref: unknown,
   who: { studentId?: string; studentIds?: string[] },
-): Promise<{ planId: string; cardId: string; storyId?: string } | null> {
+): Promise<{ planId: string; cardId: string; storyId?: string; characterId?: string } | null> {
   if (!ref || typeof ref !== "object") return null;
   const { planId, cardId } = ref as { planId?: unknown; cardId?: unknown };
   if (typeof planId !== "string" || typeof cardId !== "string") return null;
@@ -868,6 +868,10 @@ export async function cardForLesson(
     );
     if (!(await storyOpen(tutorId, kids))) return null;
     return { planId, cardId, storyId: card.story.storyId };
+  }
+  if (card.character) {
+    if (!(await characterOpenTo(tutorId))) return null;
+    return { planId, cardId, characterId: card.character.cardId };
   }
   return { planId, cardId };
 }
@@ -950,7 +954,7 @@ async function buildCharacterCard(plan: LessonPlan, card: PlanCard, students: St
   const slides = await buildCharacterSlides(character, { ages, level, reference });
   await updateCard(plan.id, card.id, () => ({
     topic: character.title,
-    goal: `Character development: ${character.category.replace(/_/g, " ")}`,
+    goal: characterGoal(character),
     words: character.vocabulary.map((v) => v.word),
     audience: { ages, ...(level && { level }) },
     materials: { slides, sheets: [], videos: [], builtAt: new Date().toISOString() },

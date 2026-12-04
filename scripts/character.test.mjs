@@ -70,6 +70,17 @@ test("nextCardInCategory skips what the plan already used, and wraps once everyt
   assert.equal(character.nextCardInCategory("empathy", [empathy[0].id]).id, empathy[0].id, "only one card exists yet, so it wraps");
 });
 
+test("characterGoal names the retelling and words, never the category - nothing for homework to grade as a moral", () => {
+  for (const card of CHARACTER_CARDS) {
+    const goal = character.characterGoal(card);
+    assert.ok(goal.includes(card.title), `${card.id}: goal drops the title`);
+    for (const v of card.vocabulary) assert.ok(goal.includes(v.word), `${card.id}: goal drops the word "${v.word}"`);
+    assert.ok(!goal.toLowerCase().includes(card.category.replace(/_/g, " ")), `${card.id}: goal still names the category`);
+    assert.deepEqual(character.forbiddenJudging(goal), []);
+    assert.ok(goal.length <= 140);
+  }
+});
+
 test("cleanBookMeta trims and drops anything not a string; cleanVideoMeta requires a real http(s) link", () => {
   assert.deepEqual(resources.cleanBookMeta({ author: "  Jane Doe  ", isbn: "123", range: "pp. 1-10" }), {
     author: "Jane Doe",

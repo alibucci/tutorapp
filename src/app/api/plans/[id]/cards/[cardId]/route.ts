@@ -4,7 +4,7 @@ import { LIMIT, readJson } from "@/lib/http";
 import { cleanBrief, editOutline, keepHistory } from "@/lib/blueprint";
 import { buildExtraSheets } from "@/lib/lessonPlan";
 import { approvalBlocks, checkLesson, programmeOf } from "@/lib/lessonCheck";
-import { isBuilding, learnersOf, lessonMinutes, planFor, storyCardOpen, studentsOf, teachingOf, updateCard } from "@/lib/plans";
+import { characterCardOpen, isBuilding, learnersOf, lessonMinutes, planFor, storyCardOpen, studentsOf, teachingOf, updateCard } from "@/lib/plans";
 import { recordLiveStory, storyFor } from "@/lib/storySlides";
 import { getCardRevisions, removeCardRevisions, updatePlan } from "@/lib/store";
 import { dropUnused } from "@/lib/planImages";
@@ -88,7 +88,7 @@ export async function PATCH(request: Request, { params }: Params) {
   const found = await planFor(id);
   if (!found) return NextResponse.json({ error: "No such plan." }, { status: 404 });
   const before = found.plan.cards.find((c) => c.id === cardId);
-  if (before && !(await storyCardOpen(found.plan, before))) {
+  if (before && (!(await storyCardOpen(found.plan, before)) || !(await characterCardOpen(found.plan, before)))) {
     return NextResponse.json({ error: "No such lesson." }, { status: 404 });
   }
   const raw = await readJson<unknown>(request, LIMIT.medium);
