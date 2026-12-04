@@ -27,6 +27,7 @@ import {
 import { themeFor } from "@/lib/deckTheme";
 import { crowded } from "@/lib/deckQuality";
 import type { LessonProposal, ProposalItem } from "@/lib/slideProposal";
+import type { RevisionWhy, VersionSummary } from "@/lib/slideRevisions";
 import {
   acceptLesson,
   canon,
@@ -1333,6 +1334,8 @@ function SlidesEditor({
   }
   const [saving, setSaving] = useState<"idle" | "saving" | "failed">("idle");
   const [note, setNote] = useState<string | null>(null);
+  // The lesson's kept versions (F06-T04), shown on request.
+  const [versionsOpen, setVersionsOpen] = useState(false);
   const [dragKey, setDragKey] = useState<string | null>(null);
   const latest = useRef(st);
   useEffect(() => {
@@ -1343,6 +1346,8 @@ function SlidesEditor({
     savedRef.current = onSaved;
   });
 
+  /** An AI rewrite was accepted and not saved yet. */
+  const aiAccepted = useRef(false);
   const pending = opsFor(st);
   const pendingKey = pending.length ? canon(pending) : "";
   const dirty = pending.length > 0 || saving === "saving";
@@ -1354,8 +1359,12 @@ function SlidesEditor({
       const ops = opsFor(now);
       if (!ops.length) return;
       setSaving("saving");
-      const result = await api<SlidesSaved>(`${base}/slides`, { method: "PATCH", json: { ops } });
+      // An accepted AI rewrite goes in this batch: the server keeps the lesson before it (F06-T04).
+      const ai = aiAccepted.current;
+      aiAccepted.current = false;
+      const result = await api<SlidesSaved>(`${base}/slides`, { method: "PATCH", json: { ops, ...(ai && { ai }) } });
       if (!result.ok) {
+        if (ai) aiAccepted.current = true;
         setSaving("failed");
         setNote(result.error);
         return;
@@ -1471,7 +1480,24 @@ function SlidesEditor({
         <button className="btn btn-ghost btn-sm" disabled={!st.future.length} onClick={() => setSt(redo)} title="Redo (⇧⌘Z / Ctrl+Shift+Z)">
           Redo
         </button>
+        <button className="btn btn-ghost btn-sm" aria-expanded={versionsOpen} onClick={() => setVersionsOpen((v) => !v)}>
+          Versions
+        </button>
       </div>
+      {versionsOpen && (
+        <Versions
+          base={base}
+          stamp={st.stamp}
+          blocked={writing ? "The lesson is being written. Put a version back when it is done." : dirty ? "Wait until your changes are saved." : null}
+          onRestored={(done) => {
+            setSt((s) => takeServer(s, done.slides, done.updatedAt));
+            setVersionsOpen(false);
+            setNote(null);
+            savedRef.current();
+          }}
+          onClose={() => setVersionsOpen(false)}
+        />
+      )}
       {note && (
         <p className="t-small rounded-[var(--radius)] bg-warn-soft p-2" role="alert">
           {note}{" "}
@@ -1495,7 +1521,10 @@ function SlidesEditor({
             onAccept={() => {
               const r = acceptLesson(st, proposal);
               if ("error" in r) setNote(r.error);
-              else setSt(r);
+              else {
+                aiAccepted.current = true;
+                setSt(r);
+              }
               setChosen([]);
               setChoosing(false);
               onDiscard();
@@ -1770,6 +1799,151 @@ function SlidePreview({ base, stamp, slideId }: { base: string; stamp: string; s
     <div className="relative aspect-video w-full overflow-hidden rounded-[var(--radius)] border border-line bg-sunken">
       <iframe ref={frame} title="The slide, as the class sees it" className="absolute inset-0 h-full w-full" />
       {!slideId && <p className="absolute inset-0 grid place-items-center t-small text-muted">A new slide shows here once it is saved.</p>}
+    </div>
+  );
+}
+
+const WHY_LABEL: Record<RevisionWhy, string> = {
+  built: "As it was built",
+  "before-build": "Before the lesson was rebuilt",
+  "before-ai": "Before an AI rewrite you accepted",
+  "before-fit": "Before the app shortened slides",
+  "before-edits": "Before your edits",
+  "before-restore": "Before a version was put back",
+  taught: "As it was taught",
+};
+
+const whenOf = (at: string) => new Date(at).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+
+/**
+ * The lesson's kept versions (F06-T04): when and why each was kept, a
+ * preview drawn by the lesson's own deck (no names, no live answers), and
+ * putting one back. The lesson as it is is kept as a version first, so
+ * putting one back can itself be undone from here.
+ */
+function Versions({
+  base,
+  stamp,
+  blocked,
+  onRestored,
+  onClose,
+}: {
+  base: string;
+  stamp: string;
+  /** Why a version cannot be put back just now; null when it can. */
+  blocked: string | null;
+  onRestored: (done: { updatedAt: string; slides: Slide[] }) => void;
+  onClose: () => void;
+}) {
+  const [list, setList] = useState<VersionSummary[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [shown, setShown] = useState<string | null>(null);
+  const [at, setAt] = useState(0);
+  const [working, setWorking] = useState(false);
+  const frame = useRef<HTMLIFrameElement>(null);
+
+  useEffect(() => {
+    let live = true;
+    void api<{ versions: VersionSummary[] }>(`${base}/versions`, { method: "GET" }).then((r) => {
+      if (!live) return;
+      if (r.ok) setList(r.data.versions);
+      else setError(r.error);
+    });
+    return () => {
+      live = false;
+    };
+  }, [base, stamp]);
+
+  const version = list?.find((v) => v.id === shown);
+  const slideId = version?.slideIds[Math.min(at, version.slideIds.length - 1)];
+  useEffect(() => {
+    if (slideId) (frame.current?.contentWindow as DeckWindow | null)?.AloudliDeck?.view?.(slideId);
+  }, [slideId]);
+
+  async function restore(v: VersionSummary) {
+    if (!window.confirm(`Put back "${WHY_LABEL[v.why]}" (${whenOf(v.at)})? The lesson as it is now is kept as a version, so you can go back to it.`)) return;
+    setWorking(true);
+    setError(null);
+    const r = await api<{ updatedAt: string; slides: Slide[] }>(`${base}/versions`, { method: "POST", json: { restore: v.id, stamp } });
+    setWorking(false);
+    if (r.ok) onRestored(r.data);
+    else setError(r.error);
+  }
+
+  return (
+    <div className="card card-pad stack-sm" role="region" aria-label="Versions of this lesson">
+      <div className="flex items-center gap-2">
+        <h3 className="t-subtitle mr-auto">Versions of this lesson</h3>
+        <button className="btn btn-ghost btn-sm" onClick={onClose}>
+          Close
+        </button>
+      </div>
+      <p className="t-small text-muted">
+        Kept after a build, before a rebuild or an AI rewrite, before you edit again after a break, and when a lesson starts. The last 10 are kept; the ones a lesson was taught from are kept for good.
+      </p>
+      {error && (
+        <p className="t-small text-warn" role="alert">
+          {error}
+        </p>
+      )}
+      {!list && !error && <p className="t-small text-muted">Loading…</p>}
+      {list && !list.length && <p className="t-small text-muted">No versions kept yet. One is kept the next time the lesson is built, edited after a break or taught.</p>}
+      {list && list.length > 0 && (
+        <ul className="stack-sm">
+          {list.map((v) => (
+            <li key={v.id} className={`rounded-[var(--radius)] border p-2 ${v.id === shown ? "border-accent" : "border-line"}`}>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  className="mr-auto text-left"
+                  aria-expanded={v.id === shown}
+                  onClick={() => {
+                    setShown(v.id === shown ? null : v.id);
+                    setAt(0);
+                  }}
+                >
+                  <span className="t-body">{WHY_LABEL[v.why]}</span> <span className="t-small text-muted">{whenOf(v.at)} · {v.slideIds.length} slides</span>
+                  {v.titles.length > 0 && <span className="t-small block text-muted">{v.titles.join(" · ")}</span>}
+                </button>
+                {v.taughtAt && <span className="tag tag-info">Taught {whenOf(v.taughtAt)}</span>}
+                {v.current && <span className="tag tag-quiet">Same as now</span>}
+              </div>
+              {v.id === shown && (
+                <div className="stack-sm mt-2">
+                  <div className="relative aspect-video w-full overflow-hidden rounded-[var(--radius)] border border-line bg-sunken">
+                    <iframe
+                      ref={frame}
+                      src={`${base}/deck?version=${encodeURIComponent(v.id)}`}
+                      title="This version of the lesson, as the class would see it"
+                      className="absolute inset-0 h-full w-full"
+                      onLoad={(e) => slideId && (e.currentTarget.contentWindow as DeckWindow | null)?.AloudliDeck?.view?.(slideId)}
+                    />
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button className="btn btn-ghost btn-sm" disabled={at <= 0} onClick={() => setAt((n) => Math.max(0, n - 1))} aria-label="Previous slide">
+                      ‹
+                    </button>
+                    <span className="t-small text-muted">
+                      Slide {Math.min(at, v.slideIds.length - 1) + 1} of {v.slideIds.length}
+                    </span>
+                    <button className="btn btn-ghost btn-sm" disabled={at >= v.slideIds.length - 1} onClick={() => setAt((n) => Math.min(v.slideIds.length - 1, n + 1))} aria-label="Next slide">
+                      ›
+                    </button>
+                    <button
+                      className="btn btn-primary btn-sm ml-auto"
+                      disabled={working || v.current || blocked !== null}
+                      title={blocked ?? (v.current ? "This is the lesson as it is now." : undefined)}
+                      onClick={() => void restore(v)}
+                    >
+                      {working ? "Putting it back…" : "Put this version back"}
+                    </button>
+                  </div>
+                  {blocked && <p className="t-small text-muted">{blocked}</p>}
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

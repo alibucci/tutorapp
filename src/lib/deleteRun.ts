@@ -16,6 +16,7 @@ import {
   removeLessonRecord,
   removePlanImages,
   removePlanRecord,
+  removePlanRevisions,
   removeStudentRecord,
   saveReport,
   updateGroup,
@@ -23,6 +24,7 @@ import {
   updatePlan,
   updateStudent,
 } from "./store";
+import { forgetLessons } from "./slideRevisions";
 import type { Lesson, Student } from "./types";
 
 /**
@@ -74,6 +76,11 @@ export async function deleteLessonForever(lesson: Lesson, session: Session): Pro
   await updateStudent(lesson.studentId, (s) => withoutLessons(s, new Set([lesson.id])));
   await unlinkReports(plan.reports);
   await unlinkCards(plan.planCards);
+  // Taught versions of plan lessons (F06-T04) forget it too.
+  await forgetLessons(
+    (await listAllPlans()).map((p) => p.id),
+    new Set([lesson.id]),
+  );
 
   const counts = {
     lessons: 1,
@@ -117,11 +124,20 @@ export async function deleteStudentForever(student: Student, session: Session): 
     }
   }
   await Promise.all(plan.reportIds.map((id) => deleteReport(id)));
+  let versions = 0;
   for (const id of plan.planIds) {
     await removePlanRecord(id);
     images += await removePlanImages(id);
+    // Kept versions of its lessons (F06-T04).
+    versions += await removePlanRevisions(id);
   }
   await unlinkCards(plan.planCards);
+  // Taught versions in other plans (a group's) forget the child's lessons.
+  const goneLessons = new Set([...plan.lessonIds, ...plan.groupLessons.filter((c) => c.remove).map((c) => c.id)]);
+  await forgetLessons(
+    (await listAllPlans()).map((p) => p.id),
+    goneLessons,
+  );
   for (const id of plan.groupIds) {
     // Deleted for good: out of the group's history too, not only its members.
     await updateGroup(id, (g) => ({
@@ -133,7 +149,7 @@ export async function deleteStudentForever(student: Student, session: Session): 
   // Files the tutor kept for this child only (F09): file, text and attachments go too.
   const resources = await deleteResourcesScopedTo({ kind: "student", id: student.id });
 
-  const counts = { ...deletionCounts(plan), images, resources };
+  const counts = { ...deletionCounts(plan), images, resources, versions };
   await logDeletion({ what: "student", id: student.id, by: who(session), counts });
   console.log(`[delete] student ${student.id} by ${who(session)}`, counts);
   return counts;

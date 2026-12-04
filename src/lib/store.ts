@@ -3,6 +3,7 @@ import path from "path";
 import { randomBytes, randomUUID } from "crypto";
 import type { LearningPolicy, Lesson, LessonPlan, ParentReport, Student, StudentGroup, Tutor } from "./types";
 import type { Resource, ResourceText } from "./types";
+import type { CardRevisions } from "./slideRevisions";
 
 /**
  * File-backed store. One JSON file per record, plus homework pictures.
@@ -451,6 +452,56 @@ export async function updatePlan(id: string, change: Change<LessonPlan>): Promis
   return updateRecord<LessonPlan>(PLAN_DIR, id, change);
 }
 
+/**
+ * Create a plan for this student/group only if no open one already exists
+ * for them (F08-T02: fixes the check-then-create race in
+ * POST /api/plans - two quick requests used to be able to each pass the
+ * check and both create a plan). `isOpen` is the caller's open-plan
+ * definition (plans.ts's isOpenPlan), passed in rather than imported here
+ * to avoid store.ts depending on plans.ts. Locked per tutor+student/group,
+ * so a concurrent restore (below) on the same slot waits for this to finish.
+ */
+export async function createPlanIfSlotFree(
+  input: Omit<LessonPlan, "id" | "createdAt" | "cards">,
+  isOpen: (p: LessonPlan) => boolean,
+): Promise<{ plan: LessonPlan; created: boolean }> {
+  const who = input.studentId ?? input.groupId ?? "";
+  return withLock(`plan-slot:${input.tutorId}:${who}`, async () => {
+    const existing = (await listPlans(input.tutorId))
+      .filter((p) => isOpen(p) && ((input.studentId && p.studentId === input.studentId) || (input.groupId && p.groupId === input.groupId)))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    if (existing.length) return { plan: existing[0], created: false };
+    return { plan: await createPlan(input), created: true };
+  });
+}
+
+/**
+ * Restore an archived plan only if doing so wouldn't give its student/group
+ * a second open plan (F08-T02: PATCH archived:false used to restore
+ * unconditionally, so archive A / create B / restore A could leave two
+ * open). Same lock key as createPlanIfSlotFree, so the two can't race each
+ * other either. Returns the other open plan's id when blocked.
+ */
+export async function restorePlanIfSlotFree(
+  id: string,
+  isOpen: (p: LessonPlan) => boolean,
+): Promise<{ plan: LessonPlan | null; blockedBy?: string }> {
+  const current = await getPlan(id);
+  if (!current) return { plan: null };
+  const who = current.studentId ?? current.groupId ?? "";
+  return withLock(`plan-slot:${current.tutorId}:${who}`, async () => {
+    const other = (await listPlans(current.tutorId)).find(
+      (p) =>
+        p.id !== id &&
+        isOpen(p) &&
+        ((current.studentId && p.studentId === current.studentId) || (current.groupId && p.groupId === current.groupId)),
+    );
+    if (other) return { plan: null, blockedBy: other.id };
+    const restored = await updatePlan(id, { archivedAt: undefined });
+    return { plan: restored };
+  });
+}
+
 export async function listPlans(tutorId: string): Promise<LessonPlan[]> {
   const plans = await readAll<LessonPlan>(PLAN_DIR);
   return plans.filter((p) => p.tutorId === tutorId);
@@ -613,4 +664,90 @@ export async function removeResourceContent(id: string, fileName: string): Promi
   if (RESOURCE_FILE_NAME.test(fileName)) await fs.rm(path.join(RESOURCE_FILE_DIR, fileName), { force: true });
   const text = recordPath(RESOURCE_TEXT_DIR, id);
   if (text) await fs.rm(text, { force: true });
+}
+
+// --- kept versions of a lesson's slides (F06-T04) ---------------------------
+
+/**
+ * One file per lesson card, in a folder per plan: plan-revisions/<plan>/<card>.json.
+ * Kept apart from the plan, which is read on every request and would grow by
+ * ten copies of every lesson. No child's answers or results are in them.
+ */
+const REVISION_DIR = path.join(DATA_DIR, "plan-revisions");
+
+function revisionPath(planId: string, cardId: string): string | null {
+  return SAFE_ID.test(planId) && SAFE_ID.test(cardId) ? path.join(REVISION_DIR, planId, `${cardId}.json`) : null;
+}
+
+export async function getCardRevisions(planId: string, cardId: string): Promise<CardRevisions | null> {
+  return readJson<CardRevisions>(revisionPath(planId, cardId));
+}
+
+/**
+ * Change a lesson's kept versions under the file's lock, starting from an
+ * empty list when there is none yet. `change` returns null to leave it alone.
+ */
+export async function updateCardRevisions(
+  planId: string,
+  cardId: string,
+  change: (current: CardRevisions) => CardRevisions | null,
+): Promise<CardRevisions | null> {
+  const file = revisionPath(planId, cardId);
+  if (!file) return null;
+  return withLock(file, async () => {
+    const current = (await readJson<CardRevisions>(file)) ?? { id: cardId, planId, revisions: [] };
+    const next = change(current);
+    if (!next) return current;
+    await fs.mkdir(path.dirname(file), { recursive: true });
+    await writeJson(file, { ...next, id: cardId, planId });
+    return next;
+  });
+}
+
+/** Every lesson's kept versions in a plan. */
+export async function listPlanRevisions(planId: string): Promise<CardRevisions[]> {
+  if (!SAFE_ID.test(planId)) return [];
+  const dir = path.join(REVISION_DIR, planId);
+  let names: string[];
+  try {
+    names = await fs.readdir(dir);
+  } catch {
+    return []; // none kept yet
+  }
+  const rows: CardRevisions[] = [];
+  for (const name of names) {
+    if (!name.endsWith(".json")) continue;
+    const row = await readJson<CardRevisions>(path.join(dir, name));
+    if (row) rows.push(row);
+  }
+  return rows;
+}
+
+/** A deleted lesson card's kept versions. */
+export async function removeCardRevisions(planId: string, cardId: string): Promise<boolean> {
+  const file = revisionPath(planId, cardId);
+  if (!file) return false;
+  return withLock(file, async () => {
+    try {
+      await fs.rm(file);
+      return true;
+    } catch {
+      return false; // none kept
+    }
+  });
+}
+
+/** A plan deleted for good: every lesson's kept versions go with it. Returns how many lessons had some. */
+export async function removePlanRevisions(planId: string): Promise<number> {
+  if (!SAFE_ID.test(planId)) return 0;
+  const dir = path.join(REVISION_DIR, planId);
+  let names: string[];
+  try {
+    names = (await fs.readdir(dir)).filter((n) => n.endsWith(".json"));
+  } catch {
+    return 0;
+  }
+  for (const name of names) await removeCardRevisions(planId, name.slice(0, -".json".length));
+  await fs.rm(dir, { recursive: true, force: true });
+  return names.length;
 }
