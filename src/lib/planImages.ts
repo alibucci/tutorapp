@@ -1,5 +1,5 @@
 import { PictureError, canDrawPictures, drawPictures } from "./imageGen";
-import { deletePlanImage, getPlan, getTutor, listPlans, savePlanImage, updateTutor } from "./store";
+import { deletePlanImage, getPlan, getTutor, listPlanRevisions, listPlans, savePlanImage, updateTutor } from "./store";
 import { updateCard } from "./plans";
 import type { LessonMaterials, PlanCard } from "./types";
 import { withUsage } from "./usage";
@@ -127,19 +127,30 @@ export async function drawForCard(planId: string, cardId: string, only?: string)
   }
 }
 
+/** Every picture the kept versions of these plans' lessons show (F06-T04). */
+async function keptVersionImages(planIds: readonly string[]): Promise<string[]> {
+  const kept = (await Promise.all(planIds.map((id) => listPlanRevisions(id)))).flat();
+  return kept
+    .flatMap((c) => c.revisions.flatMap((r) => [...r.slides, ...r.sheets].map((x) => x.image)))
+    .filter((n): n is string => Boolean(n));
+}
+
 /** Pictures the old materials had that nothing shows any more: deleted. */
 export async function dropUnused(tutorId: string, old: LessonMaterials | undefined): Promise<void> {
   if (!old) return;
   // Slides held aside (Undo, the AI's proposals) are the lesson's too.
   const before = [...old.slides, ...old.sheets, ...(old.held ?? []).map((h) => h.slide)].map((x) => x.image).filter((n): n is string => Boolean(n));
   if (!before.length) return;
+  const plans = await listPlans(tutorId);
   const inUse = new Set(
-    (await listPlans(tutorId)).flatMap((p: { cards: PlanCard[] }) =>
+    plans.flatMap((p: { cards: PlanCard[] }) =>
       p.cards.flatMap((c) =>
         [...(c.materials?.slides ?? []), ...(c.materials?.sheets ?? []), ...(c.materials?.held ?? []).map((h) => h.slide)].map((x) => x.image),
       ),
     ),
   );
+  // Kept versions of the lessons (F06-T04) show them too: one put back must be whole.
+  for (const id of await keptVersionImages(plans.map((p) => p.id))) inUse.add(id);
   await Promise.all(before.filter((n) => !inUse.has(n)).map((n) => deletePlanImage(n)));
 }
 

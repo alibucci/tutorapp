@@ -1343,6 +1343,8 @@ function SlidesEditor({
     savedRef.current = onSaved;
   });
 
+  /** An AI rewrite was accepted and not saved yet. */
+  const aiAccepted = useRef(false);
   const pending = opsFor(st);
   const pendingKey = pending.length ? canon(pending) : "";
   const dirty = pending.length > 0 || saving === "saving";
@@ -1354,8 +1356,12 @@ function SlidesEditor({
       const ops = opsFor(now);
       if (!ops.length) return;
       setSaving("saving");
-      const result = await api<SlidesSaved>(`${base}/slides`, { method: "PATCH", json: { ops } });
+      // An accepted AI rewrite goes in this batch: the server keeps the lesson before it (F06-T04).
+      const ai = aiAccepted.current;
+      aiAccepted.current = false;
+      const result = await api<SlidesSaved>(`${base}/slides`, { method: "PATCH", json: { ops, ...(ai && { ai }) } });
       if (!result.ok) {
+        if (ai) aiAccepted.current = true;
         setSaving("failed");
         setNote(result.error);
         return;
@@ -1495,7 +1501,10 @@ function SlidesEditor({
             onAccept={() => {
               const r = acceptLesson(st, proposal);
               if ("error" in r) setNote(r.error);
-              else setSt(r);
+              else {
+                aiAccepted.current = true;
+                setSt(r);
+              }
               setChosen([]);
               setChoosing(false);
               onDiscard();

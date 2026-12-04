@@ -3,6 +3,7 @@ import path from "path";
 import { randomBytes, randomUUID } from "crypto";
 import type { LearningPolicy, Lesson, LessonPlan, ParentReport, Student, StudentGroup, Tutor } from "./types";
 import type { Resource, ResourceText } from "./types";
+import type { CardRevisions } from "./slideRevisions";
 
 /**
  * File-backed store. One JSON file per record, plus homework pictures.
@@ -613,4 +614,90 @@ export async function removeResourceContent(id: string, fileName: string): Promi
   if (RESOURCE_FILE_NAME.test(fileName)) await fs.rm(path.join(RESOURCE_FILE_DIR, fileName), { force: true });
   const text = recordPath(RESOURCE_TEXT_DIR, id);
   if (text) await fs.rm(text, { force: true });
+}
+
+// --- kept versions of a lesson's slides (F06-T04) ---------------------------
+
+/**
+ * One file per lesson card, in a folder per plan: plan-revisions/<plan>/<card>.json.
+ * Kept apart from the plan, which is read on every request and would grow by
+ * ten copies of every lesson. No child's answers or results are in them.
+ */
+const REVISION_DIR = path.join(DATA_DIR, "plan-revisions");
+
+function revisionPath(planId: string, cardId: string): string | null {
+  return SAFE_ID.test(planId) && SAFE_ID.test(cardId) ? path.join(REVISION_DIR, planId, `${cardId}.json`) : null;
+}
+
+export async function getCardRevisions(planId: string, cardId: string): Promise<CardRevisions | null> {
+  return readJson<CardRevisions>(revisionPath(planId, cardId));
+}
+
+/**
+ * Change a lesson's kept versions under the file's lock, starting from an
+ * empty list when there is none yet. `change` returns null to leave it alone.
+ */
+export async function updateCardRevisions(
+  planId: string,
+  cardId: string,
+  change: (current: CardRevisions) => CardRevisions | null,
+): Promise<CardRevisions | null> {
+  const file = revisionPath(planId, cardId);
+  if (!file) return null;
+  return withLock(file, async () => {
+    const current = (await readJson<CardRevisions>(file)) ?? { id: cardId, planId, revisions: [] };
+    const next = change(current);
+    if (!next) return current;
+    await fs.mkdir(path.dirname(file), { recursive: true });
+    await writeJson(file, { ...next, id: cardId, planId });
+    return next;
+  });
+}
+
+/** Every lesson's kept versions in a plan. */
+export async function listPlanRevisions(planId: string): Promise<CardRevisions[]> {
+  if (!SAFE_ID.test(planId)) return [];
+  const dir = path.join(REVISION_DIR, planId);
+  let names: string[];
+  try {
+    names = await fs.readdir(dir);
+  } catch {
+    return []; // none kept yet
+  }
+  const rows: CardRevisions[] = [];
+  for (const name of names) {
+    if (!name.endsWith(".json")) continue;
+    const row = await readJson<CardRevisions>(path.join(dir, name));
+    if (row) rows.push(row);
+  }
+  return rows;
+}
+
+/** A deleted lesson card's kept versions. */
+export async function removeCardRevisions(planId: string, cardId: string): Promise<boolean> {
+  const file = revisionPath(planId, cardId);
+  if (!file) return false;
+  return withLock(file, async () => {
+    try {
+      await fs.rm(file);
+      return true;
+    } catch {
+      return false; // none kept
+    }
+  });
+}
+
+/** A plan deleted for good: every lesson's kept versions go with it. Returns how many lessons had some. */
+export async function removePlanRevisions(planId: string): Promise<number> {
+  if (!SAFE_ID.test(planId)) return 0;
+  const dir = path.join(REVISION_DIR, planId);
+  let names: string[];
+  try {
+    names = (await fs.readdir(dir)).filter((n) => n.endsWith(".json"));
+  } catch {
+    return 0;
+  }
+  for (const name of names) await removeCardRevisions(planId, name.slice(0, -".json".length));
+  await fs.rm(dir, { recursive: true, force: true });
+  return names.length;
 }

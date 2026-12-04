@@ -38,10 +38,11 @@ import { resourceContext } from "./resources";
 import { buildStorySlides, storyFor, storyOpen } from "./storySlides";
 import { teachingFor, type Teaching } from "./teaching";
 import { plansOpenTo } from "./tutorList";
-import type { BuildStats, LessonBlueprint, LessonPlan, PlanCard, Slide, Student, StudentGroup } from "./types";
+import type { BuildStats, LessonBlueprint, LessonMaterials, LessonPlan, PlanCard, Slide, Student, StudentGroup } from "./types";
 import { newTally, tallied, withUsage } from "./usage";
 import { lessonProposal, proposedSlide, rewrittenLesson, type LessonProposal } from "./slideProposal";
 import { heldAfter, SLIDES_MAX } from "./slideSave";
+import { keepVersion } from "./slideRevisions";
 import { themeFor } from "./deckTheme";
 import { variantsFor } from "./deckCompose";
 
@@ -437,36 +438,46 @@ export async function startBuild(
           ...(recovery.repaired && { repaired: recovery.repaired }),
           ...(recovery.fellBack && { fellBack: recovery.fellBack }),
         };
-        await updateCard(planId, cardId, (now) => ({
-          audience: { ages, ...(students[0]?.profile?.level && { level: students[0].profile.level }) },
-          visibility: "private",
-          topic: built.topic,
-          words: built.words,
-          goal: built.goal,
-          // Replaced on every build: what this build reviewed, from the
-          // results as they are now.
-          review: built.review.length ? built.review : undefined,
-          materials: asMaterials(built, opts.wish, design.blueprint),
-          // Which excerpts this build was given, by reference (F09).
-          sources: sources?.references,
-          buildNote: recovery.note || undefined,
-          buildStats: stats(outcome, counts),
-          // New slides: measured afresh, and any of them may be shortened once.
-          rendered: undefined,
-          fitted: undefined,
-          // The design the materials were written from; the one it replaces is kept.
-          ...(!approved && design.blueprint && {
-            blueprint: design.blueprint,
-            blueprintHistory: keepHistory(now.blueprintHistory, now.blueprint),
-          }),
-          // The slides are there and usable; pictures follow where drawing is on.
-          building: drawing ? { since: new Date().toISOString(), step: "Drawing pictures" } : undefined,
-        }));
+        // The lesson as it was, kept before the build replaces it (F06-T04).
+        let replaced: LessonMaterials | undefined;
+        const ref = { tutorId: plan.tutorId, planId, cardId };
+        const written = await updateCard(planId, cardId, (now) => {
+          replaced = now.materials;
+          return {
+            audience: { ages, ...(students[0]?.profile?.level && { level: students[0].profile.level }) },
+            visibility: "private",
+            topic: built.topic,
+            words: built.words,
+            goal: built.goal,
+            // Replaced on every build: what this build reviewed, from the
+            // results as they are now.
+            review: built.review.length ? built.review : undefined,
+            materials: asMaterials(built, opts.wish, design.blueprint),
+            // Which excerpts this build was given, by reference (F09).
+            sources: sources?.references,
+            buildNote: recovery.note || undefined,
+            buildStats: stats(outcome, counts),
+            // New slides: measured afresh, and any of them may be shortened once.
+            rendered: undefined,
+            fitted: undefined,
+            // The design the materials were written from; the one it replaces is kept.
+            ...(!approved && design.blueprint && {
+              blueprint: design.blueprint,
+              blueprintHistory: keepHistory(now.blueprintHistory, now.blueprint),
+            }),
+            // The slides are there and usable; pictures follow where drawing is on.
+            building: drawing ? { since: new Date().toISOString(), step: "Drawing pictures" } : undefined,
+          };
+        });
+        await keepVersion(ref, replaced, "before-build");
         await dropUnused(plan.tutorId, old);
         if (drawing) {
           await drawForCard(planId, cardId).catch((e) => console.error("[plan images]", e));
           step("pictures");
-          await updateCard(planId, cardId, () => ({ building: undefined, buildStats: stats(outcome, counts) }));
+          const drawn = await updateCard(planId, cardId, () => ({ building: undefined, buildStats: stats(outcome, counts) }));
+          await keepVersion(ref, drawn?.card.materials, "built");
+        } else {
+          await keepVersion(ref, written?.card.materials, "built");
         }
       } catch (e) {
         step("failed");
@@ -734,6 +745,8 @@ export async function startFit(plan: LessonPlan, card: PlanCard): Promise<boolea
           );
         });
       } finally {
+        // The lesson as it was, kept before any slide is shortened (F06-T04).
+        let shortenedFrom: LessonMaterials | undefined;
         await updateCard(plan.id, card.id, (now) => {
           const was = new Map(slides.map((s) => [s.id, JSON.stringify(s)]));
           const replaced: string[] = [];
@@ -744,6 +757,7 @@ export async function startFit(plan: LessonPlan, card: PlanCard): Promise<boolea
             replaced.push(s.id);
             return next;
           });
+          if (replaced.length) shortenedFrom = now.materials;
           return {
             ...(now.building?.step === FIT_STEP && { building: undefined }),
             // A shorter slide is a change to the lesson (the offline file is
@@ -757,6 +771,7 @@ export async function startFit(plan: LessonPlan, card: PlanCard): Promise<boolea
             },
           };
         });
+        await keepVersion({ tutorId: plan.tutorId, planId: plan.id, cardId: card.id }, shortenedFrom, "before-fit");
       }
     }),
   );
@@ -800,7 +815,9 @@ export async function cardForLesson(
 
 /** The card now has a lesson taught from it. */
 export async function linkLesson(ref: { planId: string; cardId: string }, lessonId: string) {
-  await updateCard(ref.planId, ref.cardId, () => ({ lessonId }));
+  const linked = await updateCard(ref.planId, ref.cardId, () => ({ lessonId }));
+  // What this lesson is taught from, kept for good (F06-T04).
+  if (linked) await keepVersion({ tutorId: linked.plan.tutorId, ...ref }, linked.card.materials, "taught", { lessonId });
 }
 
 /** A new picture for one slide, after the request has answered. */

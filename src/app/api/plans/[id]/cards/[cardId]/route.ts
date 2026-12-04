@@ -6,10 +6,12 @@ import { buildExtraSheets } from "@/lib/lessonPlan";
 import { approvalBlocks, checkLesson, programmeOf } from "@/lib/lessonCheck";
 import { isBuilding, learnersOf, lessonMinutes, planFor, storyCardOpen, studentsOf, teachingOf, updateCard } from "@/lib/plans";
 import { recordLiveStory, storyFor } from "@/lib/storySlides";
-import { deletePlanImage, listPlans, updatePlan } from "@/lib/store";
+import { getCardRevisions, removeCardRevisions, updatePlan } from "@/lib/store";
+import { dropUnused } from "@/lib/planImages";
+import { keepBeforeEdits } from "@/lib/slideRevisions";
 import { TOPIC_MAX, readTheme } from "@/lib/planShared";
 import { SlideIn, savedSlides } from "@/lib/slideSave";
-import { ACTIVITY_TYPES, SHEET_KINDS, type PlanCard, type Sheet } from "@/lib/types";
+import { ACTIVITY_TYPES, SHEET_KINDS, type LessonMaterials, type PlanCard, type Sheet } from "@/lib/types";
 
 type Params = { params: Promise<{ id: string; cardId: string }> };
 
@@ -114,6 +116,8 @@ export async function PATCH(request: Request, { params }: Params) {
   // The checks approval waits on read the programme of the children the plan is for.
   const programme = body.approve ? programmeOf((await studentsOf(found.plan)).students.map((s) => s.profile)) : undefined;
   let blocked: string[] = [];
+  // The lesson as it was before the tutor's edit (F06-T04).
+  let editedFrom: LessonMaterials | undefined;
 
   // Ticking match or reading on a lesson made before they existed: write just
   // those two now, so the tutor does not have to rebuild the whole lesson.
@@ -165,6 +169,7 @@ export async function PATCH(request: Request, { params }: Params) {
     if (body.slides && card.materials) {
       const slides = savedSlides(card.materials.slides, body.slides, { topic: card.topic, now: new Date().toISOString() });
       patch.materials = { ...(patch.materials ?? card.materials), slides };
+      if (JSON.stringify(slides) !== JSON.stringify(card.materials.slides)) editedFrom = card.materials;
     }
     if (body.brief !== undefined) patch.brief = brief;
     // The plan: edited by hand (a new version, kept ids, approval taken back),
@@ -188,6 +193,7 @@ export async function PATCH(request: Request, { params }: Params) {
     return patch;
   });
   if (!result) return NextResponse.json({ error: "No such lesson." }, { status: 404 });
+  if (editedFrom) await keepBeforeEdits({ tutorId: found.plan.tutorId, planId: id, cardId }, editedFrom);
   if (blocked.length) {
     return NextResponse.json({ error: `Saved, but not approved yet: ${blocked.join(" ")}`, card: result.card }, { status: 409 });
   }
@@ -211,18 +217,16 @@ export async function DELETE(_request: Request, { params }: Params) {
     return removed ? { cards: current.cards.filter((c) => c.id !== cardId) } : null;
   });
   if (!removed) return NextResponse.json({ error: "No such lesson." }, { status: 404 });
-  const stillUsed = new Set(
-    (await listPlans(found.plan.tutorId)).flatMap((p) =>
-      p.cards.flatMap((c) => [
-        ...(c.materials?.slides ?? []).map((s) => s.image),
-        ...(c.materials?.sheets ?? []).map((s) => s.image),
-      ]),
-    ),
-  );
-  const mine = [
-    ...(removed.materials?.slides ?? []).map((s) => s.image),
-    ...(removed.materials?.sheets ?? []).map((s) => s.image),
-  ];
-  await Promise.all(mine.filter((n) => n && !stillUsed.has(n)).map((n) => deletePlanImage(n)));
+  // Its kept versions go with it (F06-T04), then every picture nothing else shows.
+  const kept = await getCardRevisions(id, cardId);
+  await removeCardRevisions(id, cardId);
+  const versions = kept?.revisions ?? [];
+  await dropUnused(found.plan.tutorId, {
+    slides: [...(removed.materials?.slides ?? []), ...versions.flatMap((r) => r.slides)],
+    sheets: [...(removed.materials?.sheets ?? []), ...versions.flatMap((r) => r.sheets)],
+    videos: [],
+    builtAt: "",
+    held: removed.materials?.held,
+  });
   return NextResponse.json({ ok: true });
 }
