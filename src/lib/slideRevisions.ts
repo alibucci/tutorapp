@@ -3,7 +3,7 @@ import { canon } from "./slideEdit";
 import { dropUnused } from "./planImages";
 import { getCardRevisions, listPlanRevisions, updateCardRevisions } from "./store";
 import type { HeldSlide, LessonMaterials, Sheet, Slide, VideoIdea } from "./types";
-import type { OpIn } from "./slideSave";
+import { heldAfter, type OpIn } from "./slideSave";
 
 /**
  * Kept versions of a lesson's slides (F06-T04, PE-06): earlier states of a
@@ -159,6 +159,59 @@ export function withoutLessons(list: readonly SlideRevision[], gone: ReadonlySet
     if (!lessonIds.length) delete (out as Partial<SlideRevision>).lessonIds;
     return out;
   });
+}
+
+/** What the editor's Versions panel shows of a version: never its slides, which the preview draws. */
+export type VersionSummary = {
+  id: string;
+  at: string;
+  why: RevisionWhy;
+  /** Kept for good: a lesson was taught from it. */
+  taughtAt?: string;
+  /** Its slides' ids, in order: the preview steps through them. */
+  slideIds: string[];
+  /** The first slides' titles, to tell versions apart. */
+  titles: string[];
+  /** The same as the lesson is now. */
+  current: boolean;
+};
+
+export function summaries(list: readonly SlideRevision[], now: LessonMaterials | undefined): VersionSummary[] {
+  const hash = now ? materialsHash(now) : undefined;
+  return list.map((r) => ({
+    id: r.id,
+    at: r.at,
+    why: r.why,
+    ...(r.taughtAt && { taughtAt: r.taughtAt }),
+    slideIds: r.slides.map((s) => s.id),
+    titles: r.slides
+      .map((s) => s.title)
+      .filter(Boolean)
+      .slice(0, 3),
+    current: r.hash === hash,
+  }));
+}
+
+/** The materials with a version's slides, sheets and video ideas in place of the lesson's own. */
+export function withVersion(m: LessonMaterials, v: SlideRevision): LessonMaterials {
+  const out: LessonMaterials = { ...m, slides: v.slides, sheets: v.sheets, videos: v.videos, builtAt: v.builtAt };
+  if (v.blueprintVersion === undefined) delete out.blueprintVersion;
+  else out.blueprintVersion = v.blueprintVersion;
+  return out;
+}
+
+/**
+ * The lesson with an earlier version put back (F06-T04). Its slides come
+ * back exactly as kept - ids, quizzes with their own id and version, so
+ * answers given on them still point at them, and pictures. Slides of the
+ * lesson as it is that the version does not have are held aside like any
+ * slide taken out, so Undo in the editor can bring one back.
+ */
+export function restoredMaterials(m: LessonMaterials, v: SlideRevision, at: string): LessonMaterials {
+  const next = withVersion(m, v);
+  const inVersion = new Set(v.slides.map((s) => s.id));
+  const out = m.slides.filter((s) => !inVersion.has(s.id)).map((slide) => ({ why: "removed" as const, at, slide }));
+  return { ...next, held: heldAfter(m.held, out, next.slides) };
 }
 
 // ---------------------------------------------------------------------------

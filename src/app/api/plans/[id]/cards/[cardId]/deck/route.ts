@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { deckFor, packFileName } from "@/lib/deckFor";
 import { isDeckTheme } from "@/lib/deckTheme";
 import { planFor, storyCardOpen, updateCard } from "@/lib/plans";
+import { withVersion } from "@/lib/slideRevisions";
+import { getCardRevisions } from "@/lib/store";
 
 type Params = { params: Promise<{ id: string; cardId: string }> };
 
@@ -14,6 +16,8 @@ type Params = { params: Promise<{ id: string; cardId: string }> };
  *   saving it, so the tutor can see a look before choosing it.
  * - `?measure=1`: the copy the tutor's editor measures out of sight
  *   (deckQuality.ts): no live answers, no names.
+ * - `?version=<id>`: a kept version of the lesson (F06-T04), for the
+ *   editor's preview: always like `measure`, never a pack.
  * In the app the deck also carries where live answers go and the learners'
  * first names (deckFor.ts); a saved pack carries neither.
  */
@@ -28,10 +32,14 @@ export async function GET(request: Request, { params }: Params) {
     return NextResponse.json({ error: "This lesson has no slides yet." }, { status: 409 });
   }
   const query = new URL(request.url).searchParams;
-  const pack = query.get("pack") === "1";
+  const versionId = query.get("version");
+  const version = versionId ? (await getCardRevisions(id, cardId))?.revisions.find((r) => r.id === versionId) : undefined;
+  if (versionId && !version) return NextResponse.json({ error: "That version is no longer kept." }, { status: 404 });
+  const pack = !version && query.get("pack") === "1";
   const theme = query.get("theme");
-  const measure = !pack && query.get("measure") === "1";
-  const html = await deckFor(found.plan, card, pack, { theme: isDeckTheme(theme) ? theme : undefined, measure });
+  const measure = Boolean(version) || (!pack && query.get("measure") === "1");
+  const shown = version ? { ...card, materials: withVersion(card.materials, version) } : card;
+  const html = await deckFor(found.plan, shown, pack, { theme: isDeckTheme(theme) ? theme : undefined, measure });
   // Saved: the board shows it ready offline until the lesson changes.
   if (pack) await updateCard(id, cardId, (c) => ({ packAt: new Date().toISOString(), updatedAt: c.updatedAt }));
   return new NextResponse(html, {
