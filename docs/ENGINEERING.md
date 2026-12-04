@@ -313,8 +313,7 @@ The reviewer reads the whole diff and checks:
 3. Every place it should reach is covered: every call site of a changed
    function, every route of a gated feature.
 4. Data rules (section 4): additive, owner checked, name checked, growth
-   bounded, old-record
-   test, history kept.
+   bounded, old-record test, history kept.
 5. AI rules (section 5): `complete()` and schema, `WRITING` where the tutor
    waits, names masked, guardrails checked in code, nothing new sent out.
 6. Privacy: no real data, no secrets, privacy map updated if needed.
