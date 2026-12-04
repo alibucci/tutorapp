@@ -24,6 +24,12 @@ task the other has already claimed. Each founder's Claude Code session
 follows its own CLAUDE.local.md for role-specific scope; this file is
 shared ground rules for any agent working in this repo.
 
+How code is built is set by the Engineering Constitution,
+[docs/ENGINEERING.md](docs/ENGINEERING.md): read it before any engineering
+task. Its section 2 lists the technical decisions Alibi has approved in
+advance and those that still need him. This file wins on claiming,
+authorization, merging and release; that one wins on how code is built.
+
 ## Task claiming (shared, both founders)
 
 Before taking any task from the Tasks Tracker: read its current approved

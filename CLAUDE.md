@@ -1,4 +1,5 @@
 @AGENTS.md
+@docs/ENGINEERING.md
 
 ## Claude Code specifics (shared)
 
