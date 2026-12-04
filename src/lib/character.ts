@@ -2,7 +2,7 @@ import { randomUUID } from "crypto";
 import { z } from "zod";
 import { CHARACTER_CARDS, cardsByCategory, type CharacterCard } from "@/content/character/cards";
 import { terms, type Grounding } from "./resourceGrounding";
-import { MODEL_FAST, complete } from "./llm";
+import { WRITING, complete } from "./llm";
 import type { CharacterCategory, EnglishLevel, Slide } from "./types";
 
 export { characterOpenTo } from "./tutorList";
@@ -30,6 +30,18 @@ export function cardById(id: string | undefined): CharacterCard | undefined {
 export function nextCardInCategory(category: CharacterCategory, usedIds: string[]): CharacterCard | undefined {
   const inCategory = cardsByCategory(category);
   return inCategory.find((c) => !usedIds.includes(c.id)) ?? inCategory[0];
+}
+
+/**
+ * The card's plan goal, in English-skill terms only (D28/D34: English is
+ * assessed, character is never graded). Naming the category here ("Character
+ * development: honesty") would become the lesson's one gradable plan point
+ * (coverage.ts's cardPoints), and homework practises what a lesson's plan
+ * points name - so a goal like that risks a scored "right answer" about
+ * honesty. Retelling and vocabulary are the only things this names.
+ */
+export function characterGoal(card: CharacterCard): string {
+  return `Retell "${card.title}" and use: ${card.vocabulary.map((v) => v.word).join(", ")}`.slice(0, 140);
 }
 
 /** Words that would make a "secular by default" card read as religious instruction. */
@@ -177,8 +189,7 @@ export async function buildCharacterSlides(
       schemaName: "CharacterScenario",
       maxTokens: 4000,
       effort: "low",
-      timeoutMs: 60_000,
-      fallbackModel: MODEL_FAST,
+      ...WRITING,
       outputLanguage: "English",
     });
     problems = problemsWith(parsed, card);

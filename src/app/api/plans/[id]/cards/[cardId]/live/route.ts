@@ -3,7 +3,7 @@ import { randomUUID } from "crypto";
 import { LIMIT, readJson } from "@/lib/http";
 import { AnswerIn, FixIn, liveSummary, liveWriteFor, reattribute, recordAnswer, voidResult, type Fixed, type Recorded } from "@/lib/live";
 import { actorName, applyMemoryWrite, tutorActor, type Actor } from "@/lib/memoryPolicy";
-import { planFor, storyCardOpen, studentsOf, updateCard } from "@/lib/plans";
+import { characterCardOpen, planFor, storyCardOpen, studentsOf, updateCard } from "@/lib/plans";
 import { getPlan, updateStudent } from "@/lib/store";
 import { learningOpenTo } from "@/lib/tutorList";
 import type { LessonPlan } from "@/lib/types";
@@ -23,7 +23,7 @@ type Params = { params: Promise<{ id: string; cardId: string }> };
 async function load(id: string, cardId: string) {
   const found = await planFor(id);
   const card = found?.plan.cards.find((c) => c.id === cardId);
-  if (!found || !card || !(await storyCardOpen(found.plan, card))) return null;
+  if (!found || !card || !(await storyCardOpen(found.plan, card)) || !(await characterCardOpen(found.plan, card))) return null;
   const { students } = await studentsOf(found.plan);
   return { ...found, card, learners: students.map((s) => ({ id: s.id, name: s.name })) };
 }

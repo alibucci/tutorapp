@@ -68,9 +68,11 @@ export async function POST(request: Request, { params }: Params) {
           capture: lesson.capture,
           studentId,
           groupId: lesson.id,
-          // A Bible story: each parent's message carries its line. The plan
-          // itself is checked once, on this group lesson, not per child.
-          ...(lesson.planCard?.storyId && { planCard: lesson.planCard }),
+          // A Bible story or Character Development card: each parent's message
+          // carries its line, and the summary guard (summarize.ts) needs
+          // characterId to stay on the split child lesson too. The plan itself
+          // is checked once, on this group lesson, not per child.
+          ...((lesson.planCard?.storyId || lesson.planCard?.characterId) && { planCard: lesson.planCard }),
           startedAt: lesson.startedAt,
           endedAt: lesson.endedAt,
           recordedMs: lesson.recordedMs,

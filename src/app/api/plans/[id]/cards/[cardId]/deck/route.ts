@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { deckFor, packFileName } from "@/lib/deckFor";
 import { isDeckTheme } from "@/lib/deckTheme";
-import { planFor, storyCardOpen, updateCard } from "@/lib/plans";
+import { characterCardOpen, planFor, storyCardOpen, updateCard } from "@/lib/plans";
 
 type Params = { params: Promise<{ id: string; cardId: string }> };
 
@@ -21,7 +21,7 @@ export async function GET(request: Request, { params }: Params) {
   const { id, cardId } = await params;
   const found = await planFor(id);
   const card = found?.plan.cards.find((c) => c.id === cardId);
-  if (!found || !card || !(await storyCardOpen(found.plan, card))) {
+  if (!found || !card || !(await storyCardOpen(found.plan, card)) || !(await characterCardOpen(found.plan, card))) {
     return NextResponse.json({ error: "No such lesson." }, { status: 404 });
   }
   if (!card.materials?.slides.length) {

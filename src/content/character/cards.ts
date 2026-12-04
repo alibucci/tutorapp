@@ -4,7 +4,7 @@ import type { CharacterCategory } from "@/lib/types";
  * Character Development's original reviewed cards (F09-T06, D28/D31).
  *
  * Secular by default, written so an English lesson can be built from them the
- * same way a Bible story is built from its card (character.ts, characterSlides.ts):
+ * same way a Bible story is built from its card (character.ts):
  * the model tells the scenario as written, nothing added; the reflection is
  * open and ungraded; vocabulary is scored like any other word list.
  *
