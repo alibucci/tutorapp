@@ -170,3 +170,44 @@ test("deleting a plan for good takes its kept versions; deleted lessons leave th
   assert.equal(left.revisions[0].lessonIds, undefined);
   assert.ok(left.revisions[0].taughtAt);
 });
+
+test("the Versions panel gets when, why, the slide ids and titles, and which one is the lesson now", () => {
+  const list = rev.withRevision(rev.withRevision([], lesson(0), "built", { now: NOW, id: "v0" }).revisions, lesson(1), "before-edits", {
+    now: later(30),
+    id: "v1",
+  }).revisions;
+  const shown = rev.summaries(list, lesson(1));
+  assert.deepEqual(
+    shown.map((v) => [v.id, v.why, v.current]),
+    [
+      ["v1", "before-edits", true],
+      ["v0", "built", false],
+    ],
+  );
+  assert.deepEqual(shown[0].slideIds, ["s1", "s2"]);
+  assert.deepEqual(shown[0].titles, ["Your weekend", "Past tense"]);
+  assert.equal("slides" in shown[0] && Array.isArray(shown[0].slides), false, "no slide content in the list");
+});
+
+test("putting a version back brings its slides back exactly, quizzes and pictures included, and holds aside the rest", () => {
+  const quiz = { id: "q1", version: 2, mode: "check", exercise: { kind: "choose", rounds: [] } };
+  const old = lesson(0, { blueprintVersion: 3 });
+  old.slides[1] = { ...old.slides[1], check: quiz };
+  const v = rev.withRevision([], old, "built", { now: NOW, id: "v0" }).revisions[0];
+  const now = lesson(5, { blueprintVersion: 4, wish: "shorter", held: [] });
+  now.slides = [now.slides[0], { id: "s3", part: "activity", title: "Added later" }];
+  const back = rev.restoredMaterials(now, v, later(60));
+  assert.deepEqual(back.slides, old.slides);
+  assert.equal(back.slides[1].check.id, "q1");
+  assert.equal(back.slides[1].check.version, 2);
+  assert.equal(back.slides[0].image, "plan1-a.png");
+  assert.equal(back.blueprintVersion, 3);
+  assert.equal(back.wish, "shorter", "the tutor's last wish is the lesson's, not the version's");
+  assert.deepEqual(
+    back.held.map((h) => [h.why, h.slide.id]),
+    [["removed", "s3"]],
+  );
+  // A version without a blueprint number leaves none behind.
+  const plain = rev.withRevision([], lesson(0), "built", { now: NOW }).revisions[0];
+  assert.equal("blueprintVersion" in rev.withVersion(now, plain), false);
+});
