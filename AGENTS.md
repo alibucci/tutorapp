@@ -43,6 +43,33 @@ Never take over a task already In progress under the other founder without
 first coordinating with them. On a blocker or scope change, append a new
 signed status line — don't overwrite someone else's.
 
+Atomic claim mechanism: the one way to claim a task so that two concurrent
+sessions can never both succeed. A plain `git push` (without
+`--force-with-lease`) is never a safe claim — it reports success even
+against an existing branch.
+
+- Local sessions (this machine, PAT-authenticated): create
+  `refs/heads/task/<TASK-ID>` directly from main's current SHA via
+  `POST /repos/<owner>/<repo>/git/refs`. 201 means claimed; 422 (ref already
+  exists) means someone else won — don't retry on the same name. Tested
+  live with 4 concurrent claimants, 1 success/3×422.
+- Cloud sessions (claude.ai, GitHub App proxy): the proxy blocks
+  `POST /git/refs` (403, "Write access... not permitted through this
+  proxy"); claim with a push instead —
+  `git push --force-with-lease=refs/heads/task/<TASK-ID>: origin
+  <commit>:refs/heads/task/<TASK-ID>`. The proxy allows pushing to any
+  branch name, not only `claude/...`. Either a server-side ref-lock
+  rejection or a client-side "stale info" rejection means the claim was
+  lost — treat any non-zero exit the same way. Tested live: two sibling
+  pushes raced, exactly one won, the loser got the server-side rejection.
+- One branch for both lock and work, named `task/<TASK-ID>` regardless of
+  which mechanism created it — the two mechanisms are interchangeable
+  within one task's lifetime.
+- Cloud sessions cannot delete branches (the proxy blocks both the REST
+  delete and `git push --delete`). A claim or lock branch created from the
+  cloud needs deleting from a local machine after merge, until
+  `delete_branch_on_merge` is turned on for this repo (currently off).
+
 Authority: Notion is authoritative for approved product requirements,
 business decisions, priorities and tasks. GitHub source code and test
 evidence are authoritative for implementation. STATUS.md and README.md
