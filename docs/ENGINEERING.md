@@ -19,6 +19,11 @@ code, and name it in your PR. Known cases are listed in section 12.
 **When no rule fits:** follow the nearest existing pattern named here. If
 none fits, it is a foundation question (section 2.2): ask before you build.
 
+**Scope:** this file governs Claude Code sessions a founder runs and watches,
+one claimed task at a time. It does not authorize unattended, scheduled or
+cloud engineering runs; those stay off until the founders approve them
+separately, with their own review against this file.
+
 ---
 
 ## 1. Product rules every engineer must hold
@@ -46,7 +51,7 @@ choice. Everything below is still reviewed in the PR (section 10).
 - New modules in `src/lib`, API routes, pages and components for your
   feature.
 - New **optional** fields on an existing record type, if your feature owns
-  that part of the shape (section 4.3) and the name is checked (section 4.4).
+  that part of the shape (section 4.3) and the name is checked (section 4.5).
 - New types that live inside your own feature's module.
 - A new pilot flag that follows the `<FEATURE>_TUTORS` pattern (section 3).
 - Prompts, output schemas and the choice between the existing model presets.
@@ -170,7 +175,24 @@ not own, propose it to the owner's side in the handoff log first.
 
 New feature families get a row here in the PR that creates them.
 
-### 4.4 Before adding a field
+### 4.4 Keep it able to grow
+
+The store has no index. Every `list*` function in `store.ts` reads every
+file in that folder, for every tutor, and filters afterwards. That is fine
+at pilot size and gets slower as the whole user base grows.
+
+- Read a record by its id when you have it. Do not add new code that lists a
+  whole growing folder (lessons, plans, students) on every request or in a
+  loop. If a feature really needs that, it is a 2.2 question: the answer may
+  be an index.
+- Keep records bounded. A list that grows with every lesson or edit (history,
+  evidence, results) gets a cap, as `Skill.evidence` and `Skill.mistakes`
+  have, or lives outside the record. Plan files already carry every card's
+  materials and history: add to them with care.
+- Background work stays on the existing `after()` pattern (section 3). Keep
+  each job small enough to finish well inside its stale timeout.
+
+### 4.5 Before adding a field
 
 1. Check the owner in 4.3.
 2. Grep the name across `src/lib/types.ts`. A name that already means
@@ -290,7 +312,8 @@ The reviewer reads the whole diff and checks:
    along.
 3. Every place it should reach is covered: every call site of a changed
    function, every route of a gated feature.
-4. Data rules (section 4): additive, owner checked, name checked, old-record
+4. Data rules (section 4): additive, owner checked, name checked, growth
+   bounded, old-record
    test, history kept.
 5. AI rules (section 5): `complete()` and schema, `WRITING` where the tutor
    waits, names masked, guardrails checked in code, nothing new sent out.
