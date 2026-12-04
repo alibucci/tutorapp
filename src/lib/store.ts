@@ -452,6 +452,56 @@ export async function updatePlan(id: string, change: Change<LessonPlan>): Promis
   return updateRecord<LessonPlan>(PLAN_DIR, id, change);
 }
 
+/**
+ * Create a plan for this student/group only if no open one already exists
+ * for them (F08-T02: fixes the check-then-create race in
+ * POST /api/plans - two quick requests used to be able to each pass the
+ * check and both create a plan). `isOpen` is the caller's open-plan
+ * definition (plans.ts's isOpenPlan), passed in rather than imported here
+ * to avoid store.ts depending on plans.ts. Locked per tutor+student/group,
+ * so a concurrent restore (below) on the same slot waits for this to finish.
+ */
+export async function createPlanIfSlotFree(
+  input: Omit<LessonPlan, "id" | "createdAt" | "cards">,
+  isOpen: (p: LessonPlan) => boolean,
+): Promise<{ plan: LessonPlan; created: boolean }> {
+  const who = input.studentId ?? input.groupId ?? "";
+  return withLock(`plan-slot:${input.tutorId}:${who}`, async () => {
+    const existing = (await listPlans(input.tutorId))
+      .filter((p) => isOpen(p) && ((input.studentId && p.studentId === input.studentId) || (input.groupId && p.groupId === input.groupId)))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    if (existing.length) return { plan: existing[0], created: false };
+    return { plan: await createPlan(input), created: true };
+  });
+}
+
+/**
+ * Restore an archived plan only if doing so wouldn't give its student/group
+ * a second open plan (F08-T02: PATCH archived:false used to restore
+ * unconditionally, so archive A / create B / restore A could leave two
+ * open). Same lock key as createPlanIfSlotFree, so the two can't race each
+ * other either. Returns the other open plan's id when blocked.
+ */
+export async function restorePlanIfSlotFree(
+  id: string,
+  isOpen: (p: LessonPlan) => boolean,
+): Promise<{ plan: LessonPlan | null; blockedBy?: string }> {
+  const current = await getPlan(id);
+  if (!current) return { plan: null };
+  const who = current.studentId ?? current.groupId ?? "";
+  return withLock(`plan-slot:${current.tutorId}:${who}`, async () => {
+    const other = (await listPlans(current.tutorId)).find(
+      (p) =>
+        p.id !== id &&
+        isOpen(p) &&
+        ((current.studentId && p.studentId === current.studentId) || (current.groupId && p.groupId === current.groupId)),
+    );
+    if (other) return { plan: null, blockedBy: other.id };
+    const restored = await updatePlan(id, { archivedAt: undefined });
+    return { plan: restored };
+  });
+}
+
 export async function listPlans(tutorId: string): Promise<LessonPlan[]> {
   const plans = await readAll<LessonPlan>(PLAN_DIR);
   return plans.filter((p) => p.tutorId === tutorId);

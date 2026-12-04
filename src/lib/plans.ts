@@ -125,13 +125,72 @@ export async function topicsHad(plan: LessonPlan, students: Student[]): Promise<
   return [...new Set([...fromLessons, ...fromBoard].map((t) => t.trim()).filter(Boolean))].slice(-60);
 }
 
-/** The active plan for a child or a group, if there is one. */
+/**
+ * Whether a plan still occupies its student/group's one slot (F08-T02).
+ * Absent lifecycle = legacy plan, open iff not archived - unchanged
+ * behaviour. Paused counts as open (otherwise pausing would free the slot
+ * and a second plan could be created); completed and superseded don't.
+ */
+export function isOpenPlan(p: Pick<LessonPlan, "archivedAt" | "lifecycle">): boolean {
+  if (p.archivedAt) return false;
+  return p.lifecycle !== "completed" && p.lifecycle !== "superseded";
+}
+
+function matchesWho(p: LessonPlan, who: { studentId?: string; groupId?: string }): boolean {
+  return Boolean((who.studentId && p.studentId === who.studentId) || (who.groupId && p.groupId === who.groupId));
+}
+
+/**
+ * The open plan for a child or a group, if there is one. Resolves to the
+ * newest by createdAt among open matches (F08-T02 fix) rather than the
+ * first one listed - deterministic even if more than one ever exists,
+ * which the create/restore guards below now prevent going forward.
+ */
 export async function activePlan(tutorId: string, who: { studentId?: string; groupId?: string }) {
-  return (await listPlans(tutorId)).find(
-    (p) =>
-      !p.archivedAt &&
-      ((who.studentId && p.studentId === who.studentId) || (who.groupId && p.groupId === who.groupId)),
-  );
+  const open = (await listPlans(tutorId)).filter((p) => isOpenPlan(p) && matchesWho(p, who));
+  return open.sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+}
+
+type PrereqItem = { id: string; prerequisiteIds?: string[] };
+
+function hasPrerequisiteCycle(items: PrereqItem[]): boolean {
+  const byId = new Map(items.map((i) => [i.id, i.prerequisiteIds ?? []]));
+  const visiting = new Set<string>();
+  const done = new Set<string>();
+  const visit = (id: string): boolean => {
+    if (done.has(id)) return false;
+    if (visiting.has(id)) return true;
+    visiting.add(id);
+    for (const pid of byId.get(id) ?? []) {
+      if (byId.has(pid) && visit(pid)) return true;
+    }
+    visiting.delete(id);
+    done.add(id);
+    return false;
+  };
+  for (const id of byId.keys()) {
+    if (visit(id)) return true;
+  }
+  return false;
+}
+
+/**
+ * Validation helper (F08-T02, H072's "must change" list): problems with one
+ * level's worth of milestones or objectives - a prerequisite id outside this
+ * same set (no cross-level or cross-plan prerequisites), or the set forming
+ * a loop. Empty when clean. Pure; not wired into a route yet - there is no
+ * writer for these fields until the generation engine (T02's later slices).
+ */
+export function prerequisiteProblems(items: PrereqItem[]): string[] {
+  const ids = new Set(items.map((i) => i.id));
+  const problems: string[] = [];
+  for (const item of items) {
+    for (const pid of item.prerequisiteIds ?? []) {
+      if (!ids.has(pid)) problems.push(`${item.id}: prerequisite ${pid} is not in this set.`);
+    }
+  }
+  if (hasPrerequisiteCycle(items)) problems.push("Prerequisites form a loop.");
+  return problems;
 }
 
 export function newCard(fields: Partial<PlanCard> & Pick<PlanCard, "topic">): PlanCard {

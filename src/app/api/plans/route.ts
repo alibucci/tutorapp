@@ -3,8 +3,8 @@ import { getSession } from "@/lib/auth";
 import { groupFor } from "@/lib/access";
 import { groupMembers } from "@/lib/groups";
 import { LIMIT, readJson } from "@/lib/http";
-import { activePlan } from "@/lib/plans";
-import { createGroup, createPlan, getStudent } from "@/lib/store";
+import { isOpenPlan } from "@/lib/plans";
+import { createGroup, createPlanIfSlotFree, getStudent } from "@/lib/store";
 import { plansOpenTo } from "@/lib/tutorList";
 
 /**
@@ -50,8 +50,8 @@ export async function POST(request: Request) {
     who = { groupId: group.id };
   }
 
-  const existing = await activePlan(session.id, who);
-  if (existing) return NextResponse.json(existing);
-  const plan = await createPlan({ tutorId: session.id, ...who, durationMinutes: 45 });
-  return NextResponse.json(plan, { status: 201 });
+  // Locked per tutor+student/group (F08-T02): two quick requests used to
+  // both pass a check-then-create race and each make a plan.
+  const { plan, created } = await createPlanIfSlotFree({ tutorId: session.id, ...who, durationMinutes: 45 }, isOpenPlan);
+  return NextResponse.json(plan, { status: created ? 201 : 200 });
 }
