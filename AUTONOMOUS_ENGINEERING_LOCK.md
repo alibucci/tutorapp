@@ -19,8 +19,8 @@ a run is dead — only a human (Viktor, from a local session) may confirm a
 run has actually died (checked logs / Handoff Log / the run itself) and
 then manually push a release.
 
-STATE: UNLOCKED
-HOLDER: none
-SINCE: none
+STATE: LOCKED
+HOLDER: viktor-local-pilot-F10-T01
+SINCE: 2026-12-04T14:13:33Z
 LAST_RELEASE_ELAPSED_SECONDS: 17
 LAST_RELEASE_BY: demo-test-session
