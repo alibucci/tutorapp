@@ -1,6 +1,7 @@
 import { after } from "next/server";
-import { cardById as characterCardById, characterComprehensionExercises, characterReflectionRead } from "./character";
+import { cardById as characterCardById, characterComprehensionExercises, characterGoal, characterReflectionRead } from "./character";
 import { cardById, storyComprehensionExercises } from "./christianity";
+import { wordPoint } from "./coverage";
 import { labelSpeakers } from "./diarize";
 import { buildExercises } from "./exercises";
 import { sentStyle, styleFor } from "./gameStyles";
@@ -13,7 +14,7 @@ import { learningOpenTo } from "./tutorList";
 import { ensurePlanCheck, recordCovered, runPlanCheck } from "./planCheck";
 import { markUsed, redoFor } from "./redo";
 import { withUsage } from "./usage";
-import type { Exercise, Homework, Lesson, ReadAndAnswer, Student } from "./types";
+import type { Exercise, Homework, Lesson, PlanCheck, ReadAndAnswer, Student } from "./types";
 
 /**
  * Homework goes out by itself.
@@ -135,24 +136,55 @@ export function buildGamesOnce(id: string, lesson: Lesson, student: Student): Pr
 }
 
 /**
+ * Whether the plan check (planCheck.ts) found enough of a Bible story's own
+ * facts actually taught to build homework about it - a majority, not every
+ * fact, since a lesson can genuinely only get partway through a long story.
+ * No check yet (still running, or no plan): unknown, so no story homework
+ * rather than a guess.
+ */
+function storyCoveredEnough(check: PlanCheck | undefined, card: Parameters<typeof storyComprehensionExercises>[0]): boolean {
+  if (!check) return false;
+  const facts = card.facts.filter((f) => !f.frame).map((f) => f.say);
+  if (!facts.length) return false;
+  const missed = new Set(check.missed);
+  return facts.filter((f) => !missed.has(f)).length / facts.length > 0.5;
+}
+
+/**
  * Extra exercises (and, for Character, an unscored reflection read) grounded
  * in the actual story or scenario this lesson's plan card covered - content-
  * track-aware homework on the same shared engine (F09-T06 follow-up), not a
- * second engine. Built only from what the card already has written down:
- * no model call, nothing invented, nothing scored about a child's belief or
- * character. A story card is gated the same way markSent already gates the
- * programme path: unapproved content is skipped, not sent.
+ * second engine. Gated on the lesson's own plan check (planCheck.ts), not
+ * just on the card existing: homework reflects what the lesson actually
+ * reached, never the whole card regardless of how the lesson went. Built
+ * only from what the card already has written down - no model call, nothing
+ * invented, nothing scored about a child's belief or character. A story
+ * card is also gated the same way markSent already gates the programme
+ * path: unapproved content is skipped, not sent.
  */
 export function trackExercises(lesson: Lesson): { exercises: Exercise[]; read?: ReadAndAnswer } {
   const storyId = lesson.planCard?.storyId;
   if (storyId) {
     const card = cardById(storyId);
-    return card?.approved ? { exercises: storyComprehensionExercises(card) } : { exercises: [] };
+    if (card?.approved && storyCoveredEnough(lesson.planCheck, card)) {
+      return { exercises: storyComprehensionExercises(card) };
+    }
+    return { exercises: [] };
   }
   const characterId = lesson.planCard?.characterId;
   if (characterId) {
     const card = characterCardById(characterId);
-    if (card) return { exercises: characterComprehensionExercises(card), read: characterReflectionRead(card) };
+    const check = lesson.planCheck;
+    // No per-scenario-part tracking exists for Character the way story facts
+    // have one - the card's own goal point (set as PlanCard.goal/words when
+    // the card was built, coverage.ts's cardPoints) is the only coverage
+    // signal available, same one checkPlan already grades for this lesson.
+    if (card && check && !check.missed.includes(characterGoal(card))) {
+      const missedWords = new Set(check.missed);
+      const covered = card.vocabulary.filter((v) => !missedWords.has(wordPoint(v.word)));
+      return { exercises: characterComprehensionExercises(card, covered), read: characterReflectionRead(card) };
+    }
+    return { exercises: [] };
   }
   return { exercises: [] };
 }

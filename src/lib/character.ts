@@ -283,18 +283,23 @@ function wordsRound(term: CharacterCard["vocabulary"][number], others: Character
  * authored question bank for a character card the way a Bible story has
  * one, so comprehension here is sequencing plus vocabulary, not quiz
  * questions about the plot.
+ *
+ * `vocabulary` defaults to the whole card for direct testing, but the
+ * caller (autoHomework.ts's trackExercises) passes only the words the
+ * lesson's plan check actually marked done/partial - homework quizzes what
+ * was covered, not the full card regardless of how the lesson went.
  */
-export function characterComprehensionExercises(card: CharacterCard): Exercise[] {
+export function characterComprehensionExercises(card: CharacterCard, vocabulary: CharacterCard["vocabulary"] = card.vocabulary): Exercise[] {
   const topic = card.title;
   const exercises: Exercise[] = [
     { kind: "order", title: "What happened?", topic, rounds: [{ events: card.scenario, why: card.scenario.join(" Then: ") }] },
   ];
-  if (card.vocabulary.length >= 2) {
+  if (vocabulary.length >= 2) {
     exercises.push({
       kind: "words",
       title: "New words",
       topic,
-      rounds: card.vocabulary.map((v) => wordsRound(v, card.vocabulary)),
+      rounds: vocabulary.map((v) => wordsRound(v, vocabulary)),
     });
   }
   return exercises;
