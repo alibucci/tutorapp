@@ -3,7 +3,7 @@ import { MODEL, MODEL_FAST, complete } from "./llm";
 import { keepParentLine } from "./christianity";
 import { quoteLine } from "./parentLines";
 import { hasParent } from "./profile";
-import { renderLesson } from "./summarize";
+import { CHARACTER_GUARD, renderLesson } from "./summarize";
 import { tutorListed } from "./tutorList";
 import type { Lesson, ParentMessage, Student } from "./types";
 
@@ -149,6 +149,17 @@ export function keepQuote(
 // Writing it
 // ---------------------------------------------------------------------------
 
+/**
+ * The system prompt for one lesson's parent message - its own export so this
+ * choice is testable without a model call, the same pattern as summarySystem
+ * (F09-T06 follow-up, H098: the character guard belongs here too, not only
+ * in the lesson summary).
+ */
+export function parentMessageSystem(lesson: Pick<Lesson, "planCard">, withQuoteRules: boolean): string {
+  const base = lesson.planCard?.characterId ? `${SYSTEM}\n\n${CHARACTER_GUARD}` : SYSTEM;
+  return withQuoteRules ? base + QUOTE_RULES : base;
+}
+
 export async function writeParentMessage(
   lesson: Lesson,
   student: Student,
@@ -166,7 +177,7 @@ export async function writeParentMessage(
   ].join("\n");
 
   const parsed = await complete({
-    system: candidates.length ? SYSTEM + QUOTE_RULES : SYSTEM,
+    system: parentMessageSystem(lesson, candidates.length > 0),
     user,
     schema: candidates.length ? MessageWithQuoteSchema : MessageSchema,
     schemaName: "ParentMessage",

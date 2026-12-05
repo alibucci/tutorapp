@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { complete } from "./llm";
-import { renderLesson } from "./summarize";
+import { CHARACTER_GUARD, renderLesson } from "./summarize";
 import { findSkill, newSkillId, recordLesson, sortSkills, withIds } from "./memory";
 import { CONCEPTS, conceptOf } from "./taxonomy";
 import { PROPOSABLE_AREAS, type Lesson, type Skill, type SkillChange, type Student } from "./types";
@@ -84,6 +84,16 @@ function renderSkills(skills: Skill[]): string {
 }
 
 /**
+ * The system prompt for skill-change proposals - its own export so this
+ * choice is testable without a model call, the same pattern as summarySystem
+ * (F09-T06 follow-up, H098: a Character Development card could tempt a
+ * proposed skill like "Empathy" or "Honesty" into the list).
+ */
+export function skillsSystem(lesson: Pick<Lesson, "planCard">): string {
+  return lesson.planCard?.characterId ? `${SYSTEM}\n\n${CHARACTER_GUARD}` : SYSTEM;
+}
+
+/**
  * Propose updates to the student model. Nothing is written here: the tutor sees
  * these on the lesson review page and accepts them before they reach anyone.
  */
@@ -107,7 +117,7 @@ export async function proposeSkillChanges(
   ].join("\n");
 
   const parsed = await complete({
-    system: SYSTEM,
+    system: skillsSystem(lesson),
     user: input,
     schema: ChangesSchema,
     schemaName: "SkillChanges",

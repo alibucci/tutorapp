@@ -336,7 +336,22 @@ export async function addMetadataResource(input: MetadataInput): Promise<AddResu
       ? `book:${input.book?.isbn || `${input.meta.title}|${input.book?.author ?? ""}`}`
       : `video:${input.video?.url}`;
   const hash = createHash("sha256").update(`${input.tutorId}:${canonical}`).digest("hex");
-  const same = (rows: Resource[]) => rows.find((r) => r.hash === hash && !r.deletedAt);
+  // A book saved before the author joined the key still carries that older,
+  // title-only hash. Recognise it too, so adding the same book again finds
+  // it instead of making a duplicate - no migration of old rows needed.
+  const legacyHash =
+    input.sourceKind === "book" && !input.book?.isbn
+      ? createHash("sha256").update(`${input.tutorId}:book:${input.meta.title}`).digest("hex")
+      : null;
+  // The legacy hash is title-only by definition - it predates the author
+  // joining the key - so a row found only through it still needs its
+  // author checked by hand, or two different books sharing a title would
+  // wrongly collapse into one (H113).
+  const sameAuthor = (r: Resource) => (r.book?.author ?? "") === (input.book?.author ?? "");
+  const same = (rows: Resource[]) =>
+    rows.find(
+      (r) => !r.deletedAt && (r.hash === hash || (legacyHash !== null && r.hash === legacyHash && r.sourceKind === "book" && sameAuthor(r))),
+    );
   const already = same(await listResources(input.tutorId));
   if (already) return { ok: true, resource: already, duplicate: true, notes: [] };
 

@@ -90,7 +90,13 @@ wrong. If a line's label contradicts its obvious content, trust the content.
 
 ${COMMON}`;
 
-const CHARACTER_GUARD = `This lesson used a Character Development card - a values
+/**
+ * Shared by every model call that reads a lesson with a Character Development
+ * card: the summary (below), the parent message and the skill proposals
+ * (F09-T06 follow-up, H098) - anything that reads the lesson risks the same
+ * trait judgement, not just the summary.
+ */
+export const CHARACTER_GUARD = `This lesson used a Character Development card - a values
 story for English practice, not a grading topic (D28/D34). Never write a
 judgement of the child's character, honesty, empathy, kindness or any other
 trait - whether you think they showed it or lacked it. Write only about their
