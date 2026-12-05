@@ -200,7 +200,7 @@ export function pageScripts(html, withLive = false) {
  * Run a rendered deck's scripts. `extra` goes onto window first (AloudliLive,
  * for one). `measure(el)` gives an element's sizes, when a test needs them.
  */
-export function runDeck(html, { mode, extra = {}, withLive = false, measure } = {}) {
+export function runDeck(html, { mode, extra = {}, withLive = false, measure, setTimeout = () => {}, clearTimeout = () => {}, search = "" } = {}) {
   const doc = makeDoc();
   doc.measure = measure;
   doc.css = html.match(/<style>([\s\S]*?)<\/style>/)?.[1] ?? "";
@@ -217,15 +217,16 @@ export function runDeck(html, { mode, extra = {}, withLive = false, measure } = 
     addEventListener() {},
   };
   const localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
-  const location = { search: "" };
+  const location = { search };
   for (const src of pageScripts(html, withLive)) {
-    new Function("window", "document", "localStorage", "location", "alert", "setTimeout", src)(
+    new Function("window", "document", "localStorage", "location", "alert", "setTimeout", "clearTimeout", src)(
       window,
       doc,
       localStorage,
       location,
       () => {},
-      () => {},
+      setTimeout,
+      clearTimeout,
     );
   }
   return {

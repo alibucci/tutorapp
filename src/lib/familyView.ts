@@ -69,6 +69,7 @@ export const LESSON_FIELDS = {
   planCard: "family",
   planCheck: "tutor",
   taughtFrom: "tutor", // the plan's points and slide versions (F10-T02)
+  shown: "tutor", // slide ids shown during the lesson (F10-T02)
   createdAt: "family",
   startedAt: "family",
   endedAt: "family",

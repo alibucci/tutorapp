@@ -7,6 +7,7 @@ import { promises as fs } from "fs";
 import path from "path";
 import { wordSearch } from "./lessonPlan";
 import { sheetsToPrint } from "./planShared";
+import { SHOWN_AFTER_MS } from "./shownSlides";
 import { readPlanImage } from "./store";
 import { withStorySheets } from "./storySlides";
 import type { DeckTheme, LessonPlan, PlanCard, Sheet } from "./types";
@@ -61,9 +62,15 @@ export async function deckFor(
           learners: students.map((s) => ({ id: s.id, name: firstName(s.name) })),
         }
       : undefined;
+  // Which slides were shown (F10-T02): reported from the deck opened in the
+  // app only - never from a saved file, the editor's measured copy or a kept
+  // version's preview.
+  const base = `/api/plans/${encodeURIComponent(plan.id)}/cards/${encodeURIComponent(card.id)}`;
+  const shown = !pack && !opts.measure ? { endpoint: `${base}/shown`, dwellMs: SHOWN_AFTER_MS } : undefined;
   return renderDeck({
     theme,
     live,
+    shown,
     artSrc: (p) => (pack ? art.get(p) : /^\/christianity\/[\w-]+\.svg$/.test(p) ? p : undefined),
     title: card.topic || "Lesson",
     card,

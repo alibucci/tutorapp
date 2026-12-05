@@ -162,6 +162,14 @@ export type Lesson = {
    * Absent on lessons from before it, and on lessons taught from no card.
    */
   taughtFrom?: TaughtFrom;
+  /**
+   * The slides shown while the lesson ran (F10-T02), as the slide window
+   * opened in the app reported them: each slide once, when it first stayed
+   * on screen. Shown is not taught. Absent: nothing is known - the slides
+   * were taught from a saved file, not opened in the app, or the lesson is
+   * from before this was recorded.
+   */
+  shown?: ShownSlide[];
   createdAt: string;
   startedAt?: string;
   endedAt?: string;
@@ -2041,6 +2049,14 @@ export type PlanPoint = {
  * same `teaching` differ only in their look.
  */
 export type TaughtVersion = { at: string; hash: string; teaching: string; slides: number };
+
+/**
+ * One slide shown during a lesson (F10-T02). "class": on the class's screen
+ * (the child's window, or full screen); "tutor": only on the tutor's own
+ * page, which a tutor may share on a call. Slide ids only, nothing a learner
+ * said or did.
+ */
+export type ShownSlide = { id: string; at: string; screen: "class" | "tutor" };
 
 /** See Lesson.taughtFrom. */
 export type TaughtFrom = {

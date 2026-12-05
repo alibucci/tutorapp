@@ -58,6 +58,12 @@ export type DeckInput = {
   live?: DeckLive;
   /** Another art direction for the look, for a preview; one the look does not have is ignored. */
   art?: DeckArt;
+  /**
+   * Opened in the app: where the slides shown are reported, and after how
+   * long on screen a slide counts (F10-T02, shownSlides.ts). Absent in a saved
+   * pack, the editor's measured copy and a kept version's preview.
+   */
+  shown?: { endpoint: string; dwellMs: number };
 };
 
 const esc = (s: string) =>
@@ -350,7 +356,7 @@ ${art ? ART_CSS : ""}
 <button class="exit" id="exit" type="button" aria-label="Leave full screen" title="Leave full screen (Esc)" hidden>&#10005;</button>
 <div class="sheets${theme ? ` th-${theme}` : ""}${art ? ` art ty-${art.type}` : ""}">${input.sheets.map((s) => renderSheet(s, input)).join("")}</div>
 <script type="application/json" id="deck">${safeJson(data)}</script>
-${input.live ? `<script>window.ALOUDLI_LIVE=${safeJson(input.live)};</script>\n` : ""}${LIVE_SCRIPT ? `<script data-live>${scriptText(LIVE_SCRIPT)}</script>\n` : ""}<script>
+${input.live ? `<script>window.ALOUDLI_LIVE=${safeJson(input.live)};</script>\n` : ""}${input.shown ? `<script>window.ALOUDLI_SHOWN=${safeJson(input.shown)};</script>\n` : ""}${LIVE_SCRIPT ? `<script data-live>${scriptText(LIVE_SCRIPT)}</script>\n` : ""}<script>
 (function(){
   var D=JSON.parse(document.getElementById("deck").textContent);
   var S=D.slides, i=0, mode="room", child=null, up=false, TH=D.theme?" th-"+D.theme:"";
@@ -637,6 +643,37 @@ ${input.live ? `<script>window.ALOUDLI_LIVE=${safeJson(input.live)};</script>\n`
     var here=document.getElementById("here");if(!here.hidden)put(here,document,i,up,"child");
     if(child&&!child.closed){var box=child.document.getElementById("screen");if(box)put(box,child.document,i,up,"child")}
     document.querySelectorAll("[data-mode]").forEach(function(b){b.classList.toggle("on",b.dataset.mode===mode)});
+    watchSlide();
+  }
+  // Slides shown (F10-T02): in the app only, a slide that stays on screen a
+  // few seconds is reported once - on the class's screen when the child's
+  // window or full screen is up, else on the tutor's. Flicking past reports
+  // nothing; a redraw of the same slide (a live answer, the harder step)
+  // does not restart the wait. Shown is not taught: the server keeps it
+  // apart, and only while a lesson from these slides is running.
+  var SH=window.ALOUDLI_SHOWN||null,seen={},queue=[],sending=false,watch=null,watchT=null,tries=0;
+  if(SH&&/[?&]print=1/.test(location.search))SH=null;
+  function onClass(){return !!((child&&!child.closed)||!document.getElementById("here").hidden)}
+  function watchSlide(){
+    if(!SH)return;var s=S[i];if(!s||!s.id)return;
+    var scr=onClass()?"class":"tutor",key=s.id+" "+scr;
+    if(watch===key)return;
+    watch=key;if(watchT){clearTimeout(watchT);watchT=null}
+    if(seen[key])return;
+    watchT=setTimeout(function(){watchT=null;if(watch!==key)return;
+      // The screen changed without a redraw (the child's window closed, full screen left): wait again on that one.
+      if((onClass()?"class":"tutor")!==scr){watch=null;watchSlide();return}
+      seen[key]=1;if(scr==="class")seen[s.id+" tutor"]=1;queue.push({id:s.id,screen:scr});send()},SH.dwellMs);
+  }
+  function send(){
+    if(sending||!queue.length||typeof window.fetch!=="function")return;
+    var batch=queue.splice(0,20);sending=true;
+    function later(){sending=false;if(++tries>60)return;queue=batch.concat(queue);setTimeout(send,5000)}
+    function forget(){batch.forEach(function(b){delete seen[b.id+" "+b.screen];if(b.screen==="class")delete seen[b.id+" tutor"]})}
+    try{window.fetch(SH.endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({slides:batch}),keepalive:true,credentials:"same-origin"})
+      .then(function(r){if(r.status>=500){later();return}
+        // 409: no lesson from these slides is running - shown again later, it is reported again.
+        if(r.status===409)forget();sending=false;tries=0;send()},later)}catch(x){later()}
   }
   // The editor's preview (F06-T02): one slide as the class sees it, laid
   // over the tutor's page - no notes, no step up, no live check. By id, so a
