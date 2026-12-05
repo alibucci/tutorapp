@@ -3,7 +3,7 @@ import { z } from "zod";
 import { CHARACTER_CARDS, cardsByCategory, type CharacterCard } from "@/content/character/cards";
 import { terms, type Grounding } from "./resourceGrounding";
 import { WRITING, complete } from "./llm";
-import type { CharacterCategory, EnglishLevel, Slide } from "./types";
+import type { CharacterCategory, EnglishLevel, Exercise, ReadAndAnswer, Slide, WordsRound } from "./types";
 
 export { characterOpenTo } from "./tutorList";
 export { CHARACTER_CARDS, cardsByCategory };
@@ -257,4 +257,58 @@ function referencePoints(reference: Grounding): string[] {
   return reference.references
     .filter((r) => r.status !== "deleted")
     .map((r) => (r.status === "used" ? r.label : `${r.label} - ${r.status === "unavailable" ? "no longer available" : "for reference"}`));
+}
+
+// ---------------------------------------------------------------------------
+// The homework (F09-T06 follow-up: content-track-aware homework)
+// ---------------------------------------------------------------------------
+
+/** One vocabulary word as a "which word fits" round: the other cards' words are the wrong options. */
+function wordsRound(term: CharacterCard["vocabulary"][number], others: CharacterCard["vocabulary"]): WordsRound {
+  const wrong = others.filter((o) => o.word !== term.word).map((o) => o.word);
+  const options = [term.word, ...wrong].slice(0, 4);
+  return {
+    meaning: term.meaning,
+    options,
+    answer: 0,
+    why: `${term.word}: ${term.meaning}`,
+  };
+}
+
+/**
+ * Comprehension and sequencing for a card already taught live, built only
+ * from what is written on the card - no model call, nothing invented, the
+ * same shape christianity.ts's storyComprehensionExercises uses for a Bible
+ * story. The scenario's own order is the "what happened" check; there is no
+ * authored question bank for a character card the way a Bible story has
+ * one, so comprehension here is sequencing plus vocabulary, not quiz
+ * questions about the plot.
+ */
+export function characterComprehensionExercises(card: CharacterCard): Exercise[] {
+  const topic = card.title;
+  const exercises: Exercise[] = [
+    { kind: "order", title: "What happened?", topic, rounds: [{ events: card.scenario, why: card.scenario.join(" Then: ") }] },
+  ];
+  if (card.vocabulary.length >= 2) {
+    exercises.push({
+      kind: "words",
+      title: "New words",
+      topic,
+      rounds: card.vocabulary.map((v) => wordsRound(v, card.vocabulary)),
+    });
+  }
+  return exercises;
+}
+
+/**
+ * The card's own reflection questions, read and thought about at home - never
+ * scored, never an exercise with a "right" answer (the card's own rule: see
+ * CharacterCard.reflection). Undefined when the card has none to show.
+ */
+export function characterReflectionRead(card: CharacterCard): ReadAndAnswer | undefined {
+  if (!card.reflection.length) return undefined;
+  return {
+    pages: [{ heading: "Think about it", paragraphs: card.reflection, pictures: [] }],
+    closing: "There is no right answer here - just think about it.",
+  };
 }

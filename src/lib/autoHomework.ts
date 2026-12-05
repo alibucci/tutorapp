@@ -1,5 +1,6 @@
 import { after } from "next/server";
-import { cardById } from "./christianity";
+import { cardById as characterCardById, characterComprehensionExercises, characterReflectionRead } from "./character";
+import { cardById, storyComprehensionExercises } from "./christianity";
 import { labelSpeakers } from "./diarize";
 import { buildExercises } from "./exercises";
 import { sentStyle, styleFor } from "./gameStyles";
@@ -12,7 +13,7 @@ import { learningOpenTo } from "./tutorList";
 import { ensurePlanCheck, recordCovered, runPlanCheck } from "./planCheck";
 import { markUsed, redoFor } from "./redo";
 import { withUsage } from "./usage";
-import type { Homework, Lesson, Student } from "./types";
+import type { Exercise, Homework, Lesson, ReadAndAnswer, Student } from "./types";
 
 /**
  * Homework goes out by itself.
@@ -133,6 +134,29 @@ export function buildGamesOnce(id: string, lesson: Lesson, student: Student): Pr
   return once(`games:${id}:${student.id}`, () => buildGames(id, lesson, student));
 }
 
+/**
+ * Extra exercises (and, for Character, an unscored reflection read) grounded
+ * in the actual story or scenario this lesson's plan card covered - content-
+ * track-aware homework on the same shared engine (F09-T06 follow-up), not a
+ * second engine. Built only from what the card already has written down:
+ * no model call, nothing invented, nothing scored about a child's belief or
+ * character. A story card is gated the same way markSent already gates the
+ * programme path: unapproved content is skipped, not sent.
+ */
+export function trackExercises(lesson: Lesson): { exercises: Exercise[]; read?: ReadAndAnswer } {
+  const storyId = lesson.planCard?.storyId;
+  if (storyId) {
+    const card = cardById(storyId);
+    return card?.approved ? { exercises: storyComprehensionExercises(card) } : { exercises: [] };
+  }
+  const characterId = lesson.planCard?.characterId;
+  if (characterId) {
+    const card = characterCardById(characterId);
+    if (card) return { exercises: characterComprehensionExercises(card), read: characterReflectionRead(card) };
+  }
+  return { exercises: [] };
+}
+
 async function buildGames(id: string, lesson: Lesson, student: Student): Promise<Outcome<Homework | undefined>> {
   try {
     // The tutor's "Practise these next time", read fresh: the student passed
@@ -142,7 +166,8 @@ async function buildGames(id: string, lesson: Lesson, student: Student): Promise
     // so the check comes first. A group's child would otherwise race the
     // group's check; a lesson with no plan does not wait at all.
     await ensurePlanCheck(lesson);
-    const exercises = await buildExercises(lesson, student, redo);
+    const track = trackExercises(lesson);
+    const exercises = [...(await buildExercises(lesson, student, redo)), ...track.exercises];
     if (exercises.length === 0) return fail("Could not build usable games from this lesson. Try again.", 502);
     let built = false;
     const updated = await updateLesson(id, (current) => {
@@ -150,7 +175,7 @@ async function buildGames(id: string, lesson: Lesson, student: Student): Promise
       if (current.homework?.answers || current.homework?.results?.length || current.studentId !== student.id) return null;
       const homework = current.homework ?? { focus: current.summary?.homeworkFocus ?? "" };
       built = true;
-      const next = { ...homework, exercises };
+      const next = { ...homework, exercises, ...(track.read && !homework.read ? { read: track.read } : {}) };
       if (redo.length) next.redo = redo.length;
       else delete next.redo;
       return { homework: next };
