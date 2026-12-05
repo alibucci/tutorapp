@@ -1,4 +1,5 @@
 import { randomUUID } from "crypto";
+import { teachingVersion } from "./teachingContent";
 import { z } from "zod";
 import { ICON_NAMES, isIconName } from "./icons";
 import { MODEL_FAST, WRITING, complete } from "./llm";
@@ -1895,6 +1896,8 @@ export async function reviewLanguage(opts: {
     at: new Date().toISOString(),
     ...(opts.card.blueprint && { blueprintVersion: opts.card.blueprint.version }),
     builtAt: m.builtAt,
+    // What it read, so a later change to the words shows it out of date and a new picture does not.
+    read: teachingVersion(m),
     // A model that says "ok" and lists problems is read by its list.
     ok: items.length === 0,
     items,

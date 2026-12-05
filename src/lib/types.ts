@@ -1724,6 +1724,8 @@ export type LanguageReview = {
   /** What was read: the outline version and the materials as built then. */
   blueprintVersion?: number;
   builtAt?: string;
+  /** teachingVersion() of the slides and sheets read (F06-T05); absent on older checks. */
+  read?: string;
   ok: boolean;
   items: { where: string; problem: string; fix: string }[];
 };

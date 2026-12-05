@@ -26,6 +26,7 @@ import {
 } from "@/lib/planShared";
 import { themeFor } from "@/lib/deckTheme";
 import { crowded } from "@/lib/deckQuality";
+import { languageReviewCurrent } from "@/lib/teachingContent";
 import type { LessonProposal, ProposalItem } from "@/lib/slideProposal";
 import type { RevisionWhy, VersionSummary } from "@/lib/slideRevisions";
 import {
@@ -894,7 +895,8 @@ function LanguageCheck({
   onCheck: () => Promise<unknown>;
 }) {
   const r = card.languageReview;
-  const stale = r && (r.builtAt !== card.materials?.builtAt || r.blueprintVersion !== card.blueprint?.version);
+  // Out of date only when what the learners are taught changed: a new picture or layout leaves it as it was.
+  const stale = r && !languageReviewCurrent(r, card);
   return (
     <section className="card card-pad stack-sm">
       <h2 className="font-semibold">Language and level check</h2>
