@@ -343,7 +343,15 @@ export async function addMetadataResource(input: MetadataInput): Promise<AddResu
     input.sourceKind === "book" && !input.book?.isbn
       ? createHash("sha256").update(`${input.tutorId}:book:${input.meta.title}`).digest("hex")
       : null;
-  const same = (rows: Resource[]) => rows.find((r) => !r.deletedAt && (r.hash === hash || r.hash === legacyHash));
+  // The legacy hash is title-only by definition - it predates the author
+  // joining the key - so a row found only through it still needs its
+  // author checked by hand, or two different books sharing a title would
+  // wrongly collapse into one (H113).
+  const sameAuthor = (r: Resource) => (r.book?.author ?? "") === (input.book?.author ?? "");
+  const same = (rows: Resource[]) =>
+    rows.find(
+      (r) => !r.deletedAt && (r.hash === hash || (legacyHash !== null && r.hash === legacyHash && r.sourceKind === "book" && sameAuthor(r))),
+    );
   const already = same(await listResources(input.tutorId));
   if (already) return { ok: true, resource: already, duplicate: true, notes: [] };
 

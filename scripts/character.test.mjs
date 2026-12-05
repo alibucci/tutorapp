@@ -152,6 +152,48 @@ test("a book saved under the old title-only hash is still recognised, not duplic
   assert.equal(all.filter((r) => !r.deletedAt).length, 1, "no duplicate was created");
 });
 
+test("a legacy title-only hash never matches a different book that merely shares the title (H113)", async () => {
+  const legacyTutor = "tutor-legacy-book-2";
+  const title = "The 7 Habits of Happy Kids";
+  const now = new Date().toISOString();
+  const legacyId = "legacy-book-2";
+  const legacyHash = createHash("sha256").update(`${legacyTutor}:book:${title}`).digest("hex");
+  await store.saveResource(
+    {
+      id: legacyId,
+      tutorId: legacyTutor,
+      scope: mine,
+      title,
+      kind: "other",
+      sourceKind: "book",
+      book: resources.cleanBookMeta({ author: "Sean Covey" }),
+      rightsConfirmedAt: now,
+      family: legacyId,
+      revision: 1,
+      hash: legacyHash,
+      mime: "text/plain",
+      format: "text",
+      size: 0,
+      pages: 0,
+      text: "none",
+      fileName: `${legacyId}.txt`,
+      createdAt: now,
+    },
+    new Uint8Array(0),
+    { resourceId: legacyId, extractedAt: now, pages: [], chunks: [], notes: [], ms: 0 },
+  );
+
+  // A different book, same title, different author - must not collapse into
+  // the legacy row even though its title-only hash matches.
+  const meta = { title, kind: "other" };
+  const book = resources.cleanBookMeta({ author: "Someone Else Entirely" });
+  const result = await resources.addMetadataResource({ tutorId: legacyTutor, sourceKind: "book", meta, book, scope: mine, rightsConfirmed: true });
+  assert.ok(result.ok && !result.duplicate, "a different author must never be folded into the legacy book's row");
+  assert.notEqual(result.resource.id, legacyId);
+  const all = await store.listResources(legacyTutor);
+  assert.equal(all.filter((r) => !r.deletedAt).length, 2, "both books must exist as separate resources");
+});
+
 test("a video registers with no file, and rights must be confirmed", async () => {
   const meta = { title: "A short clip", kind: "other" };
   const video = resources.cleanVideoMeta({ url: "https://example.com/watch" });

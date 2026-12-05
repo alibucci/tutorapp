@@ -14,27 +14,53 @@ import {
 /** A second tap of the same launch button, close enough to be the same one. */
 const RELAUNCH_WINDOW_MS = 5 * 60 * 1000;
 
+/** What a launch's "is this the same one" signature is made of. */
+type RelaunchShape = {
+  title: string;
+  kind: Lesson["kind"];
+  mode: LessonMode;
+  language: string;
+  planCard: { planId: string; cardId: string } | null;
+};
+
 /**
  * An empty lesson an earlier click of this same launch already made: no
- * recording started, nothing said, same student, same shape, made moments
- * ago. Reusing it instead of making another is what keeps a doubled tap
- * (or a slow page the tutor tapped again) from doubling the History record -
- * it never touches a lesson that has anything in it, so teaching the same
- * card again later always gets its own fresh lesson.
+ * recording started, nothing said, same student, same title, language,
+ * mode, kind and plan card, made moments ago. Reusing it instead of making
+ * another is what keeps a doubled tap (or a slow page the tutor tapped
+ * again) from doubling the History record - it never touches a lesson
+ * that has anything in it, and any actual difference (a different topic,
+ * a different language) always gets its own fresh lesson, so teaching the
+ * same card again later does too.
  */
-export function emptyRelaunchOf(
-  lessons: Lesson[],
-  kind: Lesson["kind"],
-  mode: LessonMode,
-  planCard: { planId: string; cardId: string } | null,
-  now: number,
-): Lesson | undefined {
+export function emptyRelaunchOf(lessons: Lesson[], shape: RelaunchShape, now: number): Lesson | undefined {
   return lessons.find((l) => {
-    if (l.kind !== kind || l.mode !== mode) return false;
+    if (l.kind !== shape.kind || l.mode !== shape.mode || l.language !== shape.language) return false;
+    if (l.title.trim().toLowerCase() !== shape.title.trim().toLowerCase()) return false;
     if (l.startedAt || (l.transcript?.length ?? 0) > 0 || (l.debrief?.length ?? 0) > 0) return false;
     if (now - Date.parse(l.createdAt) > RELAUNCH_WINDOW_MS) return false;
-    return planCard ? l.planCard?.planId === planCard.planId && l.planCard?.cardId === planCard.cardId : !l.planCard;
+    return shape.planCard
+      ? l.planCard?.planId === shape.planCard.planId && l.planCard?.cardId === shape.planCard.cardId
+      : !l.planCard;
   });
+}
+
+/**
+ * Serializes the check-then-maybe-create step per launch signature, so two
+ * near-simultaneous taps can't both see "nothing to reuse" and each create
+ * their own lesson. In-process only, same as autoHomework.ts's job map -
+ * right for one server, and the window this closes is a user's own double
+ * tap, not a distributed race.
+ */
+const relaunching: Map<string, Promise<unknown>> = ((globalThis as { __aloudliRelaunching?: Map<string, Promise<unknown>> })
+  .__aloudliRelaunching ??= new Map());
+
+function onceRelaunch<T>(key: string, run: () => Promise<T>): Promise<T> {
+  const running = relaunching.get(key) as Promise<T> | undefined;
+  if (running) return running;
+  const job = run().finally(() => relaunching.delete(key));
+  relaunching.set(key, job);
+  return job;
 }
 
 export async function GET(request: Request) {
@@ -98,29 +124,35 @@ export async function POST(request: Request) {
     );
   }
 
+  const title = body.title.trim();
   const mode = body.mode === "classroom" ? "classroom" : "online";
+  const language = LESSON_LANGUAGES.some((l) => l.tag === body.language) ? body.language! : DEFAULT_LANGUAGE;
   const kind = body.kind === "intro" ? ("intro" as const) : undefined;
-  const existing = emptyRelaunchOf(await listLessons(body.studentId), kind, mode, planCard, Date.now());
-  if (existing) return NextResponse.json(existing, { status: 200 });
+  const shape: RelaunchShape = { title, kind, mode, language, planCard: planCard ?? null };
+  const relaunchKey = JSON.stringify([body.studentId, shape]);
 
-  const lesson = await createLesson({
-    title: body.title.trim(),
-    mode,
-    language: LESSON_LANGUAGES.some((l) => l.tag === body.language)
-      ? body.language!
-      : DEFAULT_LANGUAGE,
-    // Derived here, never taken from the client: no consent on file means the
-    // student is not recorded, whatever the request asks for.
-    capture: student.recordingConsent ? "both" : "tutor",
-    studentId: body.studentId,
-    // A spoken note about a child nobody has taught yet. Nothing is recorded,
-    // so consent does not come into it.
-    ...(kind && { kind }),
-    ...(planCard && { planCard }),
+  const { lesson, reused } = await onceRelaunch(relaunchKey, async () => {
+    const existing = emptyRelaunchOf(await listLessons(body.studentId), shape, Date.now());
+    if (existing) return { lesson: existing, reused: true };
+
+    const created = await createLesson({
+      title,
+      mode,
+      language,
+      // Derived here, never taken from the client: no consent on file means
+      // the student is not recorded, whatever the request asks for.
+      capture: student.recordingConsent ? "both" : "tutor",
+      studentId: body.studentId!,
+      // A spoken note about a child nobody has taught yet. Nothing is
+      // recorded, so consent does not come into it.
+      ...(kind && { kind }),
+      ...(planCard && { planCard }),
+    });
+    if (planCard) await linkLesson(planCard, created.id);
+    return { lesson: created, reused: false };
   });
-  if (planCard) await linkLesson(planCard, lesson.id);
 
-  return NextResponse.json(lesson, { status: 201 });
+  return NextResponse.json(lesson, { status: reused ? 200 : 201 });
 }
 
 /** A few children around one microphone is the most this is meant to read. */
