@@ -233,3 +233,39 @@ test("a metadata-only resource is described to the lesson writer as a reference,
   assert.doesNotMatch(result.prompt, /unreadable/);
   assert.equal(result.references[0].status, "no-match");
 });
+
+// --------------------------------------------------------------------------
+// The vocabulary quiz's "which word fits" round (F09-T06 follow-up review,
+// 5 Dec 2026, Alibi's Claude Code): the right answer must not always be the
+// first button, and a round with fewer than three options is unplayable.
+// --------------------------------------------------------------------------
+
+test("a word round always has at least three distinct options, padded from the full card if the quizzed words are few", () => {
+  for (const card of CHARACTER_CARDS) {
+    const exercises = character.characterComprehensionExercises(card, card.vocabulary.slice(0, 1));
+    const words = exercises.find((e) => e.kind === "words");
+    // One word quizzed still needs 2 others from the full card to pad to three;
+    // every seed card has at least 3 vocabulary words (asserted above), so this
+    // never falls back to skipping the round.
+    if (words) {
+      for (const r of words.rounds) {
+        assert.ok(r.options.length >= 3, `${card.id}: round has fewer than 3 options`);
+        assert.equal(new Set(r.options).size, r.options.length, `${card.id}: round has a repeated option`);
+      }
+    }
+  }
+});
+
+test("the right word is not always the first option - run enough rounds that a stuck answer would show", () => {
+  const card = CHARACTER_CARDS.find((c) => c.vocabulary.length >= 3) ?? CHARACTER_CARDS[0];
+  const seenAnswerIndex = new Set();
+  for (let i = 0; i < 200; i++) {
+    const exercises = character.characterComprehensionExercises(card);
+    const words = exercises.find((e) => e.kind === "words");
+    for (const r of words.rounds) {
+      seenAnswerIndex.add(r.answer);
+      assert.equal(r.options[r.answer], r.why.split(":")[0], "the labelled answer index must still point at the right word");
+    }
+  }
+  assert.ok(seenAnswerIndex.size > 1, "the right answer landed at the same index every single time across 200 rounds");
+});

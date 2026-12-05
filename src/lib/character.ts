@@ -3,7 +3,7 @@ import { z } from "zod";
 import { CHARACTER_CARDS, cardsByCategory, type CharacterCard } from "@/content/character/cards";
 import { terms, type Grounding } from "./resourceGrounding";
 import { WRITING, complete } from "./llm";
-import type { CharacterCategory, EnglishLevel, Slide } from "./types";
+import type { CharacterCategory, EnglishLevel, Exercise, ReadAndAnswer, Slide, WordsRound } from "./types";
 
 export { characterOpenTo } from "./tutorList";
 export { CHARACTER_CARDS, cardsByCategory };
@@ -257,4 +257,71 @@ function referencePoints(reference: Grounding): string[] {
   return reference.references
     .filter((r) => r.status !== "deleted")
     .map((r) => (r.status === "used" ? r.label : `${r.label} - ${r.status === "unavailable" ? "no longer available" : "for reference"}`));
+}
+
+// ---------------------------------------------------------------------------
+// The homework (F09-T06 follow-up: content-track-aware homework)
+// ---------------------------------------------------------------------------
+
+/**
+ * One vocabulary word as a "which word fits" round: the wrong options are
+ * padded from the card's full vocabulary, never only the (possibly
+ * narrowed) words being quizzed, so there are always at least three to
+ * choose from - and shuffled, so the right one isn't always the first
+ * button. Null when even the full card can't make three distinct options.
+ */
+function wordsRound(term: CharacterCard["vocabulary"][number], pool: CharacterCard["vocabulary"]): WordsRound | null {
+  const wrong = pool.filter((o) => o.word !== term.word).map((o) => o.word);
+  const options = [term.word, ...wrong].slice(0, 4);
+  if (options.length < 3) return null;
+  const order = options.map((_, i) => i);
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  return {
+    meaning: term.meaning,
+    options: order.map((i) => options[i]),
+    answer: order.indexOf(0),
+    why: `${term.word}: ${term.meaning}`,
+  };
+}
+
+/**
+ * Comprehension and sequencing for a card already taught live, built only
+ * from what is written on the card - no model call, nothing invented, the
+ * same shape christianity.ts's storyComprehensionExercises uses for a Bible
+ * story. The scenario's own order is the "what happened" check; there is no
+ * authored question bank for a character card the way a Bible story has
+ * one, so comprehension here is sequencing plus vocabulary, not quiz
+ * questions about the plot.
+ *
+ * `vocabulary` defaults to the whole card for direct testing, but the
+ * caller (autoHomework.ts's trackExercises) passes only the words the
+ * lesson's plan check actually marked done/partial - homework quizzes what
+ * was covered, not the full card regardless of how the lesson went.
+ */
+export function characterComprehensionExercises(card: CharacterCard, vocabulary: CharacterCard["vocabulary"] = card.vocabulary): Exercise[] {
+  const topic = card.title;
+  const exercises: Exercise[] = [
+    { kind: "order", title: "What happened?", topic, rounds: [{ events: card.scenario, why: card.scenario.join(" Then: ") }] },
+  ];
+  const rounds = vocabulary.map((v) => wordsRound(v, card.vocabulary)).filter((r): r is WordsRound => r !== null);
+  if (rounds.length >= 2) {
+    exercises.push({ kind: "words", title: "New words", topic, rounds });
+  }
+  return exercises;
+}
+
+/**
+ * The card's own reflection questions, read and thought about at home - never
+ * scored, never an exercise with a "right" answer (the card's own rule: see
+ * CharacterCard.reflection). Undefined when the card has none to show.
+ */
+export function characterReflectionRead(card: CharacterCard): ReadAndAnswer | undefined {
+  if (!card.reflection.length) return undefined;
+  return {
+    pages: [{ heading: "Think about it", paragraphs: card.reflection, pictures: [] }],
+    closing: "There is no right answer here - just think about it.",
+  };
 }

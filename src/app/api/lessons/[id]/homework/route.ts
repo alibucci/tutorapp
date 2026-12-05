@@ -4,6 +4,7 @@ import { lessonFor } from "@/lib/access";
 import { reopened } from "@/lib/assignment";
 import { markSent } from "@/lib/autoHomework";
 import { deleteImage, saveImage, updateLesson } from "@/lib/store";
+import { characterOpenTo } from "@/lib/tutorList";
 import type { Homework } from "@/lib/types";
 
 type Params = { params: Promise<{ id: string }> };
@@ -93,6 +94,13 @@ export async function PATCH(request: Request, { params }: Params) {
   if (parsed instanceof Response) return parsed;
   const body = parsed;
 
+  // Resolved before the lock: an async lookup, and the lesson's planCard
+  // never changes after it is taught, so reading it from this earlier fetch
+  // is safe.
+  const characterOpen = found.lesson.planCard?.characterId
+    ? await characterOpenTo(found.student.tutorId)
+    : true;
+
   let problem: { error: string; status: number } | null = null;
   let dropped: string[] = [];
   const lesson = await updateLesson(id, (current) => {
@@ -126,7 +134,7 @@ export async function PATCH(request: Request, { params }: Params) {
     if (typeof body.focus === "string") next.focus = body.focus.trim().slice(0, 300);
     if (body.send === true) {
       // Sending again what the tutor took back, or a programme story.
-      const result = markSent({ ...current, homework: next }, found.student);
+      const result = markSent({ ...current, homework: next }, found.student, characterOpen);
       if ("error" in result) {
         problem = result;
         return null;
