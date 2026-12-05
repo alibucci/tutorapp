@@ -4,7 +4,7 @@ import { NewPlanPicker } from "@/components/plans/NewPlanPicker";
 import { ChevronRight } from "@/components/ui";
 import { requireSession } from "@/lib/auth";
 import { groupUsable } from "@/lib/groups";
-import { planName, todayCard } from "@/lib/plans";
+import { isOpenPlan, planName, todayCard } from "@/lib/plans";
 import { listGroups, listPlans, listStudents } from "@/lib/store";
 import { plansOpenTo } from "@/lib/tutorList";
 
@@ -20,7 +20,7 @@ export default async function PlansPage() {
   ]);
   const live = await Promise.all(
     plans
-      .filter((p) => !p.archivedAt)
+      .filter(isOpenPlan)
       .map(async (p) => ({ plan: p, name: await planName(p), next: todayCard(p) })),
   );
   live.sort((a, b) => a.name.localeCompare(b.name));
