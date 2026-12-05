@@ -43,12 +43,28 @@ export async function PATCH(request: Request, { params }: Params) {
     }
     patch.durationMinutes = body.durationMinutes as LessonPlan["durationMinutes"];
   }
+  let order: string[] | null = null;
+  if (body.order !== undefined) {
+    if (!Array.isArray(body.order) || body.order.some((x) => typeof x !== "string")) {
+      return NextResponse.json({ error: "Bad order." }, { status: 400 });
+    }
+    order = body.order as string[];
+  }
   // Restoring is guarded separately (F08-T02): unconditional restore could
   // give the student/group a second open plan (archive A, create B, restore
-  // A). Archiving never creates that conflict, so it stays a plain patch.
+  // A), or reopen a plan that is permanently closed (completed/superseded).
+  // Archiving never creates that conflict, so it stays a plain patch. Run
+  // this last, after every other field above is known to be valid, so a 400
+  // never follows an already-applied restore.
   if (body.archived === false) {
-    const { plan: restored, blockedBy } = await restorePlanIfSlotFree(id, isOpenPlan);
+    const { plan: restored, blockedBy, closed } = await restorePlanIfSlotFree(id, isOpenPlan);
     if (!restored) {
+      if (closed) {
+        return NextResponse.json(
+          { error: "This plan is completed or superseded and cannot be reopened." },
+          { status: 409 },
+        );
+      }
       return NextResponse.json(
         { error: "Another plan for this child or group is already open. Archive it first.", blockedBy },
         { status: 409 },
@@ -56,13 +72,6 @@ export async function PATCH(request: Request, { params }: Params) {
     }
   } else if (body.archived === true) {
     patch.archivedAt = new Date().toISOString();
-  }
-  let order: string[] | null = null;
-  if (body.order !== undefined) {
-    if (!Array.isArray(body.order) || body.order.some((x) => typeof x !== "string")) {
-      return NextResponse.json({ error: "Bad order." }, { status: 400 });
-    }
-    order = body.order as string[];
   }
   if (!Object.keys(patch).length && !order) {
     // Either nothing was asked, or only the already-applied restore was.

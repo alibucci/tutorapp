@@ -485,9 +485,14 @@ export async function createPlanIfSlotFree(
 export async function restorePlanIfSlotFree(
   id: string,
   isOpen: (p: LessonPlan) => boolean,
-): Promise<{ plan: LessonPlan | null; blockedBy?: string }> {
+): Promise<{ plan: LessonPlan | null; blockedBy?: string; closed?: boolean }> {
   const current = await getPlan(id);
   if (!current) return { plan: null };
+  // Completed or superseded is permanent: clearing archivedAt alone would
+  // "succeed" without ever making isOpen(plan) true again.
+  if (current.lifecycle === "completed" || current.lifecycle === "superseded") {
+    return { plan: null, closed: true };
+  }
   const who = current.studentId ?? current.groupId ?? "";
   return withLock(`plan-slot:${current.tutorId}:${who}`, async () => {
     const other = (await listPlans(current.tutorId)).find(

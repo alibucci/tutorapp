@@ -4,7 +4,7 @@ import { LibraryList, type LibraryRow } from "@/components/plans/LibraryList";
 import { ChevronLeft } from "@/components/ui";
 import { requireSession } from "@/lib/auth";
 import { packFresh } from "@/lib/planShared";
-import { planName } from "@/lib/plans";
+import { isOpenPlan, planName } from "@/lib/plans";
 import { listPlans } from "@/lib/store";
 import { plansOpenTo } from "@/lib/tutorList";
 
@@ -43,7 +43,7 @@ export default async function LibraryPage() {
   }
   rows.sort((a, b) => b.builtAt.localeCompare(a.builtAt));
   const targets = await Promise.all(
-    plans.filter((p) => !p.archivedAt).map(async (p) => ({ id: p.id, name: await planName(p) })),
+    plans.filter(isOpenPlan).map(async (p) => ({ id: p.id, name: await planName(p) })),
   );
 
   return (

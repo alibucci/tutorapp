@@ -861,7 +861,7 @@ export async function cardForLesson(
   if (typeof planId !== "string" || typeof cardId !== "string") return null;
   if (!(await plansOpenTo(tutorId))) return null;
   const plan = await getPlan(planId);
-  if (!plan || plan.tutorId !== tutorId || plan.archivedAt) return null;
+  if (!plan || plan.tutorId !== tutorId || !isOpenPlan(plan)) return null;
   const card = plan.cards.find((c) => c.id === cardId);
   if (!card) return null;
   if (who.studentId) {

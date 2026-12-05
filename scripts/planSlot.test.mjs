@@ -92,6 +92,20 @@ test("restorePlanIfSlotFree: succeeds when nothing else is open for that student
   assert.equal(result.plan.archivedAt, undefined);
 });
 
+test("restorePlanIfSlotFree: refuses a completed or superseded plan rather than reporting a false success", async () => {
+  for (const lifecycle of ["completed", "superseded"]) {
+    const student = `student-closed-${lifecycle}`;
+    const a = await store.createPlan({ tutorId: TUTOR, studentId: student, durationMinutes: 45 });
+    await store.updatePlan(a.id, { archivedAt: new Date().toISOString(), lifecycle });
+    const result = await store.restorePlanIfSlotFree(a.id, plans.isOpenPlan);
+    assert.equal(result.plan, null, `${lifecycle} plan must not come back as "restored"`);
+    assert.equal(result.closed, true);
+    const stillClosed = await store.getPlan(a.id);
+    assert.ok(stillClosed.archivedAt, `${lifecycle} plan was not left untouched`);
+    assert.equal(plans.isOpenPlan(stillClosed), false);
+  }
+});
+
 test("prerequisiteProblems: a clean, loop-free set has no problems", () => {
   const items = [{ id: "m1" }, { id: "m2", prerequisiteIds: ["m1"] }, { id: "m3", prerequisiteIds: ["m1", "m2"] }];
   assert.deepEqual(plans.prerequisiteProblems(items), []);
