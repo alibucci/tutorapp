@@ -87,8 +87,13 @@ export function pageOf<T>(items: T[], page: number, size = HISTORY_PAGE_SIZE): P
 }
 
 /** What a history row is, in the tutor's words. */
-export function lessonKind(lesson: Pick<Lesson, "kind" | "module" | "review" | "mode">): string {
-  if (lesson.module) return "Christianity";
+export function lessonKind(lesson: Pick<Lesson, "kind" | "module" | "review" | "mode" | "planCard">): string {
+  // A content track, told apart from the delivery format below: the
+  // scheduled programme's own lesson (module) and a live lesson taught from
+  // a plan card (planCard) can each carry one, and a lesson with neither has
+  // none to show - only then does "online"/"in the room" stand in for it.
+  if (lesson.module || lesson.planCard?.storyId) return "Christianity";
+  if (lesson.planCard?.characterId) return "Character Development";
   if (lesson.review) return "Smart Review";
   if (lesson.kind === "practice") return "extra homework";
   if (lesson.kind === "intro") return "note about the learner";

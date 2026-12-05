@@ -89,6 +89,17 @@ test("each row says what it is: lesson, extra homework, Smart Review, programme,
   assert.equal(lessonKind({ kind: "intro", mode: "online" }), "note about the learner");
 });
 
+test("a live lesson taught from a Christianity or Character plan card shows its track, not its delivery format", () => {
+  assert.equal(lessonKind({ mode: "online", planCard: { planId: "p1", cardId: "c1", storyId: "genesis-day-5" } }), "Christianity");
+  assert.equal(lessonKind({ mode: "classroom", planCard: { planId: "p1", cardId: "c1", storyId: "genesis-day-5" } }), "Christianity");
+  assert.equal(
+    lessonKind({ mode: "online", planCard: { planId: "p1", cardId: "c2", characterId: "two-invitations" } }),
+    "Character Development",
+  );
+  // No track on this card: the delivery format is all there is to show.
+  assert.equal(lessonKind({ mode: "online", planCard: { planId: "p1", cardId: "c3" } }), "online");
+});
+
 // --- the suggested next step ---------------------------------------------------
 
 test("a new learner with nothing: the first step is a note, nothing about practice", () => {
