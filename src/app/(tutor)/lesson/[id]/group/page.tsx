@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { GroupSplit } from "@/components/GroupSplit";
 import { PlanCheckPanel } from "@/components/PlanCheckPanel";
+import { lessonDeliveryFor } from "@/lib/plans";
 import { ChevronRight } from "@/components/ui";
 import { lessonFor } from "@/lib/access";
 import { getLesson, getStudent } from "@/lib/store";
@@ -61,7 +62,13 @@ export default async function GroupPage({
         </ul>
         {/* Still being written while any child's summary is: then shown, or left out if it failed. */}
         {lesson.planCard && (lesson.planCheck || made.some((l) => !l.summary)) && (
-          <PlanCheckPanel lessonId={lesson.id} check={lesson.planCheck} planHref={`/plans/${lesson.planCard.planId}`} />
+          <PlanCheckPanel
+            lessonId={lesson.id}
+            check={lesson.planCheck}
+            planHref={`/plans/${lesson.planCard.planId}`}
+            delivery={await lessonDeliveryFor(lesson)}
+            deckHref={`/api/plans/${lesson.planCard.planId}/cards/${lesson.planCard.cardId}/deck`}
+          />
         )}
       </div>
     );

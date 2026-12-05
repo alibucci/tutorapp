@@ -663,14 +663,16 @@ ${input.live ? `<script>window.ALOUDLI_LIVE=${safeJson(input.live)};</script>\n`
     watchT=setTimeout(function(){watchT=null;if(watch!==key)return;
       // The screen changed without a redraw (the child's window closed, full screen left): wait again on that one.
       if((onClass()?"class":"tutor")!==scr){watch=null;watchSlide();return}
-      seen[key]=1;if(scr==="class")seen[s.id+" tutor"]=1;queue.push({id:s.id,screen:scr});send()},SH.dwellMs);
+      seen[key]=1;if(scr==="class")seen[s.id+" tutor"]=1;queue.push({id:s.id,screen:scr,t:Date.now()});send()},SH.dwellMs);
   }
   function send(){
     if(sending||!queue.length||typeof window.fetch!=="function")return;
     var batch=queue.splice(0,20);sending=true;
     function later(){sending=false;if(++tries>60)return;queue=batch.concat(queue);setTimeout(send,5000)}
     function forget(){batch.forEach(function(b){delete seen[b.id+" "+b.screen];if(b.screen==="class")delete seen[b.id+" tutor"]})}
-    try{window.fetch(SH.endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({slides:batch}),keepalive:true,credentials:"same-origin"})
+    // "ago": how long since it finished its wait, so a report sent late still says when.
+    var now=Date.now(),out=batch.map(function(b){return {id:b.id,screen:b.screen,ago:Math.max(0,Math.min(600000,now-b.t))}});
+    try{window.fetch(SH.endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({slides:out}),keepalive:true,credentials:"same-origin"})
       .then(function(r){if(r.status>=500){later();return}
         // 409: no lesson from these slides is running - shown again later, it is reported again.
         if(r.status===409)forget();sending=false;tries=0;send()},later)}catch(x){later()}

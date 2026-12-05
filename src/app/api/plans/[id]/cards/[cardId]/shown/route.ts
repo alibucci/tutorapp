@@ -32,13 +32,13 @@ export async function POST(request: Request, { params }: Params) {
   if (why || !lesson) return NextResponse.json({ error: why, saved: false }, { status: 409 });
 
   const ids = new Set((card.materials?.slides ?? []).map((s) => s.id));
-  const now = new Date().toISOString();
+  const now = Date.now();
   let refused: string | null = null;
   await updateLesson(lesson.id, (current) => {
     // Decided again under the lesson's lock: it may have ended meanwhile.
-    refused = notRunning(current, ref, Date.parse(now));
+    refused = notRunning(current, ref, now);
     if (refused) return null;
-    const shown = withShown(current.shown, parsed.data.slides, ids, now);
+    const shown = withShown(current.shown, parsed.data.slides, ids, now, current.endedAt);
     return shown ? { shown } : null;
   });
   if (refused) return NextResponse.json({ error: refused, saved: false }, { status: 409 });

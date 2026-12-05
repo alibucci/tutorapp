@@ -21,6 +21,7 @@ import {
   type Learner,
 } from "./lessonPlan";
 import {
+  getCardRevisions,
   getGroup,
   getLesson,
   getPlan,
@@ -40,13 +41,14 @@ import { resourceContext } from "./resources";
 import { buildStorySlides, storyFor, storyOpen } from "./storySlides";
 import { teachingFor, type Teaching } from "./teaching";
 import { plansOpenTo } from "./tutorList";
-import type { BuildStats, LessonBlueprint, LessonMaterials, LessonPlan, LiveCheck, PlanCard, Slide, Student, StudentGroup } from "./types";
+import type { BuildStats, Lesson, LessonBlueprint, LessonMaterials, LessonPlan, LiveCheck, PlanCard, Slide, Student, StudentGroup } from "./types";
 import { newTally, tallied, withUsage } from "./usage";
 import { lessonProposal, proposedSlide, rewrittenLesson, type LessonProposal } from "./slideProposal";
 import { heldAfter, SLIDES_MAX } from "./slideSave";
 import { keepVersion } from "./slideRevisions";
 import { planPointRefs } from "./lessonContext";
 import { taughtFromCard, withEnd } from "./taughtFrom";
+import { deliveryOf, type Delivery } from "./lessonDelivery";
 import { settleChecks } from "./checkVersions";
 import { themeFor } from "./deckTheme";
 import { variantsFor } from "./deckCompose";
@@ -926,6 +928,19 @@ export async function recordTaughtEnd(lessonId: string): Promise<void> {
   } catch (e) {
     console.error(`[taught] lesson ${lessonId}`, e);
   }
+}
+
+/**
+ * Planned, shown and taught for the lesson page (lessonDelivery.ts): read
+ * only. Null for a lesson not taught from a plan, or from before it kept
+ * what it was taught from.
+ */
+export async function lessonDeliveryFor(lesson: Lesson): Promise<Delivery | null> {
+  if (!lesson.planCard || !lesson.taughtFrom) return null;
+  const { planId, cardId } = lesson.planCard;
+  const [plan, kept] = await Promise.all([getPlan(planId), getCardRevisions(planId, cardId)]);
+  const card = plan?.cards.find((c) => c.id === cardId);
+  return deliveryOf(lesson, kept?.revisions ?? [], card?.blueprint);
 }
 
 /** A new picture for one slide, after the request has answered. */
