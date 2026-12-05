@@ -125,7 +125,8 @@ export const OpIn = z.discriminatedUnion("op", [
   z.object({ op: z.literal("delete"), id: Ref, was: z.string().max(20).optional() }),
   z.object({ op: z.literal("order"), refs: z.array(Ref).max(SLIDES_MAX * 2) }),
 ]);
-export const OpsIn = z.object({ ops: z.array(OpIn).min(1).max(120) });
+/** `ai`: the batch takes in an AI rewrite the tutor accepted, so the lesson before it is kept as a version (F06-T04). */
+export const OpsIn = z.object({ ops: z.array(OpIn).min(1).max(120), ai: z.boolean().optional() });
 export type OpIn = z.infer<typeof OpIn>;
 
 /**

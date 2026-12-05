@@ -2,7 +2,7 @@ import { randomUUID } from "crypto";
 import { FIT_STEP, PROPOSE_MAX } from "./planShared";
 import { after } from "next/server";
 import { getSession, type Session } from "./auth";
-import { buildCharacterSlides, cardById as characterCardById, characterOpenTo } from "./character";
+import { buildCharacterSlides, cardById as characterCardById, characterGoal, characterOpenTo } from "./character";
 import { interestsOf } from "./exercises";
 import { keepApproved, keepHistory, replaceActivity, spliceActivitySlides } from "./blueprint";
 import { learnerRefs } from "./differentiation";
@@ -38,10 +38,12 @@ import { resourceContext } from "./resources";
 import { buildStorySlides, storyFor, storyOpen } from "./storySlides";
 import { teachingFor, type Teaching } from "./teaching";
 import { plansOpenTo } from "./tutorList";
-import type { BuildStats, LessonBlueprint, LessonPlan, PlanCard, Slide, Student, StudentGroup } from "./types";
+import type { BuildStats, LessonBlueprint, LessonMaterials, LessonPlan, LiveCheck, PlanCard, Slide, Student, StudentGroup } from "./types";
 import { newTally, tallied, withUsage } from "./usage";
 import { lessonProposal, proposedSlide, rewrittenLesson, type LessonProposal } from "./slideProposal";
 import { heldAfter, SLIDES_MAX } from "./slideSave";
+import { keepVersion } from "./slideRevisions";
+import { settleChecks } from "./checkVersions";
 import { themeFor } from "./deckTheme";
 import { variantsFor } from "./deckCompose";
 
@@ -124,13 +126,72 @@ export async function topicsHad(plan: LessonPlan, students: Student[]): Promise<
   return [...new Set([...fromLessons, ...fromBoard].map((t) => t.trim()).filter(Boolean))].slice(-60);
 }
 
-/** The active plan for a child or a group, if there is one. */
+/**
+ * Whether a plan still occupies its student/group's one slot (F08-T02).
+ * Absent lifecycle = legacy plan, open iff not archived - unchanged
+ * behaviour. Paused counts as open (otherwise pausing would free the slot
+ * and a second plan could be created); completed and superseded don't.
+ */
+export function isOpenPlan(p: Pick<LessonPlan, "archivedAt" | "lifecycle">): boolean {
+  if (p.archivedAt) return false;
+  return p.lifecycle !== "completed" && p.lifecycle !== "superseded";
+}
+
+function matchesWho(p: LessonPlan, who: { studentId?: string; groupId?: string }): boolean {
+  return Boolean((who.studentId && p.studentId === who.studentId) || (who.groupId && p.groupId === who.groupId));
+}
+
+/**
+ * The open plan for a child or a group, if there is one. Resolves to the
+ * newest by createdAt among open matches (F08-T02 fix) rather than the
+ * first one listed - deterministic even if more than one ever exists,
+ * which the create/restore guards below now prevent going forward.
+ */
 export async function activePlan(tutorId: string, who: { studentId?: string; groupId?: string }) {
-  return (await listPlans(tutorId)).find(
-    (p) =>
-      !p.archivedAt &&
-      ((who.studentId && p.studentId === who.studentId) || (who.groupId && p.groupId === who.groupId)),
-  );
+  const open = (await listPlans(tutorId)).filter((p) => isOpenPlan(p) && matchesWho(p, who));
+  return open.sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+}
+
+type PrereqItem = { id: string; prerequisiteIds?: string[] };
+
+function hasPrerequisiteCycle(items: PrereqItem[]): boolean {
+  const byId = new Map(items.map((i) => [i.id, i.prerequisiteIds ?? []]));
+  const visiting = new Set<string>();
+  const done = new Set<string>();
+  const visit = (id: string): boolean => {
+    if (done.has(id)) return false;
+    if (visiting.has(id)) return true;
+    visiting.add(id);
+    for (const pid of byId.get(id) ?? []) {
+      if (byId.has(pid) && visit(pid)) return true;
+    }
+    visiting.delete(id);
+    done.add(id);
+    return false;
+  };
+  for (const id of byId.keys()) {
+    if (visit(id)) return true;
+  }
+  return false;
+}
+
+/**
+ * Validation helper (F08-T02, H072's "must change" list): problems with one
+ * level's worth of milestones or objectives - a prerequisite id outside this
+ * same set (no cross-level or cross-plan prerequisites), or the set forming
+ * a loop. Empty when clean. Pure; not wired into a route yet - there is no
+ * writer for these fields until the generation engine (T02's later slices).
+ */
+export function prerequisiteProblems(items: PrereqItem[]): string[] {
+  const ids = new Set(items.map((i) => i.id));
+  const problems: string[] = [];
+  for (const item of items) {
+    for (const pid of item.prerequisiteIds ?? []) {
+      if (!ids.has(pid)) problems.push(`${item.id}: prerequisite ${pid} is not in this set.`);
+    }
+  }
+  if (hasPrerequisiteCycle(items)) problems.push("Prerequisites form a loop.");
+  return problems;
 }
 
 export function newCard(fields: Partial<PlanCard> & Pick<PlanCard, "topic">): PlanCard {
@@ -155,6 +216,7 @@ export async function updateCard(
   planId: string,
   cardId: string,
   change: (card: PlanCard, plan: LessonPlan) => Partial<PlanCard> | null,
+  opts: { knownChecks?: readonly LiveCheck[] } = {},
 ): Promise<{ plan: LessonPlan; card: PlanCard } | null> {
   let result: PlanCard | undefined;
   const plan = await updatePlan(planId, (current) => {
@@ -167,6 +229,13 @@ export async function updateCard(
     }
     // A patch may keep updatedAt as it was: saving the pack is not an edit.
     result = { ...card, updatedAt: new Date().toISOString(), ...patch, id: card.id };
+    // A quiz version never comes to mean another task (checkVersions.ts).
+    if (patch.materials && patch.materials !== card.materials) {
+      const settled = settleChecks(card, patch.materials, opts.knownChecks);
+      result.materials = settled.materials;
+      if (settled.checkHigh) result.checkHigh = settled.checkHigh;
+      else delete result.checkHigh;
+    }
     return { cards: current.cards.map((c) => (c.id === cardId ? result! : c)) };
   });
   return plan && result ? { plan, card: result } : null;
@@ -437,36 +506,46 @@ export async function startBuild(
           ...(recovery.repaired && { repaired: recovery.repaired }),
           ...(recovery.fellBack && { fellBack: recovery.fellBack }),
         };
-        await updateCard(planId, cardId, (now) => ({
-          audience: { ages, ...(students[0]?.profile?.level && { level: students[0].profile.level }) },
-          visibility: "private",
-          topic: built.topic,
-          words: built.words,
-          goal: built.goal,
-          // Replaced on every build: what this build reviewed, from the
-          // results as they are now.
-          review: built.review.length ? built.review : undefined,
-          materials: asMaterials(built, opts.wish, design.blueprint),
-          // Which excerpts this build was given, by reference (F09).
-          sources: sources?.references,
-          buildNote: recovery.note || undefined,
-          buildStats: stats(outcome, counts),
-          // New slides: measured afresh, and any of them may be shortened once.
-          rendered: undefined,
-          fitted: undefined,
-          // The design the materials were written from; the one it replaces is kept.
-          ...(!approved && design.blueprint && {
-            blueprint: design.blueprint,
-            blueprintHistory: keepHistory(now.blueprintHistory, now.blueprint),
-          }),
-          // The slides are there and usable; pictures follow where drawing is on.
-          building: drawing ? { since: new Date().toISOString(), step: "Drawing pictures" } : undefined,
-        }));
+        // The lesson as it was, kept before the build replaces it (F06-T04).
+        let replaced: LessonMaterials | undefined;
+        const ref = { tutorId: plan.tutorId, planId, cardId };
+        const written = await updateCard(planId, cardId, (now) => {
+          replaced = now.materials;
+          return {
+            audience: { ages, ...(students[0]?.profile?.level && { level: students[0].profile.level }) },
+            visibility: "private",
+            topic: built.topic,
+            words: built.words,
+            goal: built.goal,
+            // Replaced on every build: what this build reviewed, from the
+            // results as they are now.
+            review: built.review.length ? built.review : undefined,
+            materials: asMaterials(built, opts.wish, design.blueprint),
+            // Which excerpts this build was given, by reference (F09).
+            sources: sources?.references,
+            buildNote: recovery.note || undefined,
+            buildStats: stats(outcome, counts),
+            // New slides: measured afresh, and any of them may be shortened once.
+            rendered: undefined,
+            fitted: undefined,
+            // The design the materials were written from; the one it replaces is kept.
+            ...(!approved && design.blueprint && {
+              blueprint: design.blueprint,
+              blueprintHistory: keepHistory(now.blueprintHistory, now.blueprint),
+            }),
+            // The slides are there and usable; pictures follow where drawing is on.
+            building: drawing ? { since: new Date().toISOString(), step: "Drawing pictures" } : undefined,
+          };
+        });
+        await keepVersion(ref, replaced, "before-build");
         await dropUnused(plan.tutorId, old);
         if (drawing) {
           await drawForCard(planId, cardId).catch((e) => console.error("[plan images]", e));
           step("pictures");
-          await updateCard(planId, cardId, () => ({ building: undefined, buildStats: stats(outcome, counts) }));
+          const drawn = await updateCard(planId, cardId, () => ({ building: undefined, buildStats: stats(outcome, counts) }));
+          await keepVersion(ref, drawn?.card.materials, "built");
+        } else {
+          await keepVersion(ref, written?.card.materials, "built");
         }
       } catch (e) {
         step("failed");
@@ -734,6 +813,8 @@ export async function startFit(plan: LessonPlan, card: PlanCard): Promise<boolea
           );
         });
       } finally {
+        // The lesson as it was, kept before any slide is shortened (F06-T04).
+        let shortenedFrom: LessonMaterials | undefined;
         await updateCard(plan.id, card.id, (now) => {
           const was = new Map(slides.map((s) => [s.id, JSON.stringify(s)]));
           const replaced: string[] = [];
@@ -744,6 +825,7 @@ export async function startFit(plan: LessonPlan, card: PlanCard): Promise<boolea
             replaced.push(s.id);
             return next;
           });
+          if (replaced.length) shortenedFrom = now.materials;
           return {
             ...(now.building?.step === FIT_STEP && { building: undefined }),
             // A shorter slide is a change to the lesson (the offline file is
@@ -757,6 +839,7 @@ export async function startFit(plan: LessonPlan, card: PlanCard): Promise<boolea
             },
           };
         });
+        await keepVersion({ tutorId: plan.tutorId, planId: plan.id, cardId: card.id }, shortenedFrom, "before-fit");
       }
     }),
   );
@@ -772,7 +855,7 @@ export async function cardForLesson(
   tutorId: string,
   ref: unknown,
   who: { studentId?: string; studentIds?: string[] },
-): Promise<{ planId: string; cardId: string; storyId?: string } | null> {
+): Promise<{ planId: string; cardId: string; storyId?: string; characterId?: string } | null> {
   if (!ref || typeof ref !== "object") return null;
   const { planId, cardId } = ref as { planId?: unknown; cardId?: unknown };
   if (typeof planId !== "string" || typeof cardId !== "string") return null;
@@ -795,12 +878,18 @@ export async function cardForLesson(
     if (!(await storyOpen(tutorId, kids))) return null;
     return { planId, cardId, storyId: card.story.storyId };
   }
+  if (card.character) {
+    if (!(await characterOpenTo(tutorId))) return null;
+    return { planId, cardId, characterId: card.character.cardId };
+  }
   return { planId, cardId };
 }
 
 /** The card now has a lesson taught from it. */
 export async function linkLesson(ref: { planId: string; cardId: string }, lessonId: string) {
-  await updateCard(ref.planId, ref.cardId, () => ({ lessonId }));
+  const linked = await updateCard(ref.planId, ref.cardId, () => ({ lessonId }));
+  // What this lesson is taught from, kept for good (F06-T04).
+  if (linked) await keepVersion({ tutorId: linked.plan.tutorId, ...ref }, linked.card.materials, "taught", { lessonId });
 }
 
 /** A new picture for one slide, after the request has answered. */
@@ -874,7 +963,7 @@ async function buildCharacterCard(plan: LessonPlan, card: PlanCard, students: St
   const slides = await buildCharacterSlides(character, { ages, level, reference });
   await updateCard(plan.id, card.id, () => ({
     topic: character.title,
-    goal: `Character development: ${character.category.replace(/_/g, " ")}`,
+    goal: characterGoal(character),
     words: character.vocabulary.map((v) => v.word),
     audience: { ages, ...(level && { level }) },
     materials: { slides, sheets: [], videos: [], builtAt: new Date().toISOString() },

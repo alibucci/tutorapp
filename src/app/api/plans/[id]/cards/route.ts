@@ -7,7 +7,7 @@ import { updatePlan } from "@/lib/store";
 import { cleanBrief } from "@/lib/blueprint";
 import { TOPIC_MAX } from "@/lib/planShared";
 import { CHARACTER_CATEGORIES, type CharacterCategory, type LessonBlueprint, type PlanCard } from "@/lib/types";
-import { randomUUID } from "crypto";
+import { copiedMaterials } from "@/lib/lessonCopy";
 
 /** A blueprint without its learner letters and the per-learner support tied to them. */
 function withoutLearners(bp: LessonBlueprint): LessonBlueprint {
@@ -125,14 +125,8 @@ export async function POST(request: Request, { params }: Params) {
       // behind. Copied to another plan, its learner letters would point at
       // the other plan's children: they stay behind too.
       ...(source.blueprint && { blueprint: fromPlan && fromPlan.id !== id ? withoutLearners(source.blueprint) : source.blueprint }),
-      // Pictures are shared files: the copy points at the same ones.
-      ...(source.materials && {
-        materials: {
-          ...source.materials,
-          slides: source.materials.slides.map((s) => ({ ...s, id: randomUUID() })),
-          sheets: source.materials.sheets.map((s) => ({ ...s, id: randomUUID() })),
-        },
-      }),
+      // New slide, sheet and quiz ids; nothing held aside; no wish into another plan.
+      ...(source.materials && { materials: copiedMaterials(source.materials, { otherPlan: Boolean(fromPlan && fromPlan.id !== id) }) }),
     });
   } else if (body.mode === "topic") {
     const topic = typeof body.topic === "string" ? body.topic.trim().replace(/\s+/g, " ") : "";

@@ -150,8 +150,8 @@ export type Lesson = {
    * today: a child who joined later was not there.
    */
   studentGroupId?: string;
-  /** Taught from this card of a lesson plan; `storyId` when it is a Bible story. */
-  planCard?: { planId: string; cardId: string; storyId?: string };
+  /** Taught from this card of a lesson plan; `storyId` for a Bible story, `characterId` for a Character Development card. */
+  planCard?: { planId: string; cardId: string; storyId?: string; characterId?: string };
   /** What of the plan the lesson reached, read from the recording and debrief. */
   planCheck?: PlanCheck;
   createdAt: string;
@@ -1893,23 +1893,99 @@ export type PlanCard = {
   theme?: DeckTheme;
   /** Answers given on this card's check slides in live lessons (F05). */
   live?: LiveResult[];
+  /**
+   * The highest version each check has had (checkVersions.ts, F06-T05), so a
+   * quiz put back by Undo or a restore and then changed never takes a number
+   * answers were already given to. Absent on older cards.
+   */
+  checkHigh?: Record<string, number>;
   /** Teaching resources the tutor attached (F09): every build of this card is given their excerpts. */
   resources?: CardResource[];
   /** Where the last build's excerpts came from, by reference (F09 TR-05). Never the text itself. */
   sources?: SourceRef[];
   updatedAt: string;
+  /**
+   * Which structured objective(s) (F08-T02) this lesson addresses. Absent on
+   * every card today - no generation writes it yet - and stays optional
+   * permanently: Bible-story and Character Development cards are deliberately
+   * kept apart from the objective model, the same way they're kept apart from
+   * the ordinary plan.
+   */
+  objectiveIds?: string[];
+};
+
+/**
+ * A plan's lifecycle (F08-T02). Absent on every plan today - legacy plans
+ * read as before: open unless `archivedAt` is set (`isOpenPlan` in
+ * plans.ts). Deliberately has no `"archived"` value: `archivedAt` stays the
+ * single source of truth for that, exactly as it is today.
+ */
+export type PlanLifecycle = "draft" | "active" | "paused" | "completed" | "superseded";
+
+/**
+ * A goal, milestone or objective is revised, never edited in place: a
+ * change creates a new row with a new id, pointing back at the one it
+ * replaces (`supersedes`). The replaced row gets `retiredAt` and is never
+ * deleted - the same pattern `PlanCard.blueprintHistory` already uses.
+ * Nothing here stores progress: achieved/demonstrated/retained is always
+ * derived from F02 evidence when read (F08-T02+), never cached here.
+ */
+type PlanEntity = {
+  id: string;
+  text: string;
+  mandatory: boolean;
+  /** No inheritance by convention: each entity states its own. */
+  createdAt: string;
+  /** Set when a newer row (naming this one in its own `supersedes`) replaces it. Never deleted. */
+  retiredAt?: string;
+  /** The row this one replaces, if it's a revision. */
+  supersedes?: string;
+};
+
+// Named PlanGoal/PlanMilestone/PlanObjective, not LearningGoal/Learning*
+// (checked against types.ts first, per section 4.5): LearningGoal already
+// exists (StudentProfile.goal's enum - a different concept, why the family
+// wants tutoring) - a collision the original Notion draft's drafted names
+// would have caused on merge.
+export type PlanGoal = PlanEntity;
+
+export type PlanMilestone = PlanEntity & {
+  goalId: string;
+  /** Other milestones (same plan, same level) that must come first. Checked for loops when saved - plans.ts's prerequisiteProblems(). */
+  prerequisiteIds?: string[];
+};
+
+export type PlanObjective = PlanEntity & {
+  milestoneId: string;
+  successCriteria?: string;
+  estimatedEffort?: "small" | "medium" | "large";
+  /** Other objectives (same plan, same level) that must come first. Checked for loops when saved - plans.ts's prerequisiteProblems(). */
+  prerequisiteIds?: string[];
 };
 
 /**
  * A learner's (or a saved group's) lessons, in order: a board of cards. One
- * active plan each. A card named by the tutor and a month suggested by the
- * model end up on the same board.
+ * open plan per student/group (`isOpenPlan` in plans.ts) - paused counts as
+ * open, completed and superseded don't. A card named by the tutor and a
+ * month suggested by the model end up on the same board.
  */
 export type LessonPlan = {
   id: string;
   tutorId: string;
   studentId?: string;
   groupId?: string;
+  /**
+   * Absent = legacy plan, open iff !archivedAt (isOpenPlan in plans.ts).
+   * F08-T02's structured-plan fields - inline, not a separate store
+   * collection: one plan is one file under one lock, so a card's
+   * objectiveIds and the objectives they point at always change together.
+   */
+  lifecycle?: PlanLifecycle;
+  goals?: PlanGoal[];
+  milestones?: PlanMilestone[];
+  objectives?: PlanObjective[];
+  /** The plan that replaced this one, when lifecycle is "superseded". */
+  supersededBy?: string;
   /**
    * What the parents wanted, typed on plans made before each child's profile
    * kept it (StudentProfile.parentWish). Never written any more, only

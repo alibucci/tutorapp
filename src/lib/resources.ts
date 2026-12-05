@@ -267,7 +267,17 @@ export function cleanBookMeta(raw: Record<string, unknown>): BookMeta | null {
     const v = raw[key];
     if (v === undefined || v === "") continue;
     if (typeof v !== "string") return null;
-    out[key] = v.trim().slice(0, BOOK_TEXT_MAX[key]);
+    const trimmed = v.trim().slice(0, BOOK_TEXT_MAX[key]);
+    // publisherUrl isn't shown as a link today, but validate it now so a bad
+    // scheme (javascript:, data:) can never become clickable once it is.
+    if (key === "publisherUrl") {
+      try {
+        if (!["http:", "https:"].includes(new URL(trimmed).protocol)) continue;
+      } catch {
+        continue;
+      }
+    }
+    out[key] = trimmed;
   }
   return out;
 }
@@ -319,7 +329,12 @@ export async function addMetadataResource(input: MetadataInput): Promise<AddResu
   if (input.sourceKind === "video" && !input.video?.url) {
     return { ok: false, status: 400, error: "Add the video's link." };
   }
-  const canonical = input.sourceKind === "book" ? `book:${input.book?.isbn || input.meta.title}` : `video:${input.video?.url}`;
+  // Without an ISBN, two different books that happen to share a title would
+  // otherwise merge into one resource - fold in the author too.
+  const canonical =
+    input.sourceKind === "book"
+      ? `book:${input.book?.isbn || `${input.meta.title}|${input.book?.author ?? ""}`}`
+      : `video:${input.video?.url}`;
   const hash = createHash("sha256").update(`${input.tutorId}:${canonical}`).digest("hex");
   const same = (rows: Resource[]) => rows.find((r) => r.hash === hash && !r.deletedAt);
   const already = same(await listResources(input.tutorId));
@@ -331,7 +346,7 @@ export async function addMetadataResource(input: MetadataInput): Promise<AddResu
     if (dup) return { ok: true, resource: dup, duplicate: true, notes: [] };
     const live = mine.filter((r) => !r.deletedAt);
     if (live.length >= TUTOR_RESOURCE_MAX) {
-      return { ok: false, status: 409, error: `Your library holds ${TUTOR_RESOURCE_MAX} files at most. Delete ones you no longer use first.` };
+      return { ok: false, status: 409, error: `Your library holds ${TUTOR_RESOURCE_MAX} resources at most. Delete ones you no longer use first.` };
     }
     const id = randomUUID();
     const now = new Date().toISOString();

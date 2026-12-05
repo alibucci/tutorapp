@@ -51,6 +51,7 @@ tutor-only fields below taken out.
 | Redo list (wrong answers the tutor picked) | student file | yes | yes | no | no | DeepSeek (next homework) |
 | Brief, pilot notes, schedule log | student file | yes | yes | no | no | nobody (the brief is itself model output) |
 | Lesson plans and slides | `data/plans/<id>.json`, `data/plan-images/` | yes | yes | no | no | DeepSeek (planner, no names), DashScope (slide pictures) |
+| Kept versions of a lesson's slides (F06-T04): up to 10 per lesson, plus the ones a lesson was taught from | `data/plan-revisions/<planId>/<cardId>.json` | yes | yes | no | no | nobody. Slides, sheets and video ideas only - never answers, results or the slides held aside. Deleted with the lesson card, the plan or the child; a deleted lesson's id is removed from them. |
 | Notices to the tutor | not stored | - | - | - | - | Telegram or email (Resend), to the tutor: the child's name, the homework title and how it went |
 | Usage log | `data/usage/<month>.jsonl` | no | totals on the admin page | no | no | nobody. One line per paid call: purpose, provider, model, tokens, cost, and the student/tutor/lesson **ids** - never text or names. |
 | Deletion log | `data/audit/deletions.jsonl` | no | server only | no | no | nobody. What kind of record, its id, which account, how many records - never a name or text. |

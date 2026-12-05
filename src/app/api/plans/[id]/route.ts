@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { LIMIT, readJson } from "@/lib/http";
-import { DURATIONS, planFor } from "@/lib/plans";
-import { updatePlan } from "@/lib/store";
+import { DURATIONS, isOpenPlan, planFor } from "@/lib/plans";
+import { restorePlanIfSlotFree, updatePlan } from "@/lib/store";
 import type { LessonPlan } from "@/lib/types";
 
 type Params = { params: Promise<{ id: string }> };
@@ -43,8 +43,19 @@ export async function PATCH(request: Request, { params }: Params) {
     }
     patch.durationMinutes = body.durationMinutes as LessonPlan["durationMinutes"];
   }
-  if (typeof body.archived === "boolean") {
-    patch.archivedAt = body.archived ? new Date().toISOString() : undefined;
+  // Restoring is guarded separately (F08-T02): unconditional restore could
+  // give the student/group a second open plan (archive A, create B, restore
+  // A). Archiving never creates that conflict, so it stays a plain patch.
+  if (body.archived === false) {
+    const { plan: restored, blockedBy } = await restorePlanIfSlotFree(id, isOpenPlan);
+    if (!restored) {
+      return NextResponse.json(
+        { error: "Another plan for this child or group is already open. Archive it first.", blockedBy },
+        { status: 409 },
+      );
+    }
+  } else if (body.archived === true) {
+    patch.archivedAt = new Date().toISOString();
   }
   let order: string[] | null = null;
   if (body.order !== undefined) {
@@ -54,7 +65,9 @@ export async function PATCH(request: Request, { params }: Params) {
     order = body.order as string[];
   }
   if (!Object.keys(patch).length && !order) {
-    return NextResponse.json({ error: "Nothing to change." }, { status: 400 });
+    // Either nothing was asked, or only the already-applied restore was.
+    if (body.archived !== false) return NextResponse.json({ error: "Nothing to change." }, { status: 400 });
+    return NextResponse.json(await planFor(id).then((f) => f?.plan));
   }
 
   const plan = await updatePlan(id, (current) => {
