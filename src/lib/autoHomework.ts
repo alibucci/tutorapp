@@ -1,11 +1,11 @@
 import { after } from "next/server";
 import { cardById as characterCardById, characterComprehensionExercises, characterGoal, characterReflectionRead } from "./character";
-import { cardById, storyComprehensionExercises } from "./christianity";
+import { cardById, moduleOn, storyComprehensionExercises } from "./christianity";
 import { wordPoint } from "./coverage";
 import { labelSpeakers } from "./diarize";
 import { buildExercises } from "./exercises";
 import { sentStyle, styleFor } from "./gameStyles";
-import { homeworkDone, sendsItself } from "./homework";
+import { autoEligible, homeworkDone, sendsItself } from "./homework";
 import { writeParentMessage } from "./parentMessage";
 import { getLesson, getStudent, updateLesson, updateStudent } from "./store";
 import { summarizeLesson } from "./summarize";
@@ -230,13 +230,24 @@ export function markSent(current: Lesson, student: Student): { homework: Homewor
   }
   // A story reaches a child only once its card is approved - the scheduled
   // programme's own lesson (module.storyId) or a live lesson taught from a
-  // Christianity-track plan card (planCard.storyId) alike.
+  // Christianity-track plan card (planCard.storyId) alike. Checked again
+  // here, at the moment of send, not only when the lesson was taught: the
+  // parent's consent or the card's approval can both change in between, and
+  // a story already prepared must not go out once either has (D36).
   const storyId = current.module?.storyId ?? current.planCard?.storyId;
-  if (storyId && !cardById(storyId)?.approved) {
-    return {
-      error: "This story's card is not approved yet, so it cannot be sent. You can still preview it.",
-      status: 409,
-    };
+  if (storyId) {
+    if (!moduleOn(student)) {
+      return {
+        error: "Christianity access for this student is off right now, so this story cannot be sent. You can still preview it.",
+        status: 409,
+      };
+    }
+    if (!cardById(storyId)?.approved) {
+      return {
+        error: "This story's card is not approved yet, so it cannot be sent. You can still preview it.",
+        status: 409,
+      };
+    }
   }
   homework.sentAt ??= new Date().toISOString();
   delete homework.takenBackAt;
@@ -248,9 +259,14 @@ export function markSent(current: Lesson, student: Student): { homework: Homewor
 
 // ---------------------------------------------------------------- the pipeline
 
-/** Whether this lesson's homework is the server's to make and send now. */
-export function autoApplies(lesson: Lesson, student: Pick<Student, "archivedAt">): boolean {
-  if (student.archivedAt || !sendsItself(lesson)) return false;
+/**
+ * Whether this lesson's homework is the server's to build now, debrief in -
+ * a Bible story too: the founder rule only holds its SEND for the tutor (see
+ * autoApplies below), so Christianity still gets built the moment the
+ * debrief lands, just stopped one step short of the child's screen.
+ */
+export function buildApplies(lesson: Lesson, student: Pick<Student, "archivedAt">): boolean {
+  if (student.archivedAt || !autoEligible(lesson)) return false;
   // A group lesson becomes each child's own; theirs go out, not it.
   if (lesson.kind === "group") return false;
   const homework = lesson.homework;
@@ -258,6 +274,11 @@ export function autoApplies(lesson: Lesson, student: Pick<Student, "archivedAt">
   // Extra homework is built from the tutor's request; a lesson from its summary,
   // which is only written once the debrief is in.
   return lesson.kind === "practice" || Boolean(lesson.summary) || lesson.debrief.length > 0;
+}
+
+/** Whether this lesson's homework is the server's to make AND send now. */
+export function autoApplies(lesson: Lesson, student: Pick<Student, "archivedAt">): boolean {
+  return buildApplies(lesson, student) && sendsItself(lesson);
 }
 
 /**
@@ -272,7 +293,7 @@ async function pipeline(id: string): Promise<Outcome<Homework | undefined>> {
   let lesson = await getLesson(id);
   const student = lesson ? await getStudent(lesson.studentId) : null;
   if (!lesson || !student) return fail("No such lesson.", 404);
-  if (!autoApplies(lesson, student)) return { ok: true, value: lesson.homework };
+  if (!buildApplies(lesson, student)) return { ok: true, value: lesson.homework };
   // Whose the calls below are. Extra homework is told apart from a lesson's
   // own: it is priced as a thing of its own.
   const who = { lessonId: id, studentId: student.id, tutorId: student.tutorId };
@@ -306,11 +327,14 @@ async function pipeline(id: string): Promise<Outcome<Homework | undefined>> {
   }
 
   let problem: { error: string; status: number } | null = null;
+  // Read again, not the snapshot from the top of this run: the model calls
+  // above take real time, and consent or archiving can change while they run.
+  const sendingTo = (await getStudent(student.id)) ?? student;
   const sent = await updateLesson(id, (current) => {
     // Decided again under the lock: the tutor may have sent, taken back or
     // moved it while the model was working.
-    if (current.studentId !== student.id || !autoApplies(current, student)) return null;
-    const result = markSent(current, student);
+    if (current.studentId !== student.id || !autoApplies(current, sendingTo)) return null;
+    const result = markSent(current, sendingTo);
     if ("error" in result) {
       problem = result;
       return null;

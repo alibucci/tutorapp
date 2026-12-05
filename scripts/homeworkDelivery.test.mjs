@@ -15,14 +15,18 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 const { sendsItself, AUTO_SINCE } = await import("../src/lib/homework.ts");
-const { markSent } = await import("../src/lib/autoHomework.ts");
+const { markSent, buildApplies, autoApplies } = await import("../src/lib/autoHomework.ts");
 const { GENESIS } = await import("../src/content/christianity/genesis.ts");
 const { CHARACTER_CARDS } = await import("../src/content/character/cards.ts");
 
 const APPROVED_STORY = GENESIS.find((c) => c.approved);
 const CHARACTER = CHARACTER_CARDS[0];
 const AFTER_AUTO_SINCE = new Date(Date.parse(AUTO_SINCE) + 1000).toISOString();
+const BEFORE_AUTO_SINCE = new Date(Date.parse(AUTO_SINCE) - 1000).toISOString();
 const STUDENT = {}; // styleFor/sentStyle only read optional fields, all absent here.
+// Parent's consent, ticked on: student.modules.christianity.enabled.
+const CONSENTED = { modules: { christianity: { enabled: true, position: 0, passed: [], parentAskedAt: AFTER_AUTO_SINCE } } };
+const REVOKED = { modules: { christianity: { enabled: false, position: 0, passed: [], parentAskedAt: AFTER_AUTO_SINCE } } };
 
 function lesson(overrides) {
   return { createdAt: AFTER_AUTO_SINCE, debrief: [], ...overrides };
@@ -52,17 +56,17 @@ test("markSent refuses a live-lesson story whose card is not confirmed approved"
     planCard: { planId: "p1", cardId: "c1", storyId: "no-such-story-synthetic-id" },
     homework: { focus: "", exercises: [{ kind: "order", title: "t", topic: "t", rounds: [{ events: ["a"], why: "a" }] }] },
   });
-  const result = markSent(current, STUDENT);
+  const result = markSent(current, CONSENTED);
   assert.ok("error" in result, "an unconfirmed story card must block sending, not just hide a warning");
   assert.equal(result.status, 409);
 });
 
-test("markSent sends a live-lesson story whose card is approved", () => {
+test("markSent sends a live-lesson story whose card is approved and whose consent is on", () => {
   const current = lesson({
     planCard: { planId: "p1", cardId: "c1", storyId: APPROVED_STORY.id },
     homework: { focus: "", exercises: [{ kind: "questions", title: "t", topic: "t", rounds: [{ question: "q", options: ["a"], answer: 0, why: "a" }] }] },
   });
-  const result = markSent(current, STUDENT);
+  const result = markSent(current, CONSENTED);
   assert.ok("homework" in result);
   assert.ok(result.homework.sentAt);
 });
@@ -72,7 +76,7 @@ test("markSent still refuses the scheduled programme's unapproved story (regress
     module: { id: "m1", storyId: "no-such-story-synthetic-id" },
     homework: { focus: "", exercises: [{ kind: "order", title: "t", topic: "t", rounds: [{ events: ["a"], why: "a" }] }] },
   });
-  const result = markSent(current, STUDENT);
+  const result = markSent(current, CONSENTED);
   assert.ok("error" in result);
 });
 
@@ -83,4 +87,74 @@ test("markSent never gates a Character-track lesson on story approval - Characte
   });
   const result = markSent(current, STUDENT);
   assert.ok("homework" in result, "a Character lesson must not be blocked by the story-approval check");
+});
+
+// --------------------------------------------------------------------------
+// Build vs. send: a story builds itself after the debrief, same as anything
+// else, but only the tutor's own Send - or a re-check that still finds
+// sendsItself true - ever marks it sent. HomeworkPanel's mount effect relies
+// on this split to auto-build Christianity homework while still holding it
+// for the tutor's approval.
+// --------------------------------------------------------------------------
+
+test("a live-lesson Bible story builds itself after the debrief, same as anything else", () => {
+  const current = lesson({ planCard: { planId: "p1", cardId: "c1", storyId: APPROVED_STORY.id }, debrief: ["we talked about it"] });
+  assert.equal(buildApplies(current, { archivedAt: undefined }), true, "a story must still be the server's to build");
+  assert.equal(autoApplies(current, { archivedAt: undefined }), false, "but never the server's to send");
+});
+
+test("an ordinary lesson still builds AND sends itself (regression)", () => {
+  const current = lesson({ debrief: ["we talked about it"] });
+  assert.equal(buildApplies(current, { archivedAt: undefined }), true);
+  assert.equal(autoApplies(current, { archivedAt: undefined }), true);
+});
+
+test("a lesson from before homework automation never builds itself either (regression)", () => {
+  const current = lesson({ createdAt: BEFORE_AUTO_SINCE, debrief: ["we talked about it"] });
+  assert.equal(buildApplies(current, { archivedAt: undefined }), false);
+});
+
+test("a group lesson never builds itself - each child's own split lesson does (regression)", () => {
+  const current = lesson({ kind: "group", debrief: ["we talked about it"] });
+  assert.equal(buildApplies(current, { archivedAt: undefined }), false);
+});
+
+test("an archived student's lesson never builds itself", () => {
+  const current = lesson({ debrief: ["we talked about it"] });
+  assert.equal(buildApplies(current, { archivedAt: new Date().toISOString() }), false);
+});
+
+// --------------------------------------------------------------------------
+// Consent revoked after the lesson was prepared (D36): the parent's
+// Christianity consent is rechecked at the moment of send, not only when the
+// lesson was taught. A story already built must not go out once it is off.
+// --------------------------------------------------------------------------
+
+test("markSent refuses a story once Christianity consent for this student has been revoked, even with an approved card", () => {
+  const current = lesson({
+    planCard: { planId: "p1", cardId: "c1", storyId: APPROVED_STORY.id },
+    homework: { focus: "", exercises: [{ kind: "order", title: "t", topic: "t", rounds: [{ events: ["a"], why: "a" }] }] },
+  });
+  const result = markSent(current, REVOKED);
+  assert.ok("error" in result, "revoked consent must block sending, prepared or not");
+  assert.equal(result.status, 409);
+});
+
+test("markSent still sends the same story once consent is confirmed on", () => {
+  const current = lesson({
+    planCard: { planId: "p1", cardId: "c1", storyId: APPROVED_STORY.id },
+    homework: { focus: "", exercises: [{ kind: "order", title: "t", topic: "t", rounds: [{ events: ["a"], why: "a" }] }] },
+  });
+  const result = markSent(current, CONSENTED);
+  assert.ok("homework" in result);
+  assert.ok(result.homework.sentAt);
+});
+
+test("a revoked Christianity consent never blocks a Character-track lesson - the two modules are independent", () => {
+  const current = lesson({
+    planCard: { planId: "p1", cardId: "c1", characterId: CHARACTER.id },
+    homework: { focus: "", exercises: [{ kind: "order", title: "t", topic: "t", rounds: [{ events: ["a"], why: "a" }] }] },
+  });
+  const result = markSent(current, REVOKED);
+  assert.ok("homework" in result, "Character has its own authorization rules, not Christianity's consent flag");
 });

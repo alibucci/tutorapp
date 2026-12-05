@@ -4,7 +4,7 @@ import { api } from "@/lib/api";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
-import { homeworkDone, resultScore, sendsItself, unassessed } from "@/lib/homework";
+import { autoEligible, homeworkDone, resultScore, sendsItself, unassessed } from "@/lib/homework";
 import { ADJECTIVES_TASK, HOMEWORK_TASKS, type Lesson } from "@/lib/types";
 
 /** Longest side of a stored picture. Plenty for a phone screen. */
@@ -75,7 +75,9 @@ export function HomeworkPanel({
   const candidates = homework?.candidates ?? [];
   const exercises = homework?.exercises ?? [];
   const read = homework?.read;
-  const story = Boolean(lesson.module);
+  // A story told from a fixed card - the scheduled programme's own lesson or
+  // a live lesson taught from a Christianity-track plan card, either way.
+  const story = Boolean(lesson.module?.storyId ?? lesson.planCard?.storyId);
   const finished = homeworkDone(homework);
   const [confirmReopen, setConfirmReopen] = useState(false);
   // Wrong rounds worth bringing back: not "What would you do?" (every option
@@ -84,9 +86,15 @@ export function HomeworkPanel({
     .filter((r) => r.kind !== "kindness" && r.kind !== "speak")
     .reduce((n, r) => n + (r.rounds ?? []).filter((x) => !x.right && !unassessed(r.kind, x)).length, 0);
   const [seconds, setSeconds] = useState(0);
+  const takenBack = Boolean(homework?.takenBackAt);
   // Homework goes out by itself - not a Bible story, which the tutor checks
   // and sends. Once the tutor takes it back, sending it is theirs again.
-  const waiting = sendsItself(lesson) && !sent && !finished && !homework?.takenBackAt;
+  const waiting = sendsItself(lesson) && !sent && !finished && !takenBack;
+  // A story still builds itself the moment the debrief is in - it only stops
+  // short of sending (see autoHomework.ts's buildApplies/autoApplies split).
+  const autoBuild = autoEligible(lesson) && !sent && !finished && !takenBack;
+  const building = autoBuild && exercises.length === 0;
+  const readyToApprove = story && autoBuild && exercises.length > 0;
 
   // Drawing and building take from a few seconds to a minute or two; count
   // it out loud.
@@ -134,7 +142,7 @@ export function HomeworkPanel({
   // Once per page load, so a failure does not turn into a retry loop.
   const autoStarted = useRef(false);
   useEffect(() => {
-    if (autoStarted.current || !waiting) return;
+    if (autoStarted.current || !autoBuild) return;
     autoStarted.current = true;
     void sendByItself();
     // a one-shot on mount
@@ -222,8 +230,22 @@ export function HomeworkPanel({
     <section id="homework" className="space-y-3 scroll-mt-20">
       <div className="flex items-center justify-between gap-4">
         <h2 className="t-title">Homework</h2>
-        <span className={`tag ${finished ? "tag-done" : sent ? "tag-info" : "tag-warn"}`}>
-          {finished ? "Handed in" : sent ? "Sent · waiting" : waiting ? "On its way" : "Not sent"}
+        <span
+          className={`tag ${
+            finished ? "tag-done" : sent ? "tag-info" : building ? "tag-quiet" : "tag-warn"
+          }`}
+        >
+          {finished
+            ? "Handed in"
+            : sent
+              ? "Sent · waiting"
+              : waiting
+                ? "On its way"
+                : readyToApprove
+                  ? "Ready for your review"
+                  : building
+                    ? "Preparing…"
+                    : "Not sent"}
         </span>
       </div>
 
@@ -289,14 +311,21 @@ export function HomeworkPanel({
             )}
           </div>
 
-          {exercises.length === 0 && waiting ? (
+          {building ? (
             busy === "auto" || !error ? (
               <div className="rounded-[var(--radius)] bg-accent-soft p-4 text-center space-y-1">
                 <p className="font-semibold">
-                  {lesson.kind === "practice" ? "Building the games" : `Building games from ${studentName}'s mistakes`}… {seconds}s
+                  {story
+                    ? "Writing the story"
+                    : lesson.kind === "practice"
+                      ? "Building the games"
+                      : `Building games from ${studentName}'s mistakes`}
+                  … {seconds}s
                 </p>
                 <p className="t-small t-muted">
-                  They go to {studentName} by themselves when they are ready. You can leave this page.
+                  {story
+                    ? `You'll check it here before it goes to ${studentName}. You can leave this page.`
+                    : `They go to ${studentName} by themselves when they are ready. You can leave this page.`}
                 </p>
               </div>
             ) : (
@@ -637,7 +666,7 @@ export function HomeworkPanel({
                 </button>
               )
             ) : null
-          ) : (
+          ) : building ? null : (
             <button
               onClick={() => void patch({ focus, send: true }, "send")}
               // Saving the tip on blur must not swallow this tap: the send
