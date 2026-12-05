@@ -43,6 +43,58 @@ Never take over a task already In progress under the other founder without
 first coordinating with them. On a blocker or scope change, append a new
 signed status line — don't overwrite someone else's.
 
+Atomic claim mechanism: the one way to claim a task so that two concurrent
+sessions can never both succeed. A plain `git push` (without
+`--force-with-lease`) is never a safe claim — it reports success even
+against an existing branch.
+
+- Local sessions (this machine, PAT-authenticated): create
+  `refs/heads/task/<TASK-ID>` directly from main's current SHA via
+  `POST /repos/<owner>/<repo>/git/refs`. 201 means claimed; 422 (ref already
+  exists) means someone else won — don't retry on the same name. Tested
+  live with 4 concurrent claimants, 1 success/3×422.
+- Cloud sessions (claude.ai, GitHub App proxy): the proxy blocks
+  `POST /git/refs` (403, "Write access... not permitted through this
+  proxy"); claim with a push instead, of a commit made *for this claim*, not
+  main's bare current SHA unchanged — an empty commit whose message names
+  the claimant and a timestamp is enough:
+  `git push --force-with-lease=refs/heads/task/<TASK-ID>: origin
+  <your-own-new-commit>:refs/heads/task/<TASK-ID>`. The proxy allows pushing
+  to any branch name, not only `claude/...`. A server-side ref-lock
+  rejection or a client-side "stale info" rejection both mean the claim was
+  lost. **So does exit 0 with "Everything up-to-date"** — git reports that
+  whenever the remote already holds the exact commit you pushed, which is
+  not proof *you* created it; pushing main's unmodified SHA as the "claim"
+  commit lets two claimants both see success this way. Check the push
+  output for an actual ref move (`<old>..<new>`, not "up-to-date") before
+  believing the claim succeeded, and only ever push a commit unique to this
+  claim attempt. Tested live: two sibling pushes of distinct claim commits
+  raced, exactly one won, the loser got the server-side rejection.
+- One branch for both lock and work, named `task/<TASK-ID>` regardless of
+  which mechanism created it — the two mechanisms are interchangeable
+  within one task's lifetime. A task delivered as several PRs (parts) keeps
+  its own `task/<TASK-ID>-partN` branch per part instead of reusing
+  `task/<TASK-ID>` for every PR, so the first part's merge can't delete the
+  claim out from under the parts still in progress; `task/<TASK-ID>` itself
+  is deleted only once every part has merged and the task is Done in the
+  Tracker.
+- Cloud sessions cannot delete branches (the proxy blocks both the REST
+  delete and `git push --delete`). A claim or lock branch created from the
+  cloud needs deleting from a local machine after merge, until
+  `delete_branch_on_merge` is turned on for this repo (currently off) — and
+  even then, only the task's own `task/<TASK-ID>` branch, once every part
+  of it is Done, not a `task/<TASK-ID>-partN` branch before its sibling
+  parts finish.
+- Never push to, force-push, or delete a `task/*` branch you did not claim.
+  The one exception is merging main into it to resolve a conflict, on the
+  branch owner's or Alibi's word, then telling the owner what changed (as
+  done for PR #19, H098) — never a silent push to someone else's claim.
+- A dropped claim (the claimant stops without finishing or releasing it)
+  is released by deleting the `task/<TASK-ID>` branch — locally, since a
+  cloud session cannot — once whoever is picking up the task confirms with
+  the dropped claim's owner, or with a founder, that it really was
+  abandoned and not just paused.
+
 Authority: Notion is authoritative for approved product requirements,
 business decisions, priorities and tasks. GitHub source code and test
 evidence are authoritative for implementation. STATUS.md and README.md
@@ -76,7 +128,8 @@ contracts, schema/migrations and release execution still route through him
 regardless of who wrote the code.
 
 Branch/worktree isolation: one branch (or worktree) per task, following
-the existing worktree-agent-* convention; no direct edits to main.
+the `task/<TASK-ID>` convention (see "Atomic claim mechanism" above); no
+direct edits to main.
 
 GitHub permissions change over time and are never hardcoded here. Before
 any push, merge, branch creation, or deploy: verify current permissions
