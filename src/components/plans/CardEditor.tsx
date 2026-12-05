@@ -1339,6 +1339,10 @@ function SlidesEditor({
     setSt((s) => takeServer(s, slides, stamp));
   }
   const [saving, setSaving] = useState<"idle" | "saving" | "failed">("idle");
+  // Counts failed saves, so every failure schedules the next try: a request
+  // that fails at once (no network) sets "saving" and "failed" in one go, and
+  // React then sees no change to `saving` and would never try again.
+  const [failures, setFailures] = useState(0);
   const [note, setNote] = useState<string | null>(null);
   // The lesson's kept versions (F06-T04), shown on request.
   const [versionsOpen, setVersionsOpen] = useState(false);
@@ -1372,6 +1376,7 @@ function SlidesEditor({
       if (!result.ok) {
         if (ai) aiAccepted.current = true;
         setSaving("failed");
+        setFailures((n) => n + 1);
         setNote(result.error);
         return;
       }
@@ -1387,7 +1392,7 @@ function SlidesEditor({
     };
     const t = setTimeout(() => void save(), saving === "failed" ? 5000 : 900);
     return () => clearTimeout(t);
-  }, [pendingKey, saving, writing, base]);
+  }, [pendingKey, saving, failures, writing, base]);
 
   // Leaving with changes not saved yet: the browser asks first.
   useEffect(() => {
@@ -1542,7 +1547,7 @@ function SlidesEditor({
 
       <ol
         ref={strip}
-        className="flex gap-2 overflow-x-auto pb-2"
+        className="flex gap-2 overflow-x-auto px-1 pt-1 pb-2"
         aria-label="All slides: arrow keys to pick, Alt with an arrow to move one"
       >
         {st.drafts.map((x, i) => {
