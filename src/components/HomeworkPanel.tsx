@@ -4,8 +4,9 @@ import { api } from "@/lib/api";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { assignmentOf, assignmentTag } from "@/lib/assignment";
 import { autoEligible, homeworkDone, resultScore, sendsItself, unassessed } from "@/lib/homework";
-import { ADJECTIVES_TASK, HOMEWORK_TASKS, type Lesson } from "@/lib/types";
+import { ADJECTIVES_TASK, HOMEWORK_TASKS, type EarlierAttempt, type Exercise, type Lesson } from "@/lib/types";
 
 /** Longest side of a stored picture. Plenty for a phone screen. */
 const MAX_SIDE = 1600;
@@ -94,7 +95,15 @@ export function HomeworkPanel({
   // short of sending (see autoHomework.ts's buildApplies/autoApplies split).
   const autoBuild = autoEligible(lesson) && !sent && !finished && !takenBack;
   const building = autoBuild && exercises.length === 0;
-  const readyToApprove = story && autoBuild && exercises.length > 0;
+  // Where it stands (F11-T04, assignment.ts): one status, worked out from
+  // what the lesson already holds.
+  const assignment = assignmentOf(lesson);
+  const tag = assignmentTag(assignment, {
+    building: building || (busy === "auto" && !sent),
+    goesItself: waiting,
+    story: story && autoBuild,
+  });
+  const earlier = homework?.earlier ?? [];
 
   // Drawing and building take from a few seconds to a minute or two; count
   // it out loud.
@@ -230,24 +239,19 @@ export function HomeworkPanel({
     <section id="homework" className="space-y-3 scroll-mt-20">
       <div className="flex items-center justify-between gap-4">
         <h2 className="t-title">Homework</h2>
-        <span
-          className={`tag ${
-            finished ? "tag-done" : sent ? "tag-info" : building ? "tag-quiet" : "tag-warn"
-          }`}
-        >
-          {finished
-            ? "Handed in"
-            : sent
-              ? "Sent · waiting"
-              : waiting
-                ? "On its way"
-                : readyToApprove
-                  ? "Ready for your review"
-                  : building
-                    ? "Preparing…"
-                    : "Not sent"}
-        </span>
+        <span className={`tag tag-${tag.tone}`}>{tag.label}</span>
       </div>
+      {homework?.sentAt && (
+        <p className="t-caption t-muted -mt-2">
+          Sent <When iso={homework.sentAt} />
+          {earlier.length > 0 && ` · handed back ${earlier.length === 1 ? "once" : `${earlier.length} times`}`}
+        </p>
+      )}
+      {tag.error && !building && busy !== "auto" && (
+        <p className="note note-warn">
+          It did not go out by itself: {tag.error}
+        </p>
+      )}
 
       <div className="card space-y-5 p-5">
         {!finished && (
@@ -692,6 +696,7 @@ export function HomeworkPanel({
             </p>
           </div>
         )}
+        {earlier.length > 0 && <EarlierGoes earlier={earlier} exercises={exercises} studentName={studentName} />}
       </div>
 
       {error && <p className="note note-warn">{error}</p>}
@@ -699,8 +704,8 @@ export function HomeworkPanel({
       <ConfirmDialog
         open={confirmReopen}
         title={`Let ${studentName} do it again?`}
-        body="Their scores and written answers for this homework are cleared, and it goes back to waiting. There is no undo."
-        confirmLabel="Clear and hand back"
+        body={`It goes back to waiting for ${studentName}. What they did this time stays on this page, under Earlier goes.`}
+        confirmLabel="Hand it back"
         cancelLabel="Keep it as it is"
         onConfirm={() => {
           setConfirmReopen(false);
@@ -709,6 +714,60 @@ export function HomeworkPanel({
         onCancel={() => setConfirmReopen(false)}
       />
     </section>
+  );
+}
+
+/** A date and time in the tutor's own clock; the server's may differ, so it is read again in the browser. */
+function When({ iso }: { iso: string }) {
+  const d = new Date(iso);
+  return (
+    <time dateTime={iso} suppressHydrationWarning>
+      {d.toLocaleDateString(undefined, { day: "numeric", month: "short" })},{" "}
+      {d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}
+    </time>
+  );
+}
+
+/**
+ * The goes set aside when the tutor handed the homework back (assignment.ts
+ * reopened): what the child did each time, never rewritten by a later go.
+ */
+function EarlierGoes({ earlier, exercises, studentName }: { earlier: EarlierAttempt[]; exercises: Exercise[]; studentName: string }) {
+  const titleOf = (kind: string) => exercises.find((e) => e.kind === kind)?.title ?? kind;
+  return (
+    <details className="group border-t border-line pt-4">
+      <summary className="cursor-pointer t-small font-semibold text-accent">
+        Earlier goes ({earlier.length})
+      </summary>
+      <ol className="mt-3 space-y-3">
+        {[...earlier].reverse().map((go) => (
+          <li key={go.reopenedAt} className="rounded-[var(--radius)] bg-sunken p-3 space-y-1.5">
+            <p className="t-caption t-muted">
+              Handed back to {studentName} <When iso={go.reopenedAt} />
+            </p>
+            {(go.results ?? []).map((r) => {
+              const score = resultScore(r);
+              return (
+                <p key={r.kind} className="flex items-center justify-between gap-3 t-small">
+                  <span>{titleOf(r.kind)}</span>
+                  <span className="t-muted tabular-nums">
+                    {r.kind === "kindness" ? "Done" : score.total ? `${score.right}/${score.total}` : "Played · nothing heard"}
+                  </span>
+                </p>
+              );
+            })}
+            {go.answers && (
+              <div className="t-small space-y-1">
+                <p><span className="t-muted">{HOMEWORK_TASKS[0].prompt}</span> {go.answers.describe}</p>
+                <p><span className="t-muted">{HOMEWORK_TASKS[1].prompt}</span> {go.answers.next}</p>
+                <p><span className="t-muted">Three adjectives:</span> {go.answers.adjectives.join(", ")}</p>
+              </div>
+            )}
+            {!go.results?.length && !go.answers && <p className="t-small t-muted">Nothing was handed in.</p>}
+          </li>
+        ))}
+      </ol>
+    </details>
   );
 }
 

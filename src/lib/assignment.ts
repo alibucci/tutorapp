@@ -118,3 +118,45 @@ export function reopened(h: Homework, at: string): Homework {
   delete next.results;
   return next;
 }
+
+/** How the homework panel names where a homework stands. */
+export type AssignmentTag = {
+  label: string;
+  tone: "done" | "info" | "warn" | "quiet";
+  /** Why it failed, for the tutor. */
+  error?: string;
+};
+
+/**
+ * The panel's tag (F11-T04): the assignment's status in the tutor's words.
+ * `now` is what only the page knows - the homework is being built this
+ * moment, or goes out by itself once built, or is a story waiting for the
+ * tutor's check. Being built wins over an old failure: a retry is running.
+ */
+export function assignmentTag(
+  a: Assignment | null,
+  now: { building: boolean; goesItself: boolean; story: boolean },
+): AssignmentTag {
+  if (now.building && (!a || a.status === "failed" || a.status === "ready")) return { label: "Preparing…", tone: "quiet" };
+  switch (a?.status) {
+    case "completed":
+      return { label: "Handed in", tone: "done" };
+    case "in_progress":
+      return { label: "Started", tone: "info" };
+    case "assigned":
+      return { label: "Sent · waiting", tone: "info" };
+    case "cancelled":
+      return a.source === "smart_review" ? { label: "Set aside", tone: "quiet" } : { label: "Taken back", tone: "warn" };
+    case "scheduled":
+      return { label: "Later", tone: "quiet" };
+    case "failed":
+      // Building or sending stopped short: either way it is the tutor's now.
+      return { label: "Needs you", tone: "warn", ...(a.error ? { error: a.error } : {}) };
+    case "ready":
+      if (now.story) return { label: "Ready for your review", tone: "warn" };
+      if (now.goesItself) return { label: "On its way", tone: "warn" };
+      return { label: "Not sent", tone: "warn" };
+    default:
+      return { label: "Not sent", tone: "warn" };
+  }
+}

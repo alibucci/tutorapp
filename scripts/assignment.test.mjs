@@ -18,7 +18,7 @@ import { test } from "node:test";
 const ROOT = mkdtempSync(path.join(tmpdir(), "aloudli-assignment-"));
 process.chdir(ROOT);
 
-const { assignmentOf, reopened, EARLIER_KEPT } = await import("../src/lib/assignment.ts");
+const { assignmentOf, assignmentTag, reopened, EARLIER_KEPT } = await import("../src/lib/assignment.ts");
 const { homeworkDone } = await import("../src/lib/homework.ts");
 const store = await import("../src/lib/store.ts");
 const { runAutoHomework } = await import("../src/lib/autoHomework.ts");
@@ -132,4 +132,28 @@ test("a repeated debrief sends nothing twice, and the next run recovers a failur
   const kept = await store.getLesson(made.id);
   assert.equal(kept.homework.sentAt, undefined);
   assert.equal(assignmentOf(kept).status, "cancelled");
+});
+
+test("the panel's tag: each status in the tutor's words, and a run in progress wins over an old failure", () => {
+  const idle = { building: false, goesItself: false, story: false };
+  const tagOf = (l, now = idle) => assignmentTag(assignmentOf(l), now);
+  const sent = { exercises: [game], sentAt: AT };
+  assert.deepEqual(tagOf(lesson(sent)), { label: "Sent · waiting", tone: "info" });
+  assert.equal(tagOf(lesson({ ...sent, exercises: [game, { ...game, kind: "match" }], results: [result(1)] })).label, "Started");
+  assert.equal(tagOf(lesson({ ...sent, results: [result(1)] })).label, "Handed in");
+  assert.equal(tagOf(lesson({ exercises: [game], takenBackAt: AT })).label, "Taken back");
+  assert.equal(tagOf(lesson({ exercises: [game] }, { review: { state: "skipped", stateAt: AT } })).label, "Set aside");
+  assert.equal(tagOf(lesson({ exercises: [game] }, { review: { state: "deferred", stateAt: AT } })).label, "Later");
+  // Ready: who sends it decides the words.
+  assert.equal(tagOf(lesson({ exercises: [game] }), { ...idle, story: true }).label, "Ready for your review");
+  assert.equal(tagOf(lesson({ exercises: [game] }), { ...idle, goesItself: true }).label, "On its way");
+  assert.equal(tagOf(lesson({ exercises: [game] })).label, "Not sent");
+  // Failed: the reason travels with it; a retry running shows as preparing.
+  const failed = lesson({ exercises: [game] }, { autoFailed: { at: AT, error: "Christianity access for this student is off right now." } });
+  assert.deepEqual(tagOf(failed), { label: "Needs you", tone: "warn", error: "Christianity access for this student is off right now." });
+  assert.equal(tagOf(failed, { ...idle, building: true }).label, "Preparing…");
+  assert.equal(tagOf(lesson(undefined), { ...idle, building: true }).label, "Preparing…");
+  // Something given out is never shown as being prepared.
+  assert.equal(tagOf(lesson(sent), { ...idle, building: true }).label, "Sent · waiting");
+  assert.equal(tagOf(lesson(undefined)).label, "Not sent");
 });
