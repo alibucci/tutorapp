@@ -22,11 +22,13 @@ import {
 } from "./lessonPlan";
 import {
   getGroup,
+  getLesson,
   getPlan,
   getStudent,
   getTutor,
   listLessons,
   listPlans,
+  updateLesson,
   updatePlan,
 } from "./store";
 import * as memoryRules from "./memory";
@@ -43,6 +45,8 @@ import { newTally, tallied, withUsage } from "./usage";
 import { lessonProposal, proposedSlide, rewrittenLesson, type LessonProposal } from "./slideProposal";
 import { heldAfter, SLIDES_MAX } from "./slideSave";
 import { keepVersion } from "./slideRevisions";
+import { planPointRefs } from "./lessonContext";
+import { taughtFromCard, withEnd } from "./taughtFrom";
 import { settleChecks } from "./checkVersions";
 import { themeFor } from "./deckTheme";
 import { variantsFor } from "./deckCompose";
@@ -888,8 +892,40 @@ export async function cardForLesson(
 /** The card now has a lesson taught from it. */
 export async function linkLesson(ref: { planId: string; cardId: string }, lessonId: string) {
   const linked = await updateCard(ref.planId, ref.cardId, () => ({ lessonId }));
-  // What this lesson is taught from, kept for good (F06-T04).
-  if (linked) await keepVersion({ tutorId: linked.plan.tutorId, ...ref }, linked.card.materials, "taught", { lessonId });
+  if (!linked) return;
+  // What this lesson is taught from, kept for good (F06-T04)...
+  await keepVersion({ tutorId: linked.plan.tutorId, ...ref }, linked.card.materials, "taught", { lessonId });
+  // ...and named on the lesson, with the plan's points as they are now (F10-T02).
+  const taughtFrom = taughtFromCard(linked.card, planPointRefs(linked.card), new Date().toISOString());
+  await updateLesson(lessonId, (current) => (current.taughtFrom ? null : { taughtFrom }));
+}
+
+/**
+ * The lesson has ended: if the tutor changed its slides during it, that
+ * version is kept for good too and named on the lesson (F10-T02). Safe to
+ * call again - a lesson resumed and ended twice ends on its last version.
+ * Never fails the request it follows.
+ */
+export async function recordTaughtEnd(lessonId: string): Promise<void> {
+  try {
+    const lesson = await getLesson(lessonId);
+    if (!lesson?.planCard || !lesson.taughtFrom) return;
+    const { planId, cardId } = lesson.planCard;
+    const plan = await getPlan(planId);
+    const card = plan?.cards.find((c) => c.id === cardId);
+    if (!plan || !card) return;
+    const at = new Date().toISOString();
+    const next = withEnd(lesson.taughtFrom, card.materials, at);
+    if (!next) return;
+    if (next.end) await keepVersion({ tutorId: plan.tutorId, planId, cardId }, card.materials, "taught", { lessonId });
+    await updateLesson(lessonId, (current) => {
+      if (!current.taughtFrom) return null;
+      const now = withEnd(current.taughtFrom, card.materials, at);
+      return now ? { taughtFrom: now } : null;
+    });
+  } catch (e) {
+    console.error(`[taught] lesson ${lessonId}`, e);
+  }
 }
 
 /** A new picture for one slide, after the request has answered. */

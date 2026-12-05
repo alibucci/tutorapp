@@ -1,7 +1,7 @@
-import { cardPoints, contextOf, type LessonContext, type PlanPoint } from "./coverage";
+import { cardPoints, contextOf, type LessonContext } from "./coverage";
 import { storyFor } from "./storySlides";
 import { getLesson, getPlan } from "./store";
-import type { Lesson, PlanCard } from "./types";
+import type { Lesson, PlanCard, PlanPoint } from "./types";
 
 /**
  * What of its plan a lesson reached, read from the store. Its own module, away
@@ -48,8 +48,24 @@ export async function lessonContext(lesson: Pick<Lesson, "id" | "planCard" | "gr
   const { planId, cardId } = holder.planCard;
   const card = (await getPlan(planId))?.cards.find((c) => c.id === cardId);
   if (!card) return null;
+  // What the lesson was taught from (F10-T02), not the card as edited since.
+  const planned = plannedFor(holder, card, () => planPointRefs(card));
   // Whether an activity took place says nothing homework can practise: its
   // objectives and words do.
-  const points = planPointRefs(card).filter((p) => p.kind !== "activity").map((p) => p.text);
-  return contextOf(points, holder.planCheck, card, holder.id !== lesson.id);
+  const points = planned.points.filter((p) => p.kind !== "activity").map((p) => p.text);
+  return contextOf(points, holder.planCheck, { ...card, words: planned.words, goal: planned.goal }, holder.id !== lesson.id);
+}
+
+/**
+ * What a lesson is checked against: the plan as it was when the lesson
+ * started, or, for a lesson from before that was kept, the card as it is.
+ */
+export function plannedFor(
+  holder: Pick<Lesson, "taughtFrom">,
+  card: Pick<PlanCard, "words" | "goal">,
+  current: () => PlanPoint[],
+): { points: PlanPoint[]; words: string[]; goal: string } {
+  const from = holder.taughtFrom;
+  if (from) return { points: from.points, words: from.words, goal: from.goal };
+  return { points: current(), words: card.words, goal: card.goal };
 }

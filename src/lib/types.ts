@@ -154,6 +154,14 @@ export type Lesson = {
   planCard?: { planId: string; cardId: string; storyId?: string; characterId?: string };
   /** What of the plan the lesson reached, read from the recording and debrief. */
   planCheck?: PlanCheck;
+  /**
+   * What a lesson taught from a plan card was taught from (F10-T02): the
+   * plan's points and the slides' version when it started, and the slides'
+   * version when it ended if they were changed during it. The after-lesson
+   * check compares the lesson with these, not with the card as edited since.
+   * Absent on lessons from before it, and on lessons taught from no card.
+   */
+  taughtFrom?: TaughtFrom;
   createdAt: string;
   startedAt?: string;
   endedAt?: string;
@@ -2017,6 +2025,36 @@ export type LessonPlan = {
   suggestError?: string;
   createdAt: string;
   archivedAt?: string;
+};
+
+/** One thing a plan card asked for, with its blueprint id when it has one (coverage.ts). */
+export type PlanPoint = {
+  text: string;
+  ref?: string;
+  kind: "goal" | "objective" | "activity" | "word" | "carried" | "story";
+};
+
+/**
+ * One state of a card's slides a lesson was taught from (F10-T02). `hash`
+ * names the kept version (slideRevisions.ts materialsHash), `teaching` what
+ * the learners were taught by it (teachingContent.ts): two versions with the
+ * same `teaching` differ only in their look.
+ */
+export type TaughtVersion = { at: string; hash: string; teaching: string; slides: number };
+
+/** See Lesson.taughtFrom. */
+export type TaughtFrom = {
+  at: string;
+  /** The plan's points when the lesson started: what the lesson is checked against. */
+  points: PlanPoint[];
+  /** The card's words and goal then, for the homework's reading of the check. */
+  words: string[];
+  goal: string;
+  blueprintVersion?: number;
+  /** The slides as the lesson started. Absent: the card had no slides then. */
+  start?: TaughtVersion;
+  /** The slides as the lesson ended, only when they had changed during it. */
+  end?: TaughtVersion;
 };
 
 export type PlanCheck = {
