@@ -1,18 +1,20 @@
 import { after } from "next/server";
-import { cardById } from "./christianity";
+import { cardById as characterCardById, characterComprehensionExercises, characterGoal, characterReflectionRead } from "./character";
+import { cardById, moduleOn, storyComprehensionExercises } from "./christianity";
+import { wordPoint } from "./coverage";
 import { labelSpeakers } from "./diarize";
 import { buildExercises } from "./exercises";
 import { sentStyle, styleFor } from "./gameStyles";
-import { homeworkDone, sendsItself } from "./homework";
+import { autoEligible, homeworkDone, sendsItself } from "./homework";
 import { writeParentMessage } from "./parentMessage";
 import { getLesson, getStudent, updateLesson, updateStudent } from "./store";
 import { summarizeLesson } from "./summarize";
 import { fromSignals, levelCandidate, raiseSuggestions, type ProfileSignal } from "./suggestions";
-import { learningOpenTo } from "./tutorList";
+import { characterOpenTo, learningOpenTo } from "./tutorList";
 import { ensurePlanCheck, recordCovered, runPlanCheck } from "./planCheck";
 import { markUsed, redoFor } from "./redo";
 import { withUsage } from "./usage";
-import type { Homework, Lesson, Student } from "./types";
+import type { Exercise, Homework, Lesson, PlanCheck, ReadAndAnswer, Student } from "./types";
 
 /**
  * Homework goes out by itself.
@@ -133,6 +135,60 @@ export function buildGamesOnce(id: string, lesson: Lesson, student: Student): Pr
   return once(`games:${id}:${student.id}`, () => buildGames(id, lesson, student));
 }
 
+/**
+ * Whether the plan check (planCheck.ts) found enough of a Bible story's own
+ * facts actually taught to build homework about it - a majority, not every
+ * fact, since a lesson can genuinely only get partway through a long story.
+ * No check yet (still running, or no plan): unknown, so no story homework
+ * rather than a guess.
+ */
+function storyCoveredEnough(check: PlanCheck | undefined, card: Parameters<typeof storyComprehensionExercises>[0]): boolean {
+  if (!check) return false;
+  const facts = card.facts.filter((f) => !f.frame).map((f) => f.say);
+  if (!facts.length) return false;
+  const missed = new Set(check.missed);
+  return facts.filter((f) => !missed.has(f)).length / facts.length > 0.5;
+}
+
+/**
+ * Extra exercises (and, for Character, an unscored reflection read) grounded
+ * in the actual story or scenario this lesson's plan card covered - content-
+ * track-aware homework on the same shared engine (F09-T06 follow-up), not a
+ * second engine. Gated on the lesson's own plan check (planCheck.ts), not
+ * just on the card existing: homework reflects what the lesson actually
+ * reached, never the whole card regardless of how the lesson went. Built
+ * only from what the card already has written down - no model call, nothing
+ * invented, nothing scored about a child's belief or character. A story
+ * card is also gated the same way markSent already gates the programme
+ * path: unapproved content is skipped, not sent.
+ */
+export function trackExercises(lesson: Lesson): { exercises: Exercise[]; read?: ReadAndAnswer } {
+  const storyId = lesson.planCard?.storyId;
+  if (storyId) {
+    const card = cardById(storyId);
+    if (card?.approved && storyCoveredEnough(lesson.planCheck, card)) {
+      return { exercises: storyComprehensionExercises(card) };
+    }
+    return { exercises: [] };
+  }
+  const characterId = lesson.planCard?.characterId;
+  if (characterId) {
+    const card = characterCardById(characterId);
+    const check = lesson.planCheck;
+    // No per-scenario-part tracking exists for Character the way story facts
+    // have one - the card's own goal point (set as PlanCard.goal/words when
+    // the card was built, coverage.ts's cardPoints) is the only coverage
+    // signal available, same one checkPlan already grades for this lesson.
+    if (card && check && !check.missed.includes(characterGoal(card))) {
+      const missedWords = new Set(check.missed);
+      const covered = card.vocabulary.filter((v) => !missedWords.has(wordPoint(v.word)));
+      return { exercises: characterComprehensionExercises(card, covered), read: characterReflectionRead(card) };
+    }
+    return { exercises: [] };
+  }
+  return { exercises: [] };
+}
+
 async function buildGames(id: string, lesson: Lesson, student: Student): Promise<Outcome<Homework | undefined>> {
   try {
     // The tutor's "Practise these next time", read fresh: the student passed
@@ -142,7 +198,8 @@ async function buildGames(id: string, lesson: Lesson, student: Student): Promise
     // so the check comes first. A group's child would otherwise race the
     // group's check; a lesson with no plan does not wait at all.
     await ensurePlanCheck(lesson);
-    const exercises = await buildExercises(lesson, student, redo);
+    const track = trackExercises(lesson);
+    const exercises = [...(await buildExercises(lesson, student, redo)), ...track.exercises];
     if (exercises.length === 0) return fail("Could not build usable games from this lesson. Try again.", 502);
     let built = false;
     const updated = await updateLesson(id, (current) => {
@@ -150,7 +207,7 @@ async function buildGames(id: string, lesson: Lesson, student: Student): Promise
       if (current.homework?.answers || current.homework?.results?.length || current.studentId !== student.id) return null;
       const homework = current.homework ?? { focus: current.summary?.homeworkFocus ?? "" };
       built = true;
-      const next = { ...homework, exercises };
+      const next = { ...homework, exercises, ...(track.read && !homework.read ? { read: track.read } : {}) };
       if (redo.length) next.redo = redo.length;
       else delete next.redo;
       return { homework: next };
@@ -165,18 +222,52 @@ async function buildGames(id: string, lesson: Lesson, student: Student): Promise
 
 // ---------------------------------------------------------------- sending
 
-/** The homework as sent, or why it cannot go. Used by the tutor's Send and by the pipeline. */
-export function markSent(current: Lesson, student: Student): { homework: Homework } | { error: string; status: number } {
+/**
+ * The homework as sent, or why it cannot go. Used by the tutor's Send and by
+ * the pipeline.
+ *
+ * `characterOpen`: whether this tutor's Character access is open right now -
+ * the caller resolves it (an async lookup; this function stays synchronous
+ * so it can run inside a locked record update). Only read when the lesson
+ * carries a `characterId`; pass `true` for any other lesson.
+ */
+export function markSent(
+  current: Lesson,
+  student: Student,
+  characterOpen: boolean,
+): { homework: Homework } | { error: string; status: number } {
   const homework: Homework = { ...(current.homework ?? { focus: current.summary?.homeworkFocus ?? "" }) };
   if (!homework.imageFile && !homework.exercises?.length) {
     return { error: "Add a picture or build the games before sending.", status: 400 };
   }
-  // A story reaches a child only once its card is approved.
-  if (current.module && !cardById(current.module.storyId)?.approved) {
+  // Character access can be withdrawn after the lesson the same way
+  // Christianity consent can; rechecked here, at the moment of send (D36).
+  if (current.planCard?.characterId && !characterOpen) {
     return {
-      error: "This story's card is not approved yet, so it cannot be sent. You can still preview it.",
+      error: "Character Development access for this tutor is off right now, so this cannot be sent. You can still preview it.",
       status: 409,
     };
+  }
+  // A story reaches a child only once its card is approved - the scheduled
+  // programme's own lesson (module.storyId) or a live lesson taught from a
+  // Christianity-track plan card (planCard.storyId) alike. Checked again
+  // here, at the moment of send, not only when the lesson was taught: the
+  // parent's consent or the card's approval can both change in between, and
+  // a story already prepared must not go out once either has (D36).
+  const storyId = current.module?.storyId ?? current.planCard?.storyId;
+  if (storyId) {
+    if (!moduleOn(student)) {
+      return {
+        error: "Christianity access for this student is off right now, so this story cannot be sent. You can still preview it.",
+        status: 409,
+      };
+    }
+    if (!cardById(storyId)?.approved) {
+      return {
+        error: "This story's card is not approved yet, so it cannot be sent. You can still preview it.",
+        status: 409,
+      };
+    }
   }
   homework.sentAt ??= new Date().toISOString();
   delete homework.takenBackAt;
@@ -188,9 +279,14 @@ export function markSent(current: Lesson, student: Student): { homework: Homewor
 
 // ---------------------------------------------------------------- the pipeline
 
-/** Whether this lesson's homework is the server's to make and send now. */
-export function autoApplies(lesson: Lesson, student: Pick<Student, "archivedAt">): boolean {
-  if (student.archivedAt || !sendsItself(lesson)) return false;
+/**
+ * Whether this lesson's homework is the server's to build now, debrief in -
+ * a Bible story too: the founder rule only holds its SEND for the tutor (see
+ * autoApplies below), so Christianity still gets built the moment the
+ * debrief lands, just stopped one step short of the child's screen.
+ */
+export function buildApplies(lesson: Lesson, student: Pick<Student, "archivedAt">): boolean {
+  if (student.archivedAt || !autoEligible(lesson)) return false;
   // A group lesson becomes each child's own; theirs go out, not it.
   if (lesson.kind === "group") return false;
   const homework = lesson.homework;
@@ -198,6 +294,11 @@ export function autoApplies(lesson: Lesson, student: Pick<Student, "archivedAt">
   // Extra homework is built from the tutor's request; a lesson from its summary,
   // which is only written once the debrief is in.
   return lesson.kind === "practice" || Boolean(lesson.summary) || lesson.debrief.length > 0;
+}
+
+/** Whether this lesson's homework is the server's to make AND send now. */
+export function autoApplies(lesson: Lesson, student: Pick<Student, "archivedAt">): boolean {
+  return buildApplies(lesson, student) && sendsItself(lesson);
 }
 
 /**
@@ -212,7 +313,7 @@ async function pipeline(id: string): Promise<Outcome<Homework | undefined>> {
   let lesson = await getLesson(id);
   const student = lesson ? await getStudent(lesson.studentId) : null;
   if (!lesson || !student) return fail("No such lesson.", 404);
-  if (!autoApplies(lesson, student)) return { ok: true, value: lesson.homework };
+  if (!buildApplies(lesson, student)) return { ok: true, value: lesson.homework };
   // Whose the calls below are. Extra homework is told apart from a lesson's
   // own: it is priced as a thing of its own.
   const who = { lessonId: id, studentId: student.id, tutorId: student.tutorId };
@@ -246,11 +347,15 @@ async function pipeline(id: string): Promise<Outcome<Homework | undefined>> {
   }
 
   let problem: { error: string; status: number } | null = null;
+  // Read again, not the snapshot from the top of this run: the model calls
+  // above take real time, and consent or archiving can change while they run.
+  const sendingTo = (await getStudent(student.id)) ?? student;
+  const characterOpen = lesson.planCard?.characterId ? await characterOpenTo(sendingTo.tutorId) : true;
   const sent = await updateLesson(id, (current) => {
     // Decided again under the lock: the tutor may have sent, taken back or
     // moved it while the model was working.
-    if (current.studentId !== student.id || !autoApplies(current, student)) return null;
-    const result = markSent(current, student);
+    if (current.studentId !== student.id || !autoApplies(current, sendingTo)) return null;
+    const result = markSent(current, sendingTo, characterOpen);
     if ("error" in result) {
       problem = result;
       return null;

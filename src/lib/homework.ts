@@ -8,15 +8,27 @@ import type { ExerciseResult, Homework, Lesson, RoundAnswer } from "./types";
 export const AUTO_SINCE = "2026-11-17T21:00:00.000Z"; // 18 Nov, 02:00 in UTC+5
 
 /**
+ * Whether this lesson is new enough for homework automation to touch at
+ * all - built from the debrief, whether or not it then sends itself. A
+ * lesson from before this release keeps the fully manual flow untouched.
+ */
+export function autoEligible(lesson: Pick<Lesson, "createdAt">): boolean {
+  return lesson.createdAt >= AUTO_SINCE;
+}
+
+/**
  * Whether this lesson's homework is one that goes out by itself.
  *
  * Never a Bible story: it is prepared by itself, but the tutor opens the
- * overview and sends it (Viktor, 24 Nov) - a story is not sent unseen.
+ * overview and sends it (Viktor, 24 Nov) - a story is not sent unseen. That
+ * covers the scheduled programme's own lessons (module.storyId); a live
+ * lesson taught from a Christianity-track plan card tells a story the same
+ * way, through planCard.storyId, so it holds for send the same way too.
  */
-export function sendsItself(lesson: Pick<Lesson, "createdAt" | "module" | "review">): boolean {
+export function sendsItself(lesson: Pick<Lesson, "createdAt" | "module" | "review" | "planCard">): boolean {
   // A Smart Review is sent by the tutor, or by the learning schedule.
-  if (lesson.module || lesson.review) return false;
-  return lesson.createdAt >= AUTO_SINCE;
+  if (lesson.module || lesson.review || lesson.planCard?.storyId) return false;
+  return autoEligible(lesson);
 }
 
 /** XP a finished quest is worth, and how much a level takes. */

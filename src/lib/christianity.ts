@@ -362,9 +362,25 @@ function shuffled<T>(items: T[]): T[] {
 }
 
 /** A card question as a round, the right answer somewhere at random. */
-function questionRound(q: StoryQuestion): QuestionRound {
+export function questionRound(q: StoryQuestion): QuestionRound {
   const options = shuffled([q.answer, ...q.wrong]);
   return { question: q.question, options, answer: options.indexOf(q.answer), why: q.why };
+}
+
+/**
+ * Comprehension and sequencing for a story already taught live (F09-T06
+ * follow-up: content-track-aware homework). Unlike buildStoryHomework, this
+ * never calls a model: the lesson already told the story in the room, so
+ * homework here checks and reinforces it from the card's own authored facts
+ * - the same questions/sequence buildStoryHomework uses, reused rather than
+ * duplicated, just without a fresh retelling the child has already heard.
+ */
+export function storyComprehensionExercises(card: StoryCard): Exercise[] {
+  const topic = `Bible story: ${card.title}`;
+  return [
+    { kind: "questions", title: "About the story", topic, rounds: card.questions.map(questionRound) },
+    { kind: "order", title: "What came first?", topic, rounds: [{ events: card.sequence, why: card.sequence.join(" Then: ") }] },
+  ];
 }
 
 function kindRound(k: Retold["kindness"][number]): KindRound {
