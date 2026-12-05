@@ -10,6 +10,7 @@
  * The store writes under process.cwd()/data, so this runs in a temp folder.
  */
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -24,6 +25,7 @@ const { CHARACTER_CARDS, cardsByCategory } = await import("../src/content/charac
 const character = await import("../src/lib/character.ts");
 const resources = await import("../src/lib/resources.ts");
 const grounding = await import("../src/lib/resourceGrounding.ts");
+const store = await import("../src/lib/store.ts");
 const { CHARACTER_CATEGORIES } = await import("../src/lib/types.ts");
 
 const TUTOR = "tutor-character";
@@ -107,6 +109,47 @@ test("a book registers with no file, and the same book twice is the same resourc
   const again = await resources.addMetadataResource({ tutorId: TUTOR, sourceKind: "book", meta, book, scope: mine, rightsConfirmed: true });
   assert.ok(again.ok && again.duplicate);
   assert.equal(again.resource.id, first.resource.id);
+});
+
+test("a book saved under the old title-only hash is still recognised, not duplicated (F09-T06 follow-up)", async () => {
+  const legacyTutor = "tutor-legacy-book";
+  const title = "The 7 Habits of Happy Kids";
+  const now = new Date().toISOString();
+  const legacyId = "legacy-book-1";
+  // Before the author joined the dedupe key, this is the hash a saved book got.
+  const legacyHash = createHash("sha256").update(`${legacyTutor}:book:${title}`).digest("hex");
+  await store.saveResource(
+    {
+      id: legacyId,
+      tutorId: legacyTutor,
+      scope: mine,
+      title,
+      kind: "other",
+      sourceKind: "book",
+      book: resources.cleanBookMeta({ author: "Sean Covey" }),
+      rightsConfirmedAt: now,
+      family: legacyId,
+      revision: 1,
+      hash: legacyHash,
+      mime: "text/plain",
+      format: "text",
+      size: 0,
+      pages: 0,
+      text: "none",
+      fileName: `${legacyId}.txt`,
+      createdAt: now,
+    },
+    new Uint8Array(0),
+    { resourceId: legacyId, extractedAt: now, pages: [], chunks: [], notes: [], ms: 0 },
+  );
+
+  const meta = { title, kind: "other" };
+  const book = resources.cleanBookMeta({ author: "Sean Covey" });
+  const result = await resources.addMetadataResource({ tutorId: legacyTutor, sourceKind: "book", meta, book, scope: mine, rightsConfirmed: true });
+  assert.ok(result.ok && result.duplicate, "the legacy-hashed book must be found, not re-added");
+  assert.equal(result.resource.id, legacyId);
+  const all = await store.listResources(legacyTutor);
+  assert.equal(all.filter((r) => !r.deletedAt).length, 1, "no duplicate was created");
 });
 
 test("a video registers with no file, and rights must be confirmed", async () => {
