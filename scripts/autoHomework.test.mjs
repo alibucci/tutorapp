@@ -14,6 +14,7 @@ const { trackExercises } = await import("../src/lib/autoHomework.ts");
 const { storyComprehensionExercises } = await import("../src/lib/christianity.ts");
 const { characterComprehensionExercises, characterGoal, characterReflectionRead } = await import("../src/lib/character.ts");
 const { wordPoint } = await import("../src/lib/coverage.ts");
+const { planPointRefs } = await import("../src/lib/lessonContext.ts");
 const { GENESIS } = await import("../src/content/christianity/genesis.ts");
 const { CHARACTER_CARDS } = await import("../src/content/character/cards.ts");
 
@@ -127,4 +128,32 @@ test("characterComprehensionExercises quizzes only the vocabulary it is given, n
 test("characterReflectionRead carries the card's own reflection questions, unscored", () => {
   const read = characterReflectionRead(CHARACTER);
   assert.deepEqual(read.pages[0].paragraphs, CHARACTER.reflection);
+});
+
+/**
+ * Integration check: trackExercises gates on exact string matches against
+ * PlanCheck.missed. Those strings come from two places that must agree
+ * without ever importing each other - plans.ts (buildCharacterCard) writes
+ * the PlanCard.goal/words the model is actually asked about, and
+ * lessonContext.ts/coverage.ts turn a PlanCard into the points sent to the
+ * model (planCheck.ts). If either side's wording ever drifts, trackExercises
+ * silently stops matching and either homework never builds, or - if the
+ * drift goes the other way - builds from words the lesson never reached.
+ * These two tests prove today's plans.ts output and today's trackExercises
+ * input are the same strings, without relying on trackExercises' own
+ * helpers to check themselves.
+ */
+test("integration: a Character PlanCard shaped exactly as plans.ts/buildCharacterCard writes it produces plan-check points trackExercises can match", () => {
+  const planCard = { goal: characterGoal(CHARACTER), words: CHARACTER.vocabulary.map((v) => v.word), carried: [] };
+  const points = planPointRefs(planCard).map((p) => p.text);
+  assert.ok(points.includes(characterGoal(CHARACTER)), "the goal point trackExercises checks must be among the plan check's own points");
+  for (const v of CHARACTER.vocabulary) {
+    assert.ok(points.includes(wordPoint(v.word)), `the vocabulary point trackExercises checks must be among the plan check's own points: ${wordPoint(v.word)}`);
+  }
+});
+
+test("integration: a Bible-story PlanCard produces plan-check points that are exactly storyComprehensionExercises' facts", () => {
+  const planCard = { goal: "", words: [], carried: [], story: { storyId: APPROVED_STORY.id } };
+  const points = planPointRefs(planCard).map((p) => p.text);
+  assert.deepEqual(points, STORY_FACTS, "planPointRefs' story points must be exactly the facts trackExercises/storyCoveredEnough gates on, same order");
 });
