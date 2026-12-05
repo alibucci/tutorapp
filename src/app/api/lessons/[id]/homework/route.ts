@@ -1,6 +1,7 @@
 import { LIMIT, readForm, readJson } from "@/lib/http";
 import { NextResponse } from "next/server";
 import { lessonFor } from "@/lib/access";
+import { reopened } from "@/lib/assignment";
 import { markSent } from "@/lib/autoHomework";
 import { deleteImage, saveImage, updateLesson } from "@/lib/store";
 import type { Homework } from "@/lib/types";
@@ -98,12 +99,10 @@ export async function PATCH(request: Request, { params }: Params) {
     const next: Homework = {
       ...(current.homework ?? blankHomework(current.summary?.homeworkFocus)),
     };
-    // Hand it back for another go. Everything the child did is cleared -
-    // that is the point - so the tutor is warned before this is called.
+    // Hand it back for another go. What the child did is set aside as an
+    // earlier go (F11-T04), not deleted, so finished work stays on record.
     if (body.reopen === true) {
-      delete next.answers;
-      delete next.results;
-      return { homework: next };
+      return { homework: reopened(next, new Date().toISOString()) };
     }
 
     // Choosing one of the drawn options makes it the picture; the rest, and

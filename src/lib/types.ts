@@ -1202,6 +1202,21 @@ export type Homework = {
   redo?: number;
   /** When the tutor asked for this homework's mistakes to come back (redo.ts). */
   carriedAt?: string;
+  /**
+   * Earlier goes at this homework, oldest first: what the child had done
+   * when the tutor handed it back for another go (F11-T04). Kept so a
+   * reopen never wipes work that was already handed in. Absent on homework
+   * that was never reopened, which is every homework before this field.
+   */
+  earlier?: EarlierAttempt[];
+};
+
+/** One go at a homework, set aside when the tutor reopened it. */
+export type EarlierAttempt = {
+  /** When the tutor handed it back. */
+  reopenedAt: string;
+  answers?: HomeworkAnswers;
+  results?: ExerciseResult[];
 };
 
 export type ReadAndAnswer = {
