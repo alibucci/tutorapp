@@ -14,7 +14,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { renderDeck } from "../src/lib/deck.ts";
-import { LATE_MS, notRunning, OPEN_MS, SHOWN_MAX, ShownIn, withShown } from "../src/lib/shownSlides.ts";
+import { END_SLACK_MS, LATE_MS, notRunning, OPEN_MS, SHOWN_MAX, ShownIn, withShown } from "../src/lib/shownSlides.ts";
 import { deckInput, runDeck } from "./deckDom.mjs";
 
 const FOCUS = JSON.parse(readFileSync(new URL("./fixtures/deck-focus.json", import.meta.url), "utf8"));
@@ -33,7 +33,7 @@ test("a report is slide ids and screens only, and not too many", () => {
   assert.ok(!ShownIn.safeParse({ slides: Array.from({ length: 51 }, (_, n) => ({ id: `s${n}`, screen: "tutor" })) }).success);
   // Anything else in it is dropped, never kept.
   const parsed = ShownIn.parse({ slides: [{ id: "s1", screen: "class", said: "a child's words" }], name: "Ana" });
-  assert.deepEqual(parsed, { slides: [{ id: "s1", screen: "class" }] });
+  assert.deepEqual(parsed, { slides: [{ id: "s1", screen: "class", ago: 0 }] });
 });
 
 test("kept only on the lesson running from these slides", () => {
@@ -50,17 +50,31 @@ test("kept only on the lesson running from these slides", () => {
 
 test("each slide once, at the first time; the class's screen once it was there", () => {
   const ids = new Set(["s1", "s2", "s3"]);
-  const one = withShown(undefined, [{ id: "s1", screen: "tutor" }, { id: "gone", screen: "class" }], ids, iso(T0));
+  const one = withShown(undefined, [{ id: "s1", screen: "tutor", ago: 0 }, { id: "gone", screen: "class", ago: 0 }], ids, T0);
   assert.deepEqual(one, [{ id: "s1", at: iso(T0), screen: "tutor" }], "a slide the lesson no longer has is not kept");
-  assert.equal(withShown(one, [{ id: "s1", screen: "tutor" }], ids, iso(T0 + 1000)), null, "nothing new");
-  const two = withShown(one, [{ id: "s1", screen: "class" }, { id: "s2", screen: "class" }], ids, iso(T0 + 2000));
+  assert.equal(withShown(one, [{ id: "s1", screen: "tutor", ago: 0 }], ids, T0 + 1000), null, "nothing new");
+  const two = withShown(one, [{ id: "s1", screen: "class", ago: 0 }, { id: "s2", screen: "class", ago: 0 }], ids, T0 + 2000);
   assert.deepEqual(two, [
     { id: "s1", at: iso(T0), screen: "class" },
     { id: "s2", at: iso(T0 + 2000), screen: "class" },
   ]);
-  assert.equal(withShown(two, [{ id: "s1", screen: "tutor" }], ids, iso(T0 + 3000)), null, "never back to the tutor's alone");
+  assert.equal(withShown(two, [{ id: "s1", screen: "tutor", ago: 0 }], ids, T0 + 3000), null, "never back to the tutor's alone");
+  // Sent again later, it says when it was shown.
+  const late = withShown(undefined, [{ id: "s3", screen: "tutor", ago: 30_000 }], ids, T0 + 60_000);
+  assert.equal(late[0].at, iso(T0 + 30_000));
   const full = Array.from({ length: SHOWN_MAX }, (_, n) => ({ id: `x${n}`, at: iso(T0), screen: "tutor" }));
-  assert.equal(withShown(full, [{ id: "s3", screen: "class" }], ids, iso(T0)), null, "capped");
+  assert.equal(withShown(full, [{ id: "s3", screen: "class", ago: 0 }], ids, T0), null, "capped");
+});
+
+test("a slide that finished its wait after the lesson ended is not kept; one before it is, even reported late", () => {
+  const ids = new Set(["s1", "s2", "s3"]);
+  const ended = iso(T0);
+  const after = withShown(undefined, [{ id: "s1", screen: "tutor", ago: 0 }], ids, T0 + END_SLACK_MS + 1, ended);
+  assert.equal(after, null, "its five seconds ran out after the end");
+  const before = withShown(undefined, [{ id: "s2", screen: "class", ago: 4 * 60_000 }], ids, T0 + 3 * 60_000, ended);
+  assert.deepEqual(before, [{ id: "s2", at: iso(T0 - 60_000), screen: "class" }], "sent again after a dropped connection");
+  assert.ok(!ShownIn.safeParse({ slides: [{ id: "s1", screen: "tutor", ago: LATE_MS + 1 }] }).success);
+  assert.equal(ShownIn.parse({ slides: [{ id: "s1", screen: "tutor" }] }).slides[0].ago, 0);
 });
 
 // --- the deck's page script -----------------------------------------------------

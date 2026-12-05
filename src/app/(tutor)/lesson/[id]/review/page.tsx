@@ -8,6 +8,7 @@ import { HomeworkPanel } from "@/components/HomeworkPanel";
 import { redoState } from "@/lib/redo";
 import { ParentMessagePanel } from "@/components/ParentMessagePanel";
 import { PlanCheckPanel } from "@/components/PlanCheckPanel";
+import { lessonDeliveryFor } from "@/lib/plans";
 import { within } from "@/lib/planShared";
 import { SkillReview } from "@/components/SkillReview";
 import { SummaryPanel } from "@/components/SummaryPanel";
@@ -199,7 +200,13 @@ export default async function ReviewPage({
       {/* A child's lesson from a group: the plan was checked once, on the group lesson. */}
       {lesson.planCard && !lesson.groupId && lesson.summary &&
         (lesson.planCheck || within(lesson.summary.generatedAt, 3 * 60_000)) && (
-        <PlanCheckPanel lessonId={lesson.id} check={lesson.planCheck} planHref={`/plans/${lesson.planCard.planId}`} />
+        <PlanCheckPanel
+          lessonId={lesson.id}
+          check={lesson.planCheck}
+          planHref={`/plans/${lesson.planCard.planId}`}
+          delivery={await lessonDeliveryFor(lesson)}
+          deckHref={`/api/plans/${lesson.planCard.planId}/cards/${lesson.planCard.cardId}/deck`}
+        />
       )}
 
       <SkillReview key={student.id} lesson={lesson} studentName={student?.name} />

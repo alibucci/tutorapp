@@ -26,9 +26,19 @@ export const LATE_MS = 10 * 60_000;
 /** A lesson never ended still takes reports for this long after it was created, and no longer. */
 export const OPEN_MS = 6 * 60 * 60_000;
 
+/** A slide that finished its wait this soon after the lesson ended still counts (clocks and clicks are not exact). */
+export const END_SLACK_MS = 5_000;
+
 export const ShownIn = z.object({
   slides: z
-    .array(z.object({ id: z.string().min(1).max(80), screen: z.enum(["class", "tutor"]) }))
+    .array(
+      z.object({
+        id: z.string().min(1).max(80),
+        screen: z.enum(["class", "tutor"]),
+        /** How long ago it finished its wait, by the slide window's own clock; a report sent again later says so. */
+        ago: z.number().int().min(0).max(LATE_MS).default(0),
+      }),
+    )
     .min(1)
     .max(50),
 });
@@ -55,22 +65,28 @@ export function notRunning(
 /**
  * The lesson's shown slides with these added: each slide once, at the first
  * time it was shown, and on the class's screen once it was there at all.
- * Only slides the lesson has. Null when nothing changes.
+ * Only slides the lesson has, and only those that had been on screen long
+ * enough before the lesson ended. Null when nothing changes.
  */
 export function withShown(
   list: readonly ShownSlide[] | undefined,
   incoming: ShownInput["slides"],
   slideIds: ReadonlySet<string>,
-  now: string,
+  now: number,
+  endedAt?: string,
 ): ShownSlide[] | null {
   const out = [...(list ?? [])];
+  const end = endedAt ? Date.parse(endedAt) + END_SLACK_MS : Infinity;
   let changed = false;
   for (const s of incoming) {
     if (!slideIds.has(s.id)) continue;
+    const when = now - s.ago;
+    // Its five seconds ran out after the lesson ended: not shown during it.
+    if (when > end) continue;
     const at = out.findIndex((x) => x.id === s.id);
     if (at < 0) {
       if (out.length >= SHOWN_MAX) continue;
-      out.push({ id: s.id, at: now, screen: s.screen });
+      out.push({ id: s.id, at: new Date(when).toISOString(), screen: s.screen });
       changed = true;
     } else if (s.screen === "class" && out[at].screen !== "class") {
       out[at] = { ...out[at], screen: "class" };
