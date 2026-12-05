@@ -4,7 +4,7 @@ import { LIMIT, readJson } from "@/lib/http";
 import { AnswerIn, FixIn, liveSummary, liveWriteFor, reattribute, recordAnswer, voidResult, type Fixed, type Recorded } from "@/lib/live";
 import { actorName, applyMemoryWrite, tutorActor, type Actor } from "@/lib/memoryPolicy";
 import { characterCardOpen, planFor, storyCardOpen, studentsOf, updateCard } from "@/lib/plans";
-import { getPlan, updateStudent } from "@/lib/store";
+import { getCardRevisions, getPlan, updateStudent } from "@/lib/store";
 import { learningOpenTo } from "@/lib/tutorList";
 import type { LessonPlan } from "@/lib/types";
 
@@ -125,7 +125,13 @@ async function syncEvidence(plan: LessonPlan, cardId: string, checkId: string, s
       const fresh = await getPlan(plan.id);
       const card = fresh?.cards.find((c) => c.id === cardId);
       if (!fresh || !card) return;
-      const write = liveWriteFor(fresh.id, card, checkId, studentId);
+      // The quiz as the child answered it, if it has changed since (F06-T05):
+      // kept versions and slides taken out, never a proposal nobody taught.
+      const kept = await getCardRevisions(fresh.id, cardId);
+      const earlier = [...(kept?.revisions ?? []).flatMap((r) => r.slides), ...(card.materials?.held ?? []).filter((h) => h.why === "removed").map((h) => h.slide)].flatMap((s) =>
+        s.check ? [s.check] : [],
+      );
+      const write = liveWriteFor(fresh.id, card, checkId, studentId, earlier);
       if (!write) return;
       await updateStudent(studentId, (student) => applyMemoryWrite(student, write, actor).patch);
     });
