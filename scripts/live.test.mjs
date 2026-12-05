@@ -414,3 +414,26 @@ test("the tutor's summary: per check, per child and the class, struck-out answer
   const changed = liveSummary({ ...c, materials: { ...c.materials, slides: [{ ...c.materials.slides[0], check: { ...CHECK, version: 3 } }] } }, []);
   assert.equal(changed[0].current, false);
 });
+
+test("a correction after the quiz changed is written with the task the child answered (F06-T05)", () => {
+  // Ana answered version 2; after the lesson the tutor changed the quiz (now version 3, another topic).
+  const answered = play(card({ lessonId: "lesson-9" }), [answer({ reply: 1, studentId: "s-ana" }), answer({ round: 1, reply: 1, studentId: "s-ana" })]);
+  const later = { ...choose, topic: "Present perfect", skillIds: ["skill-other"] };
+  const changed = {
+    ...answered,
+    materials: { ...answered.materials, slides: [{ ...answered.materials.slides[0], check: { ...CHECK, version: 3, exercise: later, objectiveIds: ["obj-2"] } }] },
+  };
+  // Then she is struck out of one answer: the write reads version 2 as kept.
+  const fixed = voidResult(changed.live, changed.live[1].id, { by: "tutor:t1", now: at(60), reason: "Not her." });
+  const after = { ...changed, live: fixed.live };
+  const write = liveWriteFor("plan-1", after, "chk-1", "s-ana", [CHECK]);
+  assert.equal(write.ref.version, 2);
+  assert.equal(write.topic, "Past simple", "the topic she answered, not the new one");
+  assert.deepEqual(write.ref.objectiveIds, ["obj-1"]);
+  assert.ok(!write.skillRefs.includes("skill-other"));
+  assert.deepEqual(write.result && { right: write.result.right, total: write.result.total }, { right: 1, total: 1 });
+  // Version 2 kept nowhere: nothing is rewritten, the entry made then stays.
+  assert.equal(liveWriteFor("plan-1", after, "chk-1", "s-ana"), null);
+  // Unchanged quiz: as before, no earlier versions needed.
+  assert.equal(liveWriteFor("plan-1", answered, "chk-1", "s-ana").ref.version, 2);
+});

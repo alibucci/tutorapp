@@ -273,6 +273,7 @@ export function CardEditor({
             story={Boolean(card.story) || Boolean(card.character)}
             busy={building ? "building" : busy}
             writing={building && card.building?.step !== FIT_STEP}
+            teaching={Boolean(start?.started)}
             onSaved={() => router.refresh()}
             onAsk={async (slideIds, wish) => {
               const r = await call<Proposal>("slide:" + slideIds.join(","), `${base}/build`, { method: "POST", json: { slideIds, wish } });
@@ -1294,6 +1295,7 @@ function SlidesEditor({
   story,
   busy,
   writing,
+  teaching = false,
   onSaved,
   onAsk,
   onRedraw,
@@ -1310,6 +1312,8 @@ function SlidesEditor({
   busy: string | null;
   /** The lesson is being written: changes wait here until it is done. */
   writing: boolean;
+  /** A lesson from this card is being taught now (F06-T05): a changed quiz says what that means. */
+  teaching?: boolean;
   onSaved: () => void;
   /** The AI asked for these slides again; true when a proposal came back. */
   onAsk: (slideIds: string[], wish: string) => Promise<boolean>;
@@ -1696,7 +1700,7 @@ function SlidesEditor({
               aria-label="Word or phrase for the Listen button"
               onChange={(e) => edit(d.key, { say: e.target.value })}
             />
-            <ComponentFields d={d} set={(patch) => edit(d.key, patch)} />
+            <ComponentFields d={d} set={(patch) => edit(d.key, patch)} teaching={teaching} />
             <label className="block">
               <span className="label">Your notes - only you see them</span>
               <textarea className="field" rows={2} maxLength={500} value={d.notes ?? ""} onChange={(e) => edit(d.key, { notes: e.target.value })} />
@@ -2243,7 +2247,7 @@ const cells = (line: string) => line.split("|").map((c) => c.trim());
  * words and tables with "|" between their parts. Kept minimal on purpose -
  * the deck draws them; here the tutor only changes the words.
  */
-function ComponentFields({ d, set }: { d: Draft; set: (patch: Partial<Draft>) => void }) {
+function ComponentFields({ d, set, teaching = false }: { d: Draft; set: (patch: Partial<Draft>) => void; teaching?: boolean }) {
   switch (d.layout) {
     case "concept":
     case "discussion":
@@ -2321,7 +2325,9 @@ function ComponentFields({ d, set }: { d: Draft; set: (patch: Partial<Draft>) =>
         />
       );
     case "check":
-      return d.check ? <CheckFields check={d.check} onChange={(exercise) => set({ check: { ...d.check!, exercise } })} /> : null;
+      return d.check ? (
+        <CheckFields check={d.check} teaching={teaching} onChange={(exercise) => set({ check: { ...d.check!, exercise } })} />
+      ) : null;
     default:
       return null;
   }
@@ -2332,7 +2338,7 @@ function ComponentFields({ d, set }: { d: Draft; set: (patch: Partial<Draft>) =>
  * by round. Changing it makes a new version of the check when saved; answers
  * already given stay with the version they answered.
  */
-function CheckFields({ check, onChange }: { check: LiveCheck; onChange: (exercise: Exercise) => void }) {
+function CheckFields({ check, teaching, onChange }: { check: LiveCheck; teaching: boolean; onChange: (exercise: Exercise) => void }) {
   const ex = check.exercise;
   const problems = exerciseProblems(ex);
   // One round changed, the others as they are. The kind never changes here.
@@ -2367,6 +2373,12 @@ function CheckFields({ check, onChange }: { check: LiveCheck; onChange: (exercis
           version {check.version} · {check.mode === "check" ? "answered alone first" : "practice, with hints"}
         </span>
       </div>
+      {teaching && (
+        <p className="note t-small">
+          A lesson from these slides is going on now. A change here makes a new version of the quiz: answers already given stay with this one,
+          and the lesson screen needs reloading before the new version can be answered.
+        </p>
+      )}
       <input
         className="field"
         value={ex.title}

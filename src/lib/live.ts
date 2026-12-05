@@ -334,6 +334,13 @@ export function liveEvidenceOf(
  * answers, a check no longer on the card (its kind and topic are gone with
  * it, so the entry made earlier stays as it was), or nothing ever answered.
  *
+ * The task is the one the child answered (F06-T05): when the quiz was
+ * changed after the lesson, a correction to an answer is written with the
+ * earlier version's kind, topic, skills and objectives, found among
+ * `earlier` (the card's kept versions and held slides), never with the new
+ * task's. An answered version found nowhere is null too: the entry made
+ * when it was answered stays as it was, rather than be rewritten wrongly.
+ *
  * Which skills: the exercise's own skill ids, then the skill names and
  * concepts of the objectives the check is for (LessonBlueprint), then the
  * exercise's topic. memoryPolicy records it only on skills the child already
@@ -344,16 +351,20 @@ export function liveWriteFor(
   card: Pick<PlanCard, "id" | "materials" | "live" | "blueprint" | "lessonId">,
   checkId: string,
   studentId: string | undefined,
+  earlier: readonly LiveCheck[] = [],
 ): Extract<MemoryWrite, { kind: "live_result" }> | null {
   if (!studentId) return null;
-  const check = checksOf(card.materials?.slides ?? []).get(checkId);
-  if (!check) return null;
+  const now = checksOf(card.materials?.slides ?? []).get(checkId);
+  if (!now) return null;
   const live = card.live ?? [];
   const ever = live.some((r) => r.checkId === checkId && r.studentId === studentId);
   // A child once named and since struck out or moved: the write clears the
   // entry. Never named at all: nothing to write.
   if (!ever) return null;
   const found = liveEvidenceOf(live, checkId, studentId);
+  const check =
+    !found || found.version === now.version ? now : earlier.find((c) => c.id === checkId && c.version === found.version);
+  if (!check) return null;
   const objectives = (card.blueprint?.objectives ?? []).filter((o) => check.objectiveIds?.includes(o.id));
   const skillRefs = [
     ...(check.exercise.skillIds ?? []),
