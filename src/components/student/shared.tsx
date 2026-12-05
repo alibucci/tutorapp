@@ -34,7 +34,8 @@ export function changedNoteOf(student: Student, session: Session): string | unde
 
 /** The row label the page had before the tabs, kept word for word for the classic page. */
 function classicKind(lesson: Lesson): string {
-  if (lesson.module) return "Christianity";
+  if (lesson.module || lesson.planCard?.storyId) return "Christianity";
+  if (lesson.planCard?.characterId) return "Character Development";
   if (lesson.kind === "practice") return "extra homework";
   return lesson.mode === "classroom" ? "in the room" : "online";
 }

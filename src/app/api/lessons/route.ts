@@ -7,8 +7,35 @@ import { createLesson, getGroup, getPlan, listLessons, listStudents } from "@/li
 import {
   DEFAULT_LANGUAGE,
   LESSON_LANGUAGES,
+  type Lesson,
   type LessonMode,
 } from "@/lib/types";
+
+/** A second tap of the same launch button, close enough to be the same one. */
+const RELAUNCH_WINDOW_MS = 5 * 60 * 1000;
+
+/**
+ * An empty lesson an earlier click of this same launch already made: no
+ * recording started, nothing said, same student, same shape, made moments
+ * ago. Reusing it instead of making another is what keeps a doubled tap
+ * (or a slow page the tutor tapped again) from doubling the History record -
+ * it never touches a lesson that has anything in it, so teaching the same
+ * card again later always gets its own fresh lesson.
+ */
+export function emptyRelaunchOf(
+  lessons: Lesson[],
+  kind: Lesson["kind"],
+  mode: LessonMode,
+  planCard: { planId: string; cardId: string } | null,
+  now: number,
+): Lesson | undefined {
+  return lessons.find((l) => {
+    if (l.kind !== kind || l.mode !== mode) return false;
+    if (l.startedAt || (l.transcript?.length ?? 0) > 0 || (l.debrief?.length ?? 0) > 0) return false;
+    if (now - Date.parse(l.createdAt) > RELAUNCH_WINDOW_MS) return false;
+    return planCard ? l.planCard?.planId === planCard.planId && l.planCard?.cardId === planCard.cardId : !l.planCard;
+  });
+}
 
 export async function GET(request: Request) {
   const session = await getSession();
@@ -71,9 +98,14 @@ export async function POST(request: Request) {
     );
   }
 
+  const mode = body.mode === "classroom" ? "classroom" : "online";
+  const kind = body.kind === "intro" ? ("intro" as const) : undefined;
+  const existing = emptyRelaunchOf(await listLessons(body.studentId), kind, mode, planCard, Date.now());
+  if (existing) return NextResponse.json(existing, { status: 200 });
+
   const lesson = await createLesson({
     title: body.title.trim(),
-    mode: body.mode === "classroom" ? "classroom" : "online",
+    mode,
     language: LESSON_LANGUAGES.some((l) => l.tag === body.language)
       ? body.language!
       : DEFAULT_LANGUAGE,
@@ -83,7 +115,7 @@ export async function POST(request: Request) {
     studentId: body.studentId,
     // A spoken note about a child nobody has taught yet. Nothing is recorded,
     // so consent does not come into it.
-    ...(body.kind === "intro" && { kind: "intro" as const }),
+    ...(kind && { kind }),
     ...(planCard && { planCard }),
   });
   if (planCard) await linkLesson(planCard, lesson.id);
