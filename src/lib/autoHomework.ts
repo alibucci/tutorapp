@@ -228,8 +228,11 @@ export function markSent(current: Lesson, student: Student): { homework: Homewor
   if (!homework.imageFile && !homework.exercises?.length) {
     return { error: "Add a picture or build the games before sending.", status: 400 };
   }
-  // A story reaches a child only once its card is approved.
-  if (current.module && !cardById(current.module.storyId)?.approved) {
+  // A story reaches a child only once its card is approved - the scheduled
+  // programme's own lesson (module.storyId) or a live lesson taught from a
+  // Christianity-track plan card (planCard.storyId) alike.
+  const storyId = current.module?.storyId ?? current.planCard?.storyId;
+  if (storyId && !cardById(storyId)?.approved) {
     return {
       error: "This story's card is not approved yet, so it cannot be sent. You can still preview it.",
       status: 409,
