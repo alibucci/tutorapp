@@ -76,7 +76,8 @@ export async function runSchedule(studentId: string, now = Date.now()): Promise<
   // The agency's policy and "I approve practice first" both override "sent by itself".
   if (effectiveMode(schedule, await getLearningPolicy(), student.profile?.learning?.approval) === "auto") {
     const sent = await updateLesson(lessonId, (current) => {
-      const r = markSent(current, student);
+      // A Smart Review never carries a Character plan card - nothing to recheck.
+      const r = markSent(current, student, true);
       return "error" in r ? null : { homework: r.homework };
     });
     const e: ScheduleEvent = sent?.homework?.sentAt

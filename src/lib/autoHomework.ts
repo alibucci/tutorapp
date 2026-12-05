@@ -10,7 +10,7 @@ import { writeParentMessage } from "./parentMessage";
 import { getLesson, getStudent, updateLesson, updateStudent } from "./store";
 import { summarizeLesson } from "./summarize";
 import { fromSignals, levelCandidate, raiseSuggestions, type ProfileSignal } from "./suggestions";
-import { learningOpenTo } from "./tutorList";
+import { characterOpenTo, learningOpenTo } from "./tutorList";
 import { ensurePlanCheck, recordCovered, runPlanCheck } from "./planCheck";
 import { markUsed, redoFor } from "./redo";
 import { withUsage } from "./usage";
@@ -222,11 +222,31 @@ async function buildGames(id: string, lesson: Lesson, student: Student): Promise
 
 // ---------------------------------------------------------------- sending
 
-/** The homework as sent, or why it cannot go. Used by the tutor's Send and by the pipeline. */
-export function markSent(current: Lesson, student: Student): { homework: Homework } | { error: string; status: number } {
+/**
+ * The homework as sent, or why it cannot go. Used by the tutor's Send and by
+ * the pipeline.
+ *
+ * `characterOpen`: whether this tutor's Character access is open right now -
+ * the caller resolves it (an async lookup; this function stays synchronous
+ * so it can run inside a locked record update). Only read when the lesson
+ * carries a `characterId`; pass `true` for any other lesson.
+ */
+export function markSent(
+  current: Lesson,
+  student: Student,
+  characterOpen: boolean,
+): { homework: Homework } | { error: string; status: number } {
   const homework: Homework = { ...(current.homework ?? { focus: current.summary?.homeworkFocus ?? "" }) };
   if (!homework.imageFile && !homework.exercises?.length) {
     return { error: "Add a picture or build the games before sending.", status: 400 };
+  }
+  // Character access can be withdrawn after the lesson the same way
+  // Christianity consent can; rechecked here, at the moment of send (D36).
+  if (current.planCard?.characterId && !characterOpen) {
+    return {
+      error: "Character Development access for this tutor is off right now, so this cannot be sent. You can still preview it.",
+      status: 409,
+    };
   }
   // A story reaches a child only once its card is approved - the scheduled
   // programme's own lesson (module.storyId) or a live lesson taught from a
@@ -330,11 +350,12 @@ async function pipeline(id: string): Promise<Outcome<Homework | undefined>> {
   // Read again, not the snapshot from the top of this run: the model calls
   // above take real time, and consent or archiving can change while they run.
   const sendingTo = (await getStudent(student.id)) ?? student;
+  const characterOpen = lesson.planCard?.characterId ? await characterOpenTo(sendingTo.tutorId) : true;
   const sent = await updateLesson(id, (current) => {
     // Decided again under the lock: the tutor may have sent, taken back or
     // moved it while the model was working.
     if (current.studentId !== student.id || !autoApplies(current, sendingTo)) return null;
-    const result = markSent(current, sendingTo);
+    const result = markSent(current, sendingTo, characterOpen);
     if ("error" in result) {
       problem = result;
       return null;

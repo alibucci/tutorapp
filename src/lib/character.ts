@@ -263,14 +263,26 @@ function referencePoints(reference: Grounding): string[] {
 // The homework (F09-T06 follow-up: content-track-aware homework)
 // ---------------------------------------------------------------------------
 
-/** One vocabulary word as a "which word fits" round: the other cards' words are the wrong options. */
-function wordsRound(term: CharacterCard["vocabulary"][number], others: CharacterCard["vocabulary"]): WordsRound {
-  const wrong = others.filter((o) => o.word !== term.word).map((o) => o.word);
+/**
+ * One vocabulary word as a "which word fits" round: the wrong options are
+ * padded from the card's full vocabulary, never only the (possibly
+ * narrowed) words being quizzed, so there are always at least three to
+ * choose from - and shuffled, so the right one isn't always the first
+ * button. Null when even the full card can't make three distinct options.
+ */
+function wordsRound(term: CharacterCard["vocabulary"][number], pool: CharacterCard["vocabulary"]): WordsRound | null {
+  const wrong = pool.filter((o) => o.word !== term.word).map((o) => o.word);
   const options = [term.word, ...wrong].slice(0, 4);
+  if (options.length < 3) return null;
+  const order = options.map((_, i) => i);
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
   return {
     meaning: term.meaning,
-    options,
-    answer: 0,
+    options: order.map((i) => options[i]),
+    answer: order.indexOf(0),
     why: `${term.word}: ${term.meaning}`,
   };
 }
@@ -294,13 +306,9 @@ export function characterComprehensionExercises(card: CharacterCard, vocabulary:
   const exercises: Exercise[] = [
     { kind: "order", title: "What happened?", topic, rounds: [{ events: card.scenario, why: card.scenario.join(" Then: ") }] },
   ];
-  if (vocabulary.length >= 2) {
-    exercises.push({
-      kind: "words",
-      title: "New words",
-      topic,
-      rounds: vocabulary.map((v) => wordsRound(v, vocabulary)),
-    });
+  const rounds = vocabulary.map((v) => wordsRound(v, card.vocabulary)).filter((r): r is WordsRound => r !== null);
+  if (rounds.length >= 2) {
+    exercises.push({ kind: "words", title: "New words", topic, rounds });
   }
   return exercises;
 }

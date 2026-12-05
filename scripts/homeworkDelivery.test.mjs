@@ -56,7 +56,7 @@ test("markSent refuses a live-lesson story whose card is not confirmed approved"
     planCard: { planId: "p1", cardId: "c1", storyId: "no-such-story-synthetic-id" },
     homework: { focus: "", exercises: [{ kind: "order", title: "t", topic: "t", rounds: [{ events: ["a"], why: "a" }] }] },
   });
-  const result = markSent(current, CONSENTED);
+  const result = markSent(current, CONSENTED, true);
   assert.ok("error" in result, "an unconfirmed story card must block sending, not just hide a warning");
   assert.equal(result.status, 409);
 });
@@ -66,7 +66,7 @@ test("markSent sends a live-lesson story whose card is approved and whose consen
     planCard: { planId: "p1", cardId: "c1", storyId: APPROVED_STORY.id },
     homework: { focus: "", exercises: [{ kind: "questions", title: "t", topic: "t", rounds: [{ question: "q", options: ["a"], answer: 0, why: "a" }] }] },
   });
-  const result = markSent(current, CONSENTED);
+  const result = markSent(current, CONSENTED, true);
   assert.ok("homework" in result);
   assert.ok(result.homework.sentAt);
 });
@@ -76,7 +76,7 @@ test("markSent still refuses the scheduled programme's unapproved story (regress
     module: { id: "m1", storyId: "no-such-story-synthetic-id" },
     homework: { focus: "", exercises: [{ kind: "order", title: "t", topic: "t", rounds: [{ events: ["a"], why: "a" }] }] },
   });
-  const result = markSent(current, CONSENTED);
+  const result = markSent(current, CONSENTED, true);
   assert.ok("error" in result);
 });
 
@@ -85,7 +85,7 @@ test("markSent never gates a Character-track lesson on story approval - Characte
     planCard: { planId: "p1", cardId: "c1", characterId: CHARACTER.id },
     homework: { focus: "", exercises: [{ kind: "order", title: "t", topic: "t", rounds: [{ events: ["a"], why: "a" }] }] },
   });
-  const result = markSent(current, STUDENT);
+  const result = markSent(current, STUDENT, true);
   assert.ok("homework" in result, "a Character lesson must not be blocked by the story-approval check");
 });
 
@@ -135,7 +135,7 @@ test("markSent refuses a story once Christianity consent for this student has be
     planCard: { planId: "p1", cardId: "c1", storyId: APPROVED_STORY.id },
     homework: { focus: "", exercises: [{ kind: "order", title: "t", topic: "t", rounds: [{ events: ["a"], why: "a" }] }] },
   });
-  const result = markSent(current, REVOKED);
+  const result = markSent(current, REVOKED, true);
   assert.ok("error" in result, "revoked consent must block sending, prepared or not");
   assert.equal(result.status, 409);
 });
@@ -145,7 +145,7 @@ test("markSent still sends the same story once consent is confirmed on", () => {
     planCard: { planId: "p1", cardId: "c1", storyId: APPROVED_STORY.id },
     homework: { focus: "", exercises: [{ kind: "order", title: "t", topic: "t", rounds: [{ events: ["a"], why: "a" }] }] },
   });
-  const result = markSent(current, CONSENTED);
+  const result = markSent(current, CONSENTED, true);
   assert.ok("homework" in result);
   assert.ok(result.homework.sentAt);
 });
@@ -155,6 +155,45 @@ test("a revoked Christianity consent never blocks a Character-track lesson - the
     planCard: { planId: "p1", cardId: "c1", characterId: CHARACTER.id },
     homework: { focus: "", exercises: [{ kind: "order", title: "t", topic: "t", rounds: [{ events: ["a"], why: "a" }] }] },
   });
-  const result = markSent(current, REVOKED);
+  const result = markSent(current, REVOKED, true);
   assert.ok("homework" in result, "Character has its own authorization rules, not Christianity's consent flag");
+});
+
+// --------------------------------------------------------------------------
+// Character access withdrawn after the lesson (D36, same principle as
+// Christianity consent above): the caller resolves characterOpenTo and
+// passes it in, since markSent itself stays synchronous.
+// --------------------------------------------------------------------------
+
+test("markSent refuses a Character-track lesson once this tutor's Character access is off", () => {
+  const current = lesson({
+    planCard: { planId: "p1", cardId: "c1", characterId: CHARACTER.id },
+    homework: { focus: "", exercises: [{ kind: "order", title: "t", topic: "t", rounds: [{ events: ["a"], why: "a" }] }] },
+  });
+  const result = markSent(current, STUDENT, false);
+  assert.ok("error" in result, "withdrawn Character access must block sending, prepared or not");
+  assert.equal(result.status, 409);
+});
+
+test("markSent still sends the same Character lesson once access is confirmed open", () => {
+  const current = lesson({
+    planCard: { planId: "p1", cardId: "c1", characterId: CHARACTER.id },
+    homework: { focus: "", exercises: [{ kind: "order", title: "t", topic: "t", rounds: [{ events: ["a"], why: "a" }] }] },
+  });
+  const result = markSent(current, STUDENT, true);
+  assert.ok("homework" in result);
+  assert.ok(result.homework.sentAt);
+});
+
+test("characterOpen is never read for a Bible-story or ordinary lesson - only a characterId lesson can be blocked by it", () => {
+  const story = lesson({
+    planCard: { planId: "p1", cardId: "c1", storyId: APPROVED_STORY.id },
+    homework: { focus: "", exercises: [{ kind: "order", title: "t", topic: "t", rounds: [{ events: ["a"], why: "a" }] }] },
+  });
+  assert.ok("homework" in markSent(story, CONSENTED, false), "characterOpen=false must not block a story lesson");
+
+  const ordinary = lesson({
+    homework: { focus: "", exercises: [{ kind: "order", title: "t", topic: "t", rounds: [{ events: ["a"], why: "a" }] }] },
+  });
+  assert.ok("homework" in markSent(ordinary, STUDENT, false), "characterOpen=false must not block an ordinary lesson");
 });
