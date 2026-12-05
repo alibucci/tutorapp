@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { lessonFor } from "@/lib/access";
 import { autoHomeworkAfter } from "@/lib/autoHomework";
 import { deleteLessonForever } from "@/lib/deleteRun";
+import { recordTaughtEnd } from "@/lib/plans";
 import { updateLesson } from "@/lib/store";
 import { z } from "zod";
 
@@ -114,6 +115,8 @@ export async function PATCH(request: Request, { params }: Params) {
   if (found.lesson.startedAt) delete patch.startedAt;
 
   const lesson = await updateLesson(id, patch);
+  // The lesson has ended: slides changed during it are kept as taught too (F10-T02).
+  if (lesson && patch.endedAt) await recordTaughtEnd(id);
   // The debrief is in: the summary, the games and sending them follow by
   // themselves, whether or not the tutor opens the review page. Autosaves of
   // the spoken debrief carry only its transcript, so they do not start this.

@@ -1,4 +1,4 @@
-import type { PlanCard, PlanCheck, Slide } from "./types";
+import type { PlanCard, PlanCheck, PlanPoint, Slide } from "./types";
 
 /**
  * What a lesson taught from a plan card actually reached, in a form the
@@ -40,7 +40,7 @@ export const activityPoint = (title: string) => `the activity "${title}"`;
 export const isActivityPoint = (text: string) => /^the activity ".*"$/.test(text);
 
 /** One thing the plan asked for, with its blueprint id when it has one. */
-export type PlanPoint = { text: string; ref?: string; kind: "goal" | "objective" | "activity" | "word" | "carried" | "story" };
+export type { PlanPoint } from "./types";
 
 /**
  * What a card asked for, as points to tick, without the store. A card with a

@@ -130,6 +130,7 @@ function everyLessonField() {
     studentGroupId: S("studentGroupId"),
     planCard: { planId: "p", cardId: "c" },
     planCheck: { done: [S("planCheck")], partial: [], missed: [] },
+    taughtFrom: { at: AT, points: [{ text: S("taughtFrom"), kind: "goal" }], words: [S("taughtFrom.words")], goal: S("taughtFrom.goal") },
     createdAt: AT,
     startedAt: AT,
     endedAt: AT,

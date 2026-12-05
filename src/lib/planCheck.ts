@@ -1,11 +1,11 @@
 import { z } from "zod";
 import { isActivityPoint, verdictsByRef } from "./coverage";
-import { checkedLesson, planPointRefs } from "./lessonContext";
+import { checkedLesson, plannedFor, planPointRefs } from "./lessonContext";
 import { MODEL_FAST, complete } from "./llm";
 import { studentsOf, updateCard } from "./plans";
 import { recordLiveStory, storyFor } from "./storySlides";
 import { getLesson, getPlan, updateLesson, updatePlan } from "./store";
-import { promptLabel, type Lesson, type PlanCard, type PlanCheck } from "./types";
+import { promptLabel, type Lesson, type PlanCheck, type PlanPoint } from "./types";
 
 export { lessonContext, planPoints } from "./lessonContext";
 
@@ -67,8 +67,11 @@ function render(lesson: Lesson, points: string[]): string {
   ].join("\n");
 }
 
-export async function checkPlan(lesson: Lesson, card: PlanCard): Promise<PlanCheck> {
-  const refs = planPointRefs(card);
+/**
+ * Check the lesson against the plan's points: the ones it was taught from
+ * (F10-T02), never the card as edited since.
+ */
+export async function checkPlan(lesson: Lesson, refs: PlanPoint[]): Promise<PlanCheck> {
   const points = refs.map((p) => p.text);
   const result: PlanCheck & { unclear: string[] } = {
     done: [],
@@ -129,7 +132,10 @@ async function checkAndRecord(lessonId: string, summaryCovered: string[]): Promi
     const plan = await getPlan(lesson.planCard.planId);
     const card = plan?.cards.find((c) => c.id === lesson.planCard!.cardId);
     if (!plan || !card) return null;
-    const check = await checkPlan(lesson, card);
+    // The plan as it was when the lesson started: an edit to the card after
+    // the lesson must not change what the lesson is checked against.
+    const { points } = plannedFor(lesson, card, () => planPointRefs(card));
+    const check = await checkPlan(lesson, points);
     await updateLesson(lessonId, (current) => (current.planCheck ? null : { planCheck: check }));
     await updateCard(plan.id, card.id, (now) => ({
       status: "done",
