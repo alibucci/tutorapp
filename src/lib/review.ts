@@ -149,8 +149,11 @@ export async function buildReviewGames(lessonId: string, student: Student, minut
       () => buildExercises(lesson, learner, []),
     );
     if (!exercises.length) return false;
-    // Each game counts toward the skills the review was made for.
-    const linked = exercises.map((e) => ({ ...e, skillIds: e.skillIds?.length ? e.skillIds : lesson.review!.skillIds }));
+    // Each game already carries only the skills it practises (F12-T03). A game
+    // that named none is left unlinked rather than counted for every skill the
+    // review is for; a review with one skill has no such doubt.
+    const own = lesson.review!.skillIds;
+    const linked = exercises.map((e) => (e.skillIds?.length || own.length !== 1 ? e : { ...e, skillIds: own }));
     const saved = await updateLesson(lessonId, (current) =>
       current.homework?.results?.length || current.homework?.answers
         ? null
