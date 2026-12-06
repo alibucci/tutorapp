@@ -20,7 +20,7 @@ export async function PATCH(request: Request, { params }: Params) {
     approved?: boolean;
   }>(request, LIMIT.medium);
   if (parsed instanceof Response) return parsed;
-  const patch = parsed;
+  const patch = parsed && typeof parsed === "object" ? parsed : {};
 
   const result = applyReportPatch(report, patch, new Date().toISOString());
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: 400 });
