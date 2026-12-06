@@ -1,6 +1,7 @@
 import { gameScore, homeworkDone, homeworkImageUrl, progressByTopic, resultScore } from "@/lib/homework";
 import { forFamily, forFamilyLesson } from "@/lib/familyView";
-import { listLessons, listReports } from "@/lib/store";
+import { parentEvidence, type ParentEvidence } from "@/lib/parentEvidence";
+import { listGroupLessons, listLessons, listReports } from "@/lib/store";
 import { parentTimeline, type ParentItem } from "@/lib/timeline";
 import { learningOpenTo } from "@/lib/tutorList";
 import {
@@ -14,6 +15,8 @@ import {
 import { ACTIVITY_LABEL, type ActivityKind, type ParentWeek, activityKind, parentWeek, plannedMinutes } from "@/lib/week";
 
 const DATE = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
+/** Stored as plain Y-M-D (UTC midnight): shown as that day wherever the server runs. */
+const DAY_UTC = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 
 /**
  * The parent's screen.
@@ -43,7 +46,14 @@ export async function ParentHome({
   const homework = lessons.filter((l) => l.homework?.sentAt);
   const timeline = parentTimeline(lessons);
   // "This week" is part of continuous learning: without it the page stays as it was.
-  const week = (await learningOpenTo(student.tutorId)) ? parentWeekIfAny(student, lessons, homework.length > 0) : null;
+  const learningOn = await learningOpenTo(student.tutorId);
+  const week = learningOn ? parentWeekIfAny(student, lessons, homework.length > 0) : null;
+  // Group lessons the child took part in count as lessons held (listLessons leaves them out).
+  // Who took part is read from the stored lesson; only the family's copy goes further.
+  const groupLessons = learningOn
+    ? (await listGroupLessons()).filter((l) => l.groupStudentIds?.includes(student.id)).map(forFamilyLesson)
+    : [];
+  const evidence = learningOn ? parentEvidence(lessons, groupLessons) : null;
 
   return (
     <div className="stack-lg">
@@ -118,10 +128,40 @@ export async function ParentHome({
 
       {week && <ThisWeek week={week} name={student.name} />}
 
+      {evidence && <EvidenceBasis evidence={evidence} />}
+
       <LessonTimeline items={timeline} />
 
       <HomeworkHistory lessons={homework} name={student.name} linkKey={linkKey} learning={Boolean(week)} />
     </div>
+  );
+}
+
+/**
+ * What this page is based on: lessons held, notes sent and practice finished
+ * as separate counts (never one score), the dates they cover, and where the
+ * evidence is thin, a plain sentence saying so.
+ */
+function EvidenceBasis({ evidence: e }: { evidence: ParentEvidence }) {
+  const day = (ymd: string) => DAY_UTC.format(new Date(ymd));
+  const range = e.from && e.to ? (e.from === e.to ? day(e.from) : `${day(e.from)} \u2013 ${day(e.to)}`) : null;
+  const empty = e.lessonsHeld === 0 && e.activitiesFinished === 0;
+  return (
+    <section className="card card-pad space-y-2">
+      <h2 className="t-eyebrow">What this page is based on</h2>
+      {!empty && (
+        <p className="t-body">
+          {e.lessonsHeld} {e.lessonsHeld === 1 ? "lesson" : "lessons"} held, {e.notesSent} with a note sent to you,{" "}
+          {e.activitiesFinished} practice {e.activitiesFinished === 1 ? "activity" : "activities"} finished.
+        </p>
+      )}
+      {range && <p className="t-small t-muted">Covers {range}.</p>}
+      {e.limits.map((l) => (
+        <p key={l} className="t-small t-muted">
+          {l}
+        </p>
+      ))}
+    </section>
   );
 }
 
