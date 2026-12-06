@@ -2028,14 +2028,58 @@ export type PlanMilestone = PlanEntity & {
   goalId: string;
   /** Other milestones (same plan, same level) that must come first. Checked for loops when saved - plans.ts's prerequisiteProblems(). */
   prerequisiteIds?: string[];
+  /** The tutor's own step (1-based, PlanBrief.steps) this milestone carries out, in a tutor-directed plan. */
+  step?: number;
 };
+
+/** Roughly how many lessons an objective takes: small about one, medium two, large three (planEngine.ts). */
+export type PlanEffort = "small" | "medium" | "large";
 
 export type PlanObjective = PlanEntity & {
   milestoneId: string;
   successCriteria?: string;
-  estimatedEffort?: "small" | "medium" | "large";
+  estimatedEffort?: PlanEffort;
   /** Other objectives (same plan, same level) that must come first. Checked for loops when saved - plans.ts's prerequisiteProblems(). */
   prerequisiteIds?: string[];
+};
+
+/**
+ * How a plan's structure is asked for (F08-T02). "auto": from the
+ * learners' profiles and practice. "tutor": from the tutor's own steps,
+ * kept in their order and mandatory. One engine for both (planEngine.ts);
+ * a curriculum-led way in joins it later.
+ */
+export type PlanPath = "auto" | "tutor";
+
+export type PlanBrief = {
+  path: PlanPath;
+  /** What the learner works towards, in the tutor's words. */
+  goal?: string;
+  /** A tutor-directed plan's steps, in order. */
+  steps?: string[];
+  /** Planned lessons a week: what the time available is worked out from. F13 still books them. */
+  lessonsPerWeek: number;
+  /** An end date ("2027-03-01"). Absent: ongoing. */
+  until?: string;
+  /** Weeks without lessons before `until` (holidays). */
+  weeksOff?: number;
+};
+
+/**
+ * A drafted structure waiting for the tutor (F08-T02): nothing on the plan
+ * changes until it is approved, and approving it twice changes nothing more.
+ */
+export type PlanProposal = {
+  id: string;
+  brief: PlanBrief;
+  createdAt: string;
+  goals: PlanGoal[];
+  milestones: PlanMilestone[];
+  objectives: PlanObjective[];
+  /** For the tutor: what does not fit, and what was not known. Never blocking. */
+  warnings: string[];
+  /** Lessons the objectives need, and (with an end date) the lessons that fit. */
+  estimate: { lessons: number; fit?: number };
 };
 
 /**
@@ -2061,6 +2105,15 @@ export type LessonPlan = {
   objectives?: PlanObjective[];
   /** The plan that replaced this one, when lifecycle is "superseded". */
   supersededBy?: string;
+  /** What the approved structure was asked for with. */
+  brief?: PlanBrief;
+  /** A drafted structure waiting for the tutor to approve or discard. */
+  proposal?: PlanProposal;
+  /** The last proposal approved: approving it again is a no-op, not a second copy. */
+  appliedProposalId?: string;
+  /** A structure being drafted in the background; `id` is the proposal it will be. */
+  drafting?: { since: string; id: string };
+  draftError?: string;
   /**
    * What the parents wanted, typed on plans made before each child's profile
    * kept it (StudentProfile.parentWish). Never written any more, only

@@ -486,15 +486,17 @@ export async function restorePlanIfSlotFree(
   id: string,
   isOpen: (p: LessonPlan) => boolean,
 ): Promise<{ plan: LessonPlan | null; blockedBy?: string; closed?: boolean }> {
-  const current = await getPlan(id);
-  if (!current) return { plan: null };
-  // Completed or superseded is permanent: clearing archivedAt alone would
-  // "succeed" without ever making isOpen(plan) true again.
-  if (current.lifecycle === "completed" || current.lifecycle === "superseded") {
-    return { plan: null, closed: true };
-  }
-  const who = current.studentId ?? current.groupId ?? "";
-  return withLock(`plan-slot:${current.tutorId}:${who}`, async () => {
+  const first = await getPlan(id);
+  if (!first) return { plan: null };
+  // Who a plan is for never changes, so the slot's lock key can come from
+  // this first read; everything else is read again inside the lock (H113).
+  const who = first.studentId ?? first.groupId ?? "";
+  return withLock(`plan-slot:${first.tutorId}:${who}`, async () => {
+    const current = await getPlan(id);
+    if (!current) return { plan: null };
+    // Completed or superseded is permanent: clearing archivedAt alone would
+    // "succeed" without ever making isOpen(plan) true again.
+    if (isClosedForGood(current)) return { plan: null, closed: true };
     const other = (await listPlans(current.tutorId)).find(
       (p) =>
         p.id !== id &&
@@ -502,10 +504,21 @@ export async function restorePlanIfSlotFree(
         ((current.studentId && p.studentId === current.studentId) || (current.groupId && p.groupId === current.groupId)),
     );
     if (other) return { plan: null, blockedBy: other.id };
-    const restored = await updatePlan(id, { archivedAt: undefined });
-    return { plan: restored };
+    // The lifecycle is written under the plan's own lock, not the slot's:
+    // checked once more in the same write that restores.
+    const seen = { closed: false };
+    const restored = await updatePlan(id, (p) => {
+      if (isClosedForGood(p)) {
+        seen.closed = true;
+        return null;
+      }
+      return { archivedAt: undefined };
+    });
+    return seen.closed ? { plan: null, closed: true } : { plan: restored };
   });
 }
+
+const isClosedForGood = (p: Pick<LessonPlan, "lifecycle">) => p.lifecycle === "completed" || p.lifecycle === "superseded";
 
 export async function listPlans(tutorId: string): Promise<LessonPlan[]> {
   const plans = await readAll<LessonPlan>(PLAN_DIR);
