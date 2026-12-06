@@ -2,7 +2,8 @@
 
 import { api } from "@/lib/api";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
+import { useFocusOnMount } from "@/hooks/useFocusOnMount";
 import { AnswerMicContext, useAnswerMic } from "@/hooks/useAnswerMic";
 import { gameFonts } from "@/lib/fonts";
 import { type GameStyle, paletteVars, skinOf, themeOf } from "@/lib/gameStyles";
@@ -150,6 +151,13 @@ export function HomeworkGame({
 
   // 0 = intro, 1..steps.length = a step, steps.length + 1 = done.
   const [step, setStep] = useState(finished ? steps.length + 1 : 0);
+  /**
+   * Whether the child has moved on from the screen the page opened on. Only
+   * then does a new screen take focus (F15-T04): on arrival, focus stays where
+   * the browser puts it.
+   */
+  const [moved, setMoved] = useState(false);
+  const promptId = useId();
   const [texts, setTexts] = useState<Record<string, string>>({});
   const [adjectives, setAdjectives] = useState(["", "", ""]);
   const [busy, setBusy] = useState(false);
@@ -228,6 +236,7 @@ export function HomeworkGame({
   function go(next: number) {
     if (micBusy) answerMic.cancel();
     setMicField(null);
+    setMoved(true);
     setStep(next);
   }
 
@@ -337,7 +346,7 @@ export function HomeworkGame({
 
     if (step >= steps.length) {
       // Games only: there is nothing to hand in afterwards.
-      setStep(steps.length + 1);
+      go(steps.length + 1);
       return;
     }
     go(step + 1);
@@ -384,7 +393,7 @@ export function HomeworkGame({
       );
       return;
     }
-    setStep(steps.length + 1);
+    go(steps.length + 1);
   }
 
   return (
@@ -395,7 +404,8 @@ export function HomeworkGame({
     >
       <div className="game-inner" data-answering={task ? "" : undefined}>
         <div className="flex items-center justify-between">
-          <Link href={backHref} className="game-small">
+          {/* Padded to a finger's size without moving anything (F15-T04). */}
+          <Link href={backHref} className="game-small -my-3 inline-block py-3 pr-3">
             ← Back
           </Link>
           <span className="game-small">{preview ? "Preview" : style.name}</span>
@@ -436,7 +446,7 @@ export function HomeworkGame({
 
         {step === 0 && (
           <div className="game-panel">
-            <p className="game-title">{style.words.heading ?? "New quest!"}</p>
+            <StepTitle focus={moved}>{style.words.heading ?? "New quest!"}</StepTitle>
             <p className="game-text mt-3">
               {read?.pages.length
                 ? `First a story to read and listen to. Then ${exercises?.length ?? 0} short ${
@@ -468,7 +478,7 @@ export function HomeworkGame({
 
         {page && (
           <div className="game-panel game-read" key={`read-${step}`}>
-            {page.heading && <p className="game-title">{page.heading}</p>}
+            {page.heading && <StepTitle focus={moved}>{page.heading}</StepTitle>}
             {page.pictures.length > 0 && (
               <div className="game-read-pictures mt-3">
                 {page.pictures.map((p) => (
@@ -485,7 +495,7 @@ export function HomeworkGame({
             </div>
             <div className="mt-5 flex gap-3">
               {step > 1 && (
-                <button onClick={() => go(step - 1)} className="game-button game-button-small">
+                <button onClick={() => go(step - 1)} className="game-button game-button-small" aria-label="Back">
                   ←
                 </button>
               )}
@@ -515,18 +525,21 @@ export function HomeworkGame({
             <p className="game-small game-step">
               {style.words.step} {step}
             </p>
-            <p className="game-title mt-2">{task.prompt}</p>
+            <StepTitle focus={moved} id={promptId} className="mt-2">
+              {task.prompt}
+            </StepTitle>
             <p className="game-hint mt-2">{task.hint}</p>
             {mic(task.id)}
             <textarea
               value={texts[task.id] ?? ""}
               onChange={(e) => setTexts((t) => ({ ...t, [task.id]: e.target.value }))}
               rows={5}
+              aria-labelledby={promptId}
               autoCapitalize="sentences"
               className="game-input mt-4"
             />
             <div className="mt-4 flex gap-3">
-              <button onClick={() => go(step - 1)} className="game-button game-button-small">
+              <button onClick={() => go(step - 1)} className="game-button game-button-small" aria-label="Back">
                 ←
               </button>
               <button
@@ -545,7 +558,9 @@ export function HomeworkGame({
             <p className="game-small game-step">
               {style.words.step} {step}
             </p>
-            <p className="game-title mt-2">{task.prompt}</p>
+            <StepTitle focus={moved} className="mt-2">
+              {task.prompt}
+            </StepTitle>
             <p className="game-hint mt-2">{task.hint}</p>
             {mic("adjectives")}
             <div className="mt-4 space-y-3">
@@ -557,15 +572,20 @@ export function HomeworkGame({
                     setAdjectives((a) => a.map((v, j) => (j === i ? e.target.value : v)))
                   }
                   placeholder={`Adjective ${i + 1}`}
+                  aria-label={`Adjective ${i + 1}`}
                   autoCapitalize="none"
                   autoCorrect="off"
                   className="game-input"
                 />
               ))}
             </div>
-            {error && <p className="game-error mt-3">{error}</p>}
+            {error && (
+              <p className="game-error mt-3" role="alert">
+                {error}
+              </p>
+            )}
             <div className="mt-4 flex gap-3">
-              <button onClick={() => go(step - 1)} className="game-button game-button-small">
+              <button onClick={() => go(step - 1)} className="game-button game-button-small" aria-label="Back">
                 ←
               </button>
               <button
@@ -593,11 +613,11 @@ export function HomeworkGame({
         )}
         {done && (
           <div className="game-panel">
-            <p className="game-text">
+            <DoneText focus={moved}>
               {style.plain
                 ? `${points} of ${maxPoints} right first time. Your tutor will see your answers.`
                 : `${points} ${style.words.reward}. Your tutor will see how you did.`}
-            </p>
+            </DoneText>
             {scores.length > 0 && (
               <ul className="mt-4 space-y-2">
                 {[...scores].sort((a, b) => a.index - b.index).map((s) => (
@@ -614,6 +634,7 @@ export function HomeworkGame({
                       <button
                         onClick={() => playAgain(s.index)}
                         className="game-score-again"
+                        aria-label={`Play again: ${sameKind(s.kind) ? (exercises?.[s.index]?.title ?? EXERCISE_LABEL[s.kind]) : EXERCISE_LABEL[s.kind]}`}
                       >
                         Play again
                       </button>
@@ -652,7 +673,12 @@ export function HomeworkGame({
           )}
           <div
             className="game-xp"
-            aria-label={`${completed} of ${steps.length} done`}
+            role="progressbar"
+            aria-label="Progress"
+            aria-valuemin={0}
+            aria-valuemax={steps.length}
+            aria-valuenow={completed}
+            aria-valuetext={`${completed} of ${steps.length} done`}
           >
             {/* Whole steps behind, and the game in hand filling the next slot,
                 so something moves on every answer rather than once a game. */}
@@ -661,15 +687,17 @@ export function HomeworkGame({
               style={{ width: `${progressPercent}%` }}
             />
           </div>
-          <ol className={`game-hotbar ${style.plain ? "sr-only" : ""}`}>
+          <ol className={`game-hotbar ${style.plain ? "sr-only" : ""}`} aria-label="Steps">
             {steps.map((s, i) => (
               <li
                 key={s.type === "task" ? s.task.id : `${s.type[0]}${i}`}
                 className={`game-slot ${step === i + 1 ? "game-slot-on" : ""} ${
                   i < completed ? "game-slot-done" : ""
                 }`}
+                aria-current={step === i + 1 ? "step" : undefined}
               >
                 {i + 1}
+                {i < completed && <span className="sr-only">, done</span>}
               </li>
             ))}
           </ol>
@@ -677,6 +705,40 @@ export function HomeworkGame({
       </div>
     </div>
     </AnswerMicContext.Provider>
+  );
+}
+
+/**
+ * One screen's title, as its heading. Once the child has moved on from the
+ * screen the page opened on, each new screen's title takes focus (F15-T04):
+ * the button they pressed is gone, and this says where they are now.
+ */
+function StepTitle({
+  focus,
+  id,
+  className = "",
+  children,
+}: {
+  focus: boolean;
+  id?: string;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  const ref = useFocusOnMount<HTMLHeadingElement>(focus);
+  return (
+    <h1 ref={ref} id={id} tabIndex={-1} className={`game-title ${className}`.trim()}>
+      {children}
+    </h1>
+  );
+}
+
+/** How it went, on the last screen - focused when the child gets there by playing. */
+function DoneText({ focus, children }: { focus: boolean; children: React.ReactNode }) {
+  const ref = useFocusOnMount<HTMLParagraphElement>(focus);
+  return (
+    <p ref={ref} tabIndex={-1} className="game-text">
+      {children}
+    </p>
   );
 }
 

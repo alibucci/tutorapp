@@ -3,8 +3,14 @@ import { SignOut } from "@/components/SignOut";
 import { requireFamily } from "@/lib/auth";
 import { hasParent } from "@/lib/profile";
 import { getStudent } from "@/lib/store";
+import type { Metadata } from "next";
 
-export const metadata = { title: "aloudli" };
+/** A family's own pages are not for search engines (F15-T04). */
+export const metadata: Metadata = {
+  title: "aloudli",
+  robots: { index: false, follow: false },
+  referrer: "same-origin",
+};
 
 /**
  * A family signed in: the child and the parent share the sign-in, so the top

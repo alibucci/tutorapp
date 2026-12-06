@@ -1,4 +1,15 @@
-export const metadata = { title: "Tutor" };
+import type { Metadata } from "next";
+
+/**
+ * A private link is the key to one child's page (F15-T04): search engines are
+ * asked not to keep it, and the address is never sent to another site as a
+ * referrer - only the site's own pages see where a request came from.
+ */
+export const metadata: Metadata = {
+  title: "Tutor",
+  robots: { index: false, follow: false },
+  referrer: "same-origin",
+};
 
 /**
  * Students and parents.

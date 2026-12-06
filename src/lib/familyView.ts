@@ -1,4 +1,4 @@
-import type { Lesson, Student, StudentProfile } from "./types";
+import type { Exercise, ExerciseResult, Homework, Lesson, Student, StudentProfile } from "./types";
 
 /**
  * What the family's pages are given to work with: the child's record and
@@ -164,5 +164,47 @@ export function forFamilyLesson(lesson: Lesson): Lesson {
     ...(homework && { homework: { ...homework, candidates: undefined } }),
     // Which skills and when stay; why, in the tutor's words, does not.
     ...(review && { review: { ...review, reason: "", comment: undefined, stateReason: undefined } }),
+  };
+}
+
+/**
+ * What the homework game in the child's browser is given (F15-T04).
+ *
+ * The game page is the one family page that hands records to the browser:
+ * the games and their earlier scores go into the page as they are, so it can
+ * play them and show how it went. Only what playing needs goes:
+ * - each game without the learner's skill ids it practises (the tutor's
+ *   memory) or when the tutor last edited it;
+ * - each earlier result without "kindest" - the tutor's view of which
+ *   "What would you do?" answer was the kindest. It is never a score and is
+ *   not the child's to read back (no grading of choices, D28-D36).
+ * Nothing else of the homework reaches the browser from here; the server
+ * still marks every answer against its own copy.
+ */
+export type ChildGame = {
+  exercises?: Exercise[];
+  results?: ExerciseResult[];
+};
+
+export function forChildGame(homework: Pick<Homework, "exercises" | "results">): ChildGame {
+  return {
+    ...(homework.exercises && {
+      exercises: homework.exercises.map(({ skillIds, edited, ...game }) => {
+        void skillIds;
+        void edited;
+        return game as Exercise;
+      }),
+    }),
+    ...(homework.results && {
+      results: homework.results.map((r) => ({
+        ...r,
+        ...(r.rounds && {
+          rounds: r.rounds.map(({ kindest, ...round }) => {
+            void kindest;
+            return round;
+          }),
+        }),
+      })),
+    }),
   };
 }

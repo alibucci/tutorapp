@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useFocusOnMount } from "@/hooks/useFocusOnMount";
 import { ListenButton, SpokenAnswer } from "@/components/SpokenAnswer";
 import { VoiceConsent, type VoiceProps, VoiceRecorder, VoiceResult } from "@/components/VoiceCheck";
 import { answered as hasAnswer, saidRight } from "@/lib/speaking";
@@ -133,8 +134,58 @@ export function PracticeGame({ exercise, onRound, onDone, words, voice }: Props)
 function Counter({ at, of }: { at: number; of: number }) {
   return (
     <p className="game-small game-step">
-      {at + 1} / {of}
+      <span aria-hidden>
+        {at + 1} / {of}
+      </span>
+      <span className="sr-only">
+        Question {at + 1} of {of}
+      </span>
     </p>
+  );
+}
+
+/**
+ * The game's name at the top of each round, as the screen's heading, and the
+ * one place that looks after keyboard focus in a game (F15-T04):
+ * - a new round: focus comes here, so a screen reader says where the child is
+ *   and the next Tab lands on the answers, not back at the top of the page;
+ * - a tap that takes away the button it was on (a used word tile, a story card
+ *   moved into its slot, "Try again" gone): focus goes to the first control
+ *   marked `data-focus-next` that can still be pressed, else here.
+ */
+function GameTitle({ round, children }: { round: number; children: React.ReactNode }) {
+  const ref = useRef<HTMLHeadingElement>(null);
+  // Every render: put focus back if a tap left it nowhere.
+  useEffect(() => {
+    const at = document.activeElement as HTMLElement | null;
+    const lost = !at || at === document.body || (at as HTMLButtonElement).disabled === true;
+    if (!lost || !ref.current) return;
+    const panel = ref.current.closest(".game-panel");
+    const next = panel?.querySelector<HTMLElement>("[data-focus-next]:not(:disabled)");
+    (next ?? ref.current).focus();
+  });
+  // A new round always starts at its title.
+  useEffect(() => {
+    ref.current?.focus();
+  }, [round]);
+  return (
+    <h1 ref={ref} tabIndex={-1} className="game-title mt-2">
+      {children}
+    </h1>
+  );
+}
+
+/**
+ * "Yes!" or "Not quite", and why. The tapped button is disabled the moment it
+ * is answered, so focus moves here: it is read out, and Tab goes on to
+ * "Try again" or "Next" (F15-T04).
+ */
+function VerdictBox({ className, children }: { className: string; children: React.ReactNode }) {
+  const ref = useFocusOnMount<HTMLDivElement>();
+  return (
+    <div ref={ref} tabIndex={-1} className={className}>
+      {children}
+    </div>
   );
 }
 
@@ -153,13 +204,13 @@ function Verdict({
 }) {
   const head = right ? (attempt === 1 ? "Yes!" : "That's it.") : "Not quite";
   return (
-    <div className={`game-verdict ${right ? "game-verdict-yes" : "game-verdict-no"}`}>
+    <VerdictBox className={`game-verdict ${right ? "game-verdict-yes" : "game-verdict-no"}`}>
       <p className="game-verdict-head">{head}</p>
       <p className="game-verdict-why">{why}</p>
       {right && attempt > 1 && (
         <p className="game-verdict-why">Next time you&rsquo;ll get it first go.</p>
       )}
-    </div>
+    </VerdictBox>
   );
 }
 
@@ -237,12 +288,19 @@ function Choose({
   return (
     <div className="game-panel" key={at}>
       <Counter at={at} of={rounds.length} />
-      <p className="game-title mt-2">{title}</p>
+      <GameTitle round={at}>{title}</GameTitle>
 
       <p className="game-sentence mt-4">
         {before}
         <span className={`game-gap ${answered ? (correct ? "game-gap-yes" : "game-gap-no") : ""}`}>
-          {answered && correct ? round.options[round.answer] : "?"}
+          {answered && correct ? (
+            round.options[round.answer]
+          ) : (
+            <>
+              <span aria-hidden>?</span>
+              <span className="sr-only">blank</span>
+            </>
+          )}
         </span>
         {after}
       </p>
@@ -250,6 +308,7 @@ function Choose({
       <div className="mt-4 grid gap-2">
         {round.options.map((option, i) => (
           <button
+            data-focus-next
             key={i}
             type="button"
             onClick={() => pick(i)}
@@ -364,7 +423,7 @@ function Build({
   return (
     <div className="game-panel" key={at}>
       <Counter at={at} of={rounds.length} />
-      <p className="game-title mt-2">{title}</p>
+      <GameTitle round={at}>{title}</GameTitle>
       <p className="game-hint mt-2">
         {round.answer.every((w) => /^\d+$/.test(w))
           ? "Tap the numbers in counting order, smallest first."
@@ -389,6 +448,7 @@ function Build({
       <div className="game-pile mt-3">
         {pile.map((tile, p) => (
           <button
+            data-focus-next
             key={p}
             type="button"
             onClick={() => !checked && setPlaced([...placed, p])}
@@ -428,7 +488,7 @@ function Build({
           last={last}
         />
       ) : (
-        <button onClick={check} disabled={!full} className="game-button mt-4">
+        <button data-focus-next onClick={check} disabled={!full} className="game-button mt-4">
           {words.submit}
         </button>
       )}
@@ -485,7 +545,7 @@ function Catch({
   return (
     <div className="game-panel">
       <Counter at={at} of={rounds.length} />
-      <p className="game-title mt-2">{title}</p>
+      <GameTitle round={at}>{title}</GameTitle>
       <p className="game-rule mt-2">{rule}</p>
 
       <div className="game-lane mt-4">
@@ -501,6 +561,7 @@ function Catch({
 
       <div className="mt-4 flex gap-3">
         <button
+          data-focus-next
           type="button"
           onClick={() => answer(false)}
           disabled={answered}
@@ -509,6 +570,7 @@ function Catch({
           Send away
         </button>
         <button
+          data-focus-next
           type="button"
           onClick={() => answer(true)}
           disabled={answered}
@@ -590,11 +652,12 @@ function Words({
   return (
     <div className="game-panel" key={at}>
       <Counter at={at} of={rounds.length} />
-      <p className="game-title mt-2">{title}</p>
+      <GameTitle round={at}>{title}</GameTitle>
       <p className="game-sentence mt-4">{round.meaning}</p>
       <div className="mt-4 grid gap-2">
         {round.options.map((option, i) => (
           <button
+            data-focus-next
             key={i}
             type="button"
             onClick={() => pick(i)}
@@ -739,7 +802,7 @@ function SayIt({
   return (
     <div className="game-panel" key={at}>
       <Counter at={at} of={total} />
-      <p className="game-title mt-2">{title}</p>
+      <GameTitle round={at}>{title}</GameTitle>
       {setting && at === 0 && <p className="game-hint mt-2">{setting}</p>}
 
       {round.prompt && (
@@ -874,12 +937,13 @@ function Questions({
   return (
     <div className="game-panel" key={at}>
       <Counter at={at} of={rounds.length} />
-      <p className="game-title mt-2">{title}</p>
+      <GameTitle round={at}>{title}</GameTitle>
       <p className="game-sentence mt-4">{round.question}</p>
       <ListenButton text={round.question} />
       <div className="mt-4 grid gap-2">
         {round.options.map((option, i) => (
           <button
+            data-focus-next
             key={i}
             type="button"
             onClick={() => pick(i)}
@@ -903,12 +967,12 @@ function Questions({
       </div>
       {answered && (
         <>
-          <div className={`game-verdict ${correct ? "game-verdict-yes" : "game-verdict-no"}`}>
+          <VerdictBox className={`game-verdict ${correct ? "game-verdict-yes" : "game-verdict-no"}`}>
             <p className="game-verdict-head">
               {correct ? "Yes!" : `Not quite. The story says: ${round.options[round.answer]}`}
             </p>
             <p className="game-verdict-why">{round.why}</p>
-          </div>
+          </VerdictBox>
           <button onClick={next} className="game-button mt-4">
             {last ? "Finish" : "Next"}
           </button>
@@ -973,7 +1037,7 @@ function Order({
   return (
     <div className="game-panel" key={at}>
       <Counter at={at} of={rounds.length} />
-      <p className="game-title mt-2">Put the story in order!</p>
+      <GameTitle round={at}>Put the story in order!</GameTitle>
       {title && <p className="game-hint mt-1">{title}</p>}
       {!checked && (
         <div className="mt-2 flex items-center gap-2">
@@ -1014,6 +1078,7 @@ function Order({
           {pile.map((tile, p) =>
             placed.includes(p) ? null : (
               <button
+                data-focus-next
                 key={p}
                 type="button"
                 onClick={() => setPlaced([...placed, p])}
@@ -1027,7 +1092,7 @@ function Order({
       )}
 
       {checked && (
-        <div className={`game-verdict ${correct ? "game-verdict-yes" : "game-verdict-no"}`}>
+        <VerdictBox className={`game-verdict ${correct ? "game-verdict-yes" : "game-verdict-no"}`}>
           <p className="game-verdict-head">{correct ? "Yes, that's the story!" : "Not quite. This is how the story goes:"}</p>
           {!correct && (
             <ol className="game-verdict-why list-decimal pl-5">
@@ -1037,7 +1102,7 @@ function Order({
             </ol>
           )}
           <p className="game-verdict-why">{round.why}</p>
-        </div>
+        </VerdictBox>
       )}
 
       {checked ? (
@@ -1056,7 +1121,7 @@ function Order({
               </button>
             </>
           )}
-          <button onClick={check} disabled={!full} className="game-button">
+          <button data-focus-next onClick={check} disabled={!full} className="game-button">
             Done
           </button>
         </div>
@@ -1123,12 +1188,13 @@ function Kindness({
   return (
     <div className="game-panel" key={at}>
       <Counter at={at} of={rounds.length} />
-      <p className="game-title mt-2">{title}</p>
+      <GameTitle round={at}>{title}</GameTitle>
       <p className="game-sentence mt-4">{round.situation}</p>
       <ListenButton text={round.situation} />
       <div className="mt-4 grid gap-2">
         {round.options.map((option, i) => (
           <button
+            data-focus-next
             key={i}
             type="button"
             onClick={() => pick(i)}
@@ -1142,13 +1208,13 @@ function Kindness({
       </div>
       {answered && (
         <>
-          <div className="game-verdict game-verdict-yes">
+          <VerdictBox className="game-verdict game-verdict-yes">
             {/* Neutral words: not every rule is about kindness ("we listen
                 carefully and ask questions"). */}
             <p className="game-verdict-head">{best ? "Yes!" : "Good choice. Here is one more idea:"}</p>
             {!best && <p className="game-verdict-why">{round.options[round.best]}</p>}
             <p className="game-verdict-why">{round.why}</p>
-          </div>
+          </VerdictBox>
           <button onClick={next} className="game-button mt-4">
             {last ? "Finish" : "Next"}
           </button>
