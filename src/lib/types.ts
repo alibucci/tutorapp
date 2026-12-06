@@ -1275,7 +1275,47 @@ export type Homework = {
    * that was never reopened, which is every homework before this field.
    */
   earlier?: EarlierAttempt[];
+  /**
+   * Something to read or watch away from the screen: a section of a book or a
+   * part of a video the tutor chose (D34, F09-T06). An instruction only -
+   * never the book's or the video's contents. Done is confirmed on its own,
+   * apart from the games.
+   */
+  reading?: HomeworkReading;
 };
+
+/**
+ * A reading or watching task in a homework (D34). Copied from the plan's step
+ * or the resource when the tutor set it, so it reads the same if the
+ * resource is later renamed; the resource id keeps where it came from.
+ */
+export type HomeworkReading = {
+  /** The plan step it came from (LessonPlan.sourceSteps), when it did. */
+  stepId?: string;
+  resourceId: string;
+  revision: number;
+  title: string;
+  kind: "book" | "video" | "file";
+  /** details: a book or video held as details only. excerpt: a file the tutor uploaded, with its text. */
+  basis: SourceBasis;
+  /** "Chapter 2, pages 14-20" or "02:10-05:30": the tutor's words. */
+  part: string;
+  /** The tutor's own words for the child or parent. */
+  note?: string;
+  /** A video's link, as the tutor saved it (http or https only). */
+  url?: string;
+  setAt: string;
+  /** When it was confirmed done, and by whom: the child on their page, or the tutor. */
+  doneAt?: string;
+  doneBy?: "child" | "tutor";
+};
+
+/**
+ * What the app holds of a source (D32/D33): "details" - a book or video kept
+ * as details and the tutor's notes, never its contents; "excerpt" - a file
+ * the tutor uploaded with the right to use it, whose text the app can quote.
+ */
+export type SourceBasis = "details" | "excerpt";
 
 /** One go at a homework, set aside when the tutor reopened it. */
 export type EarlierAttempt = {
@@ -2136,8 +2176,33 @@ export type LessonPlan = {
   /** A month of cards being suggested in the background. */
   suggesting?: { since: string };
   suggestError?: string;
+  /**
+   * The plan's way through books and videos (D33, F09-T06): sections and
+   * segments in the order the tutor set. Absent on every plan before it.
+   */
+  sourceSteps?: SourceStep[];
   createdAt: string;
   archivedAt?: string;
+};
+
+/**
+ * One step of a plan through a book or a video: which section or segment,
+ * in the tutor's words, and how far the lessons got with it. The id never
+ * changes, whatever the order becomes, so a homework or a lesson can point
+ * at it. Never the book's or the video's contents.
+ */
+export type SourceStep = {
+  id: string;
+  resourceId: string;
+  /** "Chapter 2, pages 14-20" or "02:10-05:30". */
+  part: string;
+  /** The tutor's own note. */
+  note?: string;
+  /** The lesson card it is planned for. */
+  cardId?: string;
+  /** Absent: not yet. partial: started, not finished. covered: done. */
+  coverage?: "partial" | "covered";
+  createdAt: string;
 };
 
 /** One thing a plan card asked for, with its blueprint id when it has one (coverage.ts). */
