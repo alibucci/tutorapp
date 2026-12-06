@@ -133,6 +133,7 @@ test("due skills, longest overdue first", () => {
   assert.deepEqual(dueSkills(skills, day(5)).map((s) => s.topic), ["B", "Irregular past tense verbs"]);
 });
 
+import { skillsInOpenReviews } from "../src/lib/assignment.ts";
 import { pickForReview, reviewSize } from "../src/lib/memory.ts";
 
 test("a review mixes weak, consolidating and applying - weak first", () => {
@@ -162,4 +163,33 @@ test("the tutor's own choice is taken as it is", () => {
   const skills = withIds([skill({ topic: "C1", status: "improving" }), skill({ topic: "W1", status: "struggling", firstSeen: day(1) })]);
   const picks = pickForReview(skills, { minutes: 5, only: [skills[0].id] });
   assert.deepEqual(picks.map((p) => p.skill.topic), ["C1"]);
+});
+
+const rev = (id, extra = {}, homework) => ({ id: `l-${id}`, studentId: "s", kind: "practice", review: { skillIds: [id], ...extra.review }, homework, ...extra.lesson });
+const games = (n) => Array.from({ length: n }, () => ({ kind: "quiz" }));
+
+test("a skill already in an open review is not picked again", () => {
+  const skills = withIds([skill({ topic: "W1", status: "struggling", firstSeen: day(1) }), skill({ topic: "W2", status: "struggling", firstSeen: day(2) })]);
+  const [a, b] = skills;
+  const open = skillsInOpenReviews([rev(a.id, {}, { exercises: games(2), sentAt: day(1), results: [] })]);
+  assert.deepEqual([...open], [a.id]);
+  assert.deepEqual(pickForReview(skills, { minutes: 15, now: day(10), exclude: open }).map((p) => p.skill.id), [b.id]);
+  // The tutor's own choice is still taken as it is.
+  assert.deepEqual(pickForReview(skills, { minutes: 5, only: [a.id], exclude: open }).map((p) => p.skill.id), [a.id]);
+});
+
+test("ready, deferred, sent and started reviews hold their skills", () => {
+  const draft = rev("d", {}, { exercises: games(1) });
+  const deferred = rev("e", { review: { state: "deferred" } }, { exercises: games(1) });
+  const sent = rev("f", {}, { exercises: games(1), sentAt: day(1) });
+  assert.deepEqual([...skillsInOpenReviews([draft, deferred, sent])].sort(), ["d", "e", "f"]);
+});
+
+test("finished, skipped, archived, failed, unbuilt and taken-back reviews release their skills", () => {
+  const skipped = rev("b", { review: { state: "skipped" } }, { exercises: games(1) });
+  const archived = rev("c", { review: { state: "archived" } }, { exercises: games(1) });
+  const failed = rev("g", { lesson: { autoFailed: { at: day(1), error: "x" } } }, { focus: "" });
+  const unbuilt = rev("h", {}, { focus: "" });
+  const takenBack = rev("i", {}, { exercises: games(1), takenBackAt: day(2) });
+  assert.deepEqual([...skillsInOpenReviews([skipped, archived, failed, unbuilt, takenBack, { id: "x", studentId: "s", kind: "lesson" }])], []);
 });
