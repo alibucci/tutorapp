@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { lessonFor } from "@/lib/access";
 import { StoryNotBuilt, buildStoryHomework, cardById } from "@/lib/christianity";
 import { buildGamesOnce } from "@/lib/autoHomework";
+import { ExerciseEditIn, applyExerciseEdit, editBlocked } from "@/lib/exerciseEdit";
+import { LIMIT, readJson } from "@/lib/http";
 import { homeworkDone } from "@/lib/homework";
 import { getLesson, getStudent, updateLesson } from "@/lib/store";
 import { buildReviewGames } from "@/lib/review";
@@ -99,4 +101,51 @@ async function rebuildStory(id: string, lesson: Lesson, student: Student): Promi
     const message = e instanceof StoryNotBuilt ? e.message : "Could not build it. Try again.";
     return NextResponse.json({ error: message }, { status: 502 });
   }
+}
+
+/**
+ * Change one game's words and answers by hand (F11-T04): before the child
+ * starts it, sent or not. Decided again under the lesson's lock, so a child
+ * who starts in the meantime keeps the game they started.
+ */
+export async function PUT(request: Request, { params }: Params) {
+  const { id } = await params;
+  const found = await lessonFor(id);
+  if (!found) {
+    return NextResponse.json({ error: "No such lesson." }, { status: 404 });
+  }
+  const body = await readJson(request, LIMIT.medium);
+  if (body instanceof Response) return body;
+  const parsed = ExerciseEditIn.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json({ error: "That change is not complete." }, { status: 400 });
+  }
+  const edit = parsed.data;
+
+  let problem: { error: string; status: number } | null = null;
+  const updated = await updateLesson(id, (current) => {
+    const blocked = editBlocked(current);
+    if (blocked) {
+      problem = { error: blocked, status: 409 };
+      return null;
+    }
+    const exercises = current.homework!.exercises!;
+    const game = exercises[edit.index];
+    if (!game) {
+      problem = { error: "That game is no longer there.", status: 409 };
+      return null;
+    }
+    const result = applyExerciseEdit(game, edit, new Date().toISOString());
+    if ("error" in result) {
+      problem = { error: result.error, status: 400 };
+      return null;
+    }
+    const next = exercises.map((e, i) => (i === edit.index ? result.exercise : e));
+    return { homework: { ...current.homework!, exercises: next } };
+  });
+  if (problem) {
+    const { error, status } = problem;
+    return NextResponse.json({ error }, { status });
+  }
+  return NextResponse.json(updated?.homework);
 }
