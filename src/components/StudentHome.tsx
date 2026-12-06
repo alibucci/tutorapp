@@ -3,6 +3,7 @@ import { gameFonts } from "@/lib/fonts";
 import { paletteVars, skinOf, styleFor, themeOf } from "@/lib/gameStyles";
 import { gameScore, homeworkDone, homeworkImageUrl } from "@/lib/homework";
 import { childProgress, resumeNote } from "@/lib/childProgress";
+import { forChild } from "@/lib/childFeedback";
 import { forFamily, forFamilyLesson } from "@/lib/familyView";
 import { listLessons } from "@/lib/store";
 import { learningOpenTo } from "@/lib/tutorList";
@@ -52,6 +53,9 @@ export async function StudentHome({
   // The weekly strip is part of continuous learning: without it the screen
   // stays exactly as it was.
   const learning = (await learningOpenTo(student.tutorId)) ? studentWeek(student, lessons) : null;
+  // How it is going, from the same evidence the family's note reads (F15-T03).
+  // Only with continuous learning on; without it the screen stays as it was.
+  const feedback = learning ? forChild(record, lessons, { plain: style.plain }) : null;
 
   return (
     <div className="stack-lg">
@@ -110,6 +114,32 @@ export async function StudentHome({
               </li>
             ))}
           </ul>
+        </section>
+      )}
+
+      {feedback && (feedback.canDo.length > 0 || feedback.practising.length > 0) && (
+        <section>
+          <h2 className="t-eyebrow mb-2">How it&rsquo;s going</h2>
+          {feedback.canDo.length > 0 && (
+            <>
+              <p className="t-small t-muted">You can do this confidently</p>
+              <ul className="collection mb-3">
+                {feedback.canDo.map((t) => (
+                  <li key={t} className="collection-item">{t}</li>
+                ))}
+              </ul>
+            </>
+          )}
+          {feedback.practising.length > 0 && (
+            <ul className="space-y-1">
+              {feedback.practising.map((p) => (
+                <li key={p.topic}>
+                  <span className="font-semibold">{p.topic}</span>
+                  <span className="t-small t-muted"> · {p.line}</span>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
       )}
 
