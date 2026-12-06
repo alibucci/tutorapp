@@ -79,8 +79,8 @@ export function ResourcePicker({
       <div>
         <h2 className="t-subtitle">Teaching resources</h2>
         <p className="t-small t-muted">
-          Build this lesson from your own textbook or worksheet. Mandatory: the lesson is made from it. Optional: used where it
-          fits. Changes count from the next build.
+          Build this lesson from your own textbook or worksheet. Must use: the lesson is made from it. May use: used where it
+          fits. Supplement only: added on top, never the basis. Excluded: kept here, not used. Changes count from the next build.
         </p>
       </div>
 
@@ -96,8 +96,10 @@ export function ResourcePicker({
                 onChange={(e) => void save(list.map((x, k) => (k === i ? { ...x, use: e.target.value as CardResource["use"] } : x)))}
                 aria-label="How the lesson uses it"
               >
-                <option value="mandatory">Mandatory</option>
-                <option value="optional">Optional</option>
+                <option value="mandatory">Must use</option>
+                <option value="optional">May use</option>
+                <option value="supplement">Supplement only</option>
+                <option value="excluded">Excluded</option>
               </select>
               <input
                 className="field w-28"

@@ -2379,10 +2379,17 @@ export type ResourceText = {
   ms: number;
 };
 
+/**
+ * What a resource is to a lesson (D32/D04). mandatory: the lesson is made from
+ * it. optional: used where it fits. supplement: only ever added on top, never
+ * the basis of the lesson. excluded: kept on the card but not sent to the build.
+ */
+export type ResourceUse = "mandatory" | "optional" | "supplement" | "excluded";
+
 /** A resource attached to a lesson card, and how the build must use it. */
 export type CardResource = {
   id: string;
-  use: "mandatory" | "optional";
+  use: ResourceUse;
   /** "34-36, 40": only these pages. Absent: the whole file, best matches first. */
   pages?: string;
 };
@@ -2395,7 +2402,7 @@ export type SourceRef = {
   revision: number;
   /** "Farm Friends Book 2, 2nd ed., p. 34", or "Deleted resource". */
   label: string;
-  use: "mandatory" | "optional";
+  use: Exclude<ResourceUse, "excluded">;
   /**
    * used: quoted to the model. unreadable: no text in it. no-match: nothing in
    * it fitted this lesson. unavailable: archived, deleted or out of scope, so

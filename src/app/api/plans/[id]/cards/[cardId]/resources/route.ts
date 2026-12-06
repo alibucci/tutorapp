@@ -10,7 +10,7 @@ type Params = { params: Promise<{ id: string; cardId: string }> };
 
 /**
  * The resources attached to one lesson card, as a whole list:
- * `{ resources: [{ id, use: "mandatory" | "optional", pages? }] }`.
+ * `{ resources: [{ id, use: "mandatory" | "optional" | "supplement" | "excluded", pages? }] }`.
  * Only the tutor's own, in this plan's scope and not archived are kept; the
  * answer is the list as stored. The next build uses them.
  */

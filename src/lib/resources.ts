@@ -91,7 +91,7 @@ export function cleanAttachments(raw: unknown): CardResource[] | null {
     if (!item || typeof item !== "object") return null;
     const { id, use, pages } = item as Record<string, unknown>;
     if (typeof id !== "string" || !/^[A-Za-z0-9_-]{1,80}$/.test(id)) return null;
-    if (use !== "mandatory" && use !== "optional") return null;
+    if (use !== "mandatory" && use !== "optional" && use !== "supplement" && use !== "excluded") return null;
     if (pages !== undefined && (typeof pages !== "string" || pages.length > 60)) return null;
     if (out.some((o) => o.id === id)) continue;
     const p = typeof pages === "string" ? pages.trim() : "";
@@ -520,9 +520,11 @@ export async function resourceContext(
   plan: Pick<LessonPlan, "tutorId" | "studentId" | "groupId">,
   card: Pick<PlanCard, "resources" | "topic" | "words" | "goal" | "brief" | "blueprint" | "carried">,
 ): Promise<Grounding | undefined> {
-  if (!card.resources?.length || !(await resourcesOpenTo(plan.tutorId))) return undefined;
+  // Excluded resources are not part of a build; with only those attached it is exactly as if nothing were.
+  const attached = card.resources?.filter((a) => a.use !== "excluded");
+  if (!attached?.length || !(await resourcesOpenTo(plan.tutorId))) return undefined;
   const docs: GroundingDoc[] = await Promise.all(
-    card.resources.map(async (attach) => {
+    attached.map(async (attach) => {
       const r = await getResource(attach.id);
       if (!usableFor(r, plan)) return { attach, resource: null, text: null };
       return { attach, resource: r, text: await readResourceText(r.id) };

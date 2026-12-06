@@ -536,3 +536,49 @@ test("nothing was written outside the temp folder's data directory", () => {
   assert.ok(existsSync(path.join(ROOT, "data", "resources", "files")));
   assert.ok(readdirSync(path.join(ROOT, "data", "resources")).some((n) => n.endsWith(".json")));
 });
+
+// ---------------------------------------------------------------------------
+// D32/D04: four roles on an attached resource (F09-T06)
+// ---------------------------------------------------------------------------
+
+const roleChunks = (word) => [{ id: "c1", page: 1, text: `The cow eats grass. ${word}` }];
+
+test("attachments accept the four roles and refuse an unknown one", () => {
+  const ok = resources.cleanAttachments(["mandatory", "optional", "supplement", "excluded"].map((use, i) => ({ id: `r${i}`, use })));
+  assert.deepEqual(ok.map((a) => a.use), ["mandatory", "optional", "supplement", "excluded"]);
+  assert.equal(resources.cleanAttachments([{ id: "r1", use: "required" }]), null);
+});
+
+test("an excluded resource is not sent: no excerpt, no line, no reference", () => {
+  const g = grounding.groundingFor(
+    [doc("r1", "Kept Book", roleChunks("Alpha")), doc("r2", "Left Out Book", roleChunks("Bravo"), { use: "excluded" })],
+    card,
+  );
+  assert.ok(!/Bravo|Left Out Book/.test(g.prompt));
+  assert.deepEqual(g.references.map((r) => r.resourceId), ["r1"]);
+  const only = grounding.groundingFor([doc("r2", "Left Out Book", roleChunks("Bravo"), { use: "excluded" })], card);
+  assert.deepEqual(only, { prompt: "", references: [], chars: 0 });
+});
+
+test("a supplement is marked as add-on only and only gets what the others leave", () => {
+  const long = "The cow and the hen and the duck live on the farm. ".repeat(80);
+  const chunks = Array.from({ length: 30 }, (_, i) => ({ id: `c${i + 1}`, page: i + 1, text: long }));
+  const g = grounding.groundingFor(
+    [doc("r1", "Extra Book", roleChunks("Alpha"), { use: "supplement" }), doc("r2", "Core Book", chunks, { use: "mandatory" })],
+    card,
+  );
+  assert.match(g.prompt, /SUPPLEMENT ONLY[^\n]*"Extra Book"/);
+  assert.match(g.prompt, /MANDATORY - "Core Book"/);
+  assert.ok(g.chars <= grounding.EXCERPT_BUDGET);
+  // Mandatory is served first, so its excerpts come before any supplement excerpt.
+  const core = g.references.filter((r) => r.resourceId === "r2").length;
+  assert.ok(core > 0);
+  const small = grounding.groundingFor([doc("r1", "Extra Book", roleChunks("Alpha"), { use: "supplement" })], card);
+  assert.ok(small.references.every((r) => r.use === "supplement"));
+});
+
+test("an unavailable supplement is left out, never flagged as insufficient", () => {
+  const g = grounding.groundingFor([{ attach: { id: "gone", use: "supplement" }, resource: null, text: null }, doc("r1", "Book", roleChunks("Alpha"))], card);
+  assert.match(g.prompt, /SUPPLEMENT ONLY[^\n]*no longer available\. Leave it out\./);
+  assert.ok(!/Source insufficient[^\n]*no longer available/.test(g.prompt.split("\n").filter((l) => /SUPPLEMENT/.test(l)).join("\n")));
+});

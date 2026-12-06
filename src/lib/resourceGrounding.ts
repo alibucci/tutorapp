@@ -33,6 +33,9 @@ export type GroundingDoc = {
   text: ResourceText | null;
 };
 
+/** A doc whose resource is part of the build: anything but excluded. */
+type Included = GroundingDoc & { attach: CardResource & { use: Exclude<CardResource["use"], "excluded"> } };
+
 export type Grounding = {
   /** The block for the lesson writer's prompt. Empty when nothing is attached. */
   prompt: string;
@@ -179,10 +182,12 @@ How to use them:
  * A resource with nothing to quote is said plainly, never filled in.
  */
 export function groundingFor(
-  docs: GroundingDoc[],
+  allDocs: GroundingDoc[],
   card: Pick<PlanCard, "topic" | "words" | "goal" | "brief" | "blueprint" | "carried">,
   opts: { names?: string[]; budget?: number } = {},
 ): Grounding {
+  // An excluded resource is not part of the build at all: no excerpt, no line, no reference.
+  const docs = allDocs.filter((d): d is Included => d.attach.use !== "excluded");
   if (!docs.length) return { prompt: "", references: [], chars: 0 };
   const names = opts.names ?? [];
   const budget = opts.budget ?? EXCERPT_BUDGET;
@@ -209,7 +214,9 @@ export function groundingFor(
     return true;
   };
 
-  const order = docs.map((_, i) => i).sort((a, b) => Number(docs[b].attach.use === "mandatory") - Number(docs[a].attach.use === "mandatory"));
+  // Mandatory first, then optional, supplements last: a supplement only gets what is left.
+  const rank = (i: number) => (docs[i].attach.use === "mandatory" ? 0 : docs[i].attach.use === "supplement" ? 2 : 1);
+  const order = docs.map((_, i) => i).sort((a, b) => rank(a) - rank(b));
   const mandatory = order.filter((i) => docs[i].attach.use === "mandatory");
   const share = mandatory.length ? Math.floor(budget / mandatory.length) : budget;
   for (const i of order) {
@@ -257,7 +264,7 @@ export function groundingFor(
 
   // One line per attached resource: what it is to the lesson, and what came of it.
   const lines = docs.map((d, i) => {
-    const mark = d.attach.use === "mandatory" ? "MANDATORY - " : "Optional - ";
+    const mark = d.attach.use === "mandatory" ? "MANDATORY - " : d.attach.use === "supplement" ? "SUPPLEMENT ONLY (add on top of the lesson; never its basis, never replacing other content) - " : "Optional - ";
     const refs = picked.flatMap((p, k) => (p.doc === i ? [`S${k + 1}`] : []));
     if (!d.resource) {
       references.push({ ref: "", resourceId: d.attach.id, revision: 0, label: "Unavailable resource", use: d.attach.use, status: "unavailable" });
