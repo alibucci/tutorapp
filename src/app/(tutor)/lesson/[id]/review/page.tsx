@@ -21,7 +21,8 @@ import { canDrawPictures } from "@/lib/imageGen";
 import { PROGRAMME, cardById, christianityOpenTo } from "@/lib/christianity";
 import { storyStatus } from "@/lib/programmes";
 import { StoryNext } from "@/components/StoryNext";
-import { listReports } from "@/lib/store";
+import { listReports, listStudents } from "@/lib/store";
+import { copyBlocked } from "@/lib/homeworkCopy";
 import { INTERRUPTION_LABEL, promptLabel } from "@/lib/types";
 import { SOURCE_LABEL, hasDebrief } from "@/lib/debrief";
 import { PrivateNote } from "@/components/PrivateNote";
@@ -236,6 +237,13 @@ export default async function ReviewPage({
           styleName={styleFor(student).name}
           canDraw={canDrawPictures()}
           redo={redoState(student, lesson.id)}
+          sendOn={
+            copyBlocked(lesson)
+              ? []
+              : (await listStudents(student.tutorId))
+                  .filter((s) => s.id !== student.id)
+                  .map((s) => ({ id: s.id, name: s.name }))
+          }
         />
       )}
 

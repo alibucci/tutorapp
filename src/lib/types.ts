@@ -144,6 +144,12 @@ export type Lesson = {
    */
   request?: string;
   /**
+   * On "practice": the lesson whose homework this one was made from, when the
+   * tutor sent it on to another child (F11-T04, D37). Built afresh for this
+   * child; nothing of the other child's comes with it. Tutor only.
+   */
+  copiedFrom?: string;
+  /**
    * On "practice": a Smart Review - practice built from the learner's memory
    * (memory.ts), not from one lesson. Absent on every other homework.
    */

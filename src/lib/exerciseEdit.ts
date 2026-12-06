@@ -16,7 +16,8 @@ const text = (min: number, max: number) => z.string().trim().min(min).max(max);
 // Three, as every game built by the model has, and as the games draw them.
 const options = z.array(text(1, 40)).length(3);
 
-const ROUND: Record<EnglishKind, z.ZodType> = {
+/** One round of each kind, as a hand edit or the AI's version must give it. */
+export const ROUND: Record<EnglishKind, z.ZodType> = {
   choose: z.object({ sentence: text(3, 160), options, answer: z.number().int().min(0), why: text(0, 200) }),
   words: z.object({ meaning: text(3, 160), options, answer: z.number().int().min(0), why: text(0, 200) }),
   build: z.object({ answer: z.array(text(1, 30)).min(2).max(12), why: text(0, 200) }),
