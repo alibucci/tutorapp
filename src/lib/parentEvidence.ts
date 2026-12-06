@@ -31,8 +31,9 @@ export type ParentEvidence = {
 
 const day = (iso: string) => iso.slice(0, 10);
 
-export function parentEvidence(lessons: Lesson[]): ParentEvidence {
-  const held = lessons.filter((l) => activityKind(l) === "lesson" && Boolean(l.startedAt || l.endedAt));
+export function parentEvidence(lessons: Lesson[], groupLessons: Lesson[] = []): ParentEvidence {
+  // Group lessons the child took part in are lessons held too (the store lists them apart).
+  const held = [...lessons, ...groupLessons].filter((l) => activityKind(l) === "lesson" && Boolean(l.startedAt || l.endedAt));
   const notesSent = held.filter((l) => l.parentMessage?.copiedAt).length;
   const finished = lessons.filter((l) => homeworkDone(l.homework));
 

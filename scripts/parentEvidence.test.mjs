@@ -40,3 +40,10 @@ test("practice not played is a limit, never a wrong answer; review and story are
   assert.equal(e.activitiesFinished, 0);
   assert.ok(e.limits.some((l) => /never counted as a wrong answer/.test(l)));
 });
+
+test("a child who only comes to group lessons has lessons held, not 'no lessons'", () => {
+  const e = parentEvidence([], [lesson("g1", 5, { kind: "group" }), lesson("g2", 12, { kind: "group" })]);
+  assert.equal(e.lessonsHeld, 2);
+  assert.equal(e.from, "2026-11-05");
+  assert.ok(!e.limits.some((l) => /No lessons are recorded/.test(l)));
+});
