@@ -4,9 +4,11 @@ import { api } from "@/lib/api";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { ExerciseEditor } from "@/components/ExerciseEditor";
+import { editableKind } from "@/lib/exerciseEdit";
 import { assignmentOf, assignmentTag } from "@/lib/assignment";
 import { autoEligible, homeworkDone, resultScore, sendsItself, unassessed } from "@/lib/homework";
-import { ADJECTIVES_TASK, HOMEWORK_TASKS, type EarlierAttempt, type Exercise, type Lesson } from "@/lib/types";
+import { ADJECTIVES_TASK, HOMEWORK_TASKS, type EarlierAttempt, type EnglishKind, type Exercise, type Lesson } from "@/lib/types";
 
 /** Longest side of a stored picture. Plenty for a phone screen. */
 const MAX_SIDE = 1600;
@@ -81,6 +83,13 @@ export function HomeworkPanel({
   const story = Boolean(lesson.module?.storyId ?? lesson.planCard?.storyId);
   const finished = homeworkDone(homework);
   const [confirmReopen, setConfirmReopen] = useState(false);
+  /** The game being changed by hand (F11-T04), by its place in the list. */
+  const [editing, setEditing] = useState<number | null>(null);
+  const [confirmRebuild, setConfirmRebuild] = useState(false);
+  // Words and answers can be changed until the child starts; never a story's,
+  // which were checked against their card.
+  const canEdit = !finished && !story && !homework?.results?.length && !homework?.answers;
+  const edited = exercises.some((e) => e.edited);
   // Wrong rounds worth bringing back: not "What would you do?" (every option
   // is kind) and not "answer aloud" (no one right answer).
   const mistakes = (homework?.results ?? [])
@@ -306,7 +315,8 @@ export function HomeworkPanel({
             <p className="t-eyebrow">{story ? "Tasks about the story" : "Practice games"}</p>
             {!finished && exercises.length > 0 && !homework?.results?.length && (
               <button
-                onClick={() => void buildGames()}
+                // A rebuild replaces games the tutor changed by hand: ask first.
+                onClick={() => (edited ? setConfirmRebuild(true) : void buildGames())}
                 disabled={busy !== null}
                 className="btn btn-ghost btn-sm"
               >
@@ -353,7 +363,7 @@ export function HomeworkPanel({
             </button>
           ) : (
             <ul className="space-y-2">
-              {exercises.map((exercise) => {
+              {exercises.map((exercise, index) => {
                 const result = (homework?.results ?? []).find((r) => r.kind === exercise.kind);
                 const now = result && resultScore(result);
                 const first = result && resultScore(result, "first");
@@ -388,7 +398,31 @@ export function HomeworkPanel({
                         </span>
                       )}
                     </div>
-                    <p className="t-caption t-muted mt-0.5">{exercise.topic}</p>
+                    <p className="t-caption t-muted mt-0.5">
+                      {exercise.topic}
+                      {exercise.edited && " · changed by you"}
+                    </p>
+                    {canEdit && editableKind(exercise.kind) && editing !== index && (
+                      <button
+                        type="button"
+                        onClick={() => setEditing(index)}
+                        disabled={busy !== null || editing !== null}
+                        className="btn btn-ghost btn-sm mt-1"
+                      >
+                        Change words and answers
+                      </button>
+                    )}
+                    {canEdit && editing === index && editableKind(exercise.kind) && (
+                      <ExerciseEditor
+                        lessonId={lesson.id}
+                        index={index}
+                        exercise={exercise as Exercise & { kind: EnglishKind }}
+                        onDone={(saved) => {
+                          setEditing(null);
+                          if (saved) router.refresh();
+                        }}
+                      />
+                    )}
 
                     {/* The rounds themselves: a score says how often, this
                         says on what. */}
@@ -701,6 +735,18 @@ export function HomeworkPanel({
 
       {error && <p className="note note-warn">{error}</p>}
 
+      <ConfirmDialog
+        open={confirmRebuild}
+        title="Build different games?"
+        body="New games replace these, including the ones you changed by hand."
+        confirmLabel="Build different ones"
+        cancelLabel="Keep these"
+        onConfirm={() => {
+          setConfirmRebuild(false);
+          void buildGames();
+        }}
+        onCancel={() => setConfirmRebuild(false)}
+      />
       <ConfirmDialog
         open={confirmReopen}
         title={`Let ${studentName} do it again?`}

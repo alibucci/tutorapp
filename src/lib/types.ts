@@ -1128,7 +1128,11 @@ type ExerciseBody =
  * One game. `skillIds` are the learner's skills it practises (memory.ts), so
  * its result is counted toward them; absent on games made before that.
  */
-export type Exercise = ExerciseBody & { skillIds?: string[] };
+export type Exercise = ExerciseBody & {
+  skillIds?: string[];
+  /** When the tutor last changed its words or answers by hand (F11-T04). */
+  edited?: string;
+};
 
 export type ExerciseKind = Exercise["kind"];
 
