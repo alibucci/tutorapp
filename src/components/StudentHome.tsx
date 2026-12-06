@@ -2,6 +2,7 @@ import Link from "next/link";
 import { gameFonts } from "@/lib/fonts";
 import { paletteVars, skinOf, styleFor, themeOf } from "@/lib/gameStyles";
 import { gameScore, homeworkDone, homeworkImageUrl } from "@/lib/homework";
+import { childProgress, resumeNote } from "@/lib/childProgress";
 import { forFamily, forFamilyLesson } from "@/lib/familyView";
 import { listLessons } from "@/lib/store";
 import { learningOpenTo } from "@/lib/tutorList";
@@ -196,6 +197,8 @@ function practiceTitle(lesson: Lesson): string {
 function QuestEntry({ lesson, style, href, learning = false }: { lesson: Lesson; style: Style; href: string; learning?: boolean }) {
   const practice = learning && lesson.review;
   const minutes = plannedMinutes(lesson);
+  // Partway through: say so, so the child resumes instead of starting over.
+  const resume = resumeNote(childProgress(lesson.homework));
   return (
     <Link
       href={href}
@@ -226,6 +229,7 @@ function QuestEntry({ lesson, style, href, learning = false }: { lesson: Lesson;
             ? `${minutes ? `About ${minutes} minutes · ` : ""}${taskCount(lesson)}`
             : `From ${lesson.title} · ${taskCount(lesson)}`}
         </span>
+        {resume && <span className="game-entry-meta">{resume}</span>}
       </span>
       <span aria-hidden className="game-entry-title">→</span>
     </Link>
