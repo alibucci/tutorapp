@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "crypto";
 import { extractResource, sniffResource } from "./resourceFiles";
-import { groundingFor, withDeletedSource, type Grounding, type GroundingDoc } from "./resourceGrounding";
+import { groundingFor, isIncluded, withDeletedSource, type Grounding, type GroundingDoc } from "./resourceGrounding";
 import {
   getGroup,
   getResource,
@@ -26,6 +26,7 @@ import {
   type Resource,
   type ResourceKind,
   type ResourceScope,
+  type ResourceUse,
   type VideoMeta,
 } from "./types";
 
@@ -83,21 +84,57 @@ export function latestRevisions(rows: Resource[]): Resource[] {
   return rows.filter((r) => best.get(r.family) === r);
 }
 
-/** A card's attachments, checked: known shape, no repeats, at most CARD_RESOURCES_MAX. */
+/** Activities one attachment may name a role for: more than any outline has. */
+export const BLOCK_ROLES_MAX = 24;
+
+function isUse(v: unknown): v is ResourceUse {
+  return v === "mandatory" || v === "optional" || v === "supplement" || v === "excluded";
+}
+
+/**
+ * A card's attachments, checked: known shape, no repeats, at most
+ * CARD_RESOURCES_MAX. Each may carry its role in single activities
+ * (`blocks`, by activity id); one the same as its card-wide role says
+ * nothing and is dropped. An attachment without `blocks` is exactly what it
+ * was before per-activity roles existed.
+ */
 export function cleanAttachments(raw: unknown): CardResource[] | null {
   if (!Array.isArray(raw)) return null;
   const out: CardResource[] = [];
   for (const item of raw) {
     if (!item || typeof item !== "object") return null;
-    const { id, use, pages } = item as Record<string, unknown>;
+    const { id, use, pages, blocks } = item as Record<string, unknown>;
     if (typeof id !== "string" || !/^[A-Za-z0-9_-]{1,80}$/.test(id)) return null;
-    if (use !== "mandatory" && use !== "optional" && use !== "supplement" && use !== "excluded") return null;
+    if (!isUse(use)) return null;
     if (pages !== undefined && (typeof pages !== "string" || pages.length > 60)) return null;
+    let roles: Record<string, ResourceUse> | undefined;
+    if (blocks !== undefined && blocks !== null) {
+      if (typeof blocks !== "object" || Array.isArray(blocks)) return null;
+      const entries = Object.entries(blocks as Record<string, unknown>);
+      if (entries.length > BLOCK_ROLES_MAX) return null;
+      for (const [activity, role] of entries) {
+        if (!/^[A-Za-z0-9_-]{1,40}$/.test(activity) || !isUse(role)) return null;
+        if (role !== use) (roles ??= {})[activity] = role;
+      }
+    }
     if (out.some((o) => o.id === id)) continue;
     const p = typeof pages === "string" ? pages.trim() : "";
-    out.push({ id, use, ...(p && { pages: p }) });
+    out.push({ id, use, ...(p && { pages: p }), ...(roles && { blocks: roles }) });
   }
   return out.length > CARD_RESOURCES_MAX ? null : out;
+}
+
+/**
+ * Per-activity roles kept only for activities the card's outline has now:
+ * a role for an activity that is gone would only confuse the next build.
+ * Without an outline there are no activities to name, so none are kept.
+ */
+export function blocksFor(a: CardResource, activityIds: string[]): CardResource {
+  if (!a.blocks) return a;
+  const kept = Object.fromEntries(Object.entries(a.blocks).filter(([id]) => activityIds.includes(id)));
+  const { blocks: _gone, ...rest } = a;
+  void _gone;
+  return Object.keys(kept).length ? { ...rest, blocks: kept } : rest;
 }
 
 export type ResourceMeta = {
@@ -521,7 +558,8 @@ export async function resourceContext(
   card: Pick<PlanCard, "resources" | "topic" | "words" | "goal" | "brief" | "blueprint" | "carried">,
 ): Promise<Grounding | undefined> {
   // Excluded resources are not part of a build; with only those attached it is exactly as if nothing were.
-  const attached = card.resources?.filter((a) => a.use !== "excluded");
+  // One excluded for the card but given a role in an activity is still part of it.
+  const attached = card.resources?.filter(isIncluded);
   if (!attached?.length || !(await resourcesOpenTo(plan.tutorId))) return undefined;
   const docs: GroundingDoc[] = await Promise.all(
     attached.map(async (attach) => {

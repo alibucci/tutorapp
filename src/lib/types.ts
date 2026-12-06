@@ -1986,6 +1986,8 @@ export type PlanCard = {
   resources?: CardResource[];
   /** Where the last build's excerpts came from, by reference (F09 TR-05). Never the text itself. */
   sources?: SourceRef[];
+  /** What the last build could not take from a must-use source, said to the tutor (D32/D04). */
+  sourceGaps?: SourceGap[];
   updatedAt: string;
   /**
    * Which structured objective(s) (F08-T02) this lesson addresses. Absent on
@@ -2459,6 +2461,27 @@ export type CardResource = {
   use: ResourceUse;
   /** "34-36, 40": only these pages. Absent: the whole file, best matches first. */
   pages?: string;
+  /**
+   * Its role in single activities of the lesson outline, by activity id
+   * (BlueprintActivity.id), where it differs from `use` (D32/D04, per-block
+   * roles). An activity not listed takes `use`. Absent on cards from before
+   * it existed, which work exactly as before.
+   */
+  blocks?: Record<string, ResourceUse>;
+};
+
+/**
+ * Something the tutor should know about a must-use source after a build
+ * (D32/D04), in plain words. unavailable: archived, deleted or not for this
+ * plan. unreadable: no text in the file. no-match: nothing in it (or on the
+ * pages named) fitted the lesson. details-only: a book or video held as
+ * details, so there is nothing to quote. writer: the lesson writer said the
+ * source was not enough for part of the lesson. Never filled in or replaced.
+ */
+export type SourceGap = {
+  kind: "unavailable" | "unreadable" | "no-match" | "details-only" | "writer";
+  resourceId?: string;
+  text: string;
 };
 
 /** One source a build was given, recorded on the card so the tutor can check the lesson against it. */

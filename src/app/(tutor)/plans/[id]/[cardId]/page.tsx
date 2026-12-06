@@ -72,7 +72,15 @@ export default async function PlanCardPage({ params }: { params: Promise<{ id: s
       />
       {/* Teaching resources (F09): only for the pilot tutors (tutorList.ts resourcesOpenTo), never on a Bible story. A Character Development card may use one as a labelled, metadata-only reference (F09-T06). */}
       {!card.story && (await resourcesOpenTo(found.plan.tutorId)) && (
-        <ResourcePicker planId={id} cardId={card.id} attached={card.resources ?? []} sources={card.sources} building={isBuilding(card)} />
+        <ResourcePicker
+          planId={id}
+          cardId={card.id}
+          attached={card.resources ?? []}
+          sources={card.sources}
+          gaps={card.sourceGaps}
+          activities={(card.blueprint?.activities ?? []).map((a) => ({ id: a.id, title: a.title }))}
+          building={isBuilding(card)}
+        />
       )}
     </div>
   );
