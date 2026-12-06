@@ -36,3 +36,25 @@ export function filterRoster<T extends RosterEntry>(
 export function groupNamesFor(studentId: string, groups: RosterGroup[]): string[] {
   return groups.filter((g) => g.studentIds.includes(studentId)).map((g) => g.name);
 }
+
+/** How many cards the roster shows at first; a long roster grows by this much per "Show more". */
+export const ROSTER_PAGE = 24;
+
+/**
+ * The first `pages` pages of an already filtered list, and how many are left.
+ * Filtering happens first, so a search always reaches every child, however
+ * long the roster is: the page only limits what is drawn.
+ */
+export function pageRoster<T>(items: T[], pages: number, size: number = ROSTER_PAGE): { shown: T[]; hidden: number } {
+  const n = Math.max(1, Math.floor(pages)) * Math.max(1, Math.floor(size));
+  return { shown: items.slice(0, n), hidden: Math.max(0, items.length - n) };
+}
+
+/**
+ * "In group: A, B" for a card, or null when the child is on their own. Says
+ * only where the child sits today, never what they know.
+ */
+export function groupLabel(studentId: string, groups: RosterGroup[]): string | null {
+  const names = groupNamesFor(studentId, groups);
+  return names.length ? `In group: ${names.join(", ")}` : null;
+}

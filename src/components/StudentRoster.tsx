@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { filterRoster, type RosterGroup } from "@/lib/roster";
+import { filterRoster, pageRoster, type RosterGroup } from "@/lib/roster";
 
 export type RosterCard = { id: string; name: string; card: ReactNode };
 
@@ -22,7 +22,9 @@ export function StudentRoster({
 }) {
   const [query, setQuery] = useState("");
   const [groupId, setGroupId] = useState<string | null>(null);
-  const shown = filterRoster(cards, groups, query, groupId);
+  const [pages, setPages] = useState(1);
+  const matched = filterRoster(cards, groups, query, groupId);
+  const { shown, hidden } = pageRoster(matched, pages);
   const filtering = query.trim() !== "" || groupId !== null;
   const searchable = cards.length > 6 || groups.length > 0;
 
@@ -33,7 +35,10 @@ export function StudentRoster({
           <input
             type="search"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setPages(1);
+            }}
             placeholder="Find a student"
             aria-label="Find a student by name"
             className="field w-full sm:max-w-xs"
@@ -43,7 +48,10 @@ export function StudentRoster({
               <button
                 type="button"
                 aria-pressed={groupId === null}
-                onClick={() => setGroupId(null)}
+                onClick={() => {
+                  setGroupId(null);
+                  setPages(1);
+                }}
                 className={`btn btn-sm ${groupId === null ? "btn-primary" : "btn-quiet"}`}
               >
                 Everyone
@@ -53,7 +61,10 @@ export function StudentRoster({
                   key={g.id}
                   type="button"
                   aria-pressed={groupId === g.id}
-                  onClick={() => setGroupId(groupId === g.id ? null : g.id)}
+                  onClick={() => {
+                    setGroupId(groupId === g.id ? null : g.id);
+                    setPages(1);
+                  }}
                   className={`btn btn-sm ${groupId === g.id ? "btn-primary" : "btn-quiet"}`}
                 >
                   {g.name}
@@ -69,6 +80,11 @@ export function StudentRoster({
         ))}
         <li>{trailing}</li>
       </ul>
+      {hidden > 0 && (
+        <button type="button" className="btn btn-sm btn-quiet" onClick={() => setPages(pages + 1)}>
+          Show more students ({hidden} more)
+        </button>
+      )}
       <p className="t-small t-muted" role="status" aria-live="polite">
         {filtering && shown.length === 0 ? "No student matches. Clear the search or pick Everyone." : ""}
       </p>

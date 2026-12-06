@@ -4,7 +4,7 @@
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { filterRoster, groupNamesFor } from "../src/lib/roster.ts";
+import { filterRoster, groupLabel, groupNamesFor, pageRoster } from "../src/lib/roster.ts";
 
 const kids = [
   { id: "a", name: "Zoë Example" },
@@ -39,4 +39,19 @@ test("a deleted group is ignored, never hides the roster", () => {
 test("group labels list the groups a child is in", () => {
   assert.deepEqual(groupNamesFor("a", groups), ["Tuesday, little ones"]);
   assert.deepEqual(groupNamesFor("b", groups), []);
+});
+
+test("a group label appears only for a child who is in a group", () => {
+  assert.equal(groupLabel("a", groups), "In group: Tuesday, little ones");
+  assert.equal(groupLabel("b", groups), null);
+});
+
+test("paging limits what is drawn, never what a search can reach", () => {
+  const many = Array.from({ length: 60 }, (_, i) => ({ id: `s${i}`, name: `Child ${i}` }));
+  assert.deepEqual([pageRoster(many, 1).shown.length, pageRoster(many, 1).hidden], [24, 36]);
+  assert.deepEqual([pageRoster(many, 3).shown.length, pageRoster(many, 3).hidden], [60, 0]);
+  const hit = filterRoster(many, [], "child 59", null);
+  assert.equal(pageRoster(hit, 1).shown[0].id, "s59");
+  assert.deepEqual(pageRoster([], 1), { shown: [], hidden: 0 });
+  assert.equal(pageRoster(many, 0).shown.length, 24);
 });
