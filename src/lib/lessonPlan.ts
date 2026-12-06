@@ -20,6 +20,7 @@ import {
 import { SUPPORT_RULES, describeGroupLearners, pitchOf } from "./differentiation";
 import { Build, Catch, Choose, Order, Question, Words, shuffleOptions } from "./exercises";
 import { cleanReview, describeMemory } from "./planMemory";
+import { describeObjectives, objectiveIdsFor, type NextObjective } from "./planObjectives";
 import { COMPONENT_LIMITS as L, exerciseProblems, studentLines, voiceBandOf } from "./planShared";
 import { describeLearners, type Learner } from "./learnerContext";
 import { PREFERENCE_RULES } from "./profile";
@@ -136,6 +137,17 @@ const MonthSchema = z.object({
     .min(1),
 });
 
+/** The month for a plan with objectives (F08-T02): each lesson names the ones it works on. */
+const MonthWithObjectivesSchema = z.object({
+  cards: z
+    .array(
+      MonthSchema.shape.cards.element.extend({
+        objectives: z.array(z.string().trim().min(1).max(12)).min(1).max(2).describe("The keys of the 1 or 2 objectives this lesson works on"),
+      }),
+    )
+    .min(1),
+});
+
 const MONTH_SYSTEM = `You plan a month of live English lessons for a tutor.
 There is no textbook or school programme: the tutor leads, and you give them
 an order of lessons that builds - each one uses what came before.
@@ -170,7 +182,54 @@ What the children's practice shows is given below. Plan with it:
 - Keep an order of new topics that builds, and pitch it to the results: where
   little was right first time, go more slowly and keep the words simpler.`;
 
-export type MonthCard = Pick<PlanCard, "topic" | "words" | "goal" | "link">;
+/**
+ * Only for a plan with an approved structure (F08-T02): its objectives
+ * decide the lessons, in their order. They come from the plan the tutor
+ * approved, so they outrank the month's own wish for variety.
+ */
+const MONTH_OBJECTIVES = `
+
+This plan has objectives the tutor approved (listed below), in the order
+they are taught. They decide the lessons:
+- Work through them in that order. Each lesson works on 1 or 2 of them,
+  named by their keys in "objectives", and each objective gets about as many
+  lessons as it still needs.
+- Each lesson's goal says what the learner does towards its objectives; the
+  words to learn serve them.
+- The everyday variety asked for above gives way to the objectives. The
+  children's interests still go into the examples.
+- Never name a book, unit or page.`;
+
+export type MonthCard = Pick<PlanCard, "topic" | "words" | "goal" | "link" | "objectiveIds">;
+
+type RawMonthCard = { topic: string; words: string[]; goal: string; link: string; objectives?: string[] };
+
+/**
+ * The model's month as cards: a topic already had, or had twice, is left
+ * out. With objectives, each card keeps the ones it named that exist, and a
+ * card that names none is left out - in a plan with a structure every
+ * suggested lesson says what it is for (H072).
+ */
+export function monthCardsFrom(raw: RawMonthCard[], opts: { had: string[]; count: number; objectives?: NextObjective[] }): MonthCard[] {
+  const seen = new Set(opts.had.map((t) => t.trim().toLowerCase()));
+  const cards: MonthCard[] = [];
+  for (const c of raw) {
+    const key = c.topic.trim().toLowerCase();
+    if (seen.has(key)) continue;
+    const objectiveIds = opts.objectives ? objectiveIdsFor(c.objectives ?? [], opts.objectives) : undefined;
+    if (objectiveIds && !objectiveIds.length) continue;
+    seen.add(key);
+    cards.push({
+      topic: c.topic.trim(),
+      words: cleanWords(c.words),
+      goal: c.goal.trim(),
+      link: c.link.trim() || undefined,
+      ...(objectiveIds && { objectiveIds }),
+    });
+    if (cards.length >= opts.count) break;
+  }
+  return cards;
+}
 
 export async function suggestMonth(opts: {
   learners: Learner[];
@@ -182,6 +241,8 @@ export async function suggestMonth(opts: {
   teaching?: Teaching;
   /** A saved group's shared objectives, in the tutor's words (F01-T09). */
   groupObjectives?: string;
+  /** The plan's next objectives (F08-T02), when it has an approved structure. */
+  objectives?: NextObjective[];
 }): Promise<MonthCard[]> {
   const memory = memoryOf(opts.learners);
   const user = [
@@ -191,30 +252,22 @@ export async function suggestMonth(opts: {
     `Lessons: ${opts.count}, ${opts.minutes} minutes each.`,
     opts.parentWishes ? `The parents want (an older note on this plan - work it in where it fits): ${opts.parentWishes}` : "",
     opts.had.length ? `Already had (do not repeat):\n${opts.had.map((t) => `- ${t}`).join("\n")}` : "",
+    opts.objectives?.length ? describeObjectives(opts.objectives) : "",
     describeTeaching(opts.teaching, "month"),
   ]
     .filter(Boolean)
     .join("\n\n");
-  const parsed = await complete({
-    system: withTeaching(withProgrammes(MONTH_SYSTEM + (memory ? MONTH_MEMORY : ""), opts.learners), opts.teaching, "month"),
-    user,
-    schema: MonthSchema,
-    schemaName: "MonthPlan",
-    maxTokens: 6000,
-    effort: "low",
-    timeoutMs: 110_000,
-    ...WRITING,
-  });
-  const seen = new Set(opts.had.map((t) => t.trim().toLowerCase()));
-  const cards: MonthCard[] = [];
-  for (const c of parsed.cards) {
-    const key = c.topic.trim().toLowerCase();
-    if (seen.has(key)) continue;
-    seen.add(key);
-    cards.push({ topic: c.topic.trim(), words: cleanWords(c.words), goal: c.goal.trim(), link: c.link.trim() || undefined });
-    if (cards.length >= opts.count) break;
-  }
-  return cards;
+  const withObjectives = Boolean(opts.objectives?.length);
+  const system = withTeaching(
+    withProgrammes(MONTH_SYSTEM + (memory ? MONTH_MEMORY : "") + (withObjectives ? MONTH_OBJECTIVES : ""), opts.learners),
+    opts.teaching,
+    "month",
+  );
+  const ask = { system, user, maxTokens: 6000, effort: "low" as const, timeoutMs: 110_000, ...WRITING };
+  const parsed: { cards: RawMonthCard[] } = withObjectives
+    ? await complete({ ...ask, schema: MonthWithObjectivesSchema, schemaName: "MonthPlan" })
+    : await complete({ ...ask, schema: MonthSchema, schemaName: "MonthPlan" });
+  return monthCardsFrom(parsed.cards, { had: opts.had, count: opts.count, ...(withObjectives && { objectives: opts.objectives }) });
 }
 
 function cleanWords(words: string[]): string[] {

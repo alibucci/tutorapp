@@ -37,11 +37,12 @@ import { drawForCard, dropUnused, picturesOn } from "./planImages";
 import { childMemory } from "./planMemory";
 import { learnerFacts, plannerLearner } from "./learnerContext";
 import { approvedPlan, discardedPlan, draftPlan } from "./planEngine";
+import { hasStructure, nextObjectives } from "./planObjectives";
 import { legacyPlanWishes } from "./profile";
 import { resourceContext } from "./resources";
 import { buildStorySlides, storyFor, storyOpen } from "./storySlides";
 import { teachingFor, type Teaching } from "./teaching";
-import { plansOpenTo } from "./tutorList";
+import { planEngineOpenTo, plansOpenTo } from "./tutorList";
 import type { BuildStats, Lesson, LessonBlueprint, LessonMaterials, LessonPlan, LiveCheck, PlanBrief, PlanCard, Slide, Student, StudentGroup } from "./types";
 import { newTally, tallied, withUsage } from "./usage";
 import { lessonProposal, proposedSlide, rewrittenLesson, type LessonProposal } from "./slideProposal";
@@ -62,8 +63,28 @@ import { variantsFor } from "./deckCompose";
 export const DURATIONS = [30, 45, 60] as const;
 export const MONTH_DEFAULT = 8;
 export const MONTH_MAX = 12;
-/** A board holds at most this many cards: past and future. */
+/** A board holds at most this many upcoming lessons: planned, not yet taught. */
 export const CARDS_MAX = 60;
+/**
+ * And at most this many cards in all, taught ones included: one plan is one
+ * file, read whole on every visit. Taught lessons used to count towards the
+ * 60 as well, so a long-running plan filled up and new suggestions were cut
+ * off without a word (F08-T02, H072).
+ */
+export const BOARD_MAX = 150;
+
+/** How many more cards fit on a board, upcoming and in all. */
+export function roomOn(plan: Pick<LessonPlan, "cards">): number {
+  const upcoming = plan.cards.filter((c) => c.status === "planned").length;
+  return Math.max(0, Math.min(CARDS_MAX - upcoming, BOARD_MAX - plan.cards.length));
+}
+
+/** Why nothing more fits, for the tutor. */
+export function fullBoardMessage(plan: Pick<LessonPlan, "cards">): string {
+  return plan.cards.length >= BOARD_MAX
+    ? `This board is full (${BOARD_MAX} lessons). Archive it and start a new plan.`
+    : `A plan holds at most ${CARDS_MAX} lessons still to teach. Teach some first, or remove ones you will not use.`;
+}
 
 /** The plan, for the tutor who owns it and is on the release list. */
 export async function planFor(id: string): Promise<{ session: Session; plan: LessonPlan } | null> {
@@ -293,6 +314,13 @@ export async function startMonth(plan: LessonPlan, count: number): Promise<Lesso
       try {
         const fresh = (await getPlan(plan.id)) ?? plan;
         const { students, group } = await studentsOf(fresh);
+        // A plan with an approved structure plans its lessons from its next
+        // objectives (F08-T02), for tutors the engine is open to.
+        const structured = hasStructure(fresh) && (await planEngineOpenTo(fresh.tutorId));
+        const objectives = structured ? nextObjectives(fresh, count) : undefined;
+        if (objectives && !objectives.length) {
+          throw new Error("Every objective in this plan already has its lessons. Draft the next part of the plan first.");
+        }
         const cards = await suggestMonth({
           groupObjectives: group?.objectives,
           learners: await learnersOf(students),
@@ -301,14 +329,20 @@ export async function startMonth(plan: LessonPlan, count: number): Promise<Lesso
           parentWishes: legacyPlanWishes(fresh.parentWishes, students.map((s) => s.profile)),
           had: await topicsHad(fresh, students),
           teaching: await teachingOf(fresh.tutorId, students),
+          ...(objectives && { objectives }),
         });
-        await updatePlan(plan.id, (current) => ({
-          cards: [
-            ...current.cards,
-            ...cards.map((c) => newCard({ ...c, source: "ai" })),
-          ].slice(0, CARDS_MAX),
-          suggesting: undefined,
-        }));
+        if (!cards.length) throw new Error("No lesson came back that fits the plan. Try again.");
+        await updatePlan(plan.id, (current) => {
+          // Room is counted again here: the board may have changed meanwhile.
+          const kept = cards.slice(0, roomOn(current)).map((c) => newCard({ ...c, source: "ai" }));
+          const board = [...current.cards, ...kept];
+          const left = cards.length - kept.length;
+          return {
+            cards: board,
+            suggesting: undefined,
+            ...(left > 0 && { suggestError: `${left} suggested lesson${left === 1 ? " was" : "s were"} left out: ${fullBoardMessage({ cards: board })}` }),
+          };
+        });
       } catch (e) {
         await updatePlan(plan.id, { suggesting: undefined, suggestError: message(e) });
       }

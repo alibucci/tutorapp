@@ -5,11 +5,11 @@ import { withProgrammes } from "./lessonPlan";
 import { WRITING, complete } from "./llm";
 import { describeMemory } from "./planMemory";
 import { maskName } from "./redact";
+import { EFFORT_LESSONS } from "./planObjectives";
 import { describeTeaching, withTeaching, type Teaching } from "./teaching";
 import type {
   LessonPlan,
   PlanBrief,
-  PlanEffort,
   PlanGoal,
   PlanMilestone,
   PlanObjective,
@@ -39,9 +39,7 @@ export const BRIEF_LIMITS = { goal: 300, step: 160, steps: 12, perWeek: 7, weeks
 export const LESSONS_PER_WEEK_DEFAULT = 2;
 /** An ongoing plan is set out this many weeks ahead; later weeks are drafted when they come nearer. */
 export const ONGOING_WEEKS = 12;
-
-/** Roughly how many lessons an objective of each size takes. */
-export const EFFORT_LESSONS: Record<PlanEffort, number> = { small: 1, medium: 2, large: 3 };
+export { EFFORT_LESSONS };
 
 const DAY_MS = 86_400_000;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;

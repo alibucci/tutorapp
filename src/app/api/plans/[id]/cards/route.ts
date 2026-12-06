@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { LIMIT, readJson } from "@/lib/http";
-import { CARDS_MAX, MONTH_DEFAULT, MONTH_MAX, isSuggesting, newCard, planFor, startBuild, startMonth, studentsOf } from "@/lib/plans";
+import { MONTH_DEFAULT, MONTH_MAX, fullBoardMessage, isSuggesting, roomOn, newCard, planFor, startBuild, startMonth, studentsOf } from "@/lib/plans";
 import { nextLiveStory, storyFor, storyOpen } from "@/lib/storySlides";
 import { cardById as characterCardById, characterOpenTo, nextCardInCategory } from "@/lib/character";
 import { updatePlan } from "@/lib/store";
@@ -48,15 +48,17 @@ export async function POST(request: Request, { params }: Params) {
     LIMIT.small,
   );
   if (body instanceof Response) return body;
-  if (plan.cards.length >= CARDS_MAX) {
-    return NextResponse.json({ error: `A plan holds at most ${CARDS_MAX} lessons. Archive it and start a new one.` }, { status: 409 });
-  }
+  const room = roomOn(plan);
+  if (room <= 0) return NextResponse.json({ error: fullBoardMessage(plan) }, { status: 409 });
 
   if (body.mode === "month") {
     if (isSuggesting(plan)) return NextResponse.json(plan, { status: 202 });
     const count = Number(body.count ?? MONTH_DEFAULT);
     if (!Number.isInteger(count) || count < 1 || count > MONTH_MAX) {
       return NextResponse.json({ error: `From 1 to ${MONTH_MAX} lessons.` }, { status: 400 });
+    }
+    if (count > room) {
+      return NextResponse.json({ error: `There is room for ${room} more lesson${room === 1 ? "" : "s"} on this plan. Ask for ${room === 1 ? "one" : `${room} or fewer`}.` }, { status: 400 });
     }
     return NextResponse.json(await startMonth(plan, count), { status: 202 });
   }
