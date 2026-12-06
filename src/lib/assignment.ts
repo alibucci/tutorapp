@@ -78,6 +78,15 @@ export function assignmentOf(lesson: Source): Assignment | null {
     ...(error ? { error } : {}),
   });
 
+  const state = lesson.review?.state;
+  // A Smart Review the tutor or the queue set aside: cancelled even when it
+  // had already been sent (F15-T05). Skipping is how a tutor stops pushing a
+  // review, and a skipped review must let go of its skills, or nothing else
+  // can be made for them. Work the child had already handed in still stands.
+  if ((state === "skipped" || state === "archived") && !homeworkDone(h)) {
+    return is("cancelled", lesson.review?.stateAt);
+  }
+
   // Something the child has been given stands as it is, whatever happened
   // to the queue since.
   if (h?.sentAt) {
@@ -85,9 +94,6 @@ export function assignmentOf(lesson: Source): Assignment | null {
     return is(started(h) ? "in_progress" : "assigned", h.sentAt);
   }
 
-  // A Smart Review the tutor or the queue set aside.
-  const state = lesson.review?.state;
-  if (state === "skipped" || state === "archived") return is("cancelled", lesson.review?.stateAt);
   if (state === "deferred") return is("scheduled", lesson.review?.stateAt);
 
   // Taken back by the tutor: theirs to send again, never sent by itself.
