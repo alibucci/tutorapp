@@ -685,6 +685,9 @@ test("what the lesson writer said it could not take from a source reaches the tu
     blueprint: { activities: [{ instructions: "Source insufficient: no listening text" }], issues: [] },
   });
   assert.equal(after.length, 3);
+  // Only what is missing, not the advice after it.
+  const first = grounding.sourceGapsAfter([], { slides: [{ notes: "Source insufficient: no excerpt from 'The Kind Fox' is provided. Read the chapter yourself." }] });
+  assert.match(first[0].text, /not enough: no excerpt from 'The Kind Fox' is provided\. That part/);
   assert.equal(after[0].kind, "unreadable");
   assert.deepEqual(after.slice(1).map((g) => g.kind), ["writer", "writer"]);
   assert.match(after[1].text, /the book has no story for the role-play\./);

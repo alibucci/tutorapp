@@ -424,8 +424,9 @@ export function sourceGapsAfter(
   ];
   const seen = new Set<string>();
   for (const text of texts) {
-    for (const m of text.matchAll(/Source insufficient:\s*([^\n]+?)(?:\s*(?:\[S\d+\]))?\s*(?:\n|$)/gi)) {
-      const what = m[1].trim().replace(/[.;,\s]+$/, "").slice(0, 200);
+    // The first sentence after the marker: what is missing, not the advice that follows it.
+    for (const m of text.matchAll(/Source insufficient:\s*(.+?)(?:[.!?](?=\s|$)|\n|$)/gi)) {
+      const what = m[1].replace(/\s*\[S\d+\]/g, "").trim().replace(/[.;,:\s]+$/, "").slice(0, 200);
       const key = what.toLowerCase();
       if (!what || seen.has(key)) continue;
       seen.add(key);

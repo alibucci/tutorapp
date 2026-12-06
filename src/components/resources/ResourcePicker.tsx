@@ -114,7 +114,7 @@ export function ResourcePicker({
         <div className="stack-sm" role="status">
           {gaps.some((g) => g.kind !== "details-only") && (
             <div className="note note-warn">
-              <p className="font-semibold">A must-use source was missing or not enough in the last build</p>
+              <p className="font-semibold">Source material was missing or not enough in the last build</p>
               <ul className="mt-1 list-disc pl-5 space-y-1">
                 {gaps
                   .filter((g) => g.kind !== "details-only")
