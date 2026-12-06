@@ -14,7 +14,8 @@ import { styleFor } from "@/lib/gameStyles";
 import { recentActivity, timeAgo } from "@/lib/feed";
 import { homeworkDone, sendsItself } from "@/lib/homework";
 import { hasParent } from "@/lib/profile";
-import { listGroupLessons, listLessons, listStudents } from "@/lib/store";
+import { StudentRoster } from "@/components/StudentRoster";
+import { listGroupLessons, listGroups, listLessons, listStudents } from "@/lib/store";
 import type { Lesson, Student } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -218,9 +219,10 @@ function statusFor(latest: Lesson | undefined): { text: string; tone: string } {
 
 export default async function Home() {
   const session = await requireSession();
-  const [students, archived] = await Promise.all([
+  const [students, archived, savedGroups] = await Promise.all([
     listStudents(session.id),
     listStudents(session.id, "archived"),
+    listGroups(session.id),
   ]);
   const names = new Map(students.map((s) => [s.id, s.name]));
   const adults = new Set(students.filter((s) => !hasParent(s)).map((s) => s.id));
@@ -315,11 +317,14 @@ export default async function Home() {
 
       <section className="space-y-2.5">
         <h2 className="t-eyebrow">Students</h2>
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-          {students.map((student) => {
+        <StudentRoster
+          groups={savedGroups.map((g) => ({ id: g.id, name: g.name, studentIds: g.studentIds }))}
+          cards={students.map((student) => {
             const status = statusFor(latest.get(student.id));
-            return (
-              <li key={student.id}>
+            return {
+              id: student.id,
+              name: student.name,
+              card: (
                 <Link
                   href={`/student/${student.id}`}
                   className="card card-press flex h-full min-h-[10.5rem] flex-col gap-3 p-4"
@@ -335,10 +340,10 @@ export default async function Home() {
                     {status.text}
                   </span>
                 </Link>
-              </li>
-            );
+              ),
+            };
           })}
-          <li>
+          trailing={
             <Link
               href="/student/new"
               className="card-press flex h-full min-h-[10.5rem] flex-col items-center justify-center gap-2 rounded-[var(--radius-lg)] border-[1.5px] border-dashed border-line-strong p-4 font-semibold t-muted"
@@ -346,8 +351,8 @@ export default async function Home() {
               <PlusIcon />
               Add student
             </Link>
-          </li>
-        </ul>
+          }
+        />
       </section>
 
       {archived.length > 0 && (
