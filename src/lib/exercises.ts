@@ -130,11 +130,11 @@ function schemaFor(formats: EnglishKind[], short: boolean, perGame = false) {
   const title = z.string().min(3).max(120);
   const skills = () =>
     z
-      .array(z.string())
-      .max(4)
-      .catch([])
+      .string()
+      .max(120)
+      .catch("")
       .describe(
-        "The ids, from the list given, of the learner's tracked skills THIS game practises - only those it really tests, never every skill",
+        "The ONE id, from the list given, of the learner's tracked skill that THIS game practises - a single id, never a list and never every skill",
       );
   const fields: Record<string, z.ZodType> = {
     topic: z
@@ -151,8 +151,8 @@ function schemaFor(formats: EnglishKind[], short: boolean, perGame = false) {
       .describe("The ids of the learner's tracked skills these tasks practise (from the list given), or an empty list"),
   };
   for (const kind of formats) {
-    // One field per game: "chooseSkills" sits next to "choose".
-    if (perGame) fields[`${kind}Skills`] = skills();
+    // One field per game: "chooseSkill" sits next to "choose".
+    if (perGame) fields[`${kind}Skill`] = skills();
     if (kind === "choose") Object.assign(fields, { chooseTitle: title, choose: list(Choose, kind) });
     if (kind === "build") Object.assign(fields, { buildTitle: title, build: list(Build, kind) });
     if (kind === "catch") {
@@ -206,13 +206,13 @@ type Parsed = {
   wordsTitle?: string;
   words?: z.infer<typeof Words>[];
   /** One per game, practice lessons only, next to that game's rounds. */
-  chooseSkills?: unknown;
-  buildSkills?: unknown;
-  catchSkills?: unknown;
-  repeatSkills?: unknown;
-  dialogueSkills?: unknown;
-  speakSkills?: unknown;
-  wordsSkills?: unknown;
+  chooseSkill?: unknown;
+  buildSkill?: unknown;
+  catchSkill?: unknown;
+  repeatSkill?: unknown;
+  dialogueSkill?: unknown;
+  speakSkill?: unknown;
+  wordsSkill?: unknown;
 };
 
 /**
@@ -629,7 +629,9 @@ function threeOptions(options: string[]): boolean {
  * What a practice lesson is told about the per-game skill list (F12-T03): a
  * review's games test different things, so each one names only its own.
  */
-const PER_GAME_RULES = `Every game is kept as evidence for the learner's skills, so each one says which skills IT practises: fill the skills list that sits next to that game (chooseSkills for the CHOOSE game, buildSkills for BUILD, and so on) with the ids, from the learner's list, of the skills that game really tests. A game on one skill names one id. Never give every game the same list: a game about pronunciation is not evidence about word order. Only material the learner has already been taught.`;
+const PER_GAME_RULES = `Every game is kept as evidence for the learner's skills, so each one says which skill IT practises: fill the single field that sits next to that game (chooseSkill for the CHOOSE game, buildSkill for BUILD, catchSkill for CATCH, and so on) with ONE id from the learner's list - the skill that game really tests. One id only, written as one string: chooseSkill: "sk-past". Never a list, and never the whole list in every game.
+
+Think about each game on its own. A game about the -ed sound is not evidence about word order, and a game that reuses a past-tense word is not evidence about pronunciation. If a game really practises two things, name the one it spends its rounds on. If you cannot tell, leave that game's field empty rather than guessing or copying the whole list. Only material the learner has already been taught.`;
 
 export async function buildExercises(
   lesson: Lesson,
@@ -697,23 +699,35 @@ export async function buildExercises(
   // learner's memory. Only ids that are really theirs; else matched by topic.
   const known = withIds(student.skills);
   const knownIds = new Set(known.map((k) => k.id!));
-  const named = (value: unknown): string[] =>
-    [...new Set((Array.isArray(value) ? value : []).filter((x): x is string => typeof x === "string"))].filter((id) =>
-      knownIds.has(id),
-    );
+  const named = (value: unknown): string[] => {
+    const text = typeof value === "string" ? value : "";
+    const ids = text.split(/[^A-Za-z0-9_-]+/).filter(Boolean);
+    return [...new Set(ids)].filter((id) => knownIds.has(id));
+  };
   const skillIds = named(parsed.skill_ids);
   const linked = skillIds.length ? skillIds : skillsOfGame(known, undefined, topic).map((k) => k.id!);
   /**
    * Which skills one game is evidence for (F12-T03).
    *
    * A practice lesson's games - a Smart Review's, or extra homework - test
-   * different things, so each game carries only its own list. Linking every
+   * different things, so each game carries only its own skill. Linking every
    * game to the review's whole list recorded a game about one skill as proof
-   * of all of them. A practice game that names none stays unlinked: a review
-   * with a single skill still gets it, in review.ts.
+   * of all of them.
+   *
+   * One id is asked for. A live run showed the model writing the whole list
+   * into every field, so a game that names several is not trusted: it keeps
+   * one only when exactly one of the named skills is the one its own title
+   * points at. Otherwise it is left unlinked - a game with no honest
+   * attribution is worse evidence than none. A review with a single skill
+   * still gets it, in review.ts.
    */
-  const forGame = (kind: EnglishKind): string[] =>
-    practice ? named(parsed[`${kind}Skills`]) : linked;
+  const forGame = (kind: EnglishKind, gameTitle: string): string[] => {
+    if (!practice) return linked;
+    const own = named(parsed[`${kind}Skill`]);
+    if (own.length <= 1) return own;
+    const byTitle = skillsOfGame(known.filter((k) => own.includes(k.id!)), undefined, gameTitle);
+    return byTitle.length === 1 ? [byTitle[0].id!] : [];
+  };
   // Fewer than this and it is not worth opening.
   const least = short ? 2 : 3;
 
@@ -790,7 +804,7 @@ export async function buildExercises(
     .map((kind) => made[kind])
     .filter((e): e is Exercise => Boolean(e))
     .map((e) => {
-      const ids = forGame(e.kind as EnglishKind);
+      const ids = forGame(e.kind as EnglishKind, e.title);
       return ids.length ? { ...e, skillIds: ids } : e;
     });
 }
