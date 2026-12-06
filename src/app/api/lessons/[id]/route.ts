@@ -124,7 +124,14 @@ export async function PATCH(request: Request, { params }: Params) {
   // stopping used to move it to the end of the lesson.
   if (found.lesson.startedAt) delete patch.startedAt;
 
-  const lesson = await updateLesson(id, patch);
+  // A debrief saved: when, so a summary written before it reads as out of
+  // date, and it ends a "went on without one" (F10-T03).
+  const lesson = await updateLesson(
+    id,
+    patch.debrief
+      ? { ...patch, debriefAt: new Date().toISOString(), debriefSkipped: undefined }
+      : patch,
+  );
   // The lesson has ended: slides changed during it are kept as taught too (F10-T02).
   if (lesson && patch.endedAt) await recordTaughtEnd(id);
   // The debrief is in: the summary, the games and sending them follow by

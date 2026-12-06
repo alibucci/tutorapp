@@ -7,7 +7,7 @@ import { LevelMeter } from "@/components/LevelMeter";
 import { useClipTranscriber } from "@/hooks/useClipTranscriber";
 import { useTutorRecorder } from "@/hooks/useTutorRecorder";
 import { useWakeLock } from "@/hooks/useWakeLock";
-import { debriefSource } from "@/lib/debrief";
+import { canSkipDebrief, debriefSource, hasDebrief } from "@/lib/debrief";
 import {
   DEBRIEF_PROMPTS,
   INTRO_PROMPTS,
@@ -84,11 +84,16 @@ export function DebriefRecorder({
   // A debrief that was under way when the page died comes back on the review
   // screen with what had been said, rather than vanishing.
   const unfinished = lesson.debrief.length === 0 && lesson.debriefTranscript.length > 0;
-  const [phase, setPhase] = useState<Phase>(unfinished ? "review" : "ready");
+  // A saved debrief opens as it was saved, to be corrected (F10-T03).
+  const reopened = hasDebrief(lesson);
+  const savedAnswers = new Map(lesson.debrief.map((a) => [a.promptId, a]));
+  const [phase, setPhase] = useState<Phase>(unfinished || reopened ? "review" : "ready");
   /** Something was recorded: false when the tutor went straight to typing. */
   const [spoke, setSpoke] = useState(unfinished);
   const [index, setIndex] = useState(0);
-  const [edits, setEdits] = useState<Record<string, string>>({});
+  const [edits, setEdits] = useState<Record<string, string>>(() =>
+    reopened ? Object.fromEntries(lesson.debrief.map((a) => [a.promptId, a.text])) : {},
+  );
   /** Typed during recording, alongside what is said. */
   const [typed, setTyped] = useState<Record<string, string>>({});
   /** The tutor's private note: kept on the lesson, never sent on (F10-T03). */
@@ -97,6 +102,7 @@ export function DebriefRecorder({
   /** The last clip is still being written after Finish. */
   const [closing, setClosing] = useState(false);
   const [confirmRestart, setConfirmRestart] = useState(false);
+  const [confirmSkip, setConfirmSkip] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   /** Start ms (relative to the debrief) of each prompt, so a tutor can advance early. */
@@ -273,8 +279,18 @@ export function DebriefRecorder({
       .map((s) => s.text)
       .join(" ");
     const typedHere = typed[prompt.id]?.trim() ?? "";
-    // Where the words came from is kept with them (F10-T03).
-    const source = debriefSource(said, typedHere, edits[prompt.id]);
+    // Where the words came from is kept with them (F10-T03). A saved answer
+    // being corrected keeps its own: changed, a said one becomes corrected.
+    const before = reopened && !said && !typedHere ? savedAnswers.get(prompt.id) : undefined;
+    const now = edits[prompt.id];
+    const source =
+      before?.text.trim() && now !== undefined && now.trim()
+        ? now.trim() === before.text.trim()
+          ? before.source
+          : before.source && before.source !== "typed"
+            ? "corrected"
+            : "typed"
+        : debriefSource(said, typedHere, now);
     return {
       promptId: prompt.id,
       // Said and typed both count: a tutor may speak one answer and paste
@@ -331,6 +347,26 @@ export function DebriefRecorder({
     setPhase("ready");
     // The microphone was let go at the end of the last take.
     void rec.arm();
+  }
+
+  /** Go on without a debrief: the summary is written from the recording alone. */
+  async function skip() {
+    setConfirmSkip(false);
+    setSaving(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/lessons/${lesson.id}/skip-debrief`, { method: "POST" });
+      if (!res.ok) {
+        const body = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(body.error ?? "The server did not accept it.");
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not reach the server.");
+      setSaving(false);
+      return;
+    }
+    rec.release();
+    router.push(`/lesson/${lesson.id}/review`);
   }
 
   async function save() {
@@ -428,7 +464,29 @@ export function DebriefRecorder({
           <button onClick={() => setPhase("review")} className="btn btn-quiet btn-lg">
             Type it instead
           </button>
+          {canSkipDebrief(lesson) && (
+            <button
+              onClick={() => setConfirmSkip(true)}
+              disabled={saving}
+              className="btn btn-ghost btn-lg"
+            >
+              Go on without a debrief
+            </button>
+          )}
         </div>
+        <ConfirmDialog
+          open={confirmSkip}
+          title="Go on without a debrief?"
+          body={
+            lesson.transcript.length > 0
+              ? "The summary and the homework are written from the lesson recording alone, and the summary says so. You can still record the debrief later."
+              : "There is no recording of this lesson either, so nothing can be written: no summary and no homework until you record the debrief."
+          }
+          confirmLabel="Go on without it"
+          cancelLabel="Record it"
+          onConfirm={() => void skip()}
+          onCancel={() => setConfirmSkip(false)}
+        />
       </div>
     );
   }
@@ -530,7 +588,9 @@ export function DebriefRecorder({
         )}
 
       <p className="t-small t-muted">
-        {!spoke
+        {reopened && !spoke
+          ? "Your saved debrief. Change anything that is wrong, then save. The summary will show it was written before the change, and you can rewrite it."
+          : !spoke
           ? "Type your answers - they go into the summary the same way as spoken ones."
           : unfinished && Object.keys(edits).length === 0
           ? "This debrief was interrupted. Here is what was saved - check it, fill any gaps, then save."
@@ -596,9 +656,11 @@ export function DebriefRecorder({
             ? "Saving..."
             : transcribing
               ? "Transcribing…"
-              : lesson.kind === "intro"
-                ? "Save note"
-                : "Save debrief"}
+              : reopened
+                ? "Save changes"
+                : lesson.kind === "intro"
+                  ? "Save note"
+                  : "Save debrief"}
         </button>
         <button
           onClick={() => setConfirmRestart(true)}

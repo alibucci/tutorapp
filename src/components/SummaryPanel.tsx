@@ -3,6 +3,8 @@
 import { api } from "@/lib/api";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { hasDebrief, summaryBehindDebrief } from "@/lib/debrief";
 import type { Lesson } from "@/lib/types";
 
 export function SummaryPanel({ lesson }: { lesson: Lesson }) {
@@ -44,7 +46,9 @@ export function SummaryPanel({ lesson }: { lesson: Lesson }) {
   // is the weaker one, and generating it early spends the call for nothing.
   const started = useRef(false);
   useEffect(() => {
-    if (started.current || summary || lesson.debrief.length === 0) return;
+    // Gone on without a debrief (F10-T03): from the recording alone, then.
+    const ready = lesson.debrief.length > 0 || (Boolean(lesson.debriefSkipped) && lesson.transcript.length > 0);
+    if (started.current || summary || !ready) return;
     started.current = true;
     void generate();
     // generate is recreated every render; this is a one-shot on mount
@@ -75,13 +79,50 @@ export function SummaryPanel({ lesson }: { lesson: Lesson }) {
         <p className="empty">
           {!canGenerate
             ? "Record a lesson or a debrief first."
-            : lesson.debrief.length === 0
+            : lesson.debrief.length === 0 && !lesson.debriefSkipped
               ? "Written once your debrief is in - it carries what the transcript cannot."
               : "Nothing generated yet."}
         </p>
         )
       ) : (
         <div className="card space-y-6 p-5">
+          {/* What this summary does and does not rest on (F10-T03). */}
+          {!hasDebrief(lesson) && lesson.kind !== "intro" && (
+            <p className="note note-quiet">
+              Written from the recording alone: there was no debrief, so nothing
+              here is your own judgement.
+            </p>
+          )}
+          {summaryBehindDebrief(lesson) && (
+            <p className="note note-warn">
+              You changed the debrief after this summary was written.{" "}
+              {lesson.transcriptClearedAt
+                ? "The recording has been cleared, so it cannot be rewritten."
+                : "Regenerate it to bring your changes in."}
+            </p>
+          )}
+          {lesson.conflicts && lesson.conflicts.length > 0 && (
+            <div className="note note-warn space-y-2">
+              <p className="font-semibold">Your debrief and the recording differ</p>
+              <p className="t-small">
+                Nothing has been decided either way: the summary follows your
+                debrief. Check these, and{" "}
+                <Link href={`/lesson/${lesson.id}/debrief`} className="underline">
+                  correct the debrief
+                </Link>{" "}
+                if it was wrong.
+              </p>
+              <ul className="space-y-2 t-small">
+                {lesson.conflicts.map((c, i) => (
+                  <li key={i}>
+                    <span className="font-semibold">{c.what}</span>
+                    <span className="block">You said: {c.debrief}</span>
+                    <span className="block">The recording: {c.lesson}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {/* The one line that matters most, set apart from everything else. */}
           <div className="flex gap-3 rounded-[var(--radius)] bg-accent-soft p-4">
             <span className="mt-0.5 shrink-0 text-accent">

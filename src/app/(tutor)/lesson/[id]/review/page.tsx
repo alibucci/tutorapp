@@ -23,7 +23,7 @@ import { storyStatus } from "@/lib/programmes";
 import { StoryNext } from "@/components/StoryNext";
 import { listReports } from "@/lib/store";
 import { INTERRUPTION_LABEL, promptLabel } from "@/lib/types";
-import { SOURCE_LABEL } from "@/lib/debrief";
+import { SOURCE_LABEL, hasDebrief } from "@/lib/debrief";
 import { PrivateNote } from "@/components/PrivateNote";
 
 export const dynamic = "force-dynamic";
@@ -120,12 +120,23 @@ export default async function ReviewPage({
 
       {!practice && lesson.debrief.length === 0 && (
         <section className="card card-pad flex flex-wrap items-center justify-between gap-3">
+          {lesson.debriefSkipped ? (
+            <span>
+              <span className="block font-semibold">No debrief: you went on without one</span>
+              <span className="block t-small t-muted">
+                {lesson.transcript.length > 0
+                  ? "The summary is written from the recording alone. Record the debrief to add what you think."
+                  : "There is no recording either, so nothing was written. Record the debrief to make the summary and homework."}
+              </span>
+            </span>
+          ) : (
           <span>
             <span className="block font-semibold">No debrief yet</span>
             <span className="block t-small t-muted">
               Sixty seconds of what you think. The summary is written from it.
             </span>
           </span>
+          )}
           <Link href={`/lesson/${lesson.id}/debrief`} className="btn btn-primary">
             Record the debrief
           </Link>
@@ -251,7 +262,14 @@ export default async function ReviewPage({
           <div className="space-y-6 border-t border-line p-4">
       {lesson.debrief.length > 0 && (
         <section className="space-y-3">
-          <h2 className="t-subtitle">Debrief</h2>
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="t-subtitle">Debrief</h2>
+            {hasDebrief(lesson) && (
+              <Link href={`/lesson/${lesson.id}/debrief`} className="t-small text-accent">
+                Correct it
+              </Link>
+            )}
+          </div>
           <dl className="divide-y divide-line rounded-[var(--radius)] border border-line">
             {lesson.debrief.map((answer) => (
               <div key={answer.promptId} className="px-4 py-3">

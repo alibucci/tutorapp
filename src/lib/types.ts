@@ -66,6 +66,9 @@ export const INTERRUPTION_LABEL: Record<CaptureInterruption["kind"], string> = {
  */
 export type DebriefSource = "said" | "typed" | "both" | "corrected";
 
+/** One point on which the debrief and the recording disagree, each side in its own words. */
+export type DebriefConflict = { what: string; debrief: string; lesson: string };
+
 export type DebriefAnswer = {
   promptId: string;
   text: string;
@@ -195,6 +198,20 @@ export type Lesson = {
    * group lesson is split.
    */
   privateNote?: string;
+  /**
+   * The tutor went on without a debrief (F10-T03). The summary and homework
+   * are then written from the recording alone, and the summary says so.
+   * Cleared when a debrief is saved after all.
+   */
+  debriefSkipped?: { at: string };
+  /** When the debrief's answers were last saved: later than the summary means it is out of date. */
+  debriefAt?: string;
+  /**
+   * Where the tutor's debrief and the lesson recording say different things
+   * about the same point, as the summary found them (F10-T03, LI-04). Shown
+   * to the tutor to check; never decided either way, and never sent on.
+   */
+  conflicts?: DebriefConflict[];
   /**
    * When the retention rule (retention.ts) emptied `transcript` and
    * `debriefTranscript` because everything made from them was done. The

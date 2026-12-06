@@ -6,7 +6,8 @@
  * that is the tutor's alone: the private notes, the suggestion queue (reasons
  * and quoted words), the memory's change log, removed evidence, the reason a
  * mistake was called a slip, the reason a lesson's changes were undone, and
- * the private note written with a lesson's debrief (F10-T03).
+ * the private note written with a lesson's debrief, and where the debrief and
+ * the recording were found to disagree (F10-T03).
  *
  * None of those may appear in any request. The child's real name may not
  * appear where name masking applies: the lesson summary, the brief, the skill
@@ -34,6 +35,7 @@ const SECRETS = {
   slipReason: "SECRET-SLIP-9936",
   undoReason: "SECRET-UNDO-1047",
   lessonNote: "SECRET-LESSONNOTE-2158",
+  conflict: "SECRET-CONFLICT-3269",
 };
 const NAME = "Quilla Fernsby";
 
@@ -103,6 +105,7 @@ function lesson(over = {}) {
     debrief: [{ promptId: "went", text: "Quilla mixed up went and goed" }],
     debriefTranscript: [],
     privateNote: SECRETS.lessonNote,
+    conflicts: [{ what: "went", debrief: SECRETS.conflict, lesson: "goed" }],
     summary: { covered: ["Past simple"], struggles: [{ what: "past simple", evidence: "I goed" }], improvements: [], teachingSignals: [], whatMatters: "Past forms", nextLesson: ["More stories"], homeworkFocus: "went, saw", generatedAt: ago(0), model: "m" },
     skillsUndone: { at: ago(1), by: "tutor-q", reason: SECRETS.undoReason },
     homework: { focus: "Past simple", exercises: [] },

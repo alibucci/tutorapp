@@ -135,7 +135,10 @@ function todoFor(lesson: Lesson, name: string, parent: boolean): Todo | null {
       icon: <MicIcon />,
     };
   }
-  if (lesson.endedAt && lesson.debrief.length === 0) {
+  // Gone on without a debrief and nothing recorded either: the tutor said so,
+  // and there is nothing for the app to make (F10-T03).
+  if (lesson.debriefSkipped && lesson.debrief.length === 0 && lesson.transcript.length === 0) return null;
+  if (lesson.endedAt && lesson.debrief.length === 0 && !lesson.debriefSkipped) {
     const begun = lesson.debriefTranscript.length > 0;
     return {
       href: `${base}/debrief`,
@@ -145,7 +148,7 @@ function todoFor(lesson: Lesson, name: string, parent: boolean): Todo | null {
       icon: <MicIcon />,
     };
   }
-  if (lesson.debrief.length > 0 && !lesson.summary) {
+  if ((lesson.debrief.length > 0 || lesson.debriefSkipped) && !lesson.summary) {
     return {
       href: `${base}/review`,
       title: `Review ${name}'s lesson`,
