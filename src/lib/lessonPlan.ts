@@ -20,7 +20,7 @@ import {
 import { SUPPORT_RULES, describeGroupLearners, pitchOf } from "./differentiation";
 import { Build, Catch, Choose, Order, Question, Words, shuffleOptions } from "./exercises";
 import { cleanReview, describeMemory } from "./planMemory";
-import { describeObjectives, objectiveIdsFor, type NextObjective } from "./planObjectives";
+import { describeObjectives, objectiveIdsFor, type LessonObjective, type NextObjective } from "./planObjectives";
 import { COMPONENT_LIMITS as L, exerciseProblems, studentLines, voiceBandOf } from "./planShared";
 import { describeLearners, type Learner } from "./learnerContext";
 import { PREFERENCE_RULES } from "./profile";
@@ -541,6 +541,19 @@ const BLUEPRINT_MEMORY_GROUP = `
   that child out.`;
 
 /**
+ * A plan whose objectives the tutor has already approved (F08-T02): the
+ * lesson is one step towards them, not a fresh idea. Sent only when the card
+ * really names objective ids, so every other lesson is asked as it was.
+ */
+const BLUEPRINT_OBJECTIVES = `
+
+This lesson is one step in a plan whose objectives the tutor has already
+approved (listed below). They are given, not suggestions: the lesson's own
+objectives must serve them, its activities must teach towards them, and its
+checks must let the tutor see each one. Do not replace them with a different
+idea for the lesson, and add nothing that does not serve them.`;
+
+/**
  * What the tutor set for this lesson only (the customized way in), for the
  * prompt. It is this task's instruction in the order of authority
  * (teaching.ts): above the defaults and preferences, never above a
@@ -588,6 +601,8 @@ export async function buildBlueprint(opts: {
   brief?: LessonBrief;
   /** A saved group's shared objectives, in the tutor's words (F01-T09). */
   groupObjectives?: string;
+  /** The plan's approved objectives this card works on (F08-T02). */
+  objectives?: LessonObjective[];
   /** The tutor's attached resources, quoted as data (F09, resourceGrounding.ts). */
   resources?: { prompt: string };
 }): Promise<BlueprintResult> {
@@ -612,6 +627,11 @@ export async function buildBlueprint(opts: {
     topic ? `Topic: ${topic}` : "Topic: not chosen - pick one that suits these learners.",
     opts.card.words.length ? `Words to learn: ${opts.card.words.join(", ")}` : "",
     opts.card.goal ? `Goal: ${opts.card.goal}` : "",
+    opts.objectives?.length
+      ? `This lesson serves these objectives from the plan, which the tutor approved:\n${opts.objectives
+          .map((o) => `- ${o.text}${o.successCriteria ? ` - check: ${o.successCriteria}` : ""}`)
+          .join("\n")}`
+      : "",
     opts.card.carried?.length ? `Not reached last time, include it: ${opts.card.carried.join("; ")}` : "",
     opts.parentWishes ? `The parents want (an older note on this plan - work it in where it fits): ${opts.parentWishes}` : "",
     opts.had.length ? `Topics they already had: ${opts.had.join("; ")}` : "",
@@ -630,7 +650,8 @@ export async function buildBlueprint(opts: {
       withProgrammes(
         BLUEPRINT_SYSTEM +
           (group ? GROUP_DESIGN + (refs ? SUPPORT_RULES : "") : "") +
-          (memory ? BLUEPRINT_MEMORY + (group ? BLUEPRINT_MEMORY_GROUP : "") : ""),
+          (memory ? BLUEPRINT_MEMORY + (group ? BLUEPRINT_MEMORY_GROUP : "") : "") +
+          (opts.objectives?.length ? BLUEPRINT_OBJECTIVES : ""),
         opts.learners,
       ),
       opts.teaching,

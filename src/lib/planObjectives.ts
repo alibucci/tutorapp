@@ -1,4 +1,4 @@
-import type { LessonPlan, PlanEffort, PlanMilestone, PlanObjective } from "./types";
+import type { LessonPlan, PlanCard, PlanEffort, PlanMilestone, PlanObjective } from "./types";
 
 /**
  * A plan's objectives as lessons (F08-T02): the order they are taught in,
@@ -101,6 +101,26 @@ export function describeObjectives(objectives: NextObjective[]): string {
         `${o.key}: ${o.text}${o.successCriteria ? ` - check: ${o.successCriteria}` : ""} - about ${o.lessonsLeft} lesson${o.lessonsLeft === 1 ? "" : "s"}${o.mandatory ? " - required" : ""}`,
     ),
   ].join("\n");
+}
+
+/**
+ * The approved objectives a lesson card says it works on, as text for the
+ * lesson's own build (F08-T02): the card's own ids, in the order it named
+ * them, retired ones left out. Empty for a card without a structure - a plan
+ * made before objectives existed, a story card, a quick lesson.
+ */
+export type LessonObjective = { text: string; successCriteria?: string };
+
+export function cardObjectives(
+  card: Pick<PlanCard, "objectiveIds">,
+  plan: Pick<LessonPlan, "objectives">,
+): LessonObjective[] {
+  const byId = new Map((plan.objectives ?? []).filter((o) => !o.retiredAt).map((o) => [o.id, o]));
+  return (card.objectiveIds ?? []).flatMap((id) => {
+    const o = byId.get(id);
+    if (!o) return [];
+    return [{ text: o.text, ...(o.successCriteria && { successCriteria: o.successCriteria }) }];
+  });
 }
 
 /** A card's objective keys as ids: unknown keys dropped, each id once, at most two. */

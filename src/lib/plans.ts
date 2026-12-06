@@ -37,7 +37,7 @@ import { drawForCard, dropUnused, picturesOn } from "./planImages";
 import { childMemory } from "./planMemory";
 import { learnerFacts, plannerLearner } from "./learnerContext";
 import { approvedPlan, discardedPlan, draftPlan, editedProposal, maskNames } from "./planEngine";
-import { hasStructure, nextObjectives } from "./planObjectives";
+import { cardObjectives, hasStructure, nextObjectives } from "./planObjectives";
 import { legacyPlanWishes } from "./profile";
 import { resourceContext } from "./resources";
 import { sourceGapsAfter } from "./resourceGrounding";
@@ -600,6 +600,7 @@ export async function startBuild(
               refs: refsOf(students),
               brief: card.brief,
               groupObjectives: group?.objectives,
+              objectives: cardObjectives(card, plan),
               resources: sources,
             });
           } catch (e) {
