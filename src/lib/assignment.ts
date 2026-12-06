@@ -97,6 +97,25 @@ export function assignmentOf(lesson: Source): Assignment | null {
   return null;
 }
 
+/**
+ * The skills held by Smart Reviews that are still open: ready, scheduled
+ * (deferred), assigned or in progress. A new review leaves them out so a
+ * skill is never queued twice. Finished, cancelled (skipped, archived, taken
+ * back) and failed reviews release theirs. A review sent but never done holds
+ * its skills until it is finished or set aside - nothing piles up on it.
+ */
+export function skillsInOpenReviews(lessons: Source[]): Set<string> {
+  const ids = new Set<string>();
+  for (const l of lessons) {
+    if (!l.review) continue;
+    const status = assignmentOf(l)?.status;
+    if (status === "ready" || status === "scheduled" || status === "assigned" || status === "in_progress") {
+      for (const id of l.review.skillIds) ids.add(id);
+    }
+  }
+  return ids;
+}
+
 /** How many earlier goes a homework keeps; the oldest go first. */
 export const EARLIER_KEPT = 5;
 

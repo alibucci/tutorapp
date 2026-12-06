@@ -380,9 +380,10 @@ const MEMORY_STATE_WORD: Record<MemoryState, string> = {
  */
 export function pickForReview(
   skills: Skill[],
-  opts: { minutes: number; only?: string[]; now?: string },
+  opts: { minutes: number; only?: string[]; now?: string; exclude?: Iterable<string> },
 ): ReviewPick[] {
   const now = opts.now ?? new Date().toISOString();
+  const skip = new Set(opts.exclude ?? []);
   const all = withIds(skills);
   if (opts.only?.length) {
     return opts.only
@@ -395,7 +396,7 @@ export function pickForReview(
   const stale = (s: Skill) => s.lastPracticed ?? s.lastSeen;
   const pool = (role: ReviewRole) =>
     all
-      .filter((s) => ROLE_OF[memoryState(s, now)] === role)
+      .filter((s) => !skip.has(s.id!) && ROLE_OF[memoryState(s, now)] === role)
       .sort(
         (a, b) =>
           overdue(a) - overdue(b) ||
