@@ -66,13 +66,13 @@ const perGame = () => ({
   topic: "Past simple",
   skill_ids: ["sk-past", "sk-order", "sk-sound"],
   chooseTitle: "Yesterday",
-  chooseSkills: ["sk-past"],
+  chooseSkill: "sk-past",
   choose: [1, 2, 3, 4].map(chooseRound),
   buildTitle: "In order",
-  buildSkills: ["sk-order"],
+  buildSkill: "sk-order",
   build: [1, 2, 3].map(buildRound),
   catchTitle: "What already happened",
-  catchSkills: ["sk-sound"],
+  catchSkill: "sk-sound",
   catchRule: "Keep the things that already happened",
   catchWords: [1, 2, 3, 4, 5, 6].map((n) => catchWord(n, n % 2 === 0)),
 });
@@ -153,7 +153,7 @@ test("a practice lesson's games are each evidence for their own skills only", as
   );
   // The request really asked for them: one skills list per game.
   const asked = sent.at(-1).system;
-  for (const field of ["chooseSkills", "buildSkills", "catchSkills"]) assert.match(asked, new RegExp(`"${field}"`));
+  for (const field of ["chooseSkill", "buildSkill", "catchSkill"]) assert.match(asked, new RegExp(`"${field}"`));
 });
 
 test("an ordinary lesson keeps one homework-wide list and is not asked per game", async () => {
@@ -172,7 +172,7 @@ test("an ordinary lesson keeps one homework-wide list and is not asked per game"
   assert.equal(made.length, 3);
   for (const e of made) assert.deepEqual(e.skillIds, ["sk-past"]);
   const asked = sent.at(-1).system;
-  assert.doesNotMatch(asked, /"chooseSkills"/);
+  assert.doesNotMatch(asked, /"chooseSkill"/);
 });
 
 test("a review credits a game only to the skill it named, never to all of them", async () => {
@@ -201,7 +201,7 @@ test("a review credits a game only to the skill it named, never to all of them",
     endedAt: ago(0),
   });
   // The model names one skill for choose and none for the rest.
-  games = { ...perGame(), chooseSkills: [review.skillIds[0]], buildSkills: [], catchSkills: [] };
+  games = { ...perGame(), chooseSkill: review.skillIds[0], buildSkill: "", catchSkill: "" };
   assert.equal(await buildReviewGames(created.id, fresh, 15), true);
   const after = await store.getLesson(created.id);
   const byKind = Object.fromEntries(after.homework.exercises.map((e) => [e.kind, e.skillIds]));
@@ -227,7 +227,7 @@ test("a review of a single skill still credits a game that named none", async ()
     startedAt: ago(0),
     endedAt: ago(0),
   });
-  games = { ...perGame(), chooseSkills: [], buildSkills: [], catchSkills: [] };
+  games = { ...perGame(), chooseSkill: "", buildSkill: "", catchSkill: "" };
   assert.equal(await buildReviewGames(created.id, fresh, 10), true);
   const after = await store.getLesson(created.id);
   for (const e of after.homework.exercises) assert.deepEqual(e.skillIds, ["sk-past"]);
@@ -289,7 +289,7 @@ test("a failed review build says so, and trying again works", async () => {
     assert.equal((failed.homework?.exercises ?? []).length, 0);
     // The same review, tried again with the model answering.
     globalThis.fetch = good;
-    games = { ...perGame(), chooseSkills: ["sk-past"], buildSkills: ["sk-order"], catchSkills: [] };
+    games = { ...perGame(), chooseSkill: "sk-past", buildSkill: "sk-order", catchSkill: "" };
     assert.equal(await buildReviewGames(created.id, fresh, 10), true);
     const after = await store.getLesson(created.id);
     assert.equal(after.autoFailed, undefined, "a successful build clears the old failure");
@@ -297,4 +297,17 @@ test("a failed review build says so, and trying again works", async () => {
   } finally {
     globalThis.fetch = good;
   }
+});
+
+test("a game that names every skill is evidence for none, not for all", async () => {
+  // The live model did exactly this before the field was made singular.
+  games = { ...perGame(), chooseSkill: "sk-past, sk-order, sk-sound", buildSkill: "sk-past sk-order sk-sound", catchSkill: "sk-sound" };
+  const made = await buildExercises(
+    lesson({ kind: "practice", request: "Smart Review: past simple, word order and the -ed sound" }),
+    learner([skill("sk-past", "Past simple"), skill("sk-order", "Word order"), skill("sk-sound", "The -ed sound")]),
+  );
+  const byKind = Object.fromEntries(made.map((e) => [e.kind, e.skillIds]));
+  assert.equal(byKind.choose, undefined, "a list of all three is not an attribution");
+  assert.equal(byKind.build, undefined, "a space-separated list is not an attribution either");
+  assert.deepEqual(byKind.catch, ["sk-sound"], "one named id is still used");
 });
