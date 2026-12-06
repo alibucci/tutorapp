@@ -84,6 +84,8 @@ export type SkillOutput = {
   retained: boolean;
   /** The newest evidence is old: the state may no longer hold, either way. */
   uncertain: boolean;
+  /** Seen done with help (evidence.ts): said as help, never as alone. */
+  helped: boolean;
   due: boolean;
   /** Smart Review's view (memory.ts): it drives review timing, which stays as it is. */
   memory: MemoryState;
@@ -193,6 +195,7 @@ function skillOutput(skill: Skill, evidence: EvidenceRecord[], now: string): Ski
     shown: a.shown,
     retained: a.retained,
     uncertain: a.uncertain,
+    helped: a.helped,
     due: Boolean(skill.reviewAt && skill.reviewAt <= now),
     memory: memoryState(skill, now),
     results: tally(about.filter(ownGame)),

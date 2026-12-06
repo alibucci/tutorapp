@@ -262,6 +262,8 @@ export type Assessment = {
   retained: boolean;
   /** The newest evidence is old: it may no longer hold, either way. */
   uncertain: boolean;
+  /** "Developing" because the tutor saw it done with help: never read as alone. */
+  helped: boolean;
   /** Levels the learner has succeeded at. The tutor's "solid" is application. */
   shown: Exclude<AssessmentType, "observation">[];
   /** Activities that said something, each counted once. */
@@ -297,11 +299,12 @@ export function assessSkill(skill: Skill, now = new Date().toISOString()): Asses
   const base = { rulesVersion: RULES_VERSION, counted: scored.length, shown: shownLevels(scored) };
   const newest = readings.at(-1)?.at;
   const uncertain = Boolean(newest && Date.parse(now) - Date.parse(newest) > STALE_DAYS * DAY);
-  const done = (state: LearningState, why: string): Assessment => ({
+  const done = (state: LearningState, why: string, helped = false): Assessment => ({
     ...base,
     state,
     why,
     uncertain,
+    helped,
     retained: state === "demonstrated_strength" && retainedIn(scored),
   });
 
@@ -326,7 +329,11 @@ export function assessSkill(skill: Skill, now = new Date().toISOString()): Asses
     }
     return troubles >= MIN_GAMES
       ? done("needs_practice", `partly there by ${by}, then ${troubles} games went poorly`)
-      : done("developing", anchor.outcome === "success" ? `shown by ${by}, with help` : `partly there by ${by}`);
+      : done(
+          "developing",
+          anchor.outcome === "success" ? `shown by ${by}, with help` : `partly there by ${by}`,
+          anchor.assistance === "assisted",
+        );
   }
 
   if (after.length < MIN_GAMES) return done("introduced", after.length ? "practised once: not enough to say" : "met, not yet assessed");
