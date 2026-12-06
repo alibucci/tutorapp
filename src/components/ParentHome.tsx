@@ -1,5 +1,6 @@
 import { gameScore, homeworkDone, homeworkImageUrl, progressByTopic, resultScore } from "@/lib/homework";
 import { forFamily, forFamilyLesson } from "@/lib/familyView";
+import { parentEvidence, type ParentEvidence } from "@/lib/parentEvidence";
 import { listLessons, listReports } from "@/lib/store";
 import { parentTimeline, type ParentItem } from "@/lib/timeline";
 import { learningOpenTo } from "@/lib/tutorList";
@@ -42,6 +43,7 @@ export async function ParentHome({
   const lessons = (await listLessons(student.id)).map(forFamilyLesson);
   const homework = lessons.filter((l) => l.homework?.sentAt);
   const timeline = parentTimeline(lessons);
+  const evidence = parentEvidence(lessons);
   // "This week" is part of continuous learning: without it the page stays as it was.
   const week = (await learningOpenTo(student.tutorId)) ? parentWeekIfAny(student, lessons, homework.length > 0) : null;
 
@@ -118,10 +120,37 @@ export async function ParentHome({
 
       {week && <ThisWeek week={week} name={student.name} />}
 
+      <EvidenceBasis evidence={evidence} />
+
       <LessonTimeline items={timeline} />
 
       <HomeworkHistory lessons={homework} name={student.name} linkKey={linkKey} learning={Boolean(week)} />
     </div>
+  );
+}
+
+/**
+ * What this page is based on: lessons held, notes sent and practice finished
+ * as separate counts (never one score), the dates they cover, and where the
+ * evidence is thin, a plain sentence saying so.
+ */
+function EvidenceBasis({ evidence: e }: { evidence: ParentEvidence }) {
+  const range =
+    e.from && e.to ? (e.from === e.to ? DATE.format(new Date(e.from)) : `${DATE.format(new Date(e.from))} \u2013 ${DATE.format(new Date(e.to))}`) : null;
+  return (
+    <section className="card card-pad space-y-2">
+      <h2 className="t-eyebrow">What this page is based on</h2>
+      <p className="t-body">
+        {e.lessonsHeld} {e.lessonsHeld === 1 ? "lesson" : "lessons"} held, {e.notesSent} with a note sent to you,{" "}
+        {e.activitiesFinished} practice {e.activitiesFinished === 1 ? "activity" : "activities"} finished.
+      </p>
+      {range && <p className="t-small t-muted">Covers {range}. Latest evidence: {DATE.format(new Date(e.to!))}.</p>}
+      {e.limits.map((l) => (
+        <p key={l} className="t-small t-muted">
+          {l}
+        </p>
+      ))}
+    </section>
   );
 }
 
