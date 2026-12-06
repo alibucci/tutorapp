@@ -61,6 +61,7 @@ export const LESSON_FIELDS = {
   kind: "family",
   module: "family",
   request: "tutor", // the tutor's own words asking for extra homework
+  copiedFrom: "tutor", // which other child's homework this was made from
   review: "reduced", // the tutor's reason and comment out
   groupStudentIds: "tutor", // the other children of a group
   groupLessonIds: "tutor",

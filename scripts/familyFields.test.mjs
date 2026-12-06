@@ -123,6 +123,7 @@ function everyLessonField() {
     kind: "practice",
     module: { storyId: "s1" },
     request: S("request"),
+    copiedFrom: S("copiedFrom"),
     review: { reason: S("review.reason"), skillIds: ["sk1"], minutes: 10, by: "tutor", comment: S("review.comment"), state: "deferred", stateReason: S("review.stateReason") },
     groupStudentIds: [S("groupStudentIds")],
     groupLessonIds: [S("groupLessonIds")],
