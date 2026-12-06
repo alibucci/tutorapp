@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { ChangeStudent } from "@/components/ChangeStudent";
 import { DebriefRecorder } from "@/components/DebriefRecorder";
 import { lessonFor } from "@/lib/access";
+import { hasDebrief } from "@/lib/debrief";
 import { moveOptions } from "@/lib/moveLesson";
 import { getStudent } from "@/lib/store";
 import { groupPrompts, type Student } from "@/lib/types";
@@ -19,6 +20,10 @@ export default async function DebriefPage({
   const { lesson, student } = found;
   if (lesson.kind === "practice") redirect(`/lesson/${id}/review`);
   const isGroup = lesson.kind === "group";
+  // Split already: each child's lesson has its answers, and a change here
+  // would reach none of them.
+  if (isGroup && lesson.groupLessonIds) redirect(`/lesson/${id}/group`);
+  const reopened = hasDebrief(lesson);
   const students = isGroup
     ? (await Promise.all((lesson.groupStudentIds ?? []).map((id) => getStudent(id)))).filter(
         (s): s is Student => Boolean(s),
@@ -29,10 +34,12 @@ export default async function DebriefPage({
     <div className="stack-lg">
       <header>
         <h1 className="t-display">
-          {lesson.kind === "intro" ? "About this child" : "Debrief"}
+          {lesson.kind === "intro" ? "About this child" : reopened ? "Correct the debrief" : "Debrief"}
         </h1>
         <p className="t-body t-muted mt-2">
-          {lesson.kind === "intro"
+          {reopened
+            ? `${lesson.title} · your saved answers. Change what is wrong and save.`
+            : lesson.kind === "intro"
             ? "Five short questions. Everything else is built from this."
             : isGroup
               ? `${lesson.title} · three short questions on each child and one on the group, then you're done.`

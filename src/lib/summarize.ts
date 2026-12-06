@@ -3,7 +3,8 @@ import { MODEL, MODEL_FAST, complete } from "./llm";
 import { NAME_STAND_IN, maskNameDeep, unmaskNameDeep } from "./redact";
 import type { ProfileSignal } from "./suggestions";
 import type { Lesson, LessonSummary, Student } from "./types";
-import { promptLabel } from "./types";
+import { promptLabel, type DebriefConflict } from "./types";
+import { hasDebrief } from "./debrief";
 
 export { MODEL } from "./llm";
 
@@ -55,6 +56,22 @@ const SummarySchema = z.object({
     .describe(
       "Lasting things about the learner a tutor may want on their profile, ONLY where this lesson or debrief says so in words: an interest the learner showed ('interest'), how they like to learn ('preference'), or a change of focus the tutor asked for ('focus'). Never guessed, never a one-off mood, never health, feelings, family or anything personal. Usually an empty array.",
     ),
+  // F10-T03 (LI-04): kept on the lesson apart from the summary, for the tutor
+  // to check, so nothing that reads a summary passes them on. Malformed is
+  // dropped whole rather than failing the summary.
+  disagreements: z
+    .array(
+      z.object({
+        what: z.string().describe("The point they disagree on, in a few words"),
+        debrief: z.string().describe("What the debrief says about it, quoted or closely paraphrased"),
+        lesson: z.string().describe("What the transcript shows instead, quoted or closely paraphrased"),
+      }),
+    )
+    .default([])
+    .catch([])
+    .describe(
+      "Where the debrief and the transcript say different things about the same point of THIS lesson: the debrief says something went well and the transcript shows it going wrong, or the debrief says a topic was covered and the transcript never reaches it. Each side in its own words; do not decide which is right. Only real contradictions about English and the lesson's content, never about the child's character or beliefs. Empty when they agree, when either says nothing on the point, or when there is no transcript or no debrief. Usually an empty array.",
+    ),
 });
 
 const COMMON = `The debrief is the tutor's own short spoken reflection, recorded
@@ -63,6 +80,14 @@ two disagree about what mattered, follow the debrief.
 
 Quote or closely paraphrase real words for every evidence field. Never fabricate
 evidence. An empty array is a correct answer when the source says nothing.
+
+Where the debrief and the transcript contradict each other on a point, still
+follow the debrief in the summary, and list the point under disagreements so the
+tutor can check it.
+
+When there is no debrief, everything comes from the transcript: write only
+what it shows, and leave "whatMatters" to what the transcript itself makes
+plain rather than standing in for the tutor's judgement.
 
 This summary is for the tutor. Be direct and diagnostic.`;
 
@@ -153,13 +178,16 @@ export function renderLesson(lesson: Lesson, student: Student): string {
         .join("\n")
     : "(no lesson transcript captured)";
 
-  const debrief = lesson.debrief.length
+  // A debrief saved with every answer blank is no debrief either.
+  const debrief = hasDebrief(lesson)
     ? lesson.debrief
         .map((a) => {
           return `Q: ${promptLabel(a.promptId)}\nA: ${a.text || "(no answer)"}`;
         })
         .join("\n\n")
-    : "(no debrief recorded)";
+    : lesson.debriefSkipped
+      ? "(no debrief: the tutor went on without one)"
+      : "(no debrief recorded)";
 
   return [
     `Lesson: ${lesson.title}`,
@@ -188,11 +216,14 @@ export function renderLesson(lesson: Lesson, student: Student): string {
  * The summary, with what it heard about the learner alongside. The caller
  * stores the summary and hands `profileSignals` to suggestions.ts: they are
  * never saved on the lesson, so nothing that reads a summary sees them.
+ * `disagreements` are kept on the lesson apart from the summary (`conflicts`)
+ * for the same reason: the weekly note and the skill proposals read the
+ * summary whole.
  */
 export async function summarizeLesson(
   lesson: Lesson,
   student: Student,
-): Promise<LessonSummary & { profileSignals: ProfileSignal[] }> {
+): Promise<LessonSummary & { profileSignals: ProfileSignal[]; disagreements: DebriefConflict[] }> {
   // The summary is the tutor's, so the model is not told who the child is:
   // the name is masked in the header and the transcript alike, and put back
   // in the answer, so the tutor still reads it (redact.ts).

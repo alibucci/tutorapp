@@ -56,6 +56,8 @@ export async function PUT(request: Request, { params }: Params) {
       transcript: consent ? current.transcript : [],
       // All written with the other child's name and history.
       summary: undefined,
+      // Found with the summary, about the other child's lesson as written (F10-T03).
+      conflicts: undefined,
       parentMessage: undefined,
       homework: undefined,
     };

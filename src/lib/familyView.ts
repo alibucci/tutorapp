@@ -79,6 +79,9 @@ export const LESSON_FIELDS = {
   debrief: "reduced", // always empty
   debriefTranscript: "reduced", // always empty
   privateNote: "tutor", // the tutor's private note on the lesson (F10-T03)
+  debriefSkipped: "tutor", // the tutor went on without a debrief (F10-T03)
+  debriefAt: "tutor",
+  conflicts: "tutor", // where the debrief and the recording disagree (F10-T03)
   transcriptClearedAt: "family",
   summary: "tutor", // the tutor's diagnosis, quotes included
   parentMessage: "reduced", // only once sent

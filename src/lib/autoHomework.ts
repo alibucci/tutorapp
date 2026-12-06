@@ -81,7 +81,7 @@ async function writeSummary(id: string, lesson: Lesson, student: Student): Promi
     }
 
     // Independent of each other, so they run side by side.
-    const [{ profileSignals, ...summary }, parentMessage] = await Promise.all([
+    const [{ profileSignals, disagreements, ...summary }, parentMessage] = await Promise.all([
       summarizeLesson(working, student),
       // A tutor's edited message is theirs; regenerating must not overwrite it.
       lesson.parentMessage?.editedAt
@@ -100,6 +100,9 @@ async function writeSummary(id: string, lesson: Lesson, student: Student): Promi
         : {
             ...(working.transcript !== lesson.transcript && { transcript: working.transcript }),
             summary,
+            // Rewritten with the summary each time: what disagreed before may
+            // be settled by a corrected debrief (F10-T03).
+            conflicts: disagreements.length ? disagreements : undefined,
             parentMessage: current.parentMessage?.editedAt ? current.parentMessage : parentMessage,
           },
     );
@@ -292,8 +295,14 @@ export function buildApplies(lesson: Lesson, student: Pick<Student, "archivedAt"
   const homework = lesson.homework;
   if (homework?.sentAt || homework?.takenBackAt || homework?.answers || homeworkDone(homework)) return false;
   // Extra homework is built from the tutor's request; a lesson from its summary,
-  // which is only written once the debrief is in.
-  return lesson.kind === "practice" || Boolean(lesson.summary) || lesson.debrief.length > 0;
+  // which is only written once the debrief is in - or once the tutor has gone
+  // on without one, when there is a recording to write it from (F10-T03).
+  return (
+    lesson.kind === "practice" ||
+    Boolean(lesson.summary) ||
+    lesson.debrief.length > 0 ||
+    (Boolean(lesson.debriefSkipped) && lesson.transcript.length > 0)
+  );
 }
 
 /** Whether this lesson's homework is the server's to make AND send now. */
