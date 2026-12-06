@@ -52,3 +52,19 @@ test("withdrawing hides the note again", () => {
   assert.ok(r.ok);
   assert.equal(r.report.approvedAt, undefined);
 });
+
+test("a malformed body is refused, not a crash", () => {
+  for (const bad of [null, "text", { trajectory: 5 }, { ...body, wins: "x" }, { ...body, atHome: [1] }]) {
+    const r = applyReportPatch(report(), { body: bad }, NOW);
+    assert.equal(r.ok, false);
+  }
+  assert.equal(applyReportPatch(report(), { approved: "yes" }, NOW).ok, false);
+});
+
+test("the same words in another key order are not an edit", () => {
+  const reordered = { atHome: [], working: [], wins: [], strengths: [], trajectory: body.trajectory };
+  const r = applyReportPatch(report({ approvedAt: "2026-12-06T11:00:00Z" }), { body: reordered }, NOW);
+  assert.ok(r.ok);
+  assert.equal(r.report.approvedAt, "2026-12-06T11:00:00Z");
+  assert.equal(r.report.editedByTutor, false);
+});

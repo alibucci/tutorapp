@@ -9,7 +9,21 @@ import type { ParentReport, ParentReportBody } from "./types";
  */
 export type ReportPatch = { body?: ParentReportBody; approved?: boolean };
 
-const same = (a: ParentReportBody, b: ParentReportBody) => JSON.stringify(a) === JSON.stringify(b);
+const LISTS = ["strengths", "wins", "working", "atHome"] as const;
+
+/** The body is exactly the five fields the page reads: a string and four lists of strings. */
+export function validBody(b: unknown): b is ParentReportBody {
+  if (!b || typeof b !== "object") return false;
+  const o = b as Record<string, unknown>;
+  return (
+    typeof o.trajectory === "string" &&
+    LISTS.every((k) => Array.isArray(o[k]) && (o[k] as unknown[]).every((x) => typeof x === "string"))
+  );
+}
+
+/** Compared field by field, so the order the keys arrive in does not matter. */
+const same = (a: ParentReportBody, b: ParentReportBody) =>
+  a.trajectory === b.trajectory && LISTS.every((k) => JSON.stringify(a[k]) === JSON.stringify(b[k]));
 
 /** An approval needs a note worth sending: something said about the week. */
 export function approvable(body: ParentReportBody): boolean {
@@ -21,10 +35,13 @@ export function applyReportPatch(
   patch: ReportPatch,
   now: string,
 ): { ok: true; report: ParentReport } | { ok: false; error: string } {
+  if (patch.body !== undefined && !validBody(patch.body)) return { ok: false, error: "The note is not in the expected shape." };
+  if (patch.approved !== undefined && typeof patch.approved !== "boolean") return { ok: false, error: "approved must be true or false." };
   const next: ParentReport = { ...report };
-  const changed = Boolean(patch.body) && !same(patch.body!, report.body);
+  const changed = patch.body !== undefined && !same(patch.body, report.body);
   if (patch.body && changed) {
-    next.body = patch.body;
+    // Only the five known fields are kept.
+    next.body = { trajectory: patch.body.trajectory, strengths: patch.body.strengths, wins: patch.body.wins, working: patch.body.working, atHome: patch.body.atHome };
     next.editedByTutor = true;
     // The approved version is no longer the one on the page.
     delete next.approvedAt;
