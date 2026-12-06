@@ -8,6 +8,7 @@ import { api } from "@/lib/api";
 import { packFresh, STATUS_LABEL, TOPIC_MAX } from "@/lib/planShared";
 import type { CharacterCategory, LessonPlan, PlanCard } from "@/lib/types";
 import { BriefFields, briefOf, emptyBrief, type BriefDraft } from "./BriefFields";
+import { PlanStructure } from "./PlanStructure";
 
 const MONTH_DEFAULT = 8;
 
@@ -27,10 +28,13 @@ export function PlanBoard({
   suggesting,
   stories,
   characters,
+  engine,
 }: {
   plan: LessonPlan;
   building: string[];
   suggesting: boolean;
+  /** Goals, milestones and objectives (F08-T02), where the plan engine is open to this tutor. */
+  engine?: { drafting: boolean };
   /** The Bible story track, where it is open for these children. */
   stories?: Stories;
   /** Character Development (F09-T06), where the pilot track is open for this tutor. */
@@ -45,7 +49,10 @@ export function PlanBoard({
   const [count, setCount] = useState(String(MONTH_DEFAULT));
   const [order, setOrder] = useState(plan.cards.map((c) => c.id));
   const [deleting, setDeleting] = useState<PlanCard | null>(null);
-  useRefreshWhile(suggesting || building.length > 0);
+  useRefreshWhile(suggesting || building.length > 0 || Boolean(engine?.drafting));
+  // The words of each objective, for the cards planned from them.
+  const objectiveText = new Map(engine ? (plan.objectives ?? []).map((o) => [o.id, o.text]) : []);
+  const structured = Boolean(engine && plan.objectives?.some((o) => !o.retiredAt));
 
   // The server's order wins whenever it changes underneath (a card added).
   const serverOrder = plan.cards.map((c) => c.id).join(",");
@@ -116,6 +123,8 @@ export function PlanBoard({
         )}
       </section>
 
+      {engine && <PlanStructure plan={plan} drafting={engine.drafting} />}
+
       <section className="grid gap-4 sm:grid-cols-2">
         <form
           className="card card-pad stack-sm"
@@ -179,7 +188,11 @@ export function PlanBoard({
           <button className="btn btn-primary" disabled={busy !== null || suggesting}>
             {suggesting ? "Planning…" : "Suggest lessons"}
           </button>
-          <span className="hint">Topics in order, none they have had before. Slides are made when you open a lesson.</span>
+          <span className="hint">
+            {structured
+              ? "From the plan's next objectives, in order. Slides are made when you open a lesson."
+              : "Topics in order, none they have had before. Slides are made when you open a lesson."}
+          </span>
         </form>
       </section>
 
@@ -224,6 +237,7 @@ export function PlanBoard({
                 index={index}
                 isToday={card.id === today}
                 isBuilding={building.includes(card.id)}
+                objectives={(card.objectiveIds ?? []).flatMap((id) => objectiveText.get(id) ?? [])}
                 handle={handle}
                 last={index === cards.length - 1}
                 onUp={() => void saveOrder(swap(order, index, index - 1))}
@@ -362,9 +376,12 @@ function CardRow({
   onStatus,
   onDuplicate,
   onDelete,
+  objectives,
 }: {
   planId: string;
   card: PlanCard;
+  /** What the lesson is for, from the plan's objectives (F08-T02). */
+  objectives: string[];
   index: number;
   isToday: boolean;
   isBuilding: boolean;
@@ -407,6 +424,7 @@ function CardRow({
           )}
         </span>
         {card.words.length > 0 && <span className="block t-small t-muted mt-0.5">{card.words.join(" · ")}</span>}
+        {objectives.length > 0 && <span className="block t-small mt-0.5">For: {objectives.join("; ")}</span>}
         {card.carried?.length ? (
           <span className="block t-small mt-0.5">Carried over: {card.carried.join("; ")}</span>
         ) : null}
