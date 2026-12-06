@@ -33,7 +33,10 @@ const day = (iso: string) => iso.slice(0, 10);
 
 export function parentEvidence(lessons: Lesson[], groupLessons: Lesson[] = []): ParentEvidence {
   // Group lessons the child took part in are lessons held too (the store lists them apart).
-  const held = [...lessons, ...groupLessons].filter((l) => activityKind(l) === "lesson" && Boolean(l.startedAt || l.endedAt));
+  // A group lesson the tutor has split is already in `lessons` as the child's own copy
+  // (its groupId is the group lesson's id): count it once.
+  const split = new Set(lessons.map((l) => l.groupId).filter(Boolean));
+  const held = [...lessons, ...groupLessons.filter((g) => !split.has(g.id))].filter((l) => activityKind(l) === "lesson" && Boolean(l.startedAt || l.endedAt));
   const notesSent = held.filter((l) => l.parentMessage?.copiedAt).length;
   const finished = lessons.filter((l) => homeworkDone(l.homework));
 

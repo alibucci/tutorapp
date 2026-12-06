@@ -47,3 +47,10 @@ test("a child who only comes to group lessons has lessons held, not 'no lessons'
   assert.equal(e.from, "2026-11-05");
   assert.ok(!e.limits.some((l) => /No lessons are recorded/.test(l)));
 });
+
+test("a split group lesson is counted once: the child's own copy, not the group lesson too", () => {
+  const group = lesson("g1", 5, { kind: "group" });
+  const copy = lesson("c1", 5, { groupId: "g1" });
+  assert.equal(parentEvidence([copy], [group]).lessonsHeld, 1);
+  assert.equal(parentEvidence([], [group]).lessonsHeld, 1);
+});

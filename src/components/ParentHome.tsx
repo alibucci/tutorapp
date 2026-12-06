@@ -155,11 +155,7 @@ function EvidenceBasis({ evidence: e }: { evidence: ParentEvidence }) {
           {e.activitiesFinished} practice {e.activitiesFinished === 1 ? "activity" : "activities"} finished.
         </p>
       )}
-      {range && (
-        <p className="t-small t-muted">
-          Covers {range}.{e.from !== e.to && ` Latest evidence: ${day(e.to!)}.`}
-        </p>
-      )}
+      {range && <p className="t-small t-muted">Covers {range}.</p>}
       {e.limits.map((l) => (
         <p key={l} className="t-small t-muted">
           {l}
