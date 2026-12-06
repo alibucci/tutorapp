@@ -34,12 +34,15 @@ aloudli.com, www.aloudli.com {
 
 	# The app sets no third-party requests of its own, so the policy can be
 	# strict. `unsafe-inline` on styles is what Next's streamed CSS needs.
+	# Framing is allowed for the site's own pages only: the slide editor, its
+	# previews and the in-room lesson show the deck in a same-site frame.
+	# Other sites still cannot frame aloudli.
 	header {
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"
 		X-Content-Type-Options "nosniff"
 		Referrer-Policy "no-referrer"
-		X-Frame-Options "DENY"
-		Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'"
+		X-Frame-Options "SAMEORIGIN"
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'self'; base-uri 'none'"
 	}
 
 	# A family link in a referrer header would hand the address to whatever
