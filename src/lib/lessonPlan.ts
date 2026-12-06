@@ -84,7 +84,7 @@ const hasProgrammes = (learners: Learner[]) => learners.some((l) => (l.preferenc
  * checked cards - every fact there, nothing added. A general lesson written
  * by the model around "Bible stories" would skip those checks.
  */
-function withProgrammes(system: string, learners: Learner[]): string {
+export function withProgrammes(system: string, learners: Learner[]): string {
   if (!hasProgrammes(learners)) return system;
   return `${system}
 

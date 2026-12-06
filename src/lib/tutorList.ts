@@ -52,6 +52,15 @@ export async function resourcesOpenTo(tutorId: string): Promise<boolean> {
 }
 
 /**
+ * The plan engine (F08-T02): goals, milestones and objectives drafted for a
+ * plan and approved by the tutor - for tutors with lesson plans open and on
+ * PLAN_ENGINE_TUTORS. Unset: nobody; every plan works exactly as before.
+ */
+export async function planEngineOpenTo(tutorId: string): Promise<boolean> {
+  return (await tutorListed("PLAN_ENGINE_TUTORS", tutorId)) && (await plansOpenTo(tutorId));
+}
+
+/**
  * Character Development (F09-T06): secular by default, for tutors with
  * lesson plans open (CHARACTER_TUTORS), the same pilot-list shape as the
  * others. Unset: nobody, same as every other pilot feature until a founder

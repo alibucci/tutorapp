@@ -36,12 +36,13 @@ import * as memoryRules from "./memory";
 import { drawForCard, dropUnused, picturesOn } from "./planImages";
 import { childMemory } from "./planMemory";
 import { learnerFacts, plannerLearner } from "./learnerContext";
+import { approvedPlan, discardedPlan, draftPlan } from "./planEngine";
 import { legacyPlanWishes } from "./profile";
 import { resourceContext } from "./resources";
 import { buildStorySlides, storyFor, storyOpen } from "./storySlides";
 import { teachingFor, type Teaching } from "./teaching";
 import { plansOpenTo } from "./tutorList";
-import type { BuildStats, Lesson, LessonBlueprint, LessonMaterials, LessonPlan, LiveCheck, PlanCard, Slide, Student, StudentGroup } from "./types";
+import type { BuildStats, Lesson, LessonBlueprint, LessonMaterials, LessonPlan, LiveCheck, PlanBrief, PlanCard, Slide, Student, StudentGroup } from "./types";
 import { newTally, tallied, withUsage } from "./usage";
 import { lessonProposal, proposedSlide, rewrittenLesson, type LessonProposal } from "./slideProposal";
 import { heldAfter, SLIDES_MAX } from "./slideSave";
@@ -314,6 +315,82 @@ export async function startMonth(plan: LessonPlan, count: number): Promise<Lesso
     }),
   );
   return marked;
+}
+
+// ---------------------------------------------------------------------------
+// The plan engine (F08-T02): a structure drafted, then approved by the tutor
+// ---------------------------------------------------------------------------
+
+export function isDrafting(plan: Pick<LessonPlan, "drafting">): boolean {
+  return Boolean(plan.drafting && Date.now() - Date.parse(plan.drafting.since) < STALE_MS);
+}
+
+/**
+ * Draft goals, milestones and objectives for a plan, after the request has
+ * answered. Only one draft at a time: asking again while one is being
+ * drafted changes nothing. The draft lands as `proposal`; until the tutor
+ * approves it the plan is as it was, and a draft that fails leaves the plan
+ * as it was too, with the reason in `draftError`.
+ */
+export async function startDraft(plan: LessonPlan, brief: PlanBrief): Promise<{ plan: LessonPlan | null; started: boolean }> {
+  const id = randomUUID();
+  const mark = { started: false };
+  const marked = await updatePlan(plan.id, (current) => {
+    if (isDrafting(current)) return null;
+    mark.started = true;
+    return { drafting: { since: new Date().toISOString(), id }, draftError: undefined };
+  });
+  if (!mark.started) return { plan: marked, started: false };
+  after(() =>
+    once(`draft:${plan.id}`, plan, async () => {
+      // Only the draft this request started may land or fail: a newer one wins.
+      const mine = (current: LessonPlan) => current.drafting?.id === id;
+      try {
+        const fresh = (await getPlan(plan.id)) ?? plan;
+        const { students, group } = await studentsOf(fresh);
+        const proposal = await draftPlan({
+          id,
+          brief,
+          learners: await learnersOf(students),
+          names: students.map((s) => s.name),
+          minutes: fresh.durationMinutes,
+          had: await topicsHad(fresh, students),
+          teaching: await teachingOf(fresh.tutorId, students),
+          groupObjectives: group?.objectives,
+          parentWishes: legacyPlanWishes(fresh.parentWishes, students.map((s) => s.profile)),
+          now: new Date().toISOString(),
+        });
+        await updatePlan(plan.id, (current) => (mine(current) ? { proposal, drafting: undefined } : null));
+      } catch (e) {
+        const why = `Could not draft the plan: ${planFailure(e)}`;
+        await updatePlan(plan.id, (current) => (mine(current) ? { drafting: undefined, draftError: why } : null));
+      }
+    }),
+  );
+  return { plan: marked, started: true };
+}
+
+/** Approve the plan's proposal: one locked write, and a no-op the second time. */
+export async function approveProposal(planId: string, proposalId: string): Promise<{ plan: LessonPlan | null; error?: string; already?: boolean }> {
+  const out: { error?: string; already?: boolean } = {};
+  const plan = await updatePlan(planId, (current) => {
+    const r = approvedPlan(current, proposalId, new Date().toISOString());
+    if ("error" in r) out.error = r.error;
+    if ("already" in r) out.already = true;
+    return "patch" in r ? r.patch : null;
+  });
+  return { plan, ...out };
+}
+
+/** Put the plan's proposal away without changing anything else. */
+export async function discardProposal(planId: string, proposalId: string): Promise<{ plan: LessonPlan | null; error?: string }> {
+  const out: { error?: string } = {};
+  const plan = await updatePlan(planId, (current) => {
+    const r = discardedPlan(current, proposalId);
+    if ("error" in r) out.error = r.error;
+    return "patch" in r ? r.patch : null;
+  });
+  return { plan, ...out };
 }
 
 /**
