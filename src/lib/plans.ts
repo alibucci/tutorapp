@@ -40,6 +40,7 @@ import { approvedPlan, discardedPlan, draftPlan, editedProposal, maskNames } fro
 import { hasStructure, nextObjectives } from "./planObjectives";
 import { legacyPlanWishes } from "./profile";
 import { resourceContext } from "./resources";
+import { sourceGapsAfter } from "./resourceGrounding";
 import { buildStorySlides, storyFor, storyOpen } from "./storySlides";
 import { teachingFor, type Teaching } from "./teaching";
 import { planEngineOpenTo, plansOpenTo } from "./tutorList";
@@ -675,6 +676,8 @@ export async function startBuild(
             materials: asMaterials(built, opts.wish, design.blueprint),
             // Which excerpts this build was given, by reference (F09).
             sources: sources?.references,
+            // What a must-use source could not give, said to the tutor (D32/D04).
+            sourceGaps: sources ? sourceGapsAfter(sources.gaps, { slides: built.slides, blueprint: design.blueprint }) : undefined,
             buildNote: recovery.note || undefined,
             buildStats: stats(outcome, counts),
             // New slides: measured afresh, and any of them may be shortened once.
@@ -1165,6 +1168,7 @@ async function buildCharacterCard(plan: LessonPlan, card: PlanCard, students: St
     audience: { ages, ...(level && { level }) },
     materials: { slides, sheets: [], videos: [], builtAt: new Date().toISOString() },
     sources: reference?.references,
+    sourceGaps: reference ? sourceGapsAfter(reference.gaps, { slides }) : undefined,
     building: undefined,
   }));
 }

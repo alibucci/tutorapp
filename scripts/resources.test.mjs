@@ -557,7 +557,7 @@ test("an excluded resource is not sent: no excerpt, no line, no reference", () =
   assert.ok(!/Bravo|Left Out Book/.test(g.prompt));
   assert.deepEqual(g.references.map((r) => r.resourceId), ["r1"]);
   const only = grounding.groundingFor([doc("r2", "Left Out Book", roleChunks("Bravo"), { use: "excluded" })], card);
-  assert.deepEqual(only, { prompt: "", references: [], chars: 0 });
+  assert.deepEqual(only, { prompt: "", references: [], chars: 0, gaps: [] });
 });
 
 test("a supplement is marked as add-on only and only gets what the others leave", () => {
@@ -581,4 +581,137 @@ test("an unavailable supplement is left out, never flagged as insufficient", () 
   const g = grounding.groundingFor([{ attach: { id: "gone", use: "supplement" }, resource: null, text: null }, doc("r1", "Book", roleChunks("Alpha"))], card);
   assert.match(g.prompt, /SUPPLEMENT ONLY[^\n]*no longer available\. Leave it out\./);
   assert.ok(!/Source insufficient[^\n]*no longer available/.test(g.prompt.split("\n").filter((l) => /SUPPLEMENT/.test(l)).join("\n")));
+});
+
+// ---------------------------------------------------------------------------
+// D32/D04: roles per activity, and a plain flag when a must-use source falls short (F09-T06)
+// ---------------------------------------------------------------------------
+
+const outlined = {
+  ...card,
+  blueprint: {
+    activities: [
+      { id: "a1", title: "Warm-up chat" },
+      { id: "a2", title: "Story time" },
+      { id: "a3", title: "Word game" },
+    ],
+  },
+};
+
+test("an attachment keeps its role in single activities; old attachments are unchanged", () => {
+  const old = resources.cleanAttachments([{ id: "r1", use: "optional", pages: "3-4" }]);
+  assert.deepEqual(old, [{ id: "r1", use: "optional", pages: "3-4" }]);
+  const ok = resources.cleanAttachments([{ id: "r1", use: "optional", blocks: { a2: "mandatory", a3: "excluded", a1: "optional" } }]);
+  // A role the same as the card-wide one says nothing and is dropped.
+  assert.deepEqual(ok, [{ id: "r1", use: "optional", blocks: { a2: "mandatory", a3: "excluded" } }]);
+  assert.equal(resources.cleanAttachments([{ id: "r1", use: "optional", blocks: { a2: "required" } }]), null);
+  assert.equal(resources.cleanAttachments([{ id: "r1", use: "optional", blocks: ["mandatory"] }]), null);
+  assert.equal(resources.cleanAttachments([{ id: "r1", use: "optional", blocks: { "a b": "mandatory" } }]), null);
+  const many = Object.fromEntries(Array.from({ length: resources.BLOCK_ROLES_MAX + 1 }, (_, i) => [`a${i}`, "mandatory"]));
+  assert.equal(resources.cleanAttachments([{ id: "r1", use: "optional", blocks: many }]), null);
+});
+
+test("roles for activities the outline no longer has are not kept", () => {
+  const a = { id: "r1", use: "optional", blocks: { a2: "mandatory", gone: "excluded" } };
+  assert.deepEqual(resources.blocksFor(a, ["a1", "a2"]), { id: "r1", use: "optional", blocks: { a2: "mandatory" } });
+  assert.deepEqual(resources.blocksFor(a, []), { id: "r1", use: "optional" });
+  assert.deepEqual(resources.blocksFor({ id: "r2", use: "mandatory" }, ["a1"]), { id: "r2", use: "mandatory" });
+});
+
+test("a resource excluded for the card but a must use in one activity is served, as a must use, for that activity only", () => {
+  const g = grounding.groundingFor([doc("r1", "Farm Friends", roleChunks("Alpha"), { use: "excluded", blocks: { a2: "mandatory" } })], outlined);
+  assert.match(g.prompt, /ONLY IN THE ACTIVITIES NAMED[^\n]*"Farm Friends"/);
+  assert.match(g.prompt, /a2 "Story time": MUST USE/);
+  assert.ok(g.references.length > 0 && g.references.every((r) => r.use === "mandatory"));
+  assert.equal(grounding.strongestUse({ use: "excluded", blocks: { a2: "supplement", a3: "optional" } }), "optional");
+  assert.equal(grounding.isIncluded({ use: "excluded", blocks: { a2: "excluded" } }), false);
+});
+
+test("a role for one activity is told to the writer with the activity; one for an activity not in the outline is not", () => {
+  const g = grounding.groundingFor(
+    [doc("r1", "Farm Friends", roleChunks("Alpha"), { use: "optional", blocks: { a3: "excluded", zz: "mandatory" } })],
+    outlined,
+  );
+  assert.match(g.prompt, /a3 "Word game": EXCLUDED/);
+  assert.ok(!/zz/.test(g.prompt));
+  assert.match(g.prompt, /own role in single activities/);
+  // The rules say what an activity's role means.
+  assert.match(g.prompt, /That role holds in that activity/);
+});
+
+test("a must-use source that is gone, unreadable, off-topic or details-only is flagged for the tutor; never filled in", () => {
+  const gone = grounding.groundingFor([{ attach: { id: "gone", use: "mandatory" }, resource: null, text: null }], card);
+  assert.equal(gone.gaps.length, 1);
+  assert.equal(gone.gaps[0].kind, "unavailable");
+  assert.match(gone.gaps[0].text, /no longer available.*nothing was put in its place/);
+  assert.match(gone.prompt, /Do not put anything else in its place/);
+
+  const scan = grounding.groundingFor([doc("r1", "Scanned Book", [])], card);
+  assert.deepEqual(scan.gaps.map((x) => x.kind), ["unreadable"]);
+  assert.match(scan.gaps[0].text, /"Scanned Book"/);
+
+  const off = grounding.groundingFor([doc("r1", "Space Book", [{ id: "c1", page: 1, text: "Rockets fly to the moon." }])], card);
+  assert.deepEqual(off.gaps.map((x) => x.kind), ["no-match"]);
+  assert.match(off.prompt, /and do not use another source in its place/);
+
+  const book = grounding.groundingFor([doc("r1", "A Kind Day", [], {}, { sourceKind: "book", book: { author: "Mia Fictional" } })], card);
+  assert.deepEqual(book.gaps.map((x) => x.kind), ["details-only"]);
+  assert.match(book.gaps[0].text, /details only.*nothing in it was made up/);
+
+  // Only must-use sources are flagged: an optional or supplement one that falls short is just left out.
+  const optional = grounding.groundingFor(
+    [{ attach: { id: "gone", use: "optional" }, resource: null, text: null }, doc("r2", "Scanned", [], { use: "supplement" })],
+    card,
+  );
+  assert.deepEqual(optional.gaps, []);
+
+  // A must use in one activity only: the warning names the activity.
+  const one = grounding.groundingFor([doc("r1", "Scanned Book", [], { use: "optional", blocks: { a2: "mandatory" } })], outlined);
+  assert.match(one.gaps[0].text, /a must use in "Story time"/);
+
+  // A source that delivered has nothing to flag.
+  const fine = grounding.groundingFor([doc("r1", "Farm Friends", roleChunks("Alpha"))], card);
+  assert.deepEqual(fine.gaps, []);
+});
+
+test("what the lesson writer said it could not take from a source reaches the tutor, once each", () => {
+  const found = [{ kind: "unreadable", resourceId: "r1", text: "No text could be read." }];
+  const after = grounding.sourceGapsAfter(found, {
+    slides: [
+      { notes: "Use the picture.\nSource insufficient: the book has no story for the role-play [S1]" },
+      { notes: "source insufficient: the book has no story for the role-play." },
+      { notes: "Original activity, not from the source: a farm quiz." },
+    ],
+    blueprint: { activities: [{ instructions: "Source insufficient: no listening text" }], issues: [] },
+  });
+  assert.equal(after.length, 3);
+  // Only what is missing, not the advice after it.
+  const first = grounding.sourceGapsAfter([], { slides: [{ notes: "Source insufficient: no excerpt from 'The Kind Fox' is provided. Read the chapter yourself." }] });
+  assert.match(first[0].text, /not enough: no excerpt from 'The Kind Fox' is provided\. That part/);
+  assert.equal(after[0].kind, "unreadable");
+  assert.deepEqual(after.slice(1).map((g) => g.kind), ["writer", "writer"]);
+  assert.match(after[1].text, /the book has no story for the role-play\./);
+  assert.match(after[2].text, /no listening text/);
+  assert.equal(grounding.sourceGapsAfter([], { slides: [{ notes: "All fine." }] }), undefined);
+  assert.equal(grounding.sourceGapsAfter(undefined, {}), undefined);
+});
+
+test("the build takes a resource that only an activity uses, and none that is excluded everywhere", async () => {
+  const r = await resources.addMetadataResource({
+    tutorId: TUTOR_A,
+    sourceKind: "book",
+    meta: { title: "Activity Only Book", kind: "other" },
+    book: { author: "Pat Example" },
+    scope: mine,
+    rightsConfirmed: true,
+  });
+  const plan = await planFor(TUTOR_A, { studentId: "stu-1" }, {
+    resources: [{ id: r.resource.id, use: "excluded", blocks: { a2: "mandatory" } }],
+    blueprint: { activities: [{ id: "a2", title: "Story time" }] },
+  });
+  const ctx = await resources.resourceContext(plan, plan.cards[0]);
+  assert.match(ctx.prompt, /Activity Only Book/);
+  assert.equal(ctx.gaps[0].kind, "details-only");
+  const none = await planFor(TUTOR_A, { studentId: "stu-1" }, { resources: [{ id: r.resource.id, use: "excluded", blocks: { a2: "excluded" } }] });
+  assert.equal(await resources.resourceContext(none, none.cards[0]), undefined);
 });
