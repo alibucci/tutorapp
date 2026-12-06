@@ -3,7 +3,7 @@ import { gameFonts } from "@/lib/fonts";
 import { paletteVars, skinOf, styleFor, themeOf } from "@/lib/gameStyles";
 import { gameScore, homeworkDone, homeworkImageUrl } from "@/lib/homework";
 import { childProgress, resumeNote } from "@/lib/childProgress";
-import { forChild } from "@/lib/childFeedback";
+import { type ChildFeedback, forChild } from "@/lib/childFeedback";
 import { forFamily, forFamilyLesson } from "@/lib/familyView";
 import { listLessons } from "@/lib/store";
 import { learningOpenTo } from "@/lib/tutorList";
@@ -96,7 +96,7 @@ export async function StudentHome({
         )
       )}
 
-      {done.length > 0 && (
+      {done.length > 0 && !feedback && (
         // What they have actually won. Same frame the level bar used, because
         // that is the spot on the screen a child looks at first.
         <section
@@ -117,30 +117,8 @@ export async function StudentHome({
         </section>
       )}
 
-      {feedback && (feedback.canDo.length > 0 || feedback.practising.length > 0) && (
-        <section>
-          <h2 className="t-eyebrow mb-2">How it&rsquo;s going</h2>
-          {feedback.canDo.length > 0 && (
-            <>
-              <p className="t-small t-muted">You can do this confidently</p>
-              <ul className="collection mb-3">
-                {feedback.canDo.map((t) => (
-                  <li key={t} className="collection-item">{t}</li>
-                ))}
-              </ul>
-            </>
-          )}
-          {feedback.practising.length > 0 && (
-            <ul className="space-y-1">
-              {feedback.practising.map((p) => (
-                <li key={p.topic}>
-                  <span className="font-semibold">{p.topic}</span>
-                  <span className="t-small t-muted"> · {p.line}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+      {feedback && (feedback.empty === null || quests.length > 0) && (
+        <HowItsGoing feedback={feedback} style={style} questHref={questHref} />
       )}
 
       {!first && done.length === 0 && quests.length === 0 && (
@@ -211,6 +189,77 @@ export async function StudentHome({
 }
 
 type Style = ReturnType<typeof styleFor>;
+
+/**
+ * How it is going (F15-T03), kept apart the way the evidence is: what stayed
+ * (kept), what they can do now (shown on their own), what is under way, and
+ * up to three things to try next, each a door into the homework that
+ * practises it. No numbers anywhere.
+ */
+function HowItsGoing({
+  feedback,
+  style,
+  questHref,
+}: {
+  feedback: ChildFeedback;
+  style: Style;
+  questHref: (lessonId: string) => string;
+}) {
+  const next = feedback.tryNext.filter((t) => t.lessonId);
+  return (
+    <section className="space-y-3">
+      <h2 className="t-eyebrow">How it&rsquo;s going</h2>
+      {feedback.empty && <p className="t-small t-muted">{feedback.empty}</p>}
+      {feedback.kept.length > 0 && (
+        <div>
+          <p className="t-small t-muted">{style.plain ? "You still remember" : "You still remember these!"}</p>
+          <ul className="collection">
+            {feedback.kept.map((t) => (
+              <li key={t} className="collection-item">{t}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {feedback.canDo.length > 0 && (
+        <div>
+          <p className="t-small t-muted">{style.plain ? "You can do this on your own" : "You can do these on your own!"}</p>
+          <ul className="collection">
+            {feedback.canDo.map((t) => (
+              <li key={t} className="collection-item">{t}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {feedback.practising.length > 0 && (
+        <div>
+          <p className="t-small t-muted">{style.plain ? "Still learning" : "Learning now"}</p>
+          <ul className="space-y-1">
+            {feedback.practising.map((p) => (
+              <li key={p.topic}>
+                <span className="font-semibold">{p.topic}</span>
+                <span className="t-small t-muted"> · {p.line}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {next.length > 0 && (
+        <div>
+          <p className="t-small t-muted">Try next</p>
+          <ul className="space-y-1">
+            {next.map((t) => (
+              <li key={t.topic}>
+                <Link href={questHref(t.lessonId!)} className="t-small font-semibold text-accent">
+                  {t.topic} · {t.again ? (style.plain ? "Open again →" : "Play again →") : style.plain ? "Practise →" : "Play →"}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
+  );
+}
 
 const DATE = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
 
