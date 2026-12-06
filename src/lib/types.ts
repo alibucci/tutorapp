@@ -59,9 +59,17 @@ export const INTERRUPTION_LABEL: Record<CaptureInterruption["kind"], string> = {
   "audio-suspended": "audio was suspended by the system",
 };
 
+/**
+ * Where an answer's words came from (F10-T03): said aloud and transcribed,
+ * typed, both, or said and then changed by the tutor on the check screen.
+ * Absent on answers saved before this was recorded.
+ */
+export type DebriefSource = "said" | "typed" | "both" | "corrected";
+
 export type DebriefAnswer = {
   promptId: string;
   text: string;
+  source?: DebriefSource;
 };
 
 /** What the model pulls out of transcript + debrief. */
@@ -180,6 +188,13 @@ export type Lesson = {
   transcript: TranscriptSegment[];
   debrief: DebriefAnswer[];
   debriefTranscript: TranscriptSegment[];
+  /**
+   * The tutor's private note on this lesson, written with the debrief
+   * (F10-T03): for the tutor alone. Never sent to a model, never in anything
+   * the family sees, and not copied to the children's own lessons when a
+   * group lesson is split.
+   */
+  privateNote?: string;
   /**
    * When the retention rule (retention.ts) emptied `transcript` and
    * `debriefTranscript` because everything made from them was done. The
@@ -2142,20 +2157,36 @@ export const INTRO_PROMPTS = [
 ] as const;
 
 /**
- * The questions after a group lesson: three about each child, none shared. An
- * answer belongs to one child from the moment it is given, so what is said about
- * one cannot reach another's summary or parents. Ids must fit a transcript tag
- * (40 characters).
+ * The last question after a group lesson (F10-T03): what belongs to the group
+ * as a whole, or to a child the tutor cannot name. Its answer stays on the
+ * group lesson - it reaches no child's own lesson, summary or parents.
+ */
+export const GROUP_PROMPT = {
+  id: "group",
+  label: "Anything about the whole group, or you're not sure who?",
+} as const;
+
+/** The bar the group question sits under; no student id can be this. */
+export const WHOLE_GROUP = "group";
+
+/**
+ * The questions after a group lesson: three about each child, none shared,
+ * then one for the group. An answer about a child belongs to that child from
+ * the moment it is given, so what is said about one cannot reach another's
+ * summary or parents. Ids must fit a transcript tag (40 characters).
  */
 export function groupPrompts(students: { id: string; name: string }[]) {
-  return students.flatMap((s) => {
-    const ids = childPromptIds(s.id);
-    return [
-      { id: ids.worked, label: `What did ${s.name} work on?`, child: s.id, childName: s.name },
-      { id: ids.hard, label: `What was hard for ${s.name}?`, child: s.id, childName: s.name },
-      { id: ids.next, label: `What should ${s.name} do next?`, child: s.id, childName: s.name },
-    ];
-  });
+  return [
+    ...students.flatMap((s) => {
+      const ids = childPromptIds(s.id);
+      return [
+        { id: ids.worked, label: `What did ${s.name} work on?`, child: s.id, childName: s.name },
+        { id: ids.hard, label: `What was hard for ${s.name}?`, child: s.id, childName: s.name },
+        { id: ids.next, label: `What should ${s.name} do next?`, child: s.id, childName: s.name },
+      ];
+    }),
+    { ...GROUP_PROMPT, child: WHOLE_GROUP, childName: "Whole group", optional: true },
+  ];
 }
 
 export function childPromptIds(studentId: string) {
@@ -2164,7 +2195,7 @@ export function childPromptIds(studentId: string) {
 
 /** Every prompt the app asks, whichever set it came from. */
 export function promptLabel(id: string): string {
-  const all = [...DEBRIEF_PROMPTS, ...INTRO_PROMPTS] as { id: string; label: string }[];
+  const all = [...DEBRIEF_PROMPTS, ...INTRO_PROMPTS, GROUP_PROMPT] as { id: string; label: string }[];
   return all.find((p) => p.id === id)?.label ?? id;
 }
 

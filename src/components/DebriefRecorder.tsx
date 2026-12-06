@@ -7,6 +7,7 @@ import { LevelMeter } from "@/components/LevelMeter";
 import { useClipTranscriber } from "@/hooks/useClipTranscriber";
 import { useTutorRecorder } from "@/hooks/useTutorRecorder";
 import { useWakeLock } from "@/hooks/useWakeLock";
+import { debriefSource } from "@/lib/debrief";
 import {
   DEBRIEF_PROMPTS,
   INTRO_PROMPTS,
@@ -17,8 +18,11 @@ import {
 
 type Phase = "ready" | "running" | "review";
 
-/** One question. In a group lesson it also says which child it is about. */
-type Prompt = { id: string; label: string; child?: string; childName?: string };
+/**
+ * One question. In a group lesson it also says which child it is about; the
+ * last one, about the group, is optional.
+ */
+type Prompt = { id: string; label: string; child?: string; childName?: string; optional?: boolean };
 
 /** How often a running debrief is copied to the server. */
 const AUTOSAVE_MS = 5_000;
@@ -40,6 +44,8 @@ type Draft = {
   edits: Record<string, string>;
   /** What was typed while recording, by prompt. */
   typed?: Record<string, string>;
+  /** The tutor's private note (F10-T03). */
+  note?: string;
 };
 
 function draftKey(id: string) {
@@ -85,6 +91,8 @@ export function DebriefRecorder({
   const [edits, setEdits] = useState<Record<string, string>>({});
   /** Typed during recording, alongside what is said. */
   const [typed, setTyped] = useState<Record<string, string>>({});
+  /** The tutor's private note: kept on the lesson, never sent on (F10-T03). */
+  const [note, setNote] = useState(lesson.privateNote ?? "");
   const [saving, setSaving] = useState(false);
   /** The last clip is still being written after Finish. */
   const [closing, setClosing] = useState(false);
@@ -120,6 +128,7 @@ export function DebriefRecorder({
       /* eslint-disable react-hooks/set-state-in-effect */
       if (local?.edits) setEdits(local.edits);
       if (local?.typed) setTyped(local.typed);
+      if (local?.note) setNote(local.note);
       if (local && local.segments.length) {
         setSpoke(true);
         setPhase("review");
@@ -245,12 +254,12 @@ export function DebriefRecorder({
     try {
       window.localStorage.setItem(
         draftKey(lesson.id),
-        JSON.stringify({ segments: speech.segments, edits, typed }),
+        JSON.stringify({ segments: speech.segments, edits, typed, note }),
       );
     } catch {
       // Private mode or full storage: the server copy still runs.
     }
-  }, [phase, speech.segments, edits, typed, lesson.id]);
+  }, [phase, speech.segments, edits, typed, note, lesson.id]);
 
   /**
    * What the tutor typed over the top, keyed by prompt. Everything else is
@@ -258,22 +267,22 @@ export function DebriefRecorder({
    * once, because the recogniser can still be handing over the last utterance
    * while the review screen is already up - a snapshot would miss it.
    */
-  const answers: DebriefAnswer[] = PROMPTS.map((prompt) => ({
-    promptId: prompt.id,
-    // Said and typed both count: a tutor may speak one answer and paste
-    // another, or start by voice and add a line by hand.
-    text:
-      edits[prompt.id] ??
-      [
-        speech.segments
-          .filter((s) => s.tag === prompt.id)
-          .map((s) => s.text)
-          .join(" "),
-        typed[prompt.id]?.trim() ?? "",
-      ]
-        .filter(Boolean)
-        .join("\n"),
-  }));
+  const answers: DebriefAnswer[] = PROMPTS.map((prompt) => {
+    const said = speech.segments
+      .filter((s) => s.tag === prompt.id)
+      .map((s) => s.text)
+      .join(" ");
+    const typedHere = typed[prompt.id]?.trim() ?? "";
+    // Where the words came from is kept with them (F10-T03).
+    const source = debriefSource(said, typedHere, edits[prompt.id]);
+    return {
+      promptId: prompt.id,
+      // Said and typed both count: a tutor may speak one answer and paste
+      // another, or start by voice and add a line by hand.
+      text: edits[prompt.id] ?? [said, typedHere].filter(Boolean).join("\n"),
+      ...(source && { source }),
+    };
+  });
 
   /**
    * Recording starts synchronously inside the tap, before any await: a
@@ -305,6 +314,7 @@ export function DebriefRecorder({
     speech.reset();
     setEdits({});
     setTyped({});
+    // The private note is not part of the recording; it stays.
     setError(null);
     setSpoke(false);
     try {
@@ -331,13 +341,13 @@ export function DebriefRecorder({
     const debriefTranscript = speech.segments
       .filter((seg) => Number.isFinite(seg.t) && typeof seg.text === "string")
       .map((seg) => ({ t: Math.max(0, seg.t), text: seg.text.slice(0, 4000), tag: seg.tag }));
-    const debrief = answers.map((a) => ({ promptId: a.promptId, text: a.text.slice(0, 4000) }));
+    const debrief = answers.map((a) => ({ ...a, text: a.text.slice(0, 4000) }));
     let res: Response;
     try {
       res = await fetch(`/api/lessons/${lesson.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ debrief, debriefTranscript }),
+        body: JSON.stringify({ debrief, debriefTranscript, privateNote: note.slice(0, 4000) }),
       });
     } catch {
       setError(
@@ -362,7 +372,7 @@ export function DebriefRecorder({
     router.push(`/lesson/${lesson.id}/review`);
   }
 
-  /** A child's questions are answered once each one has some text. */
+  /** A child's questions are answered once each one has some text. The group's is never owed. */
   const childDone = (child: string | undefined) =>
     PROMPTS.every((p, i) => p.child !== child || Boolean(answers[i]?.text.trim()));
 
@@ -546,13 +556,29 @@ export function DebriefRecorder({
         </label>
       ))}
 
+      {/* Not one of the questions: what the tutor keeps to themselves. */}
+      <label className="block">
+        <span className="label">Private note</span>
+        <span className="block t-caption t-muted">
+          Only you see this. It is not used for the summary, the homework or
+          anything the family sees.
+        </span>
+        <textarea
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          rows={2}
+          maxLength={4000}
+          className="field mt-1"
+        />
+      </label>
+
       {error && <p className="note note-warn">{error}</p>}
 
-      {children.some((c) => !childDone(c.child)) && !transcribing && (
+      {children.some((c) => !c.optional && !childDone(c.child)) && !transcribing && (
         <p className="note note-quiet">
           Still empty for{" "}
           {children
-            .filter((c) => !childDone(c.child))
+            .filter((c) => !c.optional && !childDone(c.child))
             .map((c) => c.childName)
             .join(", ")}
           . You can save anyway: their summary will have less to go on.

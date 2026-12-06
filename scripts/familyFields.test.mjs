@@ -140,6 +140,7 @@ function everyLessonField() {
     transcript: [{ t: 0, text: S("transcript") }],
     debrief: [{ promptId: "went", text: S("debrief") }],
     debriefTranscript: [{ t: 0, text: S("debriefTranscript") }],
+    privateNote: S("privateNote"),
     transcriptClearedAt: AT,
     summary: { covered: [S("summary")] },
     parentMessage: { en: S("parentMessage-unsent"), zh: "", generatedAt: AT, model: "m" },

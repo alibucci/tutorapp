@@ -23,6 +23,8 @@ import { storyStatus } from "@/lib/programmes";
 import { StoryNext } from "@/components/StoryNext";
 import { listReports } from "@/lib/store";
 import { INTERRUPTION_LABEL, promptLabel } from "@/lib/types";
+import { SOURCE_LABEL } from "@/lib/debrief";
+import { PrivateNote } from "@/components/PrivateNote";
 
 export const dynamic = "force-dynamic";
 
@@ -238,6 +240,8 @@ export default async function ReviewPage({
       </div>
       </div>
 
+      {!practice && <PrivateNote lessonId={lesson.id} note={lesson.privateNote} />}
+
       {(lesson.debrief.length > 0 || lesson.transcript.length > 0) && (
         <details className="card group">
           <summary className="flex cursor-pointer items-center justify-between gap-4 p-4 font-semibold">
@@ -253,6 +257,7 @@ export default async function ReviewPage({
               <div key={answer.promptId} className="px-4 py-3">
                 <dt className="t-caption t-muted">
                   {promptLabel(answer.promptId)}
+                  {answer.source && answer.text && <> · {SOURCE_LABEL[answer.source]}</>}
                 </dt>
                 <dd className="mt-1 t-small">{answer.text || "—"}</dd>
               </div>

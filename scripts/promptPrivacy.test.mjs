@@ -5,7 +5,8 @@
  * needed. The learner is fictional and carries a marked secret in each place
  * that is the tutor's alone: the private notes, the suggestion queue (reasons
  * and quoted words), the memory's change log, removed evidence, the reason a
- * mistake was called a slip, and the reason a lesson's changes were undone.
+ * mistake was called a slip, the reason a lesson's changes were undone, and
+ * the private note written with a lesson's debrief (F10-T03).
  *
  * None of those may appear in any request. The child's real name may not
  * appear where name masking applies: the lesson summary, the brief, the skill
@@ -32,6 +33,7 @@ const SECRETS = {
   removedReason: "SECRET-REMOVED-8825",
   slipReason: "SECRET-SLIP-9936",
   undoReason: "SECRET-UNDO-1047",
+  lessonNote: "SECRET-LESSONNOTE-2158",
 };
 const NAME = "Quilla Fernsby";
 
@@ -100,6 +102,7 @@ function lesson(over = {}) {
     transcript: [{ t: 0, text: "Quilla, what did you do at the weekend?", speaker: "tutor" }, { t: 4000, text: "I goed to the park", speaker: "student" }],
     debrief: [{ promptId: "went", text: "Quilla mixed up went and goed" }],
     debriefTranscript: [],
+    privateNote: SECRETS.lessonNote,
     summary: { covered: ["Past simple"], struggles: [{ what: "past simple", evidence: "I goed" }], improvements: [], teachingSignals: [], whatMatters: "Past forms", nextLesson: ["More stories"], homeworkFocus: "went, saw", generatedAt: ago(0), model: "m" },
     skillsUndone: { at: ago(1), by: "tutor-q", reason: SECRETS.undoReason },
     homework: { focus: "Past simple", exercises: [] },
@@ -150,6 +153,7 @@ test("the generators run against the stub and each sends at least one request", 
   const { buildBlueprint, buildMaterials } = await import("../src/lib/lessonPlan.ts");
   const { learnersOf, refsOf } = await import("../src/lib/plans.ts");
   const { styleFor } = await import("../src/lib/gameStyles.ts");
+  const { checkPlan } = await import("../src/lib/planCheck.ts");
 
   const s = learner();
   const l = lesson();
@@ -169,6 +173,7 @@ test("the generators run against the stub and each sends at least one request", 
     ["parent message", false, () => writeParentMessage(l, s)],
     ["homework", false, () => buildExercises(l, s)],
     ["homework picture", false, () => writeScene(l, styleFor(s), undefined, s.profile)],
+    ["plan check", false, () => checkPlan(l, [{ text: "Tell a short story", kind: "goal" }])],
   ];
   for (const [label, mask, fn] of runs) {
     const bodies = await run(label, fn);

@@ -45,8 +45,18 @@ const Patch = z
     endedAt: z.iso.datetime(),
     recordedMs: z.number().nonnegative().max(24 * 60 * 60 * 1000),
     debrief: z
-      .array(z.object({ promptId: z.string().max(40), text: z.string().max(4000) }))
+      .array(
+        z.object({
+          promptId: z.string().max(40),
+          text: z.string().max(4000),
+          source: z.enum(["said", "typed", "both", "corrected"]).optional(),
+        }),
+      )
+      // A group of six (the most there can be) asks three questions on each
+      // child and one on the group: 19.
       .max(20),
+    // The tutor's alone (F10-T03): stored, never sent on.
+    privateNote: z.string().max(4000),
     debriefTranscript: z.array(Segment).max(1000),
   })
   .partial()
