@@ -36,14 +36,17 @@ export function linesForChild(
  * one about each child: one saved before the change must not lose its answers.
  */
 export function debriefForChild(lesson: Lesson, studentId: string): DebriefAnswer[] {
-  const answer = (id: string, earlier: string) => {
-    const find = (key: string) => lesson.debrief.find((a) => a.promptId === key)?.text;
-    return find(id) ?? find(earlier) ?? "";
+  // Where the words came from goes along with them (F10-T03). The group
+  // question's answer is about nobody in particular and stays behind.
+  const answer = (promptId: string, id: string, earlier: string): DebriefAnswer => {
+    const find = (key: string) => lesson.debrief.find((a) => a.promptId === key);
+    const found = find(id) ?? find(earlier);
+    return { promptId, text: found?.text ?? "", ...(found?.source && { source: found.source }) };
   };
   const ids = childPromptIds(studentId);
   return [
-    { promptId: "covered", text: answer(ids.worked, "covered") },
-    { promptId: "struggled", text: answer(ids.hard, `c:${studentId}`) },
-    { promptId: "next", text: answer(ids.next, "next") },
+    answer("covered", ids.worked, "covered"),
+    answer("struggled", ids.hard, `c:${studentId}`),
+    answer("next", ids.next, "next"),
   ];
 }
