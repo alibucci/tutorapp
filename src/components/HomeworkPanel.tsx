@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { ExerciseEditor } from "@/components/ExerciseEditor";
+import { SendToAnother } from "@/components/SendToAnother";
 import { editableKind } from "@/lib/exerciseEdit";
 import { assignmentOf, assignmentTag } from "@/lib/assignment";
 import { autoEligible, homeworkDone, resultScore, sendsItself, unassessed } from "@/lib/homework";
@@ -52,6 +53,7 @@ export function HomeworkPanel({
   styleName,
   canDraw,
   redo,
+  sendOn = [],
 }: {
   lesson: Lesson;
   studentName: string;
@@ -63,6 +65,8 @@ export function HomeworkPanel({
   canDraw: boolean;
   /** This homework's mistakes kept for the next one, if any (see redo.ts). */
   redo: { kept: number; usedIn?: string };
+  /** The tutor's other children this homework can be sent on to (empty when it cannot). */
+  sendOn?: { id: string; name: string }[];
 }) {
   const router = useRouter();
   const homework = lesson.homework;
@@ -731,6 +735,9 @@ export function HomeworkPanel({
           </div>
         )}
         {earlier.length > 0 && <EarlierGoes earlier={earlier} exercises={exercises} studentName={studentName} />}
+        {sendOn.length > 0 && exercises.length > 0 && (
+          <SendToAnother lessonId={lesson.id} studentName={studentName} others={sendOn} />
+        )}
       </div>
 
       {error && <p className="note note-warn">{error}</p>}

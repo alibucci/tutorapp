@@ -67,7 +67,32 @@ export function ExerciseEditor({
   const [rounds, setRounds] = useState<Round[]>(() => (exercise.rounds as Round[]).map((r) => ({ ...r })));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [wish, setWish] = useState("");
+  const [asking, setAsking] = useState(false);
+  const [fromAi, setFromAi] = useState(false);
   const fields = FIELDS[exercise.kind];
+
+  // The AI's version fills the form; nothing is kept until "Save the game".
+  async function ask() {
+    setAsking(true);
+    setError(null);
+    const result = await api<{ title: string; rule?: string; setting?: string; rounds: Round[] }>(
+      `/api/lessons/${lessonId}/homework/exercises/ask`,
+      { method: "POST", json: { index, instruction: wish } },
+      "The AI could not change it just now. Try again.",
+    );
+    setAsking(false);
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+    const draft = result.data;
+    setTitle(draft.title);
+    if (draft.rule) setRule(draft.rule);
+    if (draft.setting) setSetting(draft.setting);
+    setRounds(draft.rounds.map((r) => ({ ...r })));
+    setFromAi(true);
+  }
 
   const set = (i: number, key: string, value: unknown) =>
     setRounds((all) => all.map((r, j) => (j === i ? { ...r, [key]: value } : r)));
@@ -103,6 +128,39 @@ export function ExerciseEditor({
 
   return (
     <div className="mt-3 space-y-3 border-t border-line pt-3">
+      <div className="space-y-2 rounded-[var(--radius)] bg-sunken p-3">
+        <label className="block">
+          <span className="label">Or ask the AI to change it</span>
+          <input
+            value={wish}
+            onChange={(e) => setWish(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && wish.trim().length >= 3 && !asking) {
+                e.preventDefault();
+                void ask();
+              }
+            }}
+            placeholder="e.g. Make it about football. Easier words. Only go/went and eat/ate."
+            className="field"
+            maxLength={300}
+            disabled={asking || busy}
+          />
+        </label>
+        <button
+          type="button"
+          className="btn btn-soft btn-sm"
+          disabled={asking || busy || wish.trim().length < 3}
+          onClick={() => void ask()}
+        >
+          {asking ? "Changing it…" : "Change it"}
+        </button>
+        {fromAi && (
+          <p className="hint">
+            The AI&apos;s version is in the fields below. Read it through: nothing is kept
+            until you save, and Cancel leaves the game as it was.
+          </p>
+        )}
+      </div>
       <label className="block">
         <span className="label">Title</span>
         <input value={title} onChange={(e) => setTitle(e.target.value)} className="field" maxLength={120} />
