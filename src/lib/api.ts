@@ -5,7 +5,10 @@
  * from res.json(). Either one, uncaught, left a button stuck on "Saving…"
  * for good. This turns both into an ordinary error message.
  */
-export type ApiResult<T> = { ok: true; data: T } | { ok: false; error: string };
+export type ApiResult<T> =
+  | { ok: true; data: T }
+  /** `status` 0: the server was never reached (offline, dropped connection). */
+  | { ok: false; error: string; status: number };
 
 export async function api<T = unknown>(
   url: string,
@@ -23,9 +26,9 @@ export async function api<T = unknown>(
       }),
     });
   } catch {
-    return { ok: false, error: "Could not reach the server. Check the connection and try again." };
+    return { ok: false, error: "Could not reach the server. Check the connection and try again.", status: 0 };
   }
   const body = (await res.json().catch(() => null)) as (T & { error?: string }) | null;
-  if (!res.ok) return { ok: false, error: body?.error ?? fallback };
+  if (!res.ok) return { ok: false, error: body?.error ?? fallback, status: res.status };
   return { ok: true, data: body as T };
 }

@@ -1,6 +1,8 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { HomeworkGame } from "@/components/HomeworkGame";
-import { homeworkFor } from "@/lib/access";
+import { homeworkFor, homeworkUnavailable } from "@/lib/access";
+import type { HomeworkUnavailable } from "@/lib/accessRules";
 import { cardById, storyStyle } from "@/lib/christianity";
 import { fromSent, styleFor } from "@/lib/gameStyles";
 import { homeworkDone, homeworkImageUrl } from "@/lib/homework";
@@ -18,6 +20,12 @@ export async function QuestPage({
   backHref: string;
 }) {
   const found = await homeworkFor(lessonId, linkKey ?? null);
+  // The child's own homework that is not open right now gets a kind word,
+  // not "not found" (F15-T02). Anyone else still gets nothing.
+  if (!found) {
+    const why = await homeworkUnavailable(lessonId, linkKey ?? null);
+    if (why) return <Unavailable why={why} backHref={backHref} />;
+  }
   const homework = found?.lesson.homework;
   // Homework is games, a picture, or both - but it has to be something.
   // The parent's link sees finished homework on the parent's page; the game
@@ -44,6 +52,7 @@ export async function QuestPage({
       answered={homework.answers}
       exercises={homework.exercises}
       read={homework.read}
+      sentAt={homework.sentAt}
       finished={homeworkDone(homework)}
       results={homework.results}
       // A tutor is looking at the child's screen, not doing the homework.
@@ -53,5 +62,23 @@ export async function QuestPage({
         agreed: hasVoiceConsent(found.student),
       }}
     />
+  );
+}
+
+const UNAVAILABLE: Record<HomeworkUnavailable, string> = {
+  taken_back: "Your tutor has taken this homework back for now. It will be on your page again when it is ready.",
+  put_away: "Your tutor has put this practice away, so there is nothing to do here.",
+  not_ready: "This homework is not ready yet. It will be on your page when your tutor sends it.",
+};
+
+/** Homework the child cannot open right now, and why - never a dead end. */
+function Unavailable({ why, backHref }: { why: HomeworkUnavailable; backHref: string }) {
+  return (
+    <div className="stack-lg">
+      <p className="empty">{UNAVAILABLE[why]}</p>
+      <Link href={backHref} className="btn btn-soft">
+        Back
+      </Link>
+    </div>
   );
 }

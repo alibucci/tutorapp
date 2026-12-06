@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { homeworkFor } from "@/lib/access";
+import { homeworkFor, homeworkUnavailable } from "@/lib/access";
 import { LIMIT, readJson } from "@/lib/http";
 import { recordStoryResult } from "@/lib/christianity";
 import { noticeHomeworkDone } from "@/lib/notices";
@@ -7,6 +7,7 @@ import { onHomeworkDone } from "@/lib/programmes";
 import { applyMemoryWrite } from "@/lib/memoryPolicy";
 import { correctFor } from "@/lib/redo";
 import { updateLesson, updateStudent } from "@/lib/store";
+import { resultForGame } from "@/lib/homework";
 import { ALL_EXERCISE_KINDS, type RoundAnswer, type RoundReply } from "@/lib/types";
 import { markRound } from "@/lib/marking";
 
@@ -17,12 +18,22 @@ const KINDS = ALL_EXERCISE_KINDS;
 /**
  * One finished game. A replay replaces the earlier score rather than adding
  * to it, so the record is always the latest attempt.
+ *
+ * The game is named by its place in the homework (`index`), because two games
+ * can share a kind. A request with a kind only - a page loaded before this
+ * change - means the first game of that kind, as it always did.
+ *
+ * Saved or not is never left to guess (F15-T02): a homework taken back while
+ * the child played answers 410 and says so, and nothing claims it was saved.
  */
+const TAKEN_BACK = "Your tutor has taken this homework back for now, so this game was not saved.";
+const CHANGED = "This homework changed while you played, so this game was not saved. Open it again.";
 export async function POST(request: Request, { params }: Params) {
   const { id } = await params;
   const parsed = await readJson<{
     key?: string;
     kind?: string;
+    index?: unknown;
     replies?: unknown;
   }>(request, LIMIT.medium);
   if (parsed instanceof Response) return parsed;
@@ -31,12 +42,22 @@ export async function POST(request: Request, { params }: Params) {
   // Only the child plays: a parent's link used to be able to replay a
   // finished game and overwrite its latest score.
   if (!found || found.viewer !== "child" || !found.lesson.homework) {
+    // The child's own homework, but taken back or set aside meanwhile: say so,
+    // so the game does not keep trying. Anyone else learns nothing.
+    if (!found && (await homeworkUnavailable(id, parsed.key ?? null))) {
+      return NextResponse.json({ error: TAKEN_BACK }, { status: 410 });
+    }
     return NextResponse.json({ error: "No such homework." }, { status: 404 });
   }
 
   const kind = KINDS.find((k) => k === parsed.kind);
-  const exercise = found.lesson.homework.exercises?.find((e) => e.kind === kind);
-  if (!kind || !exercise) {
+  const games = found.lesson.homework.exercises ?? [];
+  const index =
+    typeof parsed.index === "number" && Number.isInteger(parsed.index)
+      ? parsed.index
+      : games.findIndex((e) => e.kind === kind);
+  const exercise = games[index];
+  if (!kind || !exercise || exercise.kind !== kind) {
     return NextResponse.json({ error: "No such game." }, { status: 400 });
   }
   if (!Array.isArray(parsed.replies)) {
@@ -59,12 +80,23 @@ export async function POST(request: Request, { params }: Params) {
 
   const before = found.lesson;
   let firstPlay = false;
+  let refused: string | null = null;
   const after = await updateLesson(id, (current) => {
     const homework = current.homework;
-    if (!homework?.sentAt) return null;
-    const previous = (homework.results ?? []).find((r) => r.kind === kind);
+    // Taken back between opening the game and finishing it.
+    if (!homework?.sentAt) {
+      refused = TAKEN_BACK;
+      return null;
+    }
+    // The games changed under the child (only possible before any result):
+    // this answer belongs to a game that is no longer there.
+    if (homework.exercises?.[index]?.kind !== kind) {
+      refused = CHANGED;
+      return null;
+    }
+    const previous = resultForGame(homework, index);
     firstPlay = !previous;
-    const rest = (homework.results ?? []).filter((r) => r.kind !== kind);
+    const rest = (homework.results ?? []).filter((r) => r !== previous);
     return {
       homework: {
         ...homework,
@@ -72,6 +104,7 @@ export async function POST(request: Request, { params }: Params) {
           ...rest,
           {
             kind,
+            index,
             topic: exercise.topic,
             right,
             total,
@@ -86,6 +119,9 @@ export async function POST(request: Request, { params }: Params) {
       },
     };
   });
+  if (refused || !after) {
+    return NextResponse.json({ error: refused ?? TAKEN_BACK }, { status: 410 });
+  }
   noticeHomeworkDone(before, after);
   // The learner's memory: the first play only - a replay from memory says
   // nothing new - and only rounds that were marked, so a skip is no mistake.

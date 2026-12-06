@@ -1200,6 +1200,14 @@ export type RoundAnswer = {
 /** How one game went. Written when the child finishes it. */
 export type ExerciseResult = {
   kind: ExerciseKind;
+  /**
+   * Which game this is: its place in `homework.exercises` (F15-T02). A
+   * homework can hold two games of one kind (sums.ts builds two "choose"), so
+   * the kind alone cannot say which was played. Absent on results saved
+   * before it existed: those always belonged to the first game of their kind
+   * (resultForGame, homework.ts). Games cannot change once any result exists.
+   */
+  index?: number;
   topic: string;
   right: number;
   total: number;

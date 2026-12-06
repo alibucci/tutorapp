@@ -1,4 +1,4 @@
-import { homeworkDone } from "./homework";
+import { homeworkDone, resultForGame } from "./homework";
 import type { Homework } from "./types";
 
 /**
@@ -22,10 +22,9 @@ export type ChildProgress = {
 
 export function childProgress(homework: Homework | undefined): ChildProgress {
   const games = homework?.exercises ?? [];
-  const results = homework?.results ?? [];
   const picture = Boolean(homework?.imageFile);
   const finished =
-    games.filter((e) => results.some((r) => r.kind === e.kind)).length + (picture && homework?.answers ? 1 : 0);
+    games.filter((_, i) => resultForGame(homework, i) !== undefined).length + (picture && homework?.answers ? 1 : 0);
   const total = games.length + (picture ? 1 : 0);
   if (homeworkDone(homework)) return { state: "done", finished: total, total };
   return { state: finished > 0 ? "started" : "new", finished, total };
