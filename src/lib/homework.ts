@@ -44,6 +44,28 @@ export function homeworkImageUrl(lesson: Lesson, key?: string): string | null {
 }
 
 /**
+ * The result of one game, by its place in the homework (F15-T02).
+ *
+ * A result names its game by `index`. One saved before that existed names only
+ * a kind, and the server always wrote it for the first game of that kind - so
+ * it counts for that game and no other. Two games of one kind are therefore
+ * two results, and playing one never marks the other done.
+ */
+export function resultForGame(
+  homework: Pick<Homework, "exercises" | "results"> | undefined,
+  index: number,
+): ExerciseResult | undefined {
+  const games = homework?.exercises ?? [];
+  const game = games[index];
+  if (!game) return undefined;
+  const results = homework?.results ?? [];
+  const exact = results.find((r) => r.index === index);
+  if (exact) return exact;
+  const firstOfKind = games.findIndex((e) => e.kind === game.kind);
+  return firstOfKind === index ? results.find((r) => r.index === undefined && r.kind === game.kind) : undefined;
+}
+
+/**
  * Whether the child has finished everything this homework asked.
  *
  * Homework can be games, a picture, or both, so "handed in" is not one field:
@@ -52,8 +74,7 @@ export function homeworkImageUrl(lesson: Lesson, key?: string): string | null {
 export function homeworkDone(homework: Homework | undefined): boolean {
   if (!homework?.sentAt) return false;
   const games = homework.exercises ?? [];
-  const results = homework.results ?? [];
-  const gamesDone = games.every((e) => results.some((r) => r.kind === e.kind));
+  const gamesDone = games.every((_, i) => resultForGame(homework, i) !== undefined);
   const pictureDone = !homework.imageFile || Boolean(homework.answers);
   if (games.length === 0 && !homework.imageFile) return false;
   return gamesDone && pictureDone;

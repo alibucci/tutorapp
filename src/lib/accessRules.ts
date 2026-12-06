@@ -38,3 +38,30 @@ export function homeworkViewer(opts: {
   if (parent && homeworkDone(lesson.homework)) return "parent";
   return null;
 }
+
+/**
+ * Why the child's own homework cannot be opened right now (F15-T02), so the
+ * page can say so kindly instead of "not found". Only for the child it is for
+ * - the family's sign-in or the child's private link - and only while it is
+ * not open to them; anyone else still gets nothing at all.
+ *
+ * - "taken_back": the tutor took it back; it comes back when it is sent again.
+ * - "put_away": a Smart Review the tutor skipped or archived.
+ * - "not_ready": not sent yet.
+ */
+export type HomeworkUnavailable = "taken_back" | "put_away" | "not_ready";
+
+export function unavailableReason(opts: {
+  lesson: Lesson;
+  student: Student;
+  familyId: string | null;
+  key: string | null;
+}): HomeworkUnavailable | null {
+  const { lesson, student, familyId, key } = opts;
+  if (student.archivedAt || lesson.kind === "group" || !lesson.homework) return null;
+  const child = familyId === student.id || (key !== null && key.length > 0 && key === student.studentKey);
+  if (!child || lesson.homework.sentAt) return null;
+  if (lesson.homework.takenBackAt) return "taken_back";
+  if (lesson.review?.state === "skipped" || lesson.review?.state === "archived") return "put_away";
+  return "not_ready";
+}

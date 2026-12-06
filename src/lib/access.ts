@@ -1,5 +1,5 @@
 import { getFamilySession, getSession, type Session } from "./auth";
-import { homeworkViewer, type HomeworkViewer } from "./accessRules";
+import { homeworkViewer, unavailableReason, type HomeworkUnavailable, type HomeworkViewer } from "./accessRules";
 import { getGroup, getLesson, getStudent } from "./store";
 import type { Lesson, Student, StudentGroup } from "./types";
 
@@ -56,6 +56,16 @@ export async function homeworkFor(
   const viewer = homeworkViewer({ lesson, student, staff, familyId: family?.id ?? null, key });
   if (!viewer) return null;
   return { lesson, student, tutor: viewer === "tutor", viewer };
+}
+
+/** Why the asking child cannot open this homework now, or null (accessRules.ts). */
+export async function homeworkUnavailable(lessonId: string, key: string | null): Promise<HomeworkUnavailable | null> {
+  const lesson = await getLesson(lessonId);
+  if (!lesson) return null;
+  const student = await getStudent(lesson.studentId);
+  if (!student) return null;
+  const family = await getFamilySession();
+  return unavailableReason({ lesson, student, familyId: family?.id ?? null, key });
 }
 
 /** A saved group, for the tutor who made it (or the superadmin). */

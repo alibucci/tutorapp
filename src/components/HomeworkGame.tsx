@@ -2,11 +2,11 @@
 
 import { api } from "@/lib/api";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { AnswerMicContext, useAnswerMic } from "@/hooks/useAnswerMic";
 import { gameFonts } from "@/lib/fonts";
 import { type GameStyle, paletteVars, skinOf, themeOf } from "@/lib/gameStyles";
-import { resultScore, scored } from "@/lib/homework";
+import { resultForGame, resultScore, scored } from "@/lib/homework";
 import { PracticeGame } from "@/components/PracticeGame";
 import { ListenButton, MicButton } from "@/components/SpokenAnswer";
 import type { VoiceProps, VoiceState } from "@/components/VoiceCheck";
@@ -36,8 +36,34 @@ function pointsOnOffer(exercises: Exercise[] | undefined): number {
 
 type Step =
   | { type: "read"; page: ReadPage }
-  | { type: "game"; exercise: Exercise }
+  | { type: "game"; exercise: Exercise; index: number }
   | { type: "task"; task: (typeof TASKS)[number] };
+
+/** A finished game's answers, kept on this device until the server has them. */
+type Pending = { index: number; kind: Exercise["kind"]; replies: RoundReply[]; sentAt: string };
+/** Where one game's answers are: on their way, saved, kept here, or refused. */
+type SaveState = "saving" | "saved" | "waiting" | "refused";
+
+const pendingKey = (lessonId: string) => `aloudli.pending.${lessonId}`;
+
+/** Answers not yet saved for this homework's current go (an older go's are dropped). */
+function readPending(lessonId: string, sentAt: string | undefined): Pending[] {
+  try {
+    const all = JSON.parse(localStorage.getItem(pendingKey(lessonId)) ?? "[]") as Pending[];
+    return Array.isArray(all) ? all.filter((p) => p.sentAt === sentAt) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writePending(lessonId: string, list: Pending[]) {
+  try {
+    if (list.length) localStorage.setItem(pendingKey(lessonId), JSON.stringify(list));
+    else localStorage.removeItem(pendingKey(lessonId));
+  } catch {
+    // Private mode or full storage: the answers stay in memory for this visit.
+  }
+}
 
 /**
  * The child's homework, dressed as the game they chose.
@@ -61,6 +87,7 @@ export function HomeworkGame({
   preview,
   voiceCheck,
   read,
+  sentAt,
 }: {
   lessonId: string;
   /** Empty when this homework is games only. */
@@ -83,6 +110,8 @@ export function HomeworkGame({
   voiceCheck?: { offered: boolean; agreed: boolean };
   /** A text to read and listen to before the games, which ask about it. */
   read?: ReadAndAnswer;
+  /** When this go was sent: answers kept on the device belong to one go. */
+  sentAt?: string;
 }) {
   const [voiceState, setVoiceState] = useState<VoiceState>(
     !voiceCheck?.offered || preview ? "off" : voiceCheck.agreed ? "on" : "ask",
@@ -111,7 +140,7 @@ export function HomeworkGame({
   // A text to read comes before everything: the games are about it.
   const steps: Step[] = [
     ...(read?.pages ?? []).map((page) => ({ type: "read" as const, page })),
-    ...(exercises ?? []).map((exercise) => ({ type: "game" as const, exercise })),
+    ...(exercises ?? []).map((exercise, index) => ({ type: "game" as const, exercise, index })),
     ...(imageSrc ? TASKS.map((task) => ({ type: "task" as const, task })) : []),
   ];
 
@@ -121,15 +150,26 @@ export function HomeworkGame({
   const [adjectives, setAdjectives] = useState(["", "", ""]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Each game's saved result, by its place in the homework. */
+  const saved = useMemo(
+    () => (exercises ?? []).map((_, i) => resultForGame({ exercises, results }, i)),
+    [exercises, results],
+  );
   /** This sitting's scores, so the last screen can say how it went. */
   const [scores, setScores] = useState<
-    { kind: Exercise["kind"]; right: number; total: number }[]
-  >(() => (results ?? []).map((r) => ({ kind: r.kind, ...resultScore(r) })));
+    { index: number; kind: Exercise["kind"]; right: number; total: number }[]
+  >(() =>
+    saved.flatMap((r, index) => (r ? [{ index, kind: r.kind, ...resultScore(r) }] : [])),
+  );
   /** Rounds answered right first time, across the whole quest. */
   // Opening a finished quest shows what was scored before, not a zero.
   const [points, setPoints] = useState(() =>
-    finished ? (results ?? []).reduce((n, r) => n + resultScore(r).right, 0) : 0,
+    finished ? saved.reduce((n, r) => n + (r ? resultScore(r).right : 0), 0) : 0,
   );
+  /** Whether each finished game reached the server (F15-T02). */
+  const [saves, setSaves] = useState<Record<number, SaveState>>({});
+  /** Why the server would not take a game, in its own words. */
+  const [refusal, setRefusal] = useState<string | null>(null);
   /** Bumped on a replay so the game starts from a clean slate. */
   const [replay, setReplay] = useState(0);
   /** Rounds answered so far in the game on screen, for the bar. */
@@ -202,39 +242,93 @@ export function HomeworkGame({
   const current = step >= 1 && step <= steps.length ? steps[step - 1] : null;
   const task = current?.type === "task" ? current.task : null;
   const game = current?.type === "game" ? current.exercise : null;
+  const gameIndex = current?.type === "game" ? current.index : -1;
   const page = current?.type === "read" ? current.page : null;
   const done = step > steps.length;
   const completed = done ? steps.length : Math.max(0, step - 1);
   const maxPoints = pointsOnOffer(exercises);
+  /** Games played but not saved yet, kept on this device. */
+  const waiting = Object.values(saves).filter((v) => v === "waiting").length;
+  /** Two games of one kind are told apart by their own titles. */
+  const sameKind = (kind: Exercise["kind"]) => (exercises ?? []).filter((e) => e.kind === kind).length > 1;
   const slice = 100 / Math.max(1, steps.length);
   const within = game && game.rounds.length ? Math.min(1, inGame / game.rounds.length) : 0;
   const progressPercent = Math.min(100, completed * slice + within * slice);
 
+  /**
+   * Send one finished game's answers. Kept on the device until the server has
+   * them, so a dropped connection or a closed tab loses nothing: they go again
+   * when the connection is back, or the next time the quest is opened.
+   */
+  const send = useCallback(
+    async (p: Pending) => {
+      setSaves((s) => ({ ...s, [p.index]: "saving" }));
+      // Played is played, even when the answers come from an earlier visit.
+      setScores((all) =>
+        all.some((s) => s.index === p.index) ? all : [...all, { index: p.index, kind: p.kind, right: 0, total: 0 }],
+      );
+      const result = await api<{ right: number; total: number }>(
+        `/api/lessons/${lessonId}/homework/results`,
+        { method: "POST", json: { key: linkKey, kind: p.kind, index: p.index, replies: p.replies } },
+        "This game could not be saved.",
+      );
+      if (result.ok) {
+        writePending(lessonId, readPending(lessonId, sentAt).filter((x) => x.index !== p.index));
+        setSaves((s) => ({ ...s, [p.index]: "saved" }));
+        setScores((all) => [
+          ...all.filter((s) => s.index !== p.index),
+          { index: p.index, kind: p.kind, right: result.data.right, total: result.data.total },
+        ]);
+        return;
+      }
+      // Not reached, or the server stumbled: keep the answers and try later.
+      if (result.status === 0 || result.status >= 500) {
+        setSaves((s) => ({ ...s, [p.index]: "waiting" }));
+        return;
+      }
+      // Refused for good (taken back, changed): trying again cannot help.
+      writePending(lessonId, readPending(lessonId, sentAt).filter((x) => x.index !== p.index));
+      setSaves((s) => ({ ...s, [p.index]: "refused" }));
+      setRefusal(result.error);
+    },
+    [lessonId, linkKey, sentAt],
+  );
+
+  /** Everything still kept on this device goes again. */
+  const retry = useCallback(() => {
+    for (const p of readPending(lessonId, sentAt)) void send(p);
+  }, [lessonId, sentAt, send]);
+
+  // Answers left from a visit that lost its connection go now, and again
+  // whenever the browser says it is back online. Never in a tutor's preview.
+  useEffect(() => {
+    if (preview) return;
+    // After the first paint, like the browser's own "online" event.
+    const first = window.setTimeout(retry, 0);
+    window.addEventListener("online", retry);
+    return () => {
+      window.clearTimeout(first);
+      window.removeEventListener("online", retry);
+    };
+  }, [preview, lessonId, sentAt, retry]);
+
   /** A finished game sends what was answered; the server marks it. */
-  async function finishGame(kind: Exercise["kind"], replies: RoundReply[]) {
-    const exercise = (exercises ?? []).find((e) => e.kind === kind);
+  function finishGame(index: number, kind: Exercise["kind"], replies: RoundReply[]) {
+    const exercise = (exercises ?? [])[index];
     const total = exercise?.rounds.length ?? 0;
     setInGame(0);
 
     // Sent without waiting: a child should never watch a spinner because the
     // network is slow. The marked score comes back and replaces the guess.
-    const guess = { kind, right: 0, total };
-    setScores((all) => [...all.filter((s) => s.kind !== kind), guess]);
+    const guess = { index, kind, right: 0, total };
+    setScores((all) => [...all.filter((s) => s.index !== index), guess]);
     // A tutor trying the game must not write a score to the child's record.
     // The server refuses it too; this only avoids the pointless request - the
     // quest itself carries on, or a preview would stop at the first game.
     if (!preview) {
-      void api<{ right: number; total: number }>(`/api/lessons/${lessonId}/homework/results`, {
-        method: "POST",
-        json: { key: linkKey, kind, replies },
-      }).then((result) => {
-        if (result.ok) {
-          setScores((all) => [
-            ...all.filter((s) => s.kind !== kind),
-            { kind, right: result.data.right, total: result.data.total },
-          ]);
-        }
-      });
+      const p: Pending = { index, kind, replies, sentAt: sentAt ?? "" };
+      writePending(lessonId, [...readPending(lessonId, sentAt).filter((x) => x.index !== index), p]);
+      void send(p);
     }
 
     if (step >= steps.length) {
@@ -254,12 +348,12 @@ export function HomeworkGame({
   }
 
   /** Play a game again from the last screen. The new score replaces the old. */
-  function playAgain(kind: Exercise["kind"]) {
-    const index = steps.findIndex((s) => s.type === "game" && s.exercise.kind === kind);
-    if (index < 0) return;
+  function playAgain(game: number) {
+    const at = steps.findIndex((s) => s.type === "game" && s.index === game);
+    if (at < 0) return;
     setInGame(0);
     setReplay((n) => n + 1);
-    go(index + 1);
+    go(at + 1);
   }
 
   async function submit() {
@@ -276,7 +370,14 @@ export function HomeworkGame({
     });
     setBusy(false);
     if (!result.ok) {
-      setError(result.error);
+      // The words stay in their boxes either way, so nothing is lost.
+      setError(
+        result.status === 404
+          ? "Your tutor has taken this homework back for now, so your answers were not saved."
+          : result.status === 0
+            ? "Not saved: there is no connection. Your answers are still here - try again when you are back online."
+            : result.error,
+      );
       return;
     }
     setStep(steps.length + 1);
@@ -300,6 +401,25 @@ export function HomeworkGame({
           <p className="game-tip">
             <span className="game-small">You are seeing this as the child does.</span>{" "}
             Nothing you answer here is saved.
+          </p>
+        )}
+
+        {/* Saved or not is never a guess (F15-T02). */}
+        {waiting > 0 && (
+          <div className="game-tip" role="status">
+            <p>
+              <span className="game-small">Not saved yet.</span>{" "}
+              {waiting === 1 ? "One game is" : `${waiting} games are`} kept on this device and will be sent when the
+              connection is back.
+            </p>
+            <button onClick={retry} className="game-button game-button-small mt-2">
+              Try again
+            </button>
+          </div>
+        )}
+        {refusal && (
+          <p className="game-error" role="alert">
+            {refusal}
           </p>
         )}
 
@@ -373,7 +493,7 @@ export function HomeworkGame({
 
         {game && (
           <PracticeGame
-            key={`${game.kind}-${step}-${replay}`}
+            key={`${gameIndex}-${step}-${replay}`}
             exercise={game}
             words={{ submit: style.words.submit }}
             voice={voice}
@@ -381,7 +501,7 @@ export function HomeworkGame({
               setInGame((n) => n + 1);
               if (right) setPoints((n) => n + 1);
             }}
-            onDone={(replies) => void finishGame(game.kind, replies)}
+            onDone={(replies) => finishGame(gameIndex, game.kind, replies)}
           />
         )}
 
@@ -475,15 +595,19 @@ export function HomeworkGame({
             </p>
             {scores.length > 0 && (
               <ul className="mt-4 space-y-2">
-                {scores.map((s) => (
-                  <li key={s.kind} className="game-score">
-                    <span>{EXERCISE_LABEL[s.kind]}</span>
+                {[...scores].sort((a, b) => a.index - b.index).map((s) => (
+                  <li key={s.index} className="game-score">
+                    <span>{sameKind(s.kind) ? (exercises?.[s.index]?.title ?? EXERCISE_LABEL[s.kind]) : EXERCISE_LABEL[s.kind]}</span>
                     <span className="flex items-center gap-3">
                       <span className="game-score-n">
-                        {scored(s) ? `${s.right}/${s.total}` : "Done"}
+                        {saves[s.index] === "saving" || saves[s.index] === "waiting"
+                          ? "Not saved yet"
+                          : saves[s.index] === "refused"
+                            ? "Not saved"
+                            : scored(s) ? `${s.right}/${s.total}` : "Done"}
                       </span>
                       <button
-                        onClick={() => playAgain(s.kind)}
+                        onClick={() => playAgain(s.index)}
                         className="game-score-again"
                       >
                         Play again

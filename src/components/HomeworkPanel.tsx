@@ -8,8 +8,8 @@ import { ExerciseEditor } from "@/components/ExerciseEditor";
 import { SendToAnother } from "@/components/SendToAnother";
 import { editableKind } from "@/lib/exerciseEdit";
 import { assignmentOf, assignmentTag } from "@/lib/assignment";
-import { autoEligible, homeworkDone, resultScore, sendsItself, unassessed } from "@/lib/homework";
-import { ADJECTIVES_TASK, HOMEWORK_TASKS, type EarlierAttempt, type EnglishKind, type Exercise, type Lesson } from "@/lib/types";
+import { autoEligible, homeworkDone, resultForGame, resultScore, sendsItself, unassessed } from "@/lib/homework";
+import { ADJECTIVES_TASK, HOMEWORK_TASKS, type EarlierAttempt, type EnglishKind, type Exercise, type ExerciseResult, type Lesson } from "@/lib/types";
 
 /** Longest side of a stored picture. Plenty for a phone screen. */
 const MAX_SIDE = 1600;
@@ -368,11 +368,11 @@ export function HomeworkPanel({
           ) : (
             <ul className="space-y-2">
               {exercises.map((exercise, index) => {
-                const result = (homework?.results ?? []).find((r) => r.kind === exercise.kind);
+                const result = resultForGame(homework, index);
                 const now = result && resultScore(result);
                 const first = result && resultScore(result, "first");
                 return (
-                  <li key={exercise.kind} className="rounded-[var(--radius)] bg-sunken p-3">
+                  <li key={`${exercise.kind}-${index}`} className="rounded-[var(--radius)] bg-sunken p-3">
                     <div className="flex items-center justify-between gap-3">
                       <span className="t-small font-semibold">{exercise.title}</span>
                       {result && result.kind === "kindness" ? (
@@ -786,7 +786,8 @@ function When({ iso }: { iso: string }) {
  * reopened): what the child did each time, never rewritten by a later go.
  */
 function EarlierGoes({ earlier, exercises, studentName }: { earlier: EarlierAttempt[]; exercises: Exercise[]; studentName: string }) {
-  const titleOf = (kind: string) => exercises.find((e) => e.kind === kind)?.title ?? kind;
+  const titleOf = (r: ExerciseResult) =>
+    (r.index !== undefined ? exercises[r.index]?.title : exercises.find((e) => e.kind === r.kind)?.title) ?? r.kind;
   return (
     <details className="group border-t border-line pt-4">
       <summary className="cursor-pointer t-small font-semibold text-accent">
@@ -798,11 +799,11 @@ function EarlierGoes({ earlier, exercises, studentName }: { earlier: EarlierAtte
             <p className="t-caption t-muted">
               Handed back to {studentName} <When iso={go.reopenedAt} />
             </p>
-            {(go.results ?? []).map((r) => {
+            {(go.results ?? []).map((r, i) => {
               const score = resultScore(r);
               return (
-                <p key={r.kind} className="flex items-center justify-between gap-3 t-small">
-                  <span>{titleOf(r.kind)}</span>
+                <p key={`${r.kind}-${r.index ?? i}`} className="flex items-center justify-between gap-3 t-small">
+                  <span>{titleOf(r)}</span>
                   <span className="t-muted tabular-nums">
                     {r.kind === "kindness" ? "Done" : score.total ? `${score.right}/${score.total}` : "Played · nothing heard"}
                   </span>

@@ -262,7 +262,9 @@ export function learnerEvidence(
       // The first try, marked rounds only: the same reading every page uses.
       const first = resultScore(r, "first");
       const id = activityOf({ at: r.finishedAt, source, lessonId: lesson.id, kind: r.kind });
-      const exercise = lesson.homework.exercises?.find((x) => x.kind === r.kind);
+      // The game itself, by its place when the result names it (F15-T02).
+      const exercise =
+        r.index !== undefined ? lesson.homework.exercises?.[r.index] : lesson.homework.exercises?.find((x) => x.kind === r.kind);
       const named = (exercise?.skillIds ?? []).filter((sid) => skills.some((s) => s.id === sid));
       const prev = out.get(id);
       if (prev) {
