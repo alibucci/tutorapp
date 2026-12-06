@@ -127,6 +127,14 @@ body {
   box-shadow: var(--ring);
   border-radius: var(--radius-sm);
 }
+/* A title or answer that focus is moved to from code (tabindex="-1") is not
+   something to press, so it gets no ring: the screen reader reads it, and the
+   next Tab shows the ring on a real control (F15-T04). */
+:where([tabindex="-1"]):focus,
+:where([tabindex="-1"]):focus-visible {
+  outline: none;
+  box-shadow: none;
+}
 
 /* Reduced motion means fewer and gentler animations, not none: opacity and
    colour still aid comprehension, so only movement is removed. */
@@ -716,7 +724,7 @@ textarea.field { line-height: var(--leading-normal); }
 }
 
 .game-minecraft .game-text { font-size: 1.0625rem; line-height: 1.5; }
-.game-minecraft .game-hint { font-size: 0.875rem; color: #555; }
+.game-minecraft .game-hint { font-size: 0.875rem; color: #474747; }
 .game-minecraft .game-error { font-size: 0.875rem; color: #a00; }
 .game-minecraft .game-answer {
   font-size: 1rem;
@@ -728,7 +736,8 @@ textarea.field { line-height: var(--leading-normal); }
 }
 .game-minecraft .game-tip {
   font-size: 0.9375rem;
-  background: #8b8b8b;
+  /* The game's button grey: white text on it reads at 5:1 (F15-T04). */
+  background: var(--mc-button);
   color: #fff;
   padding: var(--space-3);
   border: 2px solid #373737;
@@ -1005,7 +1014,7 @@ textarea.field { line-height: var(--leading-normal); }
 .game-palette .game-small {
   font-size: var(--text-small);
   font-weight: 600;
-  color: color-mix(in oklab, var(--g-panel) 85%, transparent);
+  color: color-mix(in oklab, var(--g-on-ground, var(--g-panel)) 85%, transparent);
 }
 
 .game-palette .game-frame {
@@ -1096,7 +1105,7 @@ textarea.field { line-height: var(--leading-normal); }
   box-shadow: 0 2px 0 color-mix(in oklab, var(--g-accent) 70%, black);
 }
 .game-palette .game-button:disabled { opacity: 0.45; }
-.game-palette .game-back { color: color-mix(in oklab, var(--g-panel) 80%, transparent); }
+.game-palette .game-back { color: color-mix(in oklab, var(--g-on-ground, var(--g-panel)) 80%, transparent); }
 
 .game-palette .game-toast {
   display: flex;
@@ -1126,7 +1135,7 @@ textarea.field { line-height: var(--leading-normal); }
   text-align: center;
   font-size: var(--text-small);
   font-weight: 700;
-  color: var(--g-panel);
+  color: var(--g-on-ground, var(--g-panel));
 }
 .game-palette .game-xp {
   height: 10px;
@@ -1154,15 +1163,15 @@ textarea.field { line-height: var(--leading-normal); }
   height: 44px;
   border-radius: 999px;
   font-weight: 700;
-  color: var(--g-panel);
-  border: 2px solid color-mix(in oklab, var(--g-panel) 40%, transparent);
+  color: var(--g-on-ground, var(--g-panel));
+  border: 2px solid color-mix(in oklab, var(--g-on-ground, var(--g-panel)) 40%, transparent);
 }
 .game-palette .game-slot-done { background: var(--g-accent); color: var(--g-accent-ink); border-color: var(--g-accent); }
-.game-palette .game-slot-on { border-color: var(--g-panel); box-shadow: 0 0 0 3px color-mix(in oklab, var(--g-panel) 30%, transparent); }
+.game-palette .game-slot-on { border-color: var(--g-on-ground, var(--g-panel)); box-shadow: 0 0 0 3px color-mix(in oklab, var(--g-on-ground, var(--g-panel)) 30%, transparent); }
 
 /* The doorway and the progress block on the child's page, in the theme's colours. */
 .game-entry-palette {
-  color: var(--g-panel);
+  color: var(--g-on-ground, var(--g-panel));
   border-radius: 20px;
   background:
     radial-gradient(120% 120% at 100% 0%, color-mix(in oklab, var(--g-accent) 45%, transparent), transparent 60%),
@@ -1182,10 +1191,10 @@ textarea.field { line-height: var(--leading-normal); }
   font-size: 1.25rem;
   font-weight: 700;
 }
-.game-entry-palette .game-entry-meta { color: color-mix(in oklab, var(--g-panel) 75%, transparent); }
+.game-entry-palette .game-entry-meta { color: color-mix(in oklab, var(--g-on-ground, var(--g-panel)) 75%, transparent); }
 
 .game-stats-palette {
-  color: var(--g-panel);
+  color: var(--g-on-ground, var(--g-panel));
   background: var(--g-ground);
 }
 .game-stats-palette .game-stats-level,
@@ -1200,7 +1209,7 @@ textarea.field { line-height: var(--leading-normal); }
   background: color-mix(in oklab, var(--g-panel) 22%, transparent);
 }
 .game-stats-palette .game-stats-fill { height: 100%; border-radius: 999px; background: var(--g-accent); }
-.game-stats-palette .game-stats-note { color: color-mix(in oklab, var(--g-panel) 75%, transparent); }
+.game-stats-palette .game-stats-note { color: color-mix(in oklab, var(--g-on-ground, var(--g-panel)) 75%, transparent); }
 
 /* The talk button: big enough for a six-year-old's thumb, obvious when on. */
 .game-mic {
@@ -1451,7 +1460,7 @@ textarea.field { line-height: var(--leading-normal); }
   font-size: 1rem;
 }
 .game-score-n { font-weight: 700; font-variant-numeric: tabular-nums; }
-.game-minecraft .game-score { background: #8b8b8b; color: #fff; border: 2px solid #373737; }
+.game-minecraft .game-score { background: var(--mc-button); color: #fff; border: 2px solid #373737; }
 .game-palette .game-score {
   border-radius: 12px;
   background: color-mix(in oklab, var(--g-accent) 14%, white);
@@ -1464,9 +1473,13 @@ textarea.field { line-height: var(--leading-normal); }
   font-weight: 600;
   text-decoration: underline;
   cursor: pointer;
+  /* A finger-sized target that takes no more room in the row (F15-T04). */
+  padding: 0.625rem 0.375rem;
+  margin: -0.625rem -0.375rem;
 }
 .game-minecraft .game-score-again { color: #ffff55; }
-.game-palette .game-score-again { color: var(--g-accent); }
+/* The theme's text colour: a light accent on the light row was unreadable (F15-T04). */
+.game-palette .game-score-again { color: var(--g-ink); }
 
 /* A finished quest with no picture: say what was in it rather than show a
    blank card. */
@@ -1495,7 +1508,7 @@ textarea.field { line-height: var(--leading-normal); }
     radial-gradient(120% 120% at 100% 0%, color-mix(in oklab, var(--g-accent) 55%, transparent), transparent 60%),
     var(--g-ground);
 }
-.quest-tile-blank-palette .quest-tile-games { color: var(--g-panel); }
+.quest-tile-blank-palette .quest-tile-games { color: var(--g-on-ground, var(--g-panel)); }
 
 /* What the child has actually won, in the frame the level bar used to hold. */
 .collection {
@@ -1557,7 +1570,7 @@ textarea.field { line-height: var(--leading-normal); }
   font-size: 1.125rem;
   text-shadow: 2px 2px 0 #000;
 }
-.quest-row-face-palette .quest-row-games { color: var(--g-panel); }
+.quest-row-face-palette .quest-row-games { color: var(--g-on-ground, var(--g-panel)); }
 
 /* ---------------------------------------------------------------------------
    Themes with pictures of their own, on top of the shared palette skin.

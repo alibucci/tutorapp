@@ -309,7 +309,25 @@ export function paletteVars(style: GameStyle): Record<string, string> {
     "--g-ink": p.ink,
     "--g-accent": p.accent,
     "--g-accent-ink": p.accentInk,
+    "--g-on-ground": onGround(p),
   };
+}
+
+const HEX = /^#[0-9a-f]{6}$/i;
+
+/**
+ * The colour for text straight on the background, outside the panels: "Back",
+ * the points line, the step numbers, the doorway on the child's page
+ * (F15-T04). The skin was drawn for dark backgrounds, where the panel's light
+ * colour reads; on a light one (the calm look, or a made-up theme) that is
+ * white on white, so the ink is used instead - or black or white, whichever
+ * reads, if neither does.
+ */
+export function onGround(p: GameStyle["palette"]): string {
+  if (![p.ground, p.panel, p.ink].every((c) => HEX.test(c))) return p.panel;
+  if (contrast(p.panel, p.ground) >= 4.5) return p.panel;
+  if (contrast(p.ink, p.ground) >= 4.5) return p.ink;
+  return contrast("#ffffff", p.ground) >= contrast("#111111", p.ground) ? "#ffffff" : "#111111";
 }
 
 /** Used when a student has no style picked, so homework always has a look. */

@@ -4,6 +4,7 @@ import { HomeworkGame } from "@/components/HomeworkGame";
 import { homeworkFor, homeworkUnavailable } from "@/lib/access";
 import type { HomeworkUnavailable } from "@/lib/accessRules";
 import { cardById, storyStyle } from "@/lib/christianity";
+import { forChildGame } from "@/lib/familyView";
 import { fromSent, styleFor } from "@/lib/gameStyles";
 import { homeworkDone, homeworkImageUrl } from "@/lib/homework";
 import { canScoreVoice } from "@/lib/pronounce";
@@ -40,6 +41,9 @@ export async function QuestPage({
   // the colours but not the theme's words.
   const look = homework.style ? fromSent(homework.style) : styleFor(found.student);
   const style = card ? storyStyle(look, card) : look;
+  // The game runs in the browser: it is handed only what playing needs
+  // (familyView.ts), for the child and for the tutor's preview alike.
+  const game = forChildGame(homework);
 
   return (
     <HomeworkGame
@@ -50,7 +54,7 @@ export async function QuestPage({
       linkKey={linkKey}
       backHref={backHref}
       answered={homework.answers}
-      exercises={homework.exercises}
+      exercises={game.exercises}
       read={homework.read}
       sentAt={homework.sentAt}
       // Only the tutor's words and the video's link: never more of the book or video (D34).
@@ -65,7 +69,7 @@ export async function QuestPage({
         }
       }
       finished={homeworkDone(homework)}
-      results={homework.results}
+      results={game.results}
       // A tutor is looking at the child's screen, not doing the homework.
       preview={found.tutor}
       voiceCheck={{
