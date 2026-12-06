@@ -36,7 +36,7 @@ import * as memoryRules from "./memory";
 import { drawForCard, dropUnused, picturesOn } from "./planImages";
 import { childMemory } from "./planMemory";
 import { learnerFacts, plannerLearner } from "./learnerContext";
-import { approvedPlan, discardedPlan, draftPlan } from "./planEngine";
+import { approvedPlan, discardedPlan, draftPlan, editedProposal, maskNames } from "./planEngine";
 import { hasStructure, nextObjectives } from "./planObjectives";
 import { legacyPlanWishes } from "./profile";
 import { resourceContext } from "./resources";
@@ -317,7 +317,15 @@ export async function startMonth(plan: LessonPlan, count: number): Promise<Lesso
         // A plan with an approved structure plans its lessons from its next
         // objectives (F08-T02), for tutors the engine is open to.
         const structured = hasStructure(fresh) && (await planEngineOpenTo(fresh.tutorId));
-        const objectives = structured ? nextObjectives(fresh, count) : undefined;
+        // The tutor may have typed a child's name into an objective: masked before it goes out.
+        const names = students.map((s) => s.name);
+        const objectives = structured
+          ? nextObjectives(fresh, count).map((o) => ({
+              ...o,
+              text: maskNames(o.text, names),
+              ...(o.successCriteria && { successCriteria: maskNames(o.successCriteria, names) }),
+            }))
+          : undefined;
         if (objectives && !objectives.length) {
           throw new Error("Every objective in this plan already has its lessons. Draft the next part of the plan first.");
         }
@@ -412,6 +420,33 @@ export async function approveProposal(planId: string, proposalId: string): Promi
     if ("error" in r) out.error = r.error;
     if ("already" in r) out.already = true;
     return "patch" in r ? r.patch : null;
+  });
+  return { plan, ...out };
+}
+
+/**
+ * Save the tutor's changes to the plan's proposal, if it is still the one
+ * they were looking at. A change that would break the structure is refused
+ * with the reasons, and the draft stays as it was.
+ */
+export async function editProposal(
+  planId: string,
+  proposalId: string,
+  edit: { goals?: unknown; milestones?: unknown; objectives?: unknown },
+): Promise<{ plan: LessonPlan | null; error?: string; problems?: string[] }> {
+  const out: { error?: string; problems?: string[] } = {};
+  const plan = await updatePlan(planId, (current) => {
+    if (!current.proposal || current.proposal.id !== proposalId) {
+      out.error = "This draft is no longer the current one. Open the plan again.";
+      return null;
+    }
+    const r = editedProposal(current.proposal, edit, new Date().toISOString());
+    if ("error" in r) {
+      out.error = r.error;
+      if (r.problems) out.problems = r.problems;
+      return null;
+    }
+    return { proposal: r.proposal };
   });
   return { plan, ...out };
 }

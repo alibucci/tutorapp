@@ -515,3 +515,152 @@ export function discardedPlan(plan: Pick<LessonPlan, "proposal">, proposalId: st
   if (!plan.proposal || plan.proposal.id !== proposalId) return { error: "This draft is no longer the current one. Open the plan again." };
   return { patch: { proposal: undefined } };
 }
+
+// ---------------------------------------------------------------------------
+// The tutor's own changes to a draft, before approving it
+// ---------------------------------------------------------------------------
+
+/** How much one edit may hold: the same limits the model's draft has. */
+export const EDIT_LIMITS = { goals: 3, milestones: 12, objectives: 40, text: 200, minText: 3 } as const;
+
+/** A row the tutor adds has an id the screen made up, starting "new-"; it gets a real one when saved. */
+const NEW_ID = /^new-[\w-]{1,40}$/;
+
+type EditRow = Record<string, unknown>;
+
+/** Problems are for the tutor here: they name rows by their words, not by ids. */
+const withoutIds = (p: string) => p.replace(/ \((?:[0-9a-f-]{36}|new-[\w-]+)\)/g, "");
+
+/**
+ * The draft as the tutor changed it: words, required or optional, size,
+ * rows taken out or added. What the tutor does not see stays as drafted:
+ * when a row was made, which tutor step it carries out, and what must come
+ * first (less anything taken out). The result is checked the same way a
+ * draft is, and a change that breaks it is refused with the reasons, so
+ * the saved draft always holds together.
+ */
+export function editedProposal(
+  proposal: PlanProposal,
+  raw: { goals?: unknown; milestones?: unknown; objectives?: unknown },
+  now: string,
+): { proposal: PlanProposal } | { error: string; problems?: string[] } {
+  const rows = (v: unknown, max: number, what: string): EditRow[] | string => {
+    if (!Array.isArray(v)) return `Send the ${what}.`;
+    if (v.length > max) return `At most ${max} ${what}.`;
+    if (v.some((r) => !r || typeof r !== "object")) return `Send the ${what}.`;
+    return v as EditRow[];
+  };
+  const goalsIn = rows(raw.goals, EDIT_LIMITS.goals, "goals");
+  if (typeof goalsIn === "string") return { error: goalsIn };
+  const milestonesIn = rows(raw.milestones, EDIT_LIMITS.milestones, "milestones");
+  if (typeof milestonesIn === "string") return { error: milestonesIn };
+  const objectivesIn = rows(raw.objectives, EDIT_LIMITS.objectives, "objectives");
+  if (typeof objectivesIn === "string") return { error: objectivesIn };
+
+  const text = (v: unknown, what: string): string | { error: string } => {
+    const t = typeof v === "string" ? v.trim().replace(/\s+/g, " ") : "";
+    if (t.length < EDIT_LIMITS.minText) return { error: `Every ${what} needs a few words.` };
+    if (t.length > EDIT_LIMITS.text) return { error: `Keep every ${what} under ${EDIT_LIMITS.text} characters.` };
+    return t;
+  };
+
+  // Ids: the draft's own, or new ones the screen made up - nothing else.
+  const known = new Map<string, { createdAt: string; prerequisiteIds?: string[]; step?: number }>();
+  for (const r of [...proposal.goals, ...proposal.milestones, ...proposal.objectives]) known.set(r.id, r);
+  const fresh = new Map<string, string>();
+  const idOf = (v: unknown): string | null => {
+    if (typeof v !== "string") return null;
+    if (known.has(v)) return v;
+    if (!NEW_ID.test(v)) return null;
+    if (!fresh.has(v)) fresh.set(v, randomUUID());
+    return fresh.get(v)!;
+  };
+  const seen = new Set<string>();
+  const ownId = (v: unknown): string | { error: string } => {
+    const id = idOf(v);
+    if (!id) return { error: "This draft has changed. Open the plan again." };
+    if (seen.has(id)) return { error: "A row was sent twice. Open the plan again." };
+    seen.add(id);
+    return id;
+  };
+  const kept = (id: string) => known.get(id);
+  const bool = (v: unknown) => v === true;
+
+  const goals: PlanGoal[] = [];
+  for (const r of goalsIn) {
+    const id = ownId(r.id);
+    if (typeof id !== "string") return id;
+    const t = text(r.text, "goal");
+    if (typeof t !== "string") return t;
+    goals.push({ id, text: t, mandatory: bool(r.mandatory), createdAt: kept(id)?.createdAt ?? now });
+  }
+  const milestones: PlanMilestone[] = [];
+  for (const r of milestonesIn) {
+    const id = ownId(r.id);
+    if (typeof id !== "string") return id;
+    const t = text(r.text, "milestone");
+    if (typeof t !== "string") return t;
+    const goalId = idOf(r.goalId);
+    if (!goalId) return { error: "A milestone belongs to a goal that is not here." };
+    const was = kept(id);
+    milestones.push({
+      id,
+      goalId,
+      text: t,
+      // A tutor's step stays required.
+      mandatory: bool(r.mandatory) || was?.step !== undefined,
+      createdAt: was?.createdAt ?? now,
+      ...(was?.prerequisiteIds && { prerequisiteIds: was.prerequisiteIds }),
+      ...(was?.step !== undefined && { step: was.step }),
+    });
+  }
+  const objectives: PlanObjective[] = [];
+  for (const r of objectivesIn) {
+    const id = ownId(r.id);
+    if (typeof id !== "string") return id;
+    const t = text(r.text, "objective");
+    if (typeof t !== "string") return t;
+    const check = text(r.successCriteria, "way to check an objective");
+    if (typeof check !== "string") return check;
+    const milestoneId = idOf(r.milestoneId);
+    if (!milestoneId) return { error: "An objective belongs to a milestone that is not here." };
+    const effort = r.estimatedEffort;
+    if (effort !== "small" && effort !== "medium" && effort !== "large") return { error: "Say how big each objective is." };
+    const was = kept(id);
+    objectives.push({
+      id,
+      milestoneId,
+      text: t,
+      successCriteria: check,
+      estimatedEffort: effort,
+      mandatory: bool(r.mandatory),
+      createdAt: was?.createdAt ?? now,
+      ...(was?.prerequisiteIds && { prerequisiteIds: was.prerequisiteIds }),
+    });
+  }
+
+  // What must come first, less the rows taken out.
+  const trim = <T extends { id: string; prerequisiteIds?: string[] }>(list: T[]): T[] => {
+    const here = new Set(list.map((r) => r.id));
+    return list.map((r) => {
+      if (!r.prerequisiteIds) return r;
+      const left = r.prerequisiteIds.filter((p) => here.has(p));
+      return { ...r, prerequisiteIds: left.length ? left : undefined };
+    });
+  };
+  const structure = withRequiredPrerequisites({ goals, milestones: trim(milestones), objectives: trim(objectives) });
+  const check = checkStructure(structure, proposal.brief, now);
+  if (check.problems.length) {
+    return { error: "These changes would leave the plan broken. Nothing was saved.", problems: check.problems.map(withoutIds) };
+  }
+  // What the model did not know stays said; the time warning is worked out again.
+  const unknown = proposal.warnings.filter((w) => w.startsWith("Not known: "));
+  return {
+    proposal: {
+      ...proposal,
+      ...structure,
+      warnings: [...check.warnings, ...unknown],
+      estimate: check.estimate,
+    },
+  };
+}

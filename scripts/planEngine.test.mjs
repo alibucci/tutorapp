@@ -245,3 +245,116 @@ test("restoring a plan that was completed meanwhile is refused inside the lock (
   assert.deepEqual(r, { plan: null, closed: true });
   assert.equal((await store.getPlan(plan.id)).archivedAt, NOW);
 });
+
+// The screen sends the whole structure back, as the tutor left it.
+const asSent = (p) => ({
+  goals: p.goals.map(({ id, text, mandatory }) => ({ id, text, mandatory })),
+  milestones: p.milestones.map(({ id, goalId, text, mandatory }) => ({ id, goalId, text, mandatory })),
+  objectives: p.objectives.map(({ id, milestoneId, text, successCriteria, estimatedEffort, mandatory }) => ({
+    id, milestoneId, text, successCriteria, estimatedEffort, mandatory,
+  })),
+});
+
+test("changing a draft: words, size and new rows are kept; hidden fields stay as drafted; the estimate is worked out again", () => {
+  const p = { ...proposal("pr-e"), warnings: ["Not known: the learner's level"] };
+  const sent = asSent(p);
+  sent.objectives[0].text = "  Name   twelve foods ";
+  sent.objectives[2].estimatedEffort = "small";
+  sent.objectives.push({ id: "new-1", milestoneId: p.milestones[1].id, text: "Say what time they wake up", successCriteria: "says it in a full sentence", estimatedEffort: "small", mandatory: false });
+  const r = engine.editedProposal(p, sent, "2026-12-08T00:00:00.000Z");
+  assert.ok("proposal" in r, JSON.stringify(r));
+  const out = r.proposal;
+  assert.equal(out.id, "pr-e");
+  assert.equal(out.objectives[0].text, "Name twelve foods");
+  assert.equal(out.objectives[0].createdAt, NOW);
+  // o2 still waits for o1, as drafted.
+  assert.deepEqual(out.objectives[1].prerequisiteIds, [p.objectives[0].id]);
+  const added = out.objectives[3];
+  assert.match(added.id, /^[0-9a-f-]{36}$/);
+  assert.equal(added.createdAt, "2026-12-08T00:00:00.000Z");
+  // 1 + 2 + 1 + 1
+  assert.equal(out.estimate.lessons, 5);
+  assert.deepEqual(out.warnings, ["Not known: the learner's level"]);
+});
+
+test("changing a draft: a removed row's links go with it; what a required row waits for stays required", () => {
+  const p = proposal("pr-f");
+  const sent = asSent(p);
+  // o1 out; o2 (required) waited for it.
+  sent.objectives = sent.objectives.slice(1);
+  const r = engine.editedProposal(p, sent, NOW);
+  assert.ok("proposal" in r);
+  assert.equal(r.proposal.objectives[0].prerequisiteIds, undefined);
+  // o1 marked optional: o2 is required and waits for it, so it is lifted back.
+  const again = asSent(p);
+  again.objectives[0].mandatory = false;
+  const r2 = engine.editedProposal(p, again, NOW);
+  assert.equal(r2.proposal.objectives[0].mandatory, true);
+});
+
+test("changing a draft: a change that breaks it is refused with reasons in plain words; unknown ids are refused", () => {
+  const p = proposal("pr-g");
+  const empty = asSent(p);
+  empty.objectives = empty.objectives.filter((o) => o.milestoneId !== p.milestones[1].id);
+  const r = engine.editedProposal(p, empty, NOW);
+  assert.match(r.error, /Nothing was saved/);
+  assert.ok(r.problems.some((x) => /has no objectives/.test(x)));
+  assert.ok(r.problems.every((x) => !/[0-9a-f]{8}-[0-9a-f]{4}/.test(x)), r.problems.join("\n"));
+
+  const noCheck = asSent(p);
+  noCheck.objectives[0].successCriteria = " ";
+  assert.match(engine.editedProposal(p, noCheck, NOW).error, /needs a few words/);
+
+  const stranger = asSent(p);
+  stranger.objectives[0].id = "someone-elses-id";
+  assert.match(engine.editedProposal(p, stranger, NOW).error, /has changed/);
+
+  const twice = asSent(p);
+  twice.objectives.push({ ...twice.objectives[0] });
+  assert.match(engine.editedProposal(p, twice, NOW).error, /sent twice/);
+
+  const size = asSent(p);
+  size.objectives[0].estimatedEffort = "huge";
+  assert.match(engine.editedProposal(p, size, NOW).error, /how big/);
+});
+
+test("changing a tutor-directed draft: a step's milestone stays required and can't be dropped", () => {
+  const brief = { path: "tutor", steps: ["Food", "My day"], lessonsPerWeek: 2 };
+  const stepped = draft({
+    milestones: [
+      { key: "m1", goal: "g1", text: "Food and likes", mandatory: false, after: [], step: 1 },
+      { key: "m2", goal: "g1", text: "My day", mandatory: false, after: ["m1"], step: 2 },
+    ],
+  });
+  const p = { ...proposal("pr-h", engine.fromDraft(stepped, brief, NOW)), brief };
+  const sent = asSent(p);
+  sent.milestones[0].mandatory = false;
+  const r = engine.editedProposal(p, sent, NOW);
+  assert.equal(r.proposal.milestones[0].mandatory, true);
+  assert.equal(r.proposal.milestones[0].step, 1);
+
+  const dropped = asSent(p);
+  dropped.milestones = dropped.milestones.slice(1);
+  dropped.objectives = dropped.objectives.filter((o) => o.milestoneId === p.milestones[1].id);
+  const r2 = engine.editedProposal(p, dropped, NOW);
+  assert.ok(r2.problems.some((x) => /Step 1 \("Food"\) has no milestone/.test(x)));
+});
+
+test("in the store: an edit lands only on the draft the tutor was looking at", async () => {
+  const plan = await store.createPlan({ tutorId: "tutor-x", studentId: "student-x", durationMinutes: 45 });
+  const p = proposal("pr-x");
+  await store.updatePlan(plan.id, { proposal: p });
+  const sent = asSent(p);
+  sent.goals[0].text = "Talk about home and school";
+  const r = await plans.editProposal(plan.id, "pr-x", sent);
+  assert.equal(r.error, undefined);
+  assert.equal(r.plan.proposal.goals[0].text, "Talk about home and school");
+  assert.equal(r.plan.objectives, undefined);
+  const stale = await plans.editProposal(plan.id, "pr-old", sent);
+  assert.match(stale.error, /no longer the current one/);
+  const broken = asSent(p);
+  broken.objectives = [];
+  const refused = await plans.editProposal(plan.id, "pr-x", broken);
+  assert.ok(refused.problems.length > 0);
+  assert.equal(refused.plan.proposal.objectives.length, 3);
+});

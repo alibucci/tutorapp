@@ -2,10 +2,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PlanBoard } from "@/components/plans/PlanBoard";
 import { ChevronLeft } from "@/components/ui";
-import { isBuilding, isSuggesting, planFor, studentsOf } from "@/lib/plans";
+import { isBuilding, isDrafting, isSuggesting, planFor, studentsOf } from "@/lib/plans";
 import { PROGRAMME } from "@/lib/christianity";
 import { nextLiveStory, storyOpen } from "@/lib/storySlides";
 import { characterOpenTo } from "@/lib/character";
+import { planEngineOpenTo } from "@/lib/tutorList";
 import { CHARACTER_CATEGORIES } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -24,6 +25,8 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
   const next = open ? nextLiveStory(students) : undefined;
   // Character Development (F09-T06): a pilot track, tutor-picked by category - no per-child switch to check.
   const characterOpen = await characterOpenTo(plan.tutorId);
+  // Goals, milestones and objectives (F08-T02): a pilot, for tutors on PLAN_ENGINE_TUTORS.
+  const engineOpen = await planEngineOpenTo(plan.tutorId);
 
   return (
     <div className="stack-lg max-w-3xl">
@@ -52,6 +55,7 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
         characters={characterOpen ? { categories: CHARACTER_CATEGORIES } : undefined}
         building={plan.cards.filter(isBuilding).map((c) => c.id)}
         suggesting={isSuggesting(plan)}
+        engine={engineOpen ? { drafting: isDrafting(plan) } : undefined}
       />
     </div>
   );
