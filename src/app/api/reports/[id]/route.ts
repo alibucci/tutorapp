@@ -2,11 +2,12 @@ import { LIMIT, readJson } from "@/lib/http";
 import { NextResponse } from "next/server";
 import { studentFor } from "@/lib/access";
 import { getReport, saveReport } from "@/lib/store";
+import { applyReportPatch } from "@/lib/reportApproval";
 import type { ParentReportBody } from "@/lib/types";
 
 type Params = { params: Promise<{ id: string }> };
 
-/** Edit the draft and/or approve it. Approval is what makes it visible. */
+/** Edit the draft and/or approve it. Approval is what makes it visible, and an edit withdraws it. */
 export async function PATCH(request: Request, { params }: Params) {
   const { id } = await params;
   const report = await getReport(id);
@@ -21,13 +22,8 @@ export async function PATCH(request: Request, { params }: Params) {
   if (parsed instanceof Response) return parsed;
   const patch = parsed;
 
-  const next = { ...report };
-  if (patch.body) {
-    next.body = patch.body;
-    next.editedByTutor = true;
-  }
-  if (patch.approved === true) next.approvedAt = new Date().toISOString();
-  if (patch.approved === false) delete next.approvedAt;
+  const result = applyReportPatch(report, patch, new Date().toISOString());
+  if (!result.ok) return NextResponse.json({ error: result.error }, { status: 400 });
 
-  return NextResponse.json(await saveReport(next));
+  return NextResponse.json(await saveReport(result.report));
 }
