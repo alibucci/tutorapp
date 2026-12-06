@@ -1,6 +1,6 @@
-import { KIND_ASSESSMENT } from "./evidence";
+import { KIND_ASSESSMENT, assessSkill } from "./evidence";
 import { conceptOf, conceptOfSkill } from "./taxonomy";
-import type { ExerciseKind, MemoryState, Skill, SkillEvidence, SkillMistake, SkillStatus } from "./types";
+import type { ExerciseKind, MemoryState, PracticeLevel, Skill, SkillEvidence, SkillMistake, SkillStatus } from "./types";
 
 /**
  * The learner's long-term memory: their skills, with the evidence behind each,
@@ -334,7 +334,14 @@ export function recordGame(skills: Skill[], skillIds: string[] | undefined, topi
  * the child knows - used somewhere new. Roughly half, a third and the rest.
  */
 export type ReviewRole = "weak" | "consolidate" | "apply";
-export type ReviewPick = { skill: Skill; role: ReviewRole; why: string };
+/**
+ * `level` is how the review asks for it (F12-T02): recognition (pick from
+ * options), recall (produce it with nothing to pick from) or application
+ * (use it in their own words). Read from what the evidence says the learner
+ * has already shown (evidence.ts), so practice moves on instead of repeating
+ * the same kind of answer.
+ */
+export type ReviewPick = { skill: Skill; role: ReviewRole; level: PracticeLevel; why: string };
 
 /** How many skills fit into a review of this length. */
 export function reviewSize(minutes: number): number {
@@ -351,6 +358,53 @@ const ROLE_OF: Record<MemoryState, ReviewRole | null> = {
 
 const SHORT = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 
+const LEVEL_ORDER: PracticeLevel[] = ["recognition", "recall", "application"];
+
+/**
+ * A skill's part and level in a review, from the memory and the evidence.
+ *
+ * - "Use it somewhere new" only for a strength the evidence backs now: shown
+ *   unaided, not contested by later games, not old. A tutor's "solid" with
+ *   nothing behind it, help, contradiction or age makes it "keep it fresh"
+ *   instead - retention is never taken on trust.
+ * - Weak: at the level already shown (recognition when nothing is), never
+ *   harder than recall. Keep it fresh: one level up from the highest shown;
+ *   held back from "use it", it is checked from memory (recall) first.
+ *   Use it: application.
+ */
+export function reviewPlan(skill: Skill, now: string): { role: ReviewRole; level: PracticeLevel; notes: string[] } {
+  const a = assessSkill(skill, now);
+  const notes: string[] = [];
+  const usual: ReviewRole = ROLE_OF[memoryState(skill, now)] ?? "consolidate";
+  let role = usual;
+  if (a.mixed) notes.push("the tutor's word and the newest games disagree: checking");
+  if (role === "apply") {
+    if (a.state !== "demonstrated_strength") {
+      role = "consolidate";
+      notes.push("not yet shown unaided: kept fresh before using it somewhere new");
+    } else if (a.uncertain) {
+      role = "consolidate";
+      notes.push("the evidence is old: checking before using it somewhere new");
+    } else if (a.mixed) role = "consolidate";
+  }
+  const highest = LEVEL_ORDER.filter((l) => a.shown.includes(l)).at(-1);
+  const up = (l: PracticeLevel | undefined) => (l ? LEVEL_ORDER[Math.min(LEVEL_ORDER.indexOf(l) + 1, 2)] : "recognition");
+  const level: PracticeLevel =
+    role === "apply"
+      ? "application"
+      : role === "weak"
+        ? highest === "application" ? "recall" : (highest ?? "recognition")
+        : // Held back from "use it": checked from memory first, not in their own words yet.
+          usual === "apply" ? "recall" : up(highest);
+  return { role, level, notes };
+}
+
+const LEVEL_WORD: Record<PracticeLevel, string> = {
+  recognition: "by picking from options",
+  recall: "from memory, nothing to pick from",
+  application: "in their own words",
+};
+
 /** Why this skill, in a line the tutor can check against the evidence. */
 export function whyPicked(skill: Skill, now: string): string {
   const parts: string[] = [];
@@ -360,6 +414,8 @@ export function whyPicked(skill: Skill, now: string): string {
   if (skill.reviewAt && skill.reviewAt <= now) parts.push("review due");
   const again = recurringMistakes(skill).length;
   if (again) parts.push(`${again} mistakes that keep coming back`);
+  const plan = reviewPlan(skill, now);
+  parts.push(...plan.notes, `practised ${LEVEL_WORD[plan.level]}`);
   return `${MEMORY_STATE_WORD[memoryState(skill, now)]}; ${parts.join("; ")}`;
 }
 
@@ -389,14 +445,18 @@ export function pickForReview(
     return opts.only
       .map((id) => all.find((s) => s.id === id))
       .filter((s): s is Skill => Boolean(s))
-      .map((s) => ({ skill: s, role: ROLE_OF[memoryState(s, now)] ?? "consolidate", why: whyPicked(s, now) }));
+      .map((s) => {
+        const { role, level } = reviewPlan(s, now);
+        return { skill: s, role, level, why: whyPicked(s, now) };
+      });
   }
   const n = reviewSize(opts.minutes);
   const overdue = (s: Skill) => (s.reviewAt && s.reviewAt <= now ? 0 : 1);
   const stale = (s: Skill) => s.lastPracticed ?? s.lastSeen;
+  const plans = new Map(all.map((s) => [s.id!, reviewPlan(s, now)]));
   const pool = (role: ReviewRole) =>
     all
-      .filter((s) => !skip.has(s.id!) && ROLE_OF[memoryState(s, now)] === role)
+      .filter((s) => !skip.has(s.id!) && memoryState(s, now) !== "not_assessed" && plans.get(s.id!)!.role === role)
       .sort(
         (a, b) =>
           overdue(a) - overdue(b) ||
@@ -412,7 +472,8 @@ export function pickForReview(
     for (const s of pools[role]) {
       if (count <= 0 || picks.length >= n) break;
       if (picks.some((p) => p.skill.id === s.id)) continue;
-      picks.push({ skill: s, role: as, why: whyPicked(s, now) });
+      // Filling a short part with another kind of skill keeps that skill's own level.
+      picks.push({ skill: s, role: as, level: plans.get(s.id!)!.level, why: whyPicked(s, now) });
       count--;
     }
   };
