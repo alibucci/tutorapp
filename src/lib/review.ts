@@ -1,5 +1,6 @@
 import { buildExercises } from "./exercises";
-import { type ReviewPick, pickForReview, recurringMistakes, skillsInOpenReviews, withIds } from "./memory";
+import { type ReviewPick, pickForReview, recurringMistakes, withIds } from "./memory";
+import { skillsInOpenReviews } from "./assignment";
 import { createLesson, getLesson, listLessons, updateLesson } from "./store";
 import { withUsage } from "./usage";
 import { DEFAULT_LANGUAGE, type Lesson, type SmartReview, type Student } from "./types";
@@ -84,10 +85,11 @@ const DATE = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" }
  */
 export async function makeSmartReview(student: Student, input: ReviewInput): Promise<{ lesson: Lesson; built: boolean } | { error: string }> {
   const lessons = await listLessons(student.id);
-  const picks = pickForReview(student.skills, { minutes: input.minutes, only: input.skillIds, exclude: skillsInOpenReviews(lessons) });
+  const open = skillsInOpenReviews(lessons);
+  const picks = pickForReview(student.skills, { minutes: input.minutes, only: input.skillIds, exclude: open });
   if (!picks.length) {
     return {
-      error: skillsInOpenReviews(lessons).size
+      error: open.size
         ? "Everything due for review is already in an unfinished Smart Review."
         : "Nothing to review yet: skills appear once a lesson has been reviewed.",
     };

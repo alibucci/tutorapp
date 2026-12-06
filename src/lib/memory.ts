@@ -1,6 +1,6 @@
 import { KIND_ASSESSMENT } from "./evidence";
 import { conceptOf, conceptOfSkill } from "./taxonomy";
-import type { ExerciseKind, Lesson, MemoryState, Skill, SkillEvidence, SkillMistake, SkillStatus } from "./types";
+import type { ExerciseKind, MemoryState, Skill, SkillEvidence, SkillMistake, SkillStatus } from "./types";
 
 /**
  * The learner's long-term memory: their skills, with the evidence behind each,
@@ -370,21 +370,6 @@ const MEMORY_STATE_WORD: Record<MemoryState, string> = {
   improving: "improving",
   retained: "retained",
 };
-
-/**
- * The skills already waiting in a review that is not finished or set aside:
- * a new review leaves them out, so the same skill is never queued twice.
- */
-export function skillsInOpenReviews(lessons: Pick<Lesson, "review" | "homework">[]): Set<string> {
-  const ids = new Set<string>();
-  for (const l of lessons) {
-    if (!l.review || l.review.state) continue;
-    const ex = l.homework?.exercises?.length ?? 0;
-    if (ex && (l.homework?.results?.length ?? 0) >= ex) continue;
-    for (const id of l.review.skillIds) ids.add(id);
-  }
-  return ids;
-}
 
 /**
  * The skills a review practises. Weak ones first (the overdue, then the ones
