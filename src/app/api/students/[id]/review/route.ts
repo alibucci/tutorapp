@@ -24,7 +24,7 @@ export async function GET(request: Request, { params }: Params) {
     minutes: minutesOf(url.searchParams.get("minutes")),
   });
   return NextResponse.json({
-    picks: picks.map((p) => ({ id: p.skill.id, topic: p.skill.topic, role: p.role, why: p.why })),
+    picks: picks.map((p) => ({ id: p.skill.id, topic: p.skill.topic, role: p.role, level: p.level, why: p.why })),
     covered,
   });
 }

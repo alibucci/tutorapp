@@ -22,6 +22,13 @@ const ROLE_LINE: Record<ReviewPick["role"], string> = {
   apply: "they know it - use it in a new situation",
 };
 
+/** How each skill is asked for, in words the game planner maps to kinds of game. */
+const LEVEL_LINE: Record<ReviewPick["level"], string> = {
+  recognition: "by recognising it: picking the right answer from options (choose, words, catch games)",
+  recall: "from memory with nothing to pick from: building or saying it (build, repeat, dialogue games)",
+  application: "by using it in their own words in a new situation (speak game, an open question)",
+};
+
 /** What the lessons covered lately: the only material a review may use. */
 function coveredLately(lessons: Lesson[], take = 4): string[] {
   return lessons
@@ -43,7 +50,7 @@ export function reviewRequest(picks: ReviewPick[], covered: string[], minutes: n
         .slice(-3)
         .map((m) => `"${m.answered}"${m.correct ? ` (right: "${m.correct}")` : ""} in "${m.asked}"`)
         .join("; ");
-      return `${i + 1}. ${p.skill.topic} - ${ROLE_LINE[p.role]}. ${p.skill.note}${
+      return `${i + 1}. ${p.skill.topic} - ${ROLE_LINE[p.role]}. Ask for it ${LEVEL_LINE[p.level]}. ${p.skill.note}${
         mistakes ? `\n   Mistakes they made, to come back to in NEW sentences: ${mistakes}` : ""
       }`;
     })

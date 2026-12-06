@@ -264,6 +264,12 @@ export type Assessment = {
   uncertain: boolean;
   /** "Developing" because the tutor saw it done with help: never read as alone. */
   helped: boolean;
+  /**
+   * The tutor's newest word and the games after it disagree, enough to move
+   * the state. The state says where it landed; this says it is contested, so
+   * a reader checks before building on it.
+   */
+  mixed: boolean;
   /** Levels the learner has succeeded at. The tutor's "solid" is application. */
   shown: Exclude<AssessmentType, "observation">[];
   /** Activities that said something, each counted once. */
@@ -299,12 +305,13 @@ export function assessSkill(skill: Skill, now = new Date().toISOString()): Asses
   const base = { rulesVersion: RULES_VERSION, counted: scored.length, shown: shownLevels(scored) };
   const newest = readings.at(-1)?.at;
   const uncertain = Boolean(newest && Date.parse(now) - Date.parse(newest) > STALE_DAYS * DAY);
-  const done = (state: LearningState, why: string, helped = false): Assessment => ({
+  const done = (state: LearningState, why: string, helped = false, mixed = false): Assessment => ({
     ...base,
     state,
     why,
     uncertain,
     helped,
+    mixed,
     retained: state === "demonstrated_strength" && retainedIn(scored),
   });
 
@@ -319,16 +326,16 @@ export function assessSkill(skill: Skill, now = new Date().toISOString()): Asses
     const by = isObservation(anchor) ? "the tutor" : "an open task";
     if (anchor.outcome === "success" && anchor.assistance === "independent") {
       return troubles >= MIN_GAMES
-        ? done("developing", `shown unaided by ${by}, but ${troubles} later games went poorly`)
+        ? done("developing", `shown unaided by ${by}, but ${troubles} later games went poorly`, false, true)
         : done("demonstrated_strength", `shown unaided by ${by}${wins ? `; ${wins} later games agree` : ""}`);
     }
     if (anchor.outcome === "difficulty") {
       return wins >= MIN_GAMES
-        ? done("developing", `difficulty seen by ${by}; ${wins} later games went well`)
+        ? done("developing", `difficulty seen by ${by}; ${wins} later games went well`, false, true)
         : done("needs_practice", `difficulty seen by ${by}`);
     }
     return troubles >= MIN_GAMES
-      ? done("needs_practice", `partly there by ${by}, then ${troubles} games went poorly`)
+      ? done("needs_practice", `partly there by ${by}, then ${troubles} games went poorly`, false, true)
       : done(
           "developing",
           anchor.outcome === "success" ? `shown by ${by}, with help` : `partly there by ${by}`,
