@@ -6,7 +6,10 @@ import { isBuilding, isDrafting, isSuggesting, planFor, studentsOf } from "@/lib
 import { PROGRAMME } from "@/lib/christianity";
 import { nextLiveStory, storyOpen } from "@/lib/storySlides";
 import { characterOpenTo } from "@/lib/character";
-import { planEngineOpenTo } from "@/lib/tutorList";
+import { planEngineOpenTo, resourcesOpenTo } from "@/lib/tutorList";
+import { SourceSteps } from "@/components/resources/SourceSteps";
+import { offeredFor } from "@/lib/resources";
+import { basisOf, kindOf, stepViewsFor } from "@/lib/sourceSteps";
 import { CHARACTER_CATEGORIES } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -27,6 +30,8 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
   const characterOpen = await characterOpenTo(plan.tutorId);
   // Goals, milestones and objectives (F08-T02): a pilot, for tutors on PLAN_ENGINE_TUTORS.
   const engineOpen = await planEngineOpenTo(plan.tutorId);
+  // Book and video steps (D33, F09-T06): with teaching resources, for the same pilot tutors.
+  const stepsOpen = await resourcesOpenTo(plan.tutorId);
 
   return (
     <div className="stack-lg max-w-3xl">
@@ -57,6 +62,14 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
         suggesting={isSuggesting(plan)}
         engine={engineOpen ? { drafting: isDrafting(plan) } : undefined}
       />
+      {stepsOpen && (
+        <SourceSteps
+          planId={plan.id}
+          initial={await stepViewsFor(plan)}
+          offered={(await offeredFor(plan)).map((r) => ({ id: r.id, title: r.title, kind: kindOf(r), basis: basisOf(r) }))}
+          lessons={shown.cards.map((c) => ({ id: c.id, title: c.topic || "Untitled lesson" }))}
+        />
+      )}
     </div>
   );
 }

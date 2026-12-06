@@ -26,6 +26,11 @@ import { copyBlocked } from "@/lib/homeworkCopy";
 import { INTERRUPTION_LABEL, promptLabel } from "@/lib/types";
 import { SOURCE_LABEL, hasDebrief } from "@/lib/debrief";
 import { PrivateNote } from "@/components/PrivateNote";
+import { HomeworkReadingPanel } from "@/components/resources/HomeworkReadingPanel";
+import { offeredFor } from "@/lib/resources";
+import { kindOf, stepViewsFor } from "@/lib/sourceSteps";
+import { getPlan } from "@/lib/store";
+import { resourcesOpenTo } from "@/lib/tutorList";
 
 export const dynamic = "force-dynamic";
 
@@ -244,6 +249,26 @@ export default async function ReviewPage({
                   .filter((s) => s.id !== student.id)
                   .map((s) => ({ id: s.id, name: s.name }))
           }
+        />
+      )}
+
+      {/* Reading or watching with the homework (D34, F09-T06): for tutors with teaching resources open. */}
+      {lesson.homework && session.role === "tutor" && student.tutorId === session.id && (await resourcesOpenTo(session.id)) && (
+        <HomeworkReadingPanel
+          key={`reading-${lesson.id}`}
+          lessonId={lesson.id}
+          initial={lesson.homework.reading}
+          steps={await (async () => {
+            const plan = lesson.planCard ? await getPlan(lesson.planCard.planId) : null;
+            if (!plan || plan.tutorId !== session.id) return [];
+            return (await stepViewsFor(plan))
+              .filter((s) => s.basis)
+              .map((s) => ({ value: s.id, label: `${s.n}. ${s.title}, ${s.part}${s.coverage === "covered" ? " (done)" : ""}` }));
+          })()}
+          resources={(await offeredFor({ tutorId: session.id, studentId: student.id })).map((r) => ({
+            value: r.id,
+            label: `${r.title} (${kindOf(r)})`,
+          }))}
         />
       )}
 

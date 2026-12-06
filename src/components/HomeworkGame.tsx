@@ -8,6 +8,7 @@ import { gameFonts } from "@/lib/fonts";
 import { type GameStyle, paletteVars, skinOf, themeOf } from "@/lib/gameStyles";
 import { resultForGame, resultScore, scored } from "@/lib/homework";
 import { PracticeGame } from "@/components/PracticeGame";
+import { ReadingTask, type ReadingForChild } from "@/components/resources/ReadingTask";
 import { ListenButton, MicButton } from "@/components/SpokenAnswer";
 import type { VoiceProps, VoiceState } from "@/components/VoiceCheck";
 import {
@@ -88,6 +89,7 @@ export function HomeworkGame({
   voiceCheck,
   read,
   sentAt,
+  reading,
 }: {
   lessonId: string;
   /** Empty when this homework is games only. */
@@ -112,6 +114,8 @@ export function HomeworkGame({
   read?: ReadAndAnswer;
   /** When this go was sent: answers kept on the device belong to one go. */
   sentAt?: string;
+  /** Something to read or watch away from the screen, set by the tutor (D34). */
+  reading?: ReadingForChild;
 }) {
   const [voiceState, setVoiceState] = useState<VoiceState>(
     !voiceCheck?.offered || preview ? "off" : voiceCheck.agreed ? "on" : "ask",
@@ -455,6 +459,7 @@ export function HomeworkGame({
                 <span className="game-small">Tip</span> {focus}
               </p>
             )}
+            {reading && <ReadingTask lessonId={lessonId} linkKey={linkKey} reading={reading} preview={preview} />}
             <button onClick={() => go(1)} className="game-button mt-5">
               {style.words.start}
             </button>

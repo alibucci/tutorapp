@@ -53,6 +53,17 @@ export async function QuestPage({
       exercises={homework.exercises}
       read={homework.read}
       sentAt={homework.sentAt}
+      // Only the tutor's words and the video's link: never more of the book or video (D34).
+      reading={
+        homework.reading && {
+          kind: homework.reading.kind,
+          title: homework.reading.title,
+          part: homework.reading.part,
+          note: homework.reading.note,
+          url: homework.reading.url,
+          done: Boolean(homework.reading.doneAt),
+        }
+      }
       finished={homeworkDone(homework)}
       results={homework.results}
       // A tutor is looking at the child's screen, not doing the homework.
