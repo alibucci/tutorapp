@@ -1,6 +1,6 @@
 import { KIND_ASSESSMENT } from "./evidence";
 import { conceptOf, conceptOfSkill } from "./taxonomy";
-import type { ExerciseKind, MemoryState, Skill, SkillEvidence, SkillMistake, SkillStatus } from "./types";
+import type { ExerciseKind, Lesson, MemoryState, Skill, SkillEvidence, SkillMistake, SkillStatus } from "./types";
 
 /**
  * The learner's long-term memory: their skills, with the evidence behind each,
@@ -372,6 +372,21 @@ const MEMORY_STATE_WORD: Record<MemoryState, string> = {
 };
 
 /**
+ * The skills already waiting in a review that is not finished or set aside:
+ * a new review leaves them out, so the same skill is never queued twice.
+ */
+export function skillsInOpenReviews(lessons: Pick<Lesson, "review" | "homework">[]): Set<string> {
+  const ids = new Set<string>();
+  for (const l of lessons) {
+    if (!l.review || l.review.state) continue;
+    const ex = l.homework?.exercises?.length ?? 0;
+    if (ex && (l.homework?.results?.length ?? 0) >= ex) continue;
+    for (const id of l.review.skillIds) ids.add(id);
+  }
+  return ids;
+}
+
+/**
  * The skills a review practises. Weak ones first (the overdue, then the ones
  * with the most mistakes), then improving ones due back, then solid ones to
  * use somewhere new. When a part is short - no weak skills at all, say - the
@@ -380,9 +395,10 @@ const MEMORY_STATE_WORD: Record<MemoryState, string> = {
  */
 export function pickForReview(
   skills: Skill[],
-  opts: { minutes: number; only?: string[]; now?: string },
+  opts: { minutes: number; only?: string[]; now?: string; exclude?: Iterable<string> },
 ): ReviewPick[] {
   const now = opts.now ?? new Date().toISOString();
+  const skip = new Set(opts.exclude ?? []);
   const all = withIds(skills);
   if (opts.only?.length) {
     return opts.only
@@ -395,7 +411,7 @@ export function pickForReview(
   const stale = (s: Skill) => s.lastPracticed ?? s.lastSeen;
   const pool = (role: ReviewRole) =>
     all
-      .filter((s) => ROLE_OF[memoryState(s, now)] === role)
+      .filter((s) => !skip.has(s.id!) && ROLE_OF[memoryState(s, now)] === role)
       .sort(
         (a, b) =>
           overdue(a) - overdue(b) ||

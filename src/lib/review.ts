@@ -1,5 +1,5 @@
 import { buildExercises } from "./exercises";
-import { type ReviewPick, pickForReview, recurringMistakes, withIds } from "./memory";
+import { type ReviewPick, pickForReview, recurringMistakes, skillsInOpenReviews, withIds } from "./memory";
 import { createLesson, getLesson, listLessons, updateLesson } from "./store";
 import { withUsage } from "./usage";
 import { DEFAULT_LANGUAGE, type Lesson, type SmartReview, type Student } from "./types";
@@ -71,7 +71,7 @@ export type ReviewInput = {
 /** What a review would practise and why, before anything is made. */
 export async function previewReview(student: Student, input: Pick<ReviewInput, "minutes" | "skillIds">) {
   const lessons = await listLessons(student.id);
-  const picks = pickForReview(student.skills, { minutes: input.minutes, only: input.skillIds });
+  const picks = pickForReview(student.skills, { minutes: input.minutes, only: input.skillIds, exclude: skillsInOpenReviews(lessons) });
   return { picks, covered: coveredLately(lessons) };
 }
 
@@ -84,8 +84,14 @@ const DATE = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" }
  */
 export async function makeSmartReview(student: Student, input: ReviewInput): Promise<{ lesson: Lesson; built: boolean } | { error: string }> {
   const lessons = await listLessons(student.id);
-  const picks = pickForReview(student.skills, { minutes: input.minutes, only: input.skillIds });
-  if (!picks.length) return { error: "Nothing to review yet: skills appear once a lesson has been reviewed." };
+  const picks = pickForReview(student.skills, { minutes: input.minutes, only: input.skillIds, exclude: skillsInOpenReviews(lessons) });
+  if (!picks.length) {
+    return {
+      error: skillsInOpenReviews(lessons).size
+        ? "Everything due for review is already in an unfinished Smart Review."
+        : "Nothing to review yet: skills appear once a lesson has been reviewed.",
+    };
+  }
   const covered = coveredLately(lessons);
   const request = reviewRequest(picks, covered, input.minutes, input.comment);
   const now = new Date().toISOString();

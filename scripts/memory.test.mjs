@@ -133,7 +133,7 @@ test("due skills, longest overdue first", () => {
   assert.deepEqual(dueSkills(skills, day(5)).map((s) => s.topic), ["B", "Irregular past tense verbs"]);
 });
 
-import { pickForReview, reviewSize } from "../src/lib/memory.ts";
+import { pickForReview, reviewSize, skillsInOpenReviews } from "../src/lib/memory.ts";
 
 test("a review mixes weak, consolidating and applying - weak first", () => {
   const now = day(10);
@@ -162,4 +162,26 @@ test("the tutor's own choice is taken as it is", () => {
   const skills = withIds([skill({ topic: "C1", status: "improving" }), skill({ topic: "W1", status: "struggling", firstSeen: day(1) })]);
   const picks = pickForReview(skills, { minutes: 5, only: [skills[0].id] });
   assert.deepEqual(picks.map((p) => p.skill.topic), ["C1"]);
+});
+
+test("a skill already in an unfinished review is not picked again", () => {
+  const skills = withIds([
+    skill({ topic: "W1", status: "struggling", firstSeen: day(1) }),
+    skill({ topic: "W2", status: "struggling", firstSeen: day(2) }),
+  ]);
+  const [a, b] = skills;
+  const open = skillsInOpenReviews([{ review: { skillIds: [a.id] }, homework: { exercises: [{}, {}], results: [{}] } }]);
+  assert.deepEqual([...open], [a.id]);
+  const picks = pickForReview(skills, { minutes: 15, now: day(10), exclude: open });
+  assert.deepEqual(picks.map((p) => p.skill.id), [b.id]);
+  // The tutor's own choice is still taken as it is.
+  assert.deepEqual(pickForReview(skills, { minutes: 5, only: [a.id], exclude: open }).map((p) => p.skill.id), [a.id]);
+});
+
+test("finished, skipped and archived reviews do not hold their skills", () => {
+  const done = { review: { skillIds: ["a"] }, homework: { exercises: [{}], results: [{}] } };
+  const skipped = { review: { skillIds: ["b"], state: "skipped" } };
+  const archived = { review: { skillIds: ["c"], state: "archived" } };
+  const draft = { review: { skillIds: ["d"] } };
+  assert.deepEqual([...skillsInOpenReviews([done, skipped, archived, draft, { }])], ["d"]);
 });
