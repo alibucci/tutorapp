@@ -1,3 +1,4 @@
+import { backgroundRecordOpen } from "./agency";
 import { markSent } from "./autoHomework";
 import { homeworkDone } from "./homework";
 import { noticeReviewWaiting } from "./notices";
@@ -195,8 +196,12 @@ async function attempt(
 /** One learner: decide, claim the slot, act, write down what happened. */
 export async function runSchedule(studentId: string, now = Date.now()): Promise<ScheduleEvent | null> {
   const student = await getStudent(studentId);
-  const schedule = student?.schedule;
-  if (!student || !schedule || student.archivedAt || !(await learningOpenTo(student.tutorId))) return null;
+  if (!student) return null;
+  // F17-T05: the record's own tenant, checked again when the job runs. Off by
+  // default, so the scheduler behaves exactly as before.
+  if (!(await backgroundRecordOpen(student.tutorId))) return null;
+  const schedule = student.schedule;
+  if (!schedule || student.archivedAt || !(await learningOpenTo(student.tutorId))) return null;
   const reviews = (await listLessons(studentId)).filter((l) => l.review).map(queued);
   // The agency's policy applies as it is read, so a change mid-week reaches the
   // next slot without touching anything already made or sent.
