@@ -4,9 +4,10 @@ import { CopilotChat } from "@/components/copilot/CopilotChat";
 import { requireSession } from "@/lib/auth";
 import { pendingCopilotProposal, proposalView } from "@/lib/copilot/approval";
 import { copilotPlanFor } from "@/lib/copilot/context";
+import { buildIntelligenceBrief } from "@/lib/copilot/intelligence";
 import { todayCard } from "@/lib/plans";
-import { listCopilotConversations, listStudents } from "@/lib/store";
-import { copilotOpenTo, plansOpenTo } from "@/lib/tutorList";
+import { listCopilotConversations, listLessons, listStudents } from "@/lib/store";
+import { copilotIntelligenceOpenTo, copilotOpenTo, plansOpenTo } from "@/lib/tutorList";
 
 export const dynamic = "force-dynamic";
 
@@ -89,6 +90,19 @@ export default async function CopilotPage({
   const pending = plan ? pendingCopilotProposal(plan) : undefined;
   const draft = pending ? proposalView(pending) : undefined;
 
+  // F07-T04: the evidence panel is built from records only, with no model call
+  // and nothing stored. It needs both pilots: the copilot's and learning's.
+  const intelligenceOpen = await copilotIntelligenceOpenTo(session.id);
+  const selectedStudent = students.find((student) => student.id === studentId);
+  const intelligence =
+    intelligenceOpen && selectedStudent
+      ? await buildIntelligenceBrief({
+          student: selectedStudent,
+          plan,
+          lessons: await listLessons(studentId),
+        })
+      : undefined;
+
   if (!students.length) {
     return (
       <div className="stack-lg max-w-3xl">
@@ -118,6 +132,8 @@ export default async function CopilotPage({
       {...(actionable && lessonId && { lessonId })}
       actionable={actionable}
       {...(draft && { initialProposal: draft })}
+      {...(intelligence && { intelligence })}
+      intelligenceOpen={intelligenceOpen}
     />
   );
 }
