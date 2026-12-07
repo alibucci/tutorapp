@@ -11,7 +11,8 @@ export const metadata = { title: "Live lesson" };
  * The child's live lesson page (F05-T03), reached from their own private
  * link: `/s/<key>/live/<sessionId>`. The key is the identity, the code they
  * type is the session's password, and only the one check the tutor put in
- * front of the class is drawn - with no answers in the page.
+ * front of the class is drawn - with no answers in the page. A tutor-device
+ * session has no student page to join.
  */
 export default async function LiveLessonPage({
   params,
@@ -25,6 +26,12 @@ export default async function LiveLessonPage({
   if (!student) notFound();
   const lesson = await getLesson(session.lessonId);
   if (!lesson || !studentInLesson(lesson, student.id)) notFound();
+
+  // Tutor-device mode has no child device in the room: the lesson is run on
+  // the tutor's screen, so this page says so instead of offering a join form.
+  if (session.mode === "tutor_device") {
+    return <p className="card card-pad t-body">This lesson runs on your tutor&apos;s device.</p>;
+  }
 
   const plan = lesson.planCard ? await getPlan(lesson.planCard.planId) : null;
   const card = plan?.cards.find((c) => c.id === lesson.planCard?.cardId);

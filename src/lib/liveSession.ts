@@ -1,4 +1,4 @@
-import type { LiveResult } from "./types";
+import type { Exercise, LiveCheck, LiveResult } from "./types";
 
 /**
  * A live lesson session (F05-T03): who may take part, which check is in front
@@ -54,6 +54,12 @@ export type LiveSession = {
   admission: "code" | "admit";
   /** The one check a student device may answer right now. */
   currentCheckId?: string;
+  /**
+   * The current check whose answer the tutor has shown on purpose (safeguard
+   * A). Set only by reveal(); cleared by hide() and by advancing.
+   */
+  revealedCheckId?: string;
+  revealedAt?: string;
   /** Bumped on every change a student device has to notice. */
   rev: number;
   members: SessionMember[];
@@ -114,13 +120,15 @@ export function joinedMembers(session: Pick<LiveSession, "members">): SessionMem
   return session.members.filter((m) => !m.leftAt);
 }
 
-export type JoinRefusal = "closed" | "expired" | "wrong_code" | "not_in_lesson" | "full" | "left";
+export type JoinRefusal = "closed" | "expired" | "tutor_device" | "wrong_code" | "not_in_lesson" | "full" | "left";
 export type JoinResult = { ok: true; session: LiveSession; member: SessionMember } | { ok: false; reason: JoinRefusal };
 
 /**
  * A child joins: their own link says who they are, the code says which
  * session, and the lesson says whether they belong in it. The code alone is
- * never enough, and a child from another lesson is refused by name.
+ * never enough, and a child from another lesson is refused by name. A
+ * tutor-device session takes no child devices at all, so the mode is refused
+ * before the code is even looked at.
  */
 export function join(
   session: LiveSession,
@@ -129,6 +137,7 @@ export function join(
   const now = input.now ?? new Date().toISOString();
   if (session.status === "closed") return { ok: false, reason: "closed" };
   if (now >= session.expiresAt) return { ok: false, reason: "expired" };
+  if (session.mode === "tutor_device") return { ok: false, reason: "tutor_device" };
   if (input.code.trim().toUpperCase() !== session.joinCode) return { ok: false, reason: "wrong_code" };
   if (!input.inLesson) return { ok: false, reason: "not_in_lesson" };
 
@@ -175,22 +184,45 @@ export function removeMember(session: LiveSession, studentId: string, now = new 
   };
 }
 
-/** Put one check in front of the class. The revision makes devices notice. */
+/** Put one check in front of the class. Moving on is also the end of any reveal. */
 export function advance(session: LiveSession, checkId: string | undefined): LiveSession {
-  return { ...session, currentCheckId: checkId, rev: session.rev + 1 };
+  const next: LiveSession = { ...session, currentCheckId: checkId, rev: session.rev + 1 };
+  // Moving on hides the old answer: the reveal belongs to one check, never the next.
+  delete next.revealedCheckId;
+  delete next.revealedAt;
+  return next;
+}
+
+/**
+ * The tutor shows the current check's answer on purpose (F05 safeguard A).
+ * Revealing is per current check: with nothing in front of the class there is
+ * nothing to reveal, and a closed session has nothing to show.
+ */
+export function reveal(session: LiveSession, now = new Date().toISOString()): LiveSession {
+  if (!session.currentCheckId || !isOpen(session, now)) return session;
+  return { ...session, revealedCheckId: session.currentCheckId, revealedAt: now, rev: session.rev + 1 };
+}
+
+/** Hide a revealed answer again; harmless when nothing is revealed. */
+export function hide(session: LiveSession): LiveSession {
+  if (!session.revealedCheckId && !session.revealedAt) return session;
+  const next: LiveSession = { ...session, rev: session.rev + 1 };
+  delete next.revealedCheckId;
+  delete next.revealedAt;
+  return next;
 }
 
 export function close(session: LiveSession, now = new Date().toISOString()): LiveSession {
   return { ...session, status: "closed", closedAt: now, rev: session.rev + 1 };
 }
 
-export type AnswerRefusal = "closed" | "expired" | "not_joined" | "not_admitted" | "no_check" | "wrong_check";
+export type AnswerRefusal = "closed" | "expired" | "tutor_device" | "not_joined" | "not_admitted" | "no_check" | "wrong_check";
 export type AnswerGuard = { ok: true } | { ok: false; reason: AnswerRefusal };
 
 /**
  * Whether this child may answer this check now. The check is part of the
  * guard, not advice: an answer to last week's question must not land in this
- * lesson's record.
+ * lesson's record. A tutor-device session has no child devices to answer from.
  */
 export function answerGuard(
   session: LiveSession,
@@ -200,6 +232,7 @@ export function answerGuard(
   const now = input.now ?? new Date().toISOString();
   if (session.status === "closed") return { ok: false, reason: "closed" };
   if (now >= session.expiresAt) return { ok: false, reason: "expired" };
+  if (session.mode === "tutor_device") return { ok: false, reason: "tutor_device" };
   const member = session.members.find((m) => m.studentId === studentId && !m.leftAt);
   if (!member) return { ok: false, reason: "not_joined" };
   if (!member.admittedAt) return { ok: false, reason: "not_admitted" };
@@ -211,6 +244,11 @@ export function answerGuard(
 /**
  * What one child's device is allowed to know: the current check, whether they
  * are in, and nothing about anybody else. No names, no answers, no peers.
+ *
+ * The one exception is deliberate: when the tutor has revealed the current
+ * check, `reveal` carries that check's answer text so the child's screen can
+ * show it. It is derived from the check on the server, never sent earlier,
+ * and a stale reveal (for a check no longer in front of the class) stays out.
  */
 export type StudentState = {
   rev: number;
@@ -220,10 +258,44 @@ export type StudentState = {
   admitted: boolean;
   /** Seconds until the session stops accepting joins. */
   expiresIn: number;
+  /** Only while the current check is revealed and this child was let in. */
+  reveal?: { checkId: string; answers: string[] };
 };
 
-export function stateFor(session: LiveSession, studentId: string, now = new Date().toISOString()): StudentState {
+/**
+ * The answer a child would give for each round, worded for showing: the
+ * option, the sentence, the events in order, keep/send-away. Practice hints
+ * and `why` are not part of it.
+ */
+export function answerTexts(exercise: Exercise): string[] {
+  switch (exercise.kind) {
+    case "choose":
+    case "words":
+    case "questions":
+      return exercise.rounds.map((r) => r.options[r.answer] ?? "");
+    case "build":
+      return exercise.rounds.map((r) => r.answer.join(" "));
+    case "order":
+      return exercise.rounds.map((r) => r.events.join(" → "));
+    case "catch":
+      return exercise.rounds.map((r) => (r.keep ? "Keep it" : "Send it away"));
+    default:
+      return [];
+  }
+}
+
+export function stateFor(
+  session: LiveSession,
+  studentId: string,
+  now = new Date().toISOString(),
+  check?: LiveCheck | null,
+): StudentState {
   const member = session.members.find((m) => m.studentId === studentId && !m.leftAt);
+  const revealed =
+    Boolean(member?.admittedAt) &&
+    session.revealedCheckId !== undefined &&
+    session.revealedCheckId === session.currentCheckId &&
+    check?.id === session.currentCheckId;
   return {
     rev: session.rev,
     open: isOpen(session, now),
@@ -231,6 +303,7 @@ export function stateFor(session: LiveSession, studentId: string, now = new Date
     joined: Boolean(member),
     admitted: Boolean(member?.admittedAt),
     expiresIn: Math.max(0, Math.round((new Date(session.expiresAt).getTime() - new Date(now).getTime()) / 1000)),
+    ...(revealed && check && { reveal: { checkId: check.id, answers: answerTexts(check.exercise) } }),
   };
 }
 

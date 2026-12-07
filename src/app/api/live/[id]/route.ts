@@ -1,15 +1,16 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { LIMIT, readJson } from "@/lib/http";
-import { advanceCheck, admitStudent, closeSession, getLiveSession, removeStudent } from "@/lib/liveSessions";
+import { advanceCheck, admitStudent, closeSession, getLiveSession, hideReveal, removeStudent, revealCurrent } from "@/lib/liveSessions";
 
 type Params = { params: Promise<{ id: string }> };
 
 /**
  * The tutor's controls for one live session (F05-T03): put a check in front
- * of the class, let a waiting child in, remove one, or end the lesson. Only
- * the tutor the session belongs to can reach it; another tutor's session is
- * a 404, exactly like a session that does not exist.
+ * of the class, reveal or hide its answer, let a waiting child in, remove
+ * one, or end the lesson. Only the tutor the session belongs to can reach it;
+ * another tutor's session is a 404, exactly like a session that does not
+ * exist.
  */
 export async function PATCH(request: Request, { params }: Params) {
   const { id } = await params;
@@ -28,6 +29,13 @@ export async function PATCH(request: Request, { params }: Params) {
     const done = await advanceCheck(id, body.checkId);
     return done.ok
       ? NextResponse.json({ ok: true, rev: done.session.rev, currentCheckId: done.session.currentCheckId })
+      : NextResponse.json({ error: done.error }, { status: done.status });
+  }
+  if (body.action === "reveal" || body.action === "hide") {
+    // No checkId: reveal means the check in front of the class, never another.
+    const done = body.action === "reveal" ? await revealCurrent(id) : await hideReveal(id);
+    return done.ok
+      ? NextResponse.json({ ok: true, rev: done.session.rev, revealedCheckId: done.session.revealedCheckId })
       : NextResponse.json({ error: done.error }, { status: done.status });
   }
   if (body.action === "close") {
