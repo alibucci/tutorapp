@@ -15,6 +15,7 @@ import { nextPracticeInZone, whyNow } from "@/lib/scheduleControls";
 import { getLearningPolicy, listReports } from "@/lib/store";
 import { pageOf, tabHref } from "@/lib/studentPage";
 import type { Lesson, Student } from "@/lib/types";
+import { queuedReview } from "@/lib/week";
 import { LessonRows, savedGroupsOf } from "./shared";
 
 /**
@@ -32,7 +33,8 @@ export async function HistoryTab({ student, session, lessons, page }: { student:
   ]);
   const story = christianityOpen && !archived ? await storyStatus(student) : null;
   const christianity = moduleOf(student);
-  const { schedule } = scheduleView(student.schedule, undefined, policy);
+  const reviews = lessons.filter((l) => l.review).map(queuedReview);
+  const { schedule, reasons } = scheduleView(student.schedule, undefined, policy, reviews, student.profile?.learning?.approval);
   const nextView = nextPracticeInZone(schedule, lessons);
   const why = whyNow(schedule, lessons);
   const skills = withIds(student.skills);
@@ -103,6 +105,7 @@ export async function HistoryTab({ student, session, lessons, page }: { student:
             next={nextView?.text ?? null}
             nextZone={nextView?.timezone}
             nextNote={nextView ? null : why.text}
+            limitNote={reasons.find((r) => r.code === "cap")?.text ?? null}
             groups={groups}
           />
         )}

@@ -1,8 +1,9 @@
 import { gameScore, homeworkDone } from "./homework";
 import { pickForReview, withIds } from "./memory";
-import { effectiveMode, scheduleView } from "./schedule";
+import { scheduleView } from "./schedule";
 import { nextPracticeInZone, scheduleState } from "./scheduleControls";
 import type { LearningPolicy, Lesson, ScheduleEvent, Student } from "./types";
+import { queuedReview } from "./week";
 
 /**
  * Everything about a learner's practice between lessons, in one place for
@@ -23,12 +24,16 @@ export type LearningOverview = {
   failed: ScheduleEvent[];
   recommended: { topic: string; why: string }[];
   briefStale: boolean;
+  /** A workload the agency's policy has made lighter, for the tutor to see. */
+  workloadNote: string | null;
 };
 
 const DAY = 86_400_000;
 
 export function learningOverview(student: Student, lessons: Lesson[], now = Date.now(), policy?: LearningPolicy | null): LearningOverview {
-  const { schedule } = scheduleView(student.schedule, now, policy);
+  const reviews = lessons.filter((l) => l.review).map(queuedReview);
+  const { schedule, reasons } = scheduleView(student.schedule, now, policy, reviews, student.profile?.learning?.approval);
+  const workloadNote = reasons.find((r) => r.code === "cap")?.text ?? reasons.find((r) => r.code === "full")?.text ?? null;
   const state = scheduleState(schedule);
   const nextView = nextPracticeInZone(schedule, lessons, now);
   const live = lessons.filter((l) => l.review && !(l.review.state === "skipped" || l.review.state === "archived"));
@@ -41,7 +46,7 @@ export function learningOverview(student: Student, lessons: Lesson[], now = Date
           ? "Schedule on, made only when you ask."
           : state.kind === "no_days"
             ? `${state.headline}. ${state.detail}`
-            : `Schedule on - ${effectiveMode(schedule, policy, student.profile?.learning?.approval) === "auto" ? "sent by itself" : "made ahead for you to approve"}, at most ${schedule.maxPerWeek} a week.`;
+            : `Schedule on - ${schedule.mode === "auto" ? "sent by itself" : "made ahead for you to approve"}, at most ${schedule.maxPerWeek} a week.`;
   const recentLog = (schedule.log ?? []).filter((e) => now - Date.parse(e.at) < 14 * DAY);
   const evidenceAt = withIds(student.skills).flatMap((s) => (s.evidence ?? []).map((e) => e.at)).sort().at(-1);
   return {
@@ -64,6 +69,7 @@ export function learningOverview(student: Student, lessons: Lesson[], now = Date
     failed: recentLog.filter((e) => e.outcome === "failed").slice(-2).reverse(),
     recommended: pickForReview(student.skills, { minutes: 15 }).slice(0, 3).map((p) => ({ topic: p.skill.topic, why: p.why })),
     briefStale: Boolean(student.brief && evidenceAt && evidenceAt > (student.brief.upTo ?? student.brief.at)),
+    workloadNote,
   };
 }
 

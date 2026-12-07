@@ -11,7 +11,10 @@ import type { LearningPolicy, LearningSchedule, ScheduleEvent } from "./types";
  * - a slot is dealt with once (made, deferred or skipped), whatever happens;
  * - a review the child has not finished, or a draft the tutor has not
  *   approved, holds the next one back - nothing required piles up;
- * - never more than `maxPerWeek` in any seven days;
+ * - never more than `maxPerWeek` in any seven days, and never more than the
+ *   agency's cap - read when the schedule is read, so a policy changed
+ *   mid-week applies to the next slot and never rewrites what was sent;
+ * - a learner who is behind is held back, never given a heavier week;
  * - the content is written at the slot, from the newest results.
  */
 
@@ -181,12 +184,99 @@ export function logged(s: LearningSchedule, e: ScheduleEvent): LearningSchedule 
   return { ...s, lastSlot: e.slot, log: [...(s.log ?? []), e].slice(-LOG_KEPT) };
 }
 
-/** The schedule as the tutor sees it now, and its next slot in the learner's own time. */
-export function scheduleView(s: LearningSchedule | undefined, now = Date.now(), policy?: LearningPolicy | null): { schedule: LearningSchedule; next: string | null } {
-  const schedule = s ?? defaultSchedule(new Date(now).toISOString(), policy);
-  const slot = nextSlot(schedule, now);
+// ---------------------------------------------------------------------------
+// Workload: policy, programme, and how the learner is actually doing
+// ---------------------------------------------------------------------------
+
+/** What the learner already has on, as the queue sees it. */
+export type LearnerWorkload = {
+  /** Scheduled reviews made in the last seven days; ones set aside do not count. */
+  thisWeek: number;
+  /** One is sent and not finished: the learner is behind on it. */
+  open: boolean;
+  /** One is made and not sent yet: waiting for the tutor. */
+  waiting: boolean;
+};
+
+export type WorkloadReason = { code: "cap" | "approval" | "behind" | "waiting" | "full"; text: string };
+
+/** The schedule in force now, and why it is the one in force. */
+export type EffectiveSchedule = {
+  schedule: LearningSchedule;
+  reasons: WorkloadReason[];
+  workload: LearnerWorkload;
+};
+
+export function workloadOf(reviews: QueuedReview[], now: number): LearnerWorkload {
+  const live = reviews.filter((r) => !r.setAside);
+  return {
+    thisWeek: live.filter((r) => r.by === "schedule" && now - Date.parse(r.createdAt) < 7 * DAY).length,
+    open: live.some((r) => r.sent && !r.done),
+    waiting: live.some((r) => !r.sent),
+  };
+}
+
+/**
+ * The schedule the queue and the tutor should follow, worked out from the
+ * learner's own programme and the agency's policy at the moment it is read.
+ *
+ * Pure on purpose: it changes no stored schedule and no lesson. A policy the
+ * admin changes mid-week therefore takes effect at the next slot, while
+ * everything already made or sent stands as it was.
+ *
+ * One rule for a learner who is behind or overloaded: their load is never
+ * raised. Missed practice is not a debt to be paid off with a heavier week -
+ * the next slot is held back, the same weekly limit applies, and a missed
+ * homework is not marked wrong.
+ */
+export function effectiveSchedule(
+  s: LearningSchedule | undefined,
+  reviews: QueuedReview[],
+  policy: LearningPolicy | null | undefined,
+  now: number,
+  learnerApproval?: boolean,
+): EffectiveSchedule {
+  const base = s ?? defaultSchedule(new Date(now).toISOString(), policy);
+  const workload = workloadOf(reviews, now);
+  const reasons: WorkloadReason[] = [];
+  const cap = policy?.maxPerWeekCap;
+  const limited = typeof cap === "number" && Number.isFinite(cap) && cap > 0 && cap < base.maxPerWeek ? cap : base.maxPerWeek;
+  if (limited < base.maxPerWeek) {
+    reasons.push({
+      code: "cap",
+      text: `The agency's limit is ${cap} a week, so this learner's ${base.maxPerWeek} is lowered to ${limited}.`,
+    });
+  }
+  const mode = effectiveMode(base, policy, learnerApproval);
+  if (mode !== base.mode && policy?.requireApproval) {
+    reasons.push({ code: "approval", text: "The agency requires a tutor to approve every Smart Review, so nothing is sent unseen." });
+  }
+  if (workload.waiting) {
+    reasons.push({ code: "waiting", text: "A Smart Review is waiting to be sent, so nothing new is made yet." });
+  } else if (workload.open) {
+    reasons.push({ code: "behind", text: "A Smart Review is still open: nothing is added to catch up, and missed practice is not marked wrong." });
+  }
+  if (workload.thisWeek >= limited) {
+    reasons.push({ code: "full", text: `This week is full: ${workload.thisWeek} of ${limited} scheduled so far.` });
+  }
+  return { schedule: { ...base, maxPerWeek: limited, mode }, reasons, workload };
+}
+
+/**
+ * The schedule as the tutor sees it now, its next slot in the learner's own
+ * time, and the policy reasons behind both.
+ */
+export function scheduleView(
+  s: LearningSchedule | undefined,
+  now = Date.now(),
+  policy?: LearningPolicy | null,
+  reviews: QueuedReview[] = [],
+  learnerApproval?: boolean,
+): { schedule: LearningSchedule; next: string | null; reasons: WorkloadReason[]; workload: LearnerWorkload } {
+  const effective = effectiveSchedule(s, reviews, policy, now, learnerApproval);
+  const slot = nextSlot(effective.schedule, now);
   const next = slot
-    ? new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: schedule.timezone }).format(slot.at)
+    ? new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: effective.schedule.timezone }).format(slot.at)
     : null;
-  return { schedule, next };
+  return { ...effective, next };
 }
