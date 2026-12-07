@@ -9,7 +9,8 @@ import { getTutor, listLessons } from "./store";
 import { describeTeaching, homeworkShort, teachingFor, withTeaching } from "./teaching";
 import { type NumbersPlan, numbersHomework, sumFrom, type Sum } from "./sums";
 import { describeRedo } from "./redo";
-import { EXERCISE_KINDS, type EnglishKind, type Exercise, type Lesson, type RedoItem, type Student } from "./types";
+import { EXERCISE_KINDS, EXERCISE_LABEL, type EnglishKind, type Exercise, type Lesson, type RedoItem, type Student } from "./types";
+import { checkRounds, qualityNotes as notesFor, type CheckedGame, type Dropped } from "./exerciseQuality";
 
 /**
  * Practice built from one lesson's mistakes.
@@ -657,12 +658,29 @@ const PER_GAME_RULES = `Every game is kept as evidence for the learner's skills,
 
 Think about each game on its own. A game about the -ed sound is not evidence about word order, and a game that reuses a past-tense word is not evidence about pronunciation. If a game really practises two things, name the one it spends its rounds on. If you cannot tell, leave that game's field empty rather than guessing or copying the whole list. Only material the learner has already been taught.`;
 
+/**
+ * The games as built, and what the fairness pass left out of them (F11-T03).
+ * `qualityNotes` is empty when nothing was dropped, so a clean build is saved
+ * exactly as it always was. Plain words for the tutor; never shown to the child.
+ */
+export type BuiltExercises = { exercises: Exercise[]; qualityNotes: string[] };
+
+/** The built games alone, for anything that does not show the tutor the notes. */
 export async function buildExercises(
   lesson: Lesson,
   student: Student,
   /** Earlier mistakes the tutor asked to see again (redo.ts). */
   redo: RedoItem[] = [],
 ): Promise<Exercise[]> {
+  return (await buildExercisesChecked(lesson, student, redo)).exercises;
+}
+
+export async function buildExercisesChecked(
+  lesson: Lesson,
+  student: Student,
+  /** Earlier mistakes the tutor asked to see again (redo.ts). */
+  redo: RedoItem[] = [],
+): Promise<BuiltExercises> {
   const practice = lesson.kind === "practice";
   // The tutor's teaching defaults, with this learner's own version applied.
   // Read fresh, so a change in the account counts from the next homework.
@@ -677,7 +695,8 @@ export async function buildExercises(
     // Sums got wrong before come back as the very same sums, worked out again.
     const again = redo.map((r) => sumFrom(r.asked)).filter((x): x is Sum => x !== null);
     const made = numbersHomework({ ...plan.numbers, again }, plan.numbers, short);
-    if (made.length) return made;
+    // Nothing to check: every round is right by construction.
+    if (made.length) return { exercises: made, qualityNotes: [] };
   }
   const formats = plan ? plan.kinds : formatsFor(short ? { ...student.profile, shortTasks: true } : student.profile);
   const usual = !practice && child && !short && formats.join() === "choose,build,catch";
@@ -760,26 +779,47 @@ export async function buildExercises(
   const least = short ? 2 : 3;
 
   const made: Partial<Record<EnglishKind, Exercise>> = {};
+  // The game titles as the tutor will see them, so a note about a game that
+  // was left out entirely can still name it.
+  const titles: Partial<Record<EnglishKind, string>> = {
+    choose: title(parsed.chooseTitle),
+    build: title(parsed.buildTitle),
+    catch: title(parsed.catchTitle),
+    repeat: title(parsed.repeatTitle),
+    dialogue: title(parsed.dialogueTitle),
+    speak: title(parsed.speakTitle),
+    words: title(parsed.wordsTitle),
+  };
+  // Every game first goes through the fairness pass (F11-T03): a round with
+  // two choices that are one answer, or a "why" about the wrong idea, is left
+  // out here and the tutor told at the end, rather than marked unfairly.
+  const chooseScan = checkRounds("choose", parsed.choose ?? []);
+  const buildScan = checkRounds("build", parsed.build ?? []);
+  const catchScan = checkRounds("catch", (parsed.catchWords ?? []).map(checkSumCatch));
+  const repeatScan = checkRounds("repeat", parsed.repeat ?? []);
+  const dialogueScan = checkRounds("dialogue", parsed.dialogue ?? []);
+  const speakScan = checkRounds("speak", parsed.speak ?? []);
+  const wordsScan = checkRounds("words", parsed.words ?? []);
 
   // A "why" a little long is a worse reason to lose every game than a line
   // that ends early; the prompt asks for one short line anyway.
-  const choose = (parsed.choose ?? [])
+  const choose = chooseScan.rounds
     .filter(usableChoose)
     .map(checkSumChoice)
     .filter((r): r is z.infer<typeof Choose> => r !== null)
     .map((r) => shuffleOptions({ ...r, why: cut(r.why, 120) }));
   if (choose.length >= least) {
-    made.choose = { kind: "choose", title: title(parsed.chooseTitle), topic, rounds: choose };
+    made.choose = { kind: "choose", title: titles.choose ?? "", topic, rounds: choose };
   }
 
-  const build = (parsed.build ?? []).map((r) => ({ ...r, why: cut(r.why, 120) }));
+  const build = buildScan.rounds.map((r) => ({ ...r, why: cut(r.why, 120) }));
   if (build.length >= 2) {
-    made.build = { kind: "build", title: title(parsed.buildTitle), topic, rounds: build };
+    made.build = { kind: "build", title: titles.build ?? "", topic, rounds: build };
   }
 
   // A word twice in a row is the repetition children notice first.
   const seenWord = new Set<string>();
-  const catchWords = (parsed.catchWords ?? []).map(checkSumCatch).filter((w) => {
+  const catchWords = catchScan.rounds.filter((w) => {
     const k = w.word.trim().toLowerCase();
     if (seenWord.has(k)) return false;
     seenWord.add(k);
@@ -790,51 +830,69 @@ export async function buildExercises(
   if (keeps >= 2 && catchWords.length - keeps >= 2) {
     made.catch = {
       kind: "catch",
-      title: title(parsed.catchTitle),
+      title: titles.catch ?? "",
       topic,
       rule: cut(parsed.catchRule ?? "", 70),
       rounds: catchWords,
     };
   }
 
-  const repeat = (parsed.repeat ?? []).map((r) => ({ sentence: r.sentence.trim(), tip: cut(r.tip, 140) }));
+  const repeat = repeatScan.rounds.map((r) => ({ sentence: r.sentence.trim(), tip: cut(r.tip, 140) }));
   if (repeat.length >= 2) {
-    made.repeat = { kind: "repeat", title: title(parsed.repeatTitle), topic, rounds: repeat };
+    made.repeat = { kind: "repeat", title: titles.repeat ?? "", topic, rounds: repeat };
   }
 
-  const dialogue = (parsed.dialogue ?? []).map((r) => ({ them: r.them.trim(), you: r.you.trim() }));
+  const dialogue = dialogueScan.rounds.map((r) => ({ them: r.them.trim(), you: r.you.trim() }));
   if (dialogue.length >= 2) {
     made.dialogue = {
       kind: "dialogue",
-      title: title(parsed.dialogueTitle),
+      title: titles.dialogue ?? "",
       topic,
       setting: cut(parsed.dialogueSetting ?? "", 140),
       rounds: dialogue,
     };
   }
 
-  const speak = (parsed.speak ?? []).map((r) => ({ question: r.question.trim(), example: cut(r.example, 200) }));
+  const speak = speakScan.rounds.map((r) => ({ question: r.question.trim(), example: cut(r.example, 200) }));
   if (speak.length >= 2) {
-    made.speak = { kind: "speak", title: title(parsed.speakTitle), topic, rounds: speak };
+    made.speak = { kind: "speak", title: titles.speak ?? "", topic, rounds: speak };
   }
 
-  const words = (parsed.words ?? [])
+  const words = wordsScan.rounds
     .filter((r) => threeOptions(r.options))
     .map((r) => {
       const shuffled = shuffleOptions({ sentence: "___", ...r });
       return { meaning: r.meaning, options: shuffled.options, answer: shuffled.answer, why: cut(r.why, 120) };
     });
   if (words.length >= 2) {
-    made.words = { kind: "words", title: title(parsed.wordsTitle), topic, rounds: words };
+    made.words = { kind: "words", title: titles.words ?? "", topic, rounds: words };
   }
 
-  return formats
+  const scans: { kind: EnglishKind; dropped: Dropped }[] = [
+    { kind: "choose", dropped: chooseScan.dropped },
+    { kind: "build", dropped: buildScan.dropped },
+    { kind: "catch", dropped: catchScan.dropped },
+    { kind: "repeat", dropped: repeatScan.dropped },
+    { kind: "dialogue", dropped: dialogueScan.dropped },
+    { kind: "speak", dropped: speakScan.dropped },
+    { kind: "words", dropped: wordsScan.dropped },
+  ];
+  const changed: CheckedGame[] = scans
+    .filter(({ dropped }) => Object.keys(dropped).length > 0)
+    .map(({ kind, dropped }) => ({
+      title: made[kind]?.title || titles[kind] || EXERCISE_LABEL[kind],
+      dropped,
+      leftOut: !made[kind],
+    }));
+
+  const exercises = formats
     .map((kind) => made[kind])
     .filter((e): e is Exercise => Boolean(e))
     .map((e) => {
       const ids = forGame(e.kind as EnglishKind, e.title);
       return ids.length ? { ...e, skillIds: ids } : e;
     });
+  return { exercises, qualityNotes: notesFor(changed) };
 }
 
 /** The learner's tracked skills, with the ids the games name them by. */

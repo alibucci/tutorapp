@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { optionKey } from "./exerciseQuality";
 import { homeworkDone } from "./homework";
 import { EXERCISE_KINDS, type EnglishKind, type Exercise, type Lesson } from "./types";
 
@@ -74,7 +75,10 @@ export function applyExerciseEdit(
     if ("options" in round) {
       const opts = round.options as string[];
       const answer = round.answer as number;
-      if (new Set(opts.map((o) => o.toLowerCase())).size !== opts.length) {
+      // The same rule the built games get (exerciseQuality.optionKey): a
+      // choice written differently is still the same answer, and one of the
+      // two would be marked wrong.
+      if (new Set(opts.map(optionKey)).size !== opts.length) {
         return { error: `Round ${i + 1} has the same option twice.` };
       }
       if (answer >= opts.length) return { error: `Round ${i + 1} has no right answer picked.` };

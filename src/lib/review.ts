@@ -1,4 +1,4 @@
-import { buildExercises } from "./exercises";
+import { buildExercisesChecked } from "./exercises";
 import { type ReviewPick, pickForReview, recurringMistakes, withIds } from "./memory";
 import { skillsInOpenReviews } from "./assignment";
 import { createLesson, getLesson, listLessons, updateLesson } from "./store";
@@ -144,21 +144,26 @@ export async function buildReviewGames(lessonId: string, student: Student, minut
   const learner: Student = minutes <= 5 ? { ...student, profile: { ...student.profile, shortTasks: true } } : student;
   try {
     // Counted as a Smart Review in the usage log (admin → Usage).
-    const exercises = await withUsage(
+    const checked = await withUsage(
       { purpose: "smart_review", studentId: student.id, tutorId: student.tutorId, lessonId },
-      () => buildExercises(lesson, learner, []),
+      () => buildExercisesChecked(lesson, learner, []),
     );
-    if (!exercises.length) return false;
+    if (!checked.exercises.length) return false;
     // Each game already carries only the skills it practises (F12-T03). A game
     // that named none is left unlinked rather than counted for every skill the
     // review is for; a review with one skill has no such doubt.
     const own = lesson.review!.skillIds;
-    const linked = exercises.map((e) => (e.skillIds?.length || own.length !== 1 ? e : { ...e, skillIds: own }));
+    const linked = checked.exercises.map((e) => (e.skillIds?.length || own.length !== 1 ? e : { ...e, skillIds: own }));
     const saved = await updateLesson(lessonId, (current) =>
       current.homework?.results?.length || current.homework?.answers
         ? null
         : {
-            homework: { ...(current.homework ?? { focus: "" }), exercises: linked },
+            homework: {
+              ...(current.homework ?? { focus: "" }),
+              exercises: linked,
+              // What the fairness pass left out, in plain words for the tutor.
+              qualityNotes: checked.qualityNotes.length ? checked.qualityNotes : undefined,
+            },
             autoFailed: undefined,
             // Made from the results up to now: an older draft warning goes away.
             ...(current.review && { review: { ...current.review, ...(newestEvidence(student) && { builtOn: newestEvidence(student) }) } }),

@@ -160,8 +160,9 @@ export function forFamilyLesson(lesson: Lesson): Lesson {
     ...copy,
     // A note to the parent counts once the tutor has sent it, not before.
     ...(parentMessage?.copiedAt && { parentMessage }),
-    // The pictures the tutor did not pick are not the child's homework.
-    ...(homework && { homework: { ...homework, candidates: undefined } }),
+    // The pictures the tutor did not pick are not the child's homework, and
+    // the fairness notes on a build are for the tutor (F11-T03).
+    ...(homework && { homework: { ...homework, candidates: undefined, qualityNotes: undefined } }),
     // Which skills and when stay; why, in the tutor's words, does not.
     ...(review && { review: { ...review, reason: "", comment: undefined, stateReason: undefined } }),
   };
