@@ -131,7 +131,11 @@ export async function makeSmartReview(student: Student, input: ReviewInput): Pro
     endedAt: now,
   });
   await updateLesson(lesson.id, { homework: { focus: "Going back over what you have learnt" } });
-  return { lesson, built: await buildReviewGames(lesson.id, student, input.minutes) };
+  const built = await buildReviewGames(lesson.id, student, input.minutes);
+  // Hand back the record as it now stands. The games were just written to it,
+  // and a caller that got the pre-build copy would build them a second time -
+  // two more paid calls for one review, and the second set sent instead.
+  return { lesson: (await getLesson(lesson.id)) ?? lesson, built };
 }
 
 /**

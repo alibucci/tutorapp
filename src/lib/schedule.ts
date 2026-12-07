@@ -115,13 +115,25 @@ function hhmm(time: string): [number, number] {
 
 export type Slot = { key: string; at: number };
 
-/** The slot on the local day `offset` days from now, if the schedule has one that day. */
+/**
+ * The slot on the local day `offset` days from the local date at `now`, if the
+ * schedule has one that day.
+ *
+ * Days are counted on the calendar, not by adding 24 h: across a daylight-saving
+ * change an instant a day away is not the same wall-clock date. Adding a fixed
+ * day skipped a whole local day around the spring-forward change - a Sunday
+ * slot looked a week away on the Saturday evening before it.
+ */
 function slotOn(s: LearningSchedule, now: number, offset: number): Slot | null {
-  const day = localParts(now + offset * DAY, s.timezone);
-  if (!s.reviewDays.includes(day.weekday)) return null;
+  const today = localParts(now, s.timezone);
+  const day = new Date(Date.UTC(today.y, today.m - 1, today.d + offset));
+  const y = day.getUTCFullYear();
+  const m = day.getUTCMonth() + 1;
+  const d = day.getUTCDate();
+  if (!s.reviewDays.includes(day.getUTCDay())) return null;
   const [h, mi] = hhmm(s.time);
-  const key = `${day.y}-${String(day.m).padStart(2, "0")}-${String(day.d).padStart(2, "0")}`;
-  return { key, at: instantOf(day.y, day.m, day.d, h, mi, s.timezone) };
+  const key = `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+  return { key, at: instantOf(y, m, d, h, mi, s.timezone) };
 }
 
 /** The latest slot that has come round. */
