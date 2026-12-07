@@ -16,7 +16,9 @@
     "test:memory": "node --import ./scripts/ts-resolve.mjs --test scripts/memory.test.mjs",
     "test:usage": "node --import ./scripts/ts-resolve.mjs --test scripts/usage.test.mjs",
     "test": "node --import ./scripts/ts-resolve.mjs --test scripts/*.test.mjs",
-    "test:schedule": "node --import ./scripts/ts-resolve.mjs --test scripts/schedule.test.mjs"
+    "test:schedule": "node --import ./scripts/ts-resolve.mjs --test scripts/schedule.test.mjs",
+    "browser:install": "playwright install chromium",
+    "browser:pass": "node scripts/browser/pass.mjs"
   },
   "dependencies": {
     "next": "16.3.8",
@@ -33,6 +35,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.3.8",
     "lucide-static": "1.87.0",
+    "playwright": "^1.65.2",
     "tailwindcss": "^4",
     "typescript": "^5"
   }
