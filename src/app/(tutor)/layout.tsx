@@ -1,7 +1,9 @@
 import { redirect } from "next/navigation";
 import { AppHeader } from "@/components/AppHeader";
 import { OfflineSync } from "@/components/OfflineSync";
+import { agencyTenantsEnabled } from "@/lib/agency";
 import { requireSession } from "@/lib/auth";
+import { getTutor } from "@/lib/store";
 import { plansOpenTo, resourcesOpenTo, copilotOpenTo } from "@/lib/tutorList";
 
 /**
@@ -16,6 +18,12 @@ export default async function TutorLayout({
   const session = await requireSession();
   if (session.role === "admin") redirect("/admin");
 
+  // The agency overview is only for an agency admin, and only while the
+  // feature is open. Everyone else's nav looks exactly as it did.
+  const tenants = agencyTenantsEnabled();
+  const me = tenants ? await getTutor(session.id) : null;
+  const agencyAdmin = Boolean(tenants && me?.agencyRole === "admin" && me.agencyId);
+
   return (
     <>
       <AppHeader
@@ -24,6 +32,7 @@ export default async function TutorLayout({
         accountHref="/account"
         helpHref="/help"
         links={[
+          ...(agencyAdmin ? [{ href: "/agency", label: "Agency" }] : []),
           ...((await plansOpenTo(session.id)) ? [{ href: "/plans", label: "Plans" }] : []),
           ...((await resourcesOpenTo(session.id)) ? [{ href: "/resources", label: "Resources" }] : []),
           ...((await copilotOpenTo(session.id)) ? [{ href: "/copilot", label: "Copilot" }] : []),

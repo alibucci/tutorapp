@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { api } from "@/lib/api";
@@ -109,7 +110,12 @@ export function AgencyAdmin({ agencies, tutors }: { agencies: AgencyRow[]; tutor
                     {agency.tutors.length} {agency.tutors.length === 1 ? "tutor" : "tutors"} kept · inert
                   </span>
                 </span>
-                <span className="tag tag-warn">archived</span>
+                <span className="flex shrink-0 items-center gap-2">
+                  <Link href={`/admin/agencies/${agency.id}`} className="btn btn-ghost btn-sm">
+                    Oversight
+                  </Link>
+                  <span className="tag tag-warn">archived</span>
+                </span>
               </li>
             ))}
           </ul>
@@ -191,9 +197,14 @@ function AgencyCard({
             {agency.students.length} {agency.students.length === 1 ? "student" : "students"}
           </p>
         </div>
-        <button className="btn btn-quiet btn-sm" disabled={busy} onClick={() => void remove()}>
-          Archive
-        </button>
+        <span className="flex shrink-0 items-center gap-2">
+          <Link href={`/admin/agencies/${agency.id}`} className="btn btn-ghost btn-sm">
+            Oversight
+          </Link>
+          <button className="btn btn-quiet btn-sm" disabled={busy} onClick={() => void remove()}>
+            Archive
+          </button>
+        </span>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
