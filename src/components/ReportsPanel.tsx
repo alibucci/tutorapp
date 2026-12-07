@@ -70,6 +70,7 @@ export function ReportsPanel({
             <ReportCard
               key={report.id}
               report={report}
+              tutorId={student.tutorId}
               stale={staleReports.includes(report.id)}
             />
           ))}
@@ -79,12 +80,25 @@ export function ReportsPanel({
   );
 }
 
-function ReportCard({ report, stale }: { report: ParentReport; stale: boolean }) {
+function ReportCard({
+  report,
+  tutorId,
+  stale,
+}: {
+  report: ParentReport;
+  /** The tutor who teaches the child now: a note published by another one is not shown (F16-T04). */
+  tutorId: string;
+  stale: boolean;
+}) {
   const router = useRouter();
   const [body, setBody] = useState<ParentReportBody>(report.body);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const approved = Boolean(report.approvedAt);
+  // The note was published for a tutor who no longer teaches this child, or a
+  // move revoked it: it stays on the record, but the family link does not show
+  // it until a tutor approves it again (F16-T04).
+  const revoked = Boolean(report.revokedAt) || Boolean(report.publishedBy && report.publishedBy !== tutorId);
   const rejected = Boolean(report.rejectedAt) && !approved;
   // Typed-in changes that are not saved yet.
   const dirty = JSON.stringify(body) !== JSON.stringify(report.body);
@@ -142,9 +156,11 @@ function ReportCard({ report, stale }: { report: ParentReport; stale: boolean })
             ? approved
               ? "hidden from the parent until you revalidate it"
               : "not yet visible to the parent"
-            : approved
-              ? "visible to parent"
-              : "not yet visible to the parent"}
+            : !approved
+              ? "not yet visible to the parent"
+              : revoked
+                ? "hidden from the parent - the tutor changed"
+                : "visible to parent"}
         </span>
       </div>
 
@@ -158,6 +174,12 @@ function ReportCard({ report, stale }: { report: ParentReport; stale: boolean })
       {rejected && (
         <p className="note note-warn">
           Rejected: {report.rejectionReason} The draft and its history are kept.
+        </p>
+      )}
+      {revoked && approved && !stale && (
+        <p className="note note-warn">
+          A different tutor published this note, or the child&rsquo;s move revoked it. It stays on the
+          record; approve it again to show it to the family.
         </p>
       )}
 
@@ -209,6 +231,14 @@ function ReportCard({ report, stale }: { report: ParentReport; stale: boolean })
           >
             {busy ? "Saving..." : approved ? "Approve changes" : "Approve"}
           </button>
+        ) : revoked ? (
+          <button
+            onClick={() => void save(true)}
+            disabled={busy}
+            className="btn btn-primary"
+          >
+            {busy ? "Saving..." : "Publish for this family"}
+          </button>
         ) : (
           <button
             onClick={() => void save(false)}
@@ -258,15 +288,17 @@ function ReportCard({ report, stale }: { report: ParentReport; stale: boolean })
         <span className="self-center t-caption t-muted">
           {stale
             ? "The parent is not shown this note meanwhile."
-            : dirty
-              ? approved
-                ? "Unsaved edits. The parent still sees the version you approved until you save."
-                : "Unsaved edits."
-              : rejected
-                ? "Rejected. Write it again from the current evidence, or edit and approve it."
-                : report.editedByTutor
-                  ? "Edited by you"
-                  : "Written from the week's lessons"}
+            : revoked
+              ? "The family link does not show this note while it is revoked."
+              : dirty
+                ? approved
+                  ? "Unsaved edits. The parent still sees the version you approved until you save."
+                  : "Unsaved edits."
+                : rejected
+                  ? "Rejected. Write it again from the current evidence, or edit and approve it."
+                  : report.editedByTutor
+                    ? "Edited by you"
+                    : "Written from the week's lessons"}
         </span>
       </div>
       {error && <p className="note note-warn">{error}</p>}

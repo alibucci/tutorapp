@@ -1,9 +1,9 @@
 import { LIMIT, readJson } from "@/lib/http";
 import { NextResponse } from "next/server";
 import { studentFor } from "@/lib/access";
-import { getReport, listLessons, saveReport } from "@/lib/store";
+import { getReport, listLessons, logReportAccess, saveReport } from "@/lib/store";
 import { draftParentReport, lessonsInWeek } from "@/lib/parentReport";
-import { applyReportPatch, reportEvidence, type ReportPatch } from "@/lib/reportApproval";
+import { applyReportPatch, linkFingerprint, reportEvidence, type ReportPatch } from "@/lib/reportApproval";
 import { withUsage } from "@/lib/usage";
 
 type Params = { params: Promise<{ id: string }> };
@@ -12,6 +12,10 @@ type Params = { params: Promise<{ id: string }> };
  * Edit the draft, approve it, revalidate it, reject it or write it again.
  * Approval is what makes it visible, an edit withdraws it, and evidence that
  * changed since it was written keeps it hidden until the tutor revalidates.
+ *
+ * Approving is publication (F16-T04): the note becomes visible on the family's
+ * own page behind their link. There is no send - no address, no channel, no
+ * retry, no outbound call (D42). Do not add one here thinking it is missing.
  */
 export async function PATCH(request: Request, { params }: Params) {
   const { id } = await params;
@@ -60,5 +64,19 @@ export async function PATCH(request: Request, { params }: Params) {
   });
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: 400 });
 
-  return NextResponse.json(await saveReport(result.report));
+  const saved = await saveReport(result.report);
+  // One audit line when the note first becomes visible, or when a tutor who
+  // now teaches the child publishes it again - never twice for the same
+  // publication (logReportAccess skips a repeat). A refusal above wrote
+  // nothing, so a refused approval leaves no publication line.
+  if (saved.publishedAt && saved.publishedBy && (report.publishedAt !== saved.publishedAt || report.publishedBy !== saved.publishedBy)) {
+    await logReportAccess({
+      event: "report.published",
+      reportId: saved.id,
+      studentId: saved.studentId,
+      tutorId: saved.publishedBy,
+      keyId: linkFingerprint(found.student.parentKey),
+    });
+  }
+  return NextResponse.json(saved);
 }

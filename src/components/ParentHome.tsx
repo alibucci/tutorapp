@@ -10,8 +10,8 @@ import {
 } from "@/lib/parentSummary";
 import type { ParentEvidence } from "@/lib/parentEvidence";
 import { lessonsInWeek } from "@/lib/parentReport";
-import { reportEvidence, reportVisibleToParent } from "@/lib/reportApproval";
-import { listGroupLessons, listLessons, listReports } from "@/lib/store";
+import { linkFingerprint, reportEvidence, reportVisibleToFamily, type ReportViewer } from "@/lib/reportApproval";
+import { listGroupLessons, listLessons, listReports, logReportAccess } from "@/lib/store";
 import { parentTimeline, type ParentItem } from "@/lib/timeline";
 import { learningOpenTo } from "@/lib/tutorList";
 import {
@@ -51,12 +51,33 @@ export async function ParentHome({
   // stored records and returns only plain states, titles and counts.
   const student = forFamily(record);
   const rawLessons = await listLessons(student.id);
-  // An approval written from evidence that has since changed stays hidden
-  // until the tutor revalidates it (F16-T03).
+  // Two gates, one door: approval and evidence decide whether the note may be
+  // shown (F16-T03); the link that belongs to this child, on a record that is
+  // not archived, decides who may see it (F16-T04). Publication is this page -
+  // nothing is sent anywhere (D42). A note published for a tutor who no longer
+  // teaches the child stays on the record but is not shown.
+  const viewer: ReportViewer = linkKey ? { via: "link", key: linkKey } : { via: "family", studentId: record.id };
   const reports = (await listReports(student.id)).filter((r) =>
-    reportVisibleToParent(r, reportEvidence(lessonsInWeek(rawLessons, r.weekStart, r.weekEnd), record, r.weekEnd)),
+    reportVisibleToFamily(
+      r,
+      record,
+      reportEvidence(lessonsInWeek(rawLessons, r.weekStart, r.weekEnd), record, r.weekEnd),
+      viewer,
+    ),
   );
   const [latest, ...older] = reports;
+  // Who could see the note, and when (F16-T04): one append-only audit line per
+  // visit for the note the page opens with. Ids and a one-way link fingerprint
+  // only - never the key itself, never the child's name, never the note's words.
+  if (latest) {
+    await logReportAccess({
+      event: "report.viewed",
+      reportId: latest.id,
+      studentId: record.id,
+      via: viewer.via,
+      ...(viewer.via === "link" && { keyId: linkFingerprint(viewer.key) }),
+    });
+  }
   const lessons = rawLessons.map(forFamilyLesson);
   const homework = lessons.filter((l) => l.homework?.sentAt);
   const timeline = parentTimeline(lessons);

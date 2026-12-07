@@ -8,7 +8,8 @@ import { leaveGroups } from "@/lib/groups";
 import { applyMemoryWrite, tutorActor } from "@/lib/memoryPolicy";
 import { LEARNING_MAX, cleanLearning, mergeProfileForm, readParentWish, readProfile, stampProfile } from "@/lib/profile";
 import { themeFor } from "@/lib/themeFor";
-import { accessKey, updateStudent } from "@/lib/store";
+import { accessKey, listReports, logReportAccess, updateStudent } from "@/lib/store";
+import { linkFingerprint } from "@/lib/reportApproval";
 import type { Student, StudentProfile } from "@/lib/types";
 
 type Params = { params: Promise<{ id: string }> };
@@ -186,6 +187,21 @@ export async function PATCH(request: Request, { params }: Params) {
       tutorActor(found.session),
     ).patch,
   );
+  // The family link and the child's record are a weekly note's authorisation
+  // (F16-T04). Archiving the child or replacing the link closes that way in at
+  // once; the audit keeps the line that the notes existed and who could see
+  // them. Nothing is sent, and no note is deleted.
+  if (saved && (body.archived === true || body.rotateLinks)) {
+    if ((await listReports(saved.id)).length > 0) {
+      await logReportAccess({
+        event: "report.revoked",
+        studentId: saved.id,
+        reason: body.archived === true ? "child-archived" : "link-regenerated",
+        by: `tutor:${found.session.id}`,
+        ...(body.rotateLinks && { keyId: linkFingerprint(found.student.parentKey) }),
+      });
+    }
+  }
   // An archived child leaves their saved groups; the tutor is told which.
   if (saved && patch.archivedAt) {
     const leftGroups = await leaveGroups(saved);

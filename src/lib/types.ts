@@ -2647,6 +2647,21 @@ export type ParentReport = {
   /** The tutor turned this draft down; the reason stays with it. */
   rejectedAt?: string;
   rejectionReason?: string;
+  /**
+   * When the note first became visible on the family's page, and the tutor who
+   * published it (F16-T04). Publication is visibility in the app, not a send:
+   * there is no address, channel or delivery state here, and nothing leaves
+   * the app (D42).
+   */
+  publishedAt?: string;
+  publishedBy?: string;
+  /**
+   * The tutor relationship ended (F16-T04): the note and its audit lines stay,
+   * but the family link no longer shows it until a tutor publishes it again by
+   * approving it.
+   */
+  revokedAt?: string;
+  revokedReason?: "tutor-changed";
 };
 
 export const DEBRIEF_PROMPTS = [
