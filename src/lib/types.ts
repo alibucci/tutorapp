@@ -565,6 +565,27 @@ export type RecordingConsent = {
   grantedBy: string;
 };
 
+/**
+ * A tenant (F17): the smallest unit that owns tutors. A tutor belongs to one
+ * agency at most, and a student, group, lesson and plan belong to a tutor, so
+ * they inherit the tenant through it - no second `agencyId` that can drift.
+ * Absent on every tutor today: no agency is the single implicit tenant, so
+ * nothing changes until the flag opens and the backfill runs (ARCH-F17).
+ */
+export type Agency = {
+  id: string;
+  name: string;
+  createdAt: string;
+  /** Archived agencies keep every record and are inert: no attach, no move. */
+  archivedAt?: string;
+};
+
+/** The only two roles inside an agency (ARCH-F17). */
+export type AgencyRole = "admin" | "member";
+
+/** Longest agency name the form and the API accept. */
+export const AGENCY_NAME_MAX = 120;
+
 export type Tutor = {
   id: string;
   /** Login. Created by the superadmin - nobody signs themselves up. */
@@ -581,6 +602,17 @@ export type Tutor = {
   tokenVersion: number;
   active: boolean;
   createdAt: string;
+  /**
+   * The agency this tutor belongs to (F17). Absent: the single implicit
+   * tenant. Only meaningful while AGENCY_TENANTS is open.
+   */
+  agencyId?: string;
+  /**
+   * Inside the agency. "admin" is the one role that may manage the agency's
+   * other tutors and move its students (ARCH-F17); everyone else is a member.
+   * Absent on a tutor with no agency.
+   */
+  agencyRole?: AgencyRole;
   /** Where to send notices, once this tutor has connected Telegram. */
   telegram?: { chatId: string; name: string; linkedAt: string };
   /** A connection in progress: the code the tutor is about to send the bot. */

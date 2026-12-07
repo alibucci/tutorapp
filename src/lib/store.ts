@@ -2,6 +2,7 @@ import { promises as fs } from "fs";
 import path from "path";
 import { randomBytes, randomUUID } from "crypto";
 import type {
+  Agency,
   CopilotConversation,
   CopilotMessage,
   LearningPolicy,
@@ -30,10 +31,12 @@ const GROUP_DIR = path.join(DATA_DIR, "groups");
 const PLAN_DIR = path.join(DATA_DIR, "plans");
 const PLAN_IMAGE_DIR = path.join(DATA_DIR, "plan-images");
 const COPILOT_DIR = path.join(DATA_DIR, "copilot");
+const AGENCY_DIR = path.join(DATA_DIR, "agencies");
+const AUDIT_DIR = path.join(DATA_DIR, "audit");
 
 async function ensureDirs() {
   await Promise.all(
-    [LESSON_DIR, STUDENT_DIR, TUTOR_DIR, REPORT_DIR, IMAGE_DIR, GROUP_DIR, PLAN_DIR, PLAN_IMAGE_DIR, COPILOT_DIR].map((d) =>
+    [LESSON_DIR, STUDENT_DIR, TUTOR_DIR, REPORT_DIR, IMAGE_DIR, GROUP_DIR, PLAN_DIR, PLAN_IMAGE_DIR, COPILOT_DIR, AGENCY_DIR].map((d) =>
       fs.mkdir(d, { recursive: true }),
     ),
   );
@@ -175,9 +178,24 @@ export async function logDeletion(entry: {
   by: string;
   counts: Record<string, number>;
 }): Promise<void> {
-  const dir = path.join(DATA_DIR, "audit");
-  await fs.mkdir(dir, { recursive: true });
-  await fs.appendFile(path.join(dir, "deletions.jsonl"), `${JSON.stringify({ at: new Date().toISOString(), ...entry })}\n`);
+  await fs.mkdir(AUDIT_DIR, { recursive: true });
+  await fs.appendFile(path.join(AUDIT_DIR, "deletions.jsonl"), `${JSON.stringify({ at: new Date().toISOString(), ...entry })}\n`);
+}
+
+/**
+ * An append-only line per student moved between two tutors of one agency
+ * (F17-T02). Ids only: no name, no lesson content, nothing about the child
+ * beyond where the record went. Old lines are never rewritten.
+ */
+export async function logAgencyMove(entry: {
+  agencyId: string;
+  studentId: string;
+  fromTutorId: string;
+  toTutorId: string;
+  by: string;
+}): Promise<void> {
+  await fs.mkdir(AUDIT_DIR, { recursive: true });
+  await fs.appendFile(path.join(AUDIT_DIR, "agency-moves.jsonl"), `${JSON.stringify({ at: new Date().toISOString(), ...entry })}\n`);
 }
 
 async function readAll<T>(dir: string): Promise<T[]> {
@@ -232,6 +250,33 @@ export async function updateTutor(
 export async function listTutors(): Promise<Tutor[]> {
   const tutors = await readAll<Tutor>(TUTOR_DIR);
   return tutors.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+// --- agencies (F17) ---------------------------------------------------------
+
+export async function createAgency(name: string): Promise<Agency> {
+  await ensureDirs();
+  const agency: Agency = {
+    id: randomUUID(),
+    name,
+    createdAt: new Date().toISOString(),
+  };
+  await writeJson(path.join(AGENCY_DIR, `${agency.id}.json`), agency);
+  return agency;
+}
+
+export async function getAgency(id: string): Promise<Agency | null> {
+  return readJson<Agency>(recordPath(AGENCY_DIR, id));
+}
+
+export async function updateAgency(id: string, change: Change<Agency>): Promise<Agency | null> {
+  return updateRecord<Agency>(AGENCY_DIR, id, change);
+}
+
+/** Every agency, archived ones included, by name: the caller filters. */
+export async function listAgencies(): Promise<Agency[]> {
+  const agencies = await readAll<Agency>(AGENCY_DIR);
+  return agencies.sort((a, b) => a.name.localeCompare(b.name));
 }
 
 // --- students --------------------------------------------------------------
