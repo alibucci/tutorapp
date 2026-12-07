@@ -144,6 +144,10 @@ export type SuggestedStep = {
   /** Where the reason comes from, so a suggestion never reads like a fact. */
   why: string;
   href?: string;
+  /** What the step rests on, where the app has the record (F14-T03 ranking). */
+  lessonId?: string;
+  skillId?: string;
+  at?: string;
 };
 
 /**
@@ -176,12 +180,25 @@ export function suggestedNext(input: {
   const newest = input.lessons[0];
   if (newest && waitsForTutor(newest)) {
     const step = nextStep(newest);
-    out.push({ kind: "lesson", text: `${step.text}: ${newest.title}`, why: "The newest lesson is waiting for this.", href: step.href });
+    out.push({
+      kind: "lesson",
+      text: `${step.text}: ${newest.title}`,
+      why: "The newest lesson is waiting for this.",
+      href: step.href,
+      lessonId: newest.id,
+      at: newest.createdAt,
+    });
   }
   for (const w of input.waiting) {
     if (out.length >= 3) break;
     if (w.id === newest?.id) continue;
-    out.push({ kind: "review", text: `Check and send: ${w.title}`, why: "A Smart Review made for you to approve.", href: `/lesson/${w.id}/review#homework` });
+    out.push({
+      kind: "review",
+      text: `Check and send: ${w.title}`,
+      why: "A Smart Review made for you to approve.",
+      href: `/lesson/${w.id}/review#homework`,
+      lessonId: w.id,
+    });
   }
   if (!out.length) {
     for (const p of input.picks.slice(0, 2)) {
@@ -190,6 +207,7 @@ export function suggestedNext(input: {
         text: `Go over ${p.topic}`,
         why: `Smart Review's pick: ${p.why}`,
         href: tabHref(input.studentId, "learning", { skill: p.skillId }),
+        skillId: p.skillId,
       });
     }
   }

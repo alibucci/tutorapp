@@ -317,15 +317,18 @@ export function reviewSuggestion(
   action: "dismiss" | "reopen",
   by: string,
   now = new Date().toISOString(),
+  /** Why the tutor dismissed it (F14-T03). Optional; kept with the decision, never shown as evidence. */
+  note?: string,
 ): { suggestions: MemorySuggestion[] } | { error: string; status: number } {
   const list = student.suggestions ?? [];
   const s = list.find((x) => x.id === id);
   if (!s) return { error: "No such suggestion.", status: 404 };
   if (action === "dismiss" && s.state !== "pending") return { error: "Only a pending suggestion can be dismissed.", status: 409 };
   if (action === "reopen" && s.state !== "dismissed") return { error: "Only a dismissed suggestion can be brought back.", status: 409 };
+  const why = note?.trim();
   const next: MemorySuggestion =
     action === "dismiss"
-      ? { ...s, state: "dismissed", resolved: { at: now, by }, updatedAt: now }
+      ? { ...s, state: "dismissed", resolved: { at: now, by, ...(why ? { note: why } : {}) }, updatedAt: now }
       : { ...s, state: "pending", updatedAt: now };
   return { suggestions: list.map((x) => (x.id === id ? next : x)) };
 }

@@ -16,7 +16,7 @@ import { activePlan } from "@/lib/plans";
 import { canScoreVoice } from "@/lib/pronounce";
 import { listLessons } from "@/lib/store";
 import { planHref, readPage, readTab } from "@/lib/studentPage";
-import { learningOpenTo, plansOpenTo } from "@/lib/tutorList";
+import { learningOpenTo, plansOpenTo, copilotOpenTo } from "@/lib/tutorList";
 import { hasVoiceConsent, mayScoreVoice } from "@/lib/voice";
 
 export const dynamic = "force-dynamic";
@@ -46,6 +46,9 @@ export default async function StudentPage({
   // The child's open plan, for the one link out of this page that the four
   // tabs do not cover (F14-T02: profile, evidence, states, plans, history).
   const plansOpen = learning && (await plansOpenTo(session.id));
+  // Only link the copilot when its pilot is open for this tutor: otherwise the
+  // deep link would be a page that does not exist.
+  const copilotOpen = learning && (await copilotOpenTo(session.id));
   const plan = plansOpen ? await activePlan(student.tutorId, { studentId: student.id }) : null;
   const planUrl = planHref(plan);
 
@@ -119,7 +122,7 @@ export default async function StudentPage({
       {/* Keyed on what is shown, so moving between sections shows the
           skeleton at once instead of the old section lingering. */}
       <Suspense key={`${tab}:${page}:${skill ?? ""}`} fallback={<TabSkeleton />}>
-        {tab === "overview" && <OverviewTab student={student} lessons={lessons} />}
+        {tab === "overview" && <OverviewTab student={student} lessons={lessons} copilotOpen={copilotOpen} />}
         {tab === "learning" && <LearningTab student={student} open={skill} />}
         {tab === "history" && <HistoryTab student={student} session={session} lessons={lessons} page={page} />}
         {tab === "profile" && <ProfileTab student={student} session={session} lessons={lessons} />}

@@ -14,6 +14,8 @@ const ReviewIn = z.object({
   action: z.enum(["accept", "dismiss", "reopen"]),
   /** The tutor's edited value, accept only. */
   value: z.string().trim().min(1).max(80).optional(),
+  /** Why it was dismissed, dismiss only (F14-T03). */
+  reason: z.string().trim().max(160).optional(),
 });
 
 /**
@@ -32,12 +34,12 @@ export async function POST(request: Request, { params }: Params) {
   if (raw instanceof Response) return raw;
   const parsed = ReviewIn.safeParse(raw);
   if (!parsed.success) return NextResponse.json({ error: "Check the suggestion." }, { status: 400 });
-  const { suggestionId, action, value } = parsed.data;
+  const { suggestionId, action, value, reason } = parsed.data;
 
   if (action !== "accept") {
     let error: { error: string; status: number } | null = null;
     await updateStudent(found.student.id, (current) => {
-      const r = reviewSuggestion(current, suggestionId, action, found.session.id);
+      const r = reviewSuggestion(current, suggestionId, action, found.session.id, new Date().toISOString(), reason);
       if ("error" in r) {
         error = r;
         return null;

@@ -769,8 +769,8 @@ export type MemorySuggestion = {
   state: "pending" | "accepted" | "dismissed";
   createdAt: string;
   updatedAt: string;
-  /** The tutor's last decision on it, by account. `value` is what was accepted, edited or not. */
-  resolved?: { at: string; by: string; value?: string };
+  /** The tutor's last decision on it, by account. `value` is what was accepted, edited or not; `note` why it was dismissed. */
+  resolved?: { at: string; by: string; value?: string; note?: string };
   /** Dismissed before and raised again on newer evidence: when. */
   reraisedAt?: string;
 };
