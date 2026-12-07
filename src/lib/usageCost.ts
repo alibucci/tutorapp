@@ -13,10 +13,8 @@
  * Why a call was made: the rows the cost is reported by. A call made outside
  * any withUsage() is "other" (pictures, speech and scores excepted).
  *
- * TODO: "smart_review" and "weekly_brief" are not set anywhere yet - Smart
- * Review should wrap its work in withUsage({ purpose: "smart_review",
- * lessonId, ... }) so its average per lesson shows on the Usage page. Also
- * still "other": programme items built by themselves (programmes.ts), one
+ * "smart_review" (review.ts) and "weekly_brief" (brief.ts) are set, so their
+ * average per lesson shows on the Usage page. Still "other": programme items built by themselves (programmes.ts), one
  * slide remade (plans.remakeSlide) and learner themes (themeGen.ts).
  */
 export type UsagePurpose =
