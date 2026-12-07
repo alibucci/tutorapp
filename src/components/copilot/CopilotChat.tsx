@@ -3,16 +3,22 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { ProposalCard } from "@/components/copilot/ProposalCard";
 import { api } from "@/lib/api";
+import type { CopilotProposal } from "@/lib/types";
 
 type StudentOption = { id: string; name: string };
 type ConversationRow = { id: string; title: string; studentId: string; studentName: string };
 type Message = { role: "tutor" | "copilot"; text: string; at: string };
+type LessonOption = { id: string; topic: string; slides: number };
 
 /**
- * The copilot screen (F07-T02): pick one student, start or resume a
- * conversation, read the history, ask a question. Functional only - the
- * visual language is the app's existing cards and buttons.
+ * The copilot screen (F07-T02/T03): pick one student, start or resume a
+ * conversation, read the history, ask a question. When the tutor asks for a
+ * lesson or a change to one, the answer comes with a proposal card: what will
+ * change, a real preview, and keep/discard - nothing happens until one is
+ * clicked. Functional only - the visual language is the app's existing cards
+ * and buttons.
  */
 export function CopilotChat({
   students,
@@ -20,35 +26,53 @@ export function CopilotChat({
   conversations,
   conversationId,
   messages,
+  lessons = [],
+  lessonId,
+  actionable = false,
+  initialProposal,
 }: {
   students: StudentOption[];
   studentId: string;
   conversations: ConversationRow[];
   conversationId?: string;
   messages: Message[];
+  /** The plan's lessons the tutor may work on; empty when there is no plan. */
+  lessons?: LessonOption[];
+  /** The lesson the page starts on (the next one planned). */
+  lessonId?: string;
+  /** Whether the copilot may prepare changes (both pilots open, a plan exists). */
+  actionable?: boolean;
+  /** A draft lesson waiting on the plan for this student. */
+  initialProposal?: CopilotProposal;
 }) {
   const router = useRouter();
   const [question, setQuestion] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The conversation this visit is on, once the first turn has made one.
+  const [cid, setCid] = useState(conversationId);
+  const [workingOn, setWorkingOn] = useState(lessonId ?? lessons[0]?.id ?? "");
   // Turns sent in this visit, before the page is reloaded from the store.
   const [sent, setSent] = useState<Message[]>([]);
+  const [proposals, setProposals] = useState<CopilotProposal[]>(initialProposal ? [initialProposal] : []);
   const shown = [...messages, ...sent];
   const active = students.find((s) => s.id === studentId);
+  const working = lessons.find((lesson) => lesson.id === workingOn);
 
   async function send() {
     const text = question.trim();
     if (!text || busy || !active) return;
     setBusy(true);
     setError(null);
-    const result = await api<{ conversationId: string; answer: string }>(
+    const result = await api<{ conversationId: string; answer: string; proposal?: CopilotProposal }>(
       "/api/copilot",
       {
         method: "POST",
         json: {
           studentId: active.id,
           question: text,
-          ...(conversationId ? { conversationId } : {}),
+          ...(cid ? { conversationId: cid } : {}),
+          ...(actionable && workingOn ? { cardId: workingOn } : {}),
         },
       },
       "The copilot could not answer. Try again.",
@@ -58,8 +82,10 @@ export function CopilotChat({
       setError(result.error);
       return;
     }
-    if (!conversationId) {
-      // First turn: the server made the conversation, so read it back.
+    setCid(result.data.conversationId);
+    if (!conversationId && !cid && !result.data.proposal) {
+      // First turn with nothing to show: the server made the conversation, so
+      // read it back. With a proposal, stay here so it is not lost on the way.
       router.push(`/copilot?conversation=${result.data.conversationId}`);
       router.refresh();
       return;
@@ -69,6 +95,10 @@ export function CopilotChat({
       { role: "tutor", text, at: new Date().toISOString() },
       { role: "copilot", text: result.data.answer, at: new Date().toISOString() },
     ]);
+    if (result.data.proposal) {
+      const proposal = result.data.proposal;
+      setProposals((current) => [...current.filter((row) => row.id !== proposal.id), proposal]);
+    }
     setQuestion("");
     setBusy(false);
   }
@@ -79,7 +109,10 @@ export function CopilotChat({
         <h1 className="t-display">Copilot</h1>
         <p className="t-body t-muted">
           Ask about one of your students. It reads their profile, plan and last few lessons, and
-          answers only from those records. It cannot change anything or send anything.
+          answers only from those records.{" "}
+          {actionable
+            ? "It can also draft a lesson, or prepare a change to one slide, a few slides or a lesson card - you see the change and keep or discard it yourself. It never sends or publishes anything."
+            : "It cannot change anything or send anything."}
         </p>
       </header>
 
@@ -100,6 +133,24 @@ export function CopilotChat({
               ))}
             </select>
           </label>
+          {actionable && lessons.length > 0 && (
+            <label className="min-w-0 flex-1">
+              <span className="t-eyebrow mb-1 block">Working on</span>
+              <select
+                className="field"
+                value={workingOn}
+                onChange={(e) => setWorkingOn(e.target.value)}
+                aria-label="Choose the lesson to work on"
+              >
+                {lessons.map((lesson) => (
+                  <option key={lesson.id} value={lesson.id}>
+                    {lesson.topic}
+                    {lesson.slides ? ` (${lesson.slides} slides)` : " (no slides yet)"}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <Link href={`/copilot?student=${encodeURIComponent(active?.id ?? "")}`} className="btn btn-quiet btn-sm">
             New conversation
           </Link>
@@ -134,8 +185,8 @@ export function CopilotChat({
         <h2 className="t-title">Conversation</h2>
         {shown.length === 0 ? (
           <p className="t-small t-muted">
-            Nothing yet. Ask what this student needs next, what the last lesson showed, or how the
-            plan is going.
+            Nothing yet. Ask what this student needs next, what the last lesson showed, how the plan
+            is going{actionable ? ", or ask for a lesson to be made or changed" : ""}.
           </p>
         ) : (
           <ul className="space-y-3">
@@ -154,6 +205,24 @@ export function CopilotChat({
           </ul>
         )}
 
+        {proposals.length > 0 && (
+          <div className="space-y-2">
+            <h3 className="t-eyebrow">Proposals</h3>
+            <ul className="space-y-3">
+              {proposals.map((proposal) => (
+                <li key={proposal.id}>
+                  <ProposalCard
+                    proposal={proposal}
+                    // Kept in place, with its result and the link to the lesson;
+                    // the page refresh brings the plan's own state up to date.
+                    onResolved={() => router.refresh()}
+                  />
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
         <form
           className="space-y-2"
           onSubmit={(e) => {
@@ -167,7 +236,11 @@ export function CopilotChat({
             maxLength={2000}
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
-            placeholder="What should I focus on with this student next lesson?"
+            placeholder={
+              actionable
+                ? "Plan a lesson on animals for this student, or make slide 2 shorter…"
+                : "What should I focus on with this student next lesson?"
+            }
             required
             disabled={busy}
           />
@@ -175,6 +248,11 @@ export function CopilotChat({
           <button className="btn btn-primary" disabled={busy || question.trim().length < 3}>
             {busy ? "Thinking…" : "Ask"}
           </button>
+          {actionable && working && (
+            <span className="hint">
+              Changes you ask for are made to &ldquo;{working.topic}&rdquo; unless you name another lesson.
+            </span>
+          )}
         </form>
       </section>
 

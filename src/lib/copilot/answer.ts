@@ -1,6 +1,7 @@
 /**
- * One copilot turn: one model call, one validated answer, one conversation
- * append. No action is proposed and nothing is written outside the chat.
+ * One copilot turn: one model call that either answers or prepares one
+ * proposal. Nothing is applied by the turn - a proposal the tutor keeps is
+ * applied later through an existing save (F07-T03).
  *
  * The route is thin on purpose: it only establishes who is signed in. The
  * pilot gate, the student choice and every error the page shows live here so
@@ -11,7 +12,15 @@ import { complete, InvalidOutput, MODEL_FAST, ModelUnavailable } from "../llm";
 import { appendCopilotMessages, createCopilotConversation, getCopilotConversation } from "../store";
 import { copilotOpenTo } from "../tutorList";
 import { withUsage } from "../usage";
-import type { CopilotMessage } from "../types";
+import type { CopilotMessage, CopilotProposal, LessonPlan, PlanCard } from "../types";
+import {
+  copilotActionsOpenTo,
+  proposeLessonCreation,
+  proposeLessonEdit,
+  type ActionOutcome,
+  type CreateExtract,
+  type EditExtract,
+} from "./actions";
 import {
   copilotPrompt,
   loadCopilotContext,
@@ -21,14 +30,39 @@ import {
 } from "./context";
 
 /**
- * What the model must return. One answer, nothing to execute: this slice is
- * read-only, so there is no action/proposal shape here (T03+ owns that).
+ * What the model returns for one turn. One answer, and what it read from the
+ * tutor's words: whether they asked for a question answered or for one of the
+ * two changes the copilot may prepare. Old read-only answers (`{answer}`)
+ * still validate, as a plain answer.
  */
-const AnswerSchema = z.object({
-  answer: z.string().min(1),
+const LessonIntentSchema = z.object({
+  topic: z.string(),
+  level: z.string(),
+  durationMinutes: z.number(),
+  objectives: z.array(z.string()),
+  wishes: z.string(),
 });
 
-export type CopilotTurnResult = { conversationId: string; answer: string };
+const EditIntentSchema = z.object({
+  scope: z.enum(["slide", "slides", "lesson", "card"]),
+  slideNumbers: z.array(z.number()),
+  wish: z.string(),
+  card: z.object({ topic: z.string(), goal: z.string(), words: z.array(z.string()) }),
+});
+
+const TurnSchema = z.object({
+  answer: z.string().min(1),
+  intent: z.enum(["answer", "create_lesson", "edit_lesson"]).default("answer"),
+  lesson: LessonIntentSchema.optional(),
+  edit: EditIntentSchema.optional(),
+});
+
+export type CopilotTurnResult = {
+  conversationId: string;
+  answer: string;
+  /** What the copilot prepared, when the tutor asked for a change. */
+  proposal?: CopilotProposal;
+};
 
 /** A turn that cannot start, with the HTTP status the route should use. */
 export class CopilotRefused extends Error {
@@ -41,17 +75,66 @@ export class CopilotRefused extends Error {
 }
 
 /**
- * Answer one question about exactly one of the tutor's own students.
+ * The lesson an edit is about: the one the page's selector names, or the
+ * plan's only editable lesson. A story or Character Development card is
+ * rebuilt whole from its own card and is never edited here. Null when the
+ * tutor did not name one and the plan has more than one - the copilot asks
+ * rather than guessing.
+ */
+function workingCardFor(plan: LessonPlan | null, cardId: string | undefined): PlanCard | undefined {
+  if (!plan) return undefined;
+  const editable = plan.cards.filter((card) => !card.story && !card.character);
+  if (cardId) return editable.find((card) => card.id === cardId);
+  return editable.length === 1 ? editable[0] : undefined;
+}
+
+function createExtract(raw: z.infer<typeof LessonIntentSchema> | undefined): CreateExtract {
+  return {
+    topic: raw?.topic ?? "",
+    level: raw?.level ?? "",
+    durationMinutes: raw?.durationMinutes ?? 0,
+    objectives: raw?.objectives ?? [],
+    wishes: raw?.wishes ?? "",
+  };
+}
+
+function editExtract(raw: z.infer<typeof EditIntentSchema> | undefined): EditExtract {
+  return {
+    scope: raw?.scope ?? "slide",
+    slideNumbers: raw?.slideNumbers ?? [],
+    wish: raw?.wish ?? "",
+    card: { topic: raw?.card?.topic ?? "", goal: raw?.card?.goal ?? "", words: raw?.card?.words ?? [] },
+  };
+}
+
+/** A failed action leaves nothing behind and says so in plain words. */
+async function runAction(run: () => Promise<ActionOutcome>): Promise<ActionOutcome> {
+  try {
+    return await run();
+  } catch (e) {
+    console.error("[copilot] action failed:", e);
+    return { say: "The lesson could not be written just now. Nothing was changed. Try again in a minute." };
+  }
+}
+
+/**
+ * Answer one question about exactly one of the tutor's own students, or
+ * prepare one proposal for them.
  *
- * One `complete()` call, recorded as purpose "copilot". The conversation is
- * written only after the model answered, so a ModelUnavailable turn leaves no
- * half conversation behind.
+ * One interpretation `complete()` call, recorded as purpose "copilot". When
+ * the tutor asked for a change, the chosen existing operation makes its own
+ * calls under its own purpose (the slide proposal records "regeneration"; a
+ * drafted lesson makes the build's two calls under "copilot"). The
+ * conversation is written only after the model answered, so a ModelUnavailable
+ * turn leaves no half conversation behind.
  */
 export async function answerCopilotTurn(input: {
   tutorId: string;
   studentId: string;
   question: string;
   conversationId?: string;
+  /** The lesson the page's selector is on, when it has one. */
+  cardId?: string;
 }): Promise<CopilotTurnResult> {
   const question = input.question.trim();
   if (!question) throw new CopilotRefused(400, "Type a question first.");
@@ -75,25 +158,56 @@ export async function answerCopilotTurn(input: {
     history = existing.messages;
   }
 
-  const { system, user } = copilotPrompt(context, history);
+  // The tutor may act only when the copilot's own pilot and the lesson-plan
+  // pilot are both open: the operations a proposal uses are the plan ones.
+  const actionable = await copilotActionsOpenTo(input.tutorId);
+  const plan = actionable ? context.plan : null;
+  const card = workingCardFor(plan, input.cardId);
+  const { system, user } = copilotPrompt(
+    context,
+    history,
+    actionable ? { actions: { plan, ...(card && { card }) } } : {},
+  );
 
-  // The one and only model call for this turn.
+  // The one and only interpretation call for this turn.
   const raw = await withUsage(
     { purpose: "copilot", tutorId: input.tutorId, studentId: input.studentId },
     () =>
       complete({
         system,
         user,
-        schema: AnswerSchema,
-        schemaName: "CopilotAnswer",
+        schema: TurnSchema,
+        schemaName: "CopilotTurn",
         model: MODEL_FAST,
-        maxTokens: 900,
+        maxTokens: 1200,
         effort: "low",
         timeoutMs: 60_000,
       }),
   );
 
-  const answer = raw.answer.trim();
+  let proposal: CopilotProposal | undefined;
+  let say: string | undefined;
+  if (actionable && raw.intent === "create_lesson") {
+    if (!plan) {
+      say = "This student has no lesson plan yet. Make one first, and then I can draft a lesson on it.";
+    } else {
+      ({ proposal, say } = await runAction(() =>
+        proposeLessonCreation({ ctx: context, plan, extract: createExtract(raw.lesson) }),
+      ));
+    }
+  } else if (actionable && raw.intent === "edit_lesson") {
+    if (!plan) {
+      say = "This student has no lesson plan yet, so there is no lesson to change.";
+    } else if (!raw.edit) {
+      say = "What should I change? Name the lesson and the slide, and say what you want changed.";
+    } else {
+      ({ proposal, say } = await runAction(() =>
+        proposeLessonEdit({ plan, card: card ?? null, extract: editExtract(raw.edit) }),
+      ));
+    }
+  }
+
+  const answer = (say ?? raw.answer).trim();
   const at = new Date().toISOString();
   const messages: CopilotMessage[] = [
     { role: "tutor", text: question, at },
@@ -110,7 +224,7 @@ export async function answerCopilotTurn(input: {
       });
   if (!conversation) throw new CopilotRefused(404, "No such conversation.");
 
-  return { conversationId: conversation.id, answer };
+  return { conversationId: conversation.id, answer, ...(proposal && { proposal }) };
 }
 
 /** A ready response for the route, without coupling this module to Next. */
@@ -143,6 +257,7 @@ export async function handleCopilotTurn(
     typeof body.studentName === "string" ? body.studentName.trim() || undefined : undefined;
   const conversationId =
     typeof body.conversationId === "string" ? body.conversationId.trim() || undefined : undefined;
+  const cardId = typeof body.cardId === "string" ? body.cardId.trim().slice(0, 80) || undefined : undefined;
 
   let conversation = null;
   if (conversationId) {
@@ -192,12 +307,14 @@ export async function handleCopilotTurn(
       studentId: choice.student.id,
       question,
       conversationId,
+      ...(cardId && { cardId }),
     });
     return {
       status: 200,
       body: {
         conversationId: result.conversationId,
         answer: result.answer,
+        ...(result.proposal && { proposal: result.proposal }),
         student: { id: choice.student.id, name: choice.student.name },
       },
     };

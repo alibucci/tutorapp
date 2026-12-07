@@ -1459,6 +1459,111 @@ export type CopilotConversation = {
 };
 
 // ---------------------------------------------------------------------------
+// What the copilot proposes (F07-T03)
+// ---------------------------------------------------------------------------
+
+/** One thing the tutor should look at before keeping a proposal. */
+export type CopilotProposalNote = {
+  severity: "problem" | "check" | "note";
+  text: string;
+};
+
+/** One slide of a drafted lesson, as the proposal's preview lists it. */
+export type CopilotProposalSlide = {
+  /** The slide's place in the lesson, 1-based. */
+  number: number;
+  part: string;
+  layout?: string;
+  title: string;
+  /** The first thing the slide shows: a point, a word, a question. */
+  line?: string;
+};
+
+/** One slide a proposal changes, with the slide it replaces. */
+export type CopilotProposalItem = {
+  slideId: string;
+  /** Its place in the lesson, 1-based. */
+  number: number;
+  status: "changed" | "new" | "removed";
+  /** "same": nothing changes; "look": only how it looks; "teaching": what it teaches. */
+  kind: "same" | "look" | "teaching";
+  /** What changes, in the editor's words ("Title", "Quiz"). */
+  changed: string[];
+  before?: { title: string; line?: string };
+  after?: { title: string; line?: string };
+  notes: CopilotProposalNote[];
+};
+
+/** One field of a lesson card a proposal changes. */
+export type CopilotProposalChange = {
+  field: "topic" | "goal" | "words";
+  from: string;
+  to: string;
+};
+
+/**
+ * A lesson the copilot drafted but has not put on the plan (F07-T03). The
+ * existing F03/F04 builder wrote it from the tutor's brief; the tutor keeps it
+ * or discards it. One at a time per plan - a newer draft replaces it - and it
+ * is never a record of anything taught. T05's shared approval registry will
+ * replace this holding place.
+ */
+export type CopilotCreateDraft = {
+  id: string;
+  planId: string;
+  at: string;
+  /** The tutor's request, in their words. */
+  request: string;
+  /** The card the builder wrote, materials and all. Not in the plan's `cards` until kept. */
+  card: PlanCard;
+  /** What the request set, and what the records already knew. */
+  fields: {
+    topic: string;
+    level?: string;
+    minutes: number;
+    objectives: string[];
+    wishes?: string;
+  };
+  /** What to look at before keeping it: the lesson checks, and what this slice does not do. */
+  notes: CopilotProposalNote[];
+};
+
+/**
+ * What the copilot proposes, as the tutor's card in the chat shows it. Nothing
+ * here has been saved: applying it goes through an existing save (the lesson
+ * card's own save, or the slides' save), never a new write path.
+ */
+export type CopilotProposal = {
+  /** create_lesson: the draft's id; the others: this proposal's own id, not stored. */
+  id: string;
+  kind: "create_lesson" | "edit_slides" | "edit_card";
+  planId: string;
+  cardId?: string;
+  title: string;
+  /** One line: what keeping it will do. */
+  summary: string;
+  fields?: {
+    topic: string;
+    level?: string;
+    minutes: number;
+    objectives: string[];
+    wishes?: string;
+  };
+  /** create_lesson: the materials as written. */
+  slides?: CopilotProposalSlide[];
+  /** edit_slides: the slides it changes, with what changes on each. */
+  items?: CopilotProposalItem[];
+  /** edit_card: the card's fields, before and after. */
+  changes?: CopilotProposalChange[];
+  notes: CopilotProposalNote[];
+  /** How applying it goes through an existing save. */
+  apply:
+    | { via: "draft"; draftId: string }
+    | { via: "slide-ops"; cardId: string; ops: unknown[] }
+    | { via: "card-fields"; cardId: string; fields: { topic?: string; goal?: string; words?: string[] } };
+};
+
+// ---------------------------------------------------------------------------
 // Lesson plans and their materials
 // ---------------------------------------------------------------------------
 
@@ -2294,6 +2399,13 @@ export type LessonPlan = {
   brief?: PlanBrief;
   /** A drafted structure waiting for the tutor to approve or discard. */
   proposal?: PlanProposal;
+  /**
+   * A lesson the copilot drafted and the tutor has not kept or discarded yet
+   * (F07-T03). Not on the board: it is not a card of the plan until kept, and
+   * nothing is sent or published by it. One at a time; a newer draft replaces
+   * it. T05's approval registry will take this over.
+   */
+  copilotDraft?: CopilotCreateDraft;
   /** The last proposal approved: approving it again is a no-op, not a second copy. */
   appliedProposalId?: string;
   /**
