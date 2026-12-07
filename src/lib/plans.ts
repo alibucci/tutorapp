@@ -168,6 +168,15 @@ export function isOpenPlan(p: Pick<LessonPlan, "archivedAt" | "lifecycle">): boo
   return p.lifecycle !== "completed" && p.lifecycle !== "superseded";
 }
 
+/**
+ * Whether a plan may generate new work (F08-T06 finding, 8 Dec 2026): a
+ * paused plan still holds its slot, so it is "open" for isOpenPlan, but it
+ * must not spend a model call or add cards until the tutor resumes it.
+ */
+export function generationOpen(p: Pick<LessonPlan, "archivedAt" | "lifecycle">): boolean {
+  return isOpenPlan(p) && p.lifecycle !== "paused";
+}
+
 function matchesWho(p: LessonPlan, who: { studentId?: string; groupId?: string }): boolean {
   return Boolean((who.studentId && p.studentId === who.studentId) || (who.groupId && p.groupId === who.groupId));
 }
@@ -322,6 +331,8 @@ function message(e: unknown): string {
 
 /** Suggest `count` more cards, after the request has answered. */
 export async function startMonth(plan: LessonPlan, count: number): Promise<LessonPlan | null> {
+  // A paused plan builds nothing until the tutor resumes it (F08-T06 finding).
+  if (!generationOpen(plan)) return null;
   const marked = await updatePlan(plan.id, { suggesting: { since: new Date().toISOString() }, suggestError: undefined });
   after(() =>
     once(`month:${plan.id}`, plan, async () => {
@@ -391,6 +402,8 @@ export function isDrafting(plan: Pick<LessonPlan, "drafting">): boolean {
  * as it was too, with the reason in `draftError`.
  */
 export async function startDraft(plan: LessonPlan, brief: PlanBrief): Promise<{ plan: LessonPlan | null; started: boolean }> {
+  // A paused plan drafts nothing until the tutor resumes it (F08-T06 finding).
+  if (!generationOpen(plan)) return { plan: null, started: false };
   const id = randomUUID();
   const mark = { started: false };
   const marked = await updatePlan(plan.id, (current) => {

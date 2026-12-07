@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { LIMIT, readJson } from "@/lib/http";
-import { MONTH_DEFAULT, MONTH_MAX, fullBoardMessage, isSuggesting, roomOn, newCard, planFor, startBuild, startMonth, studentsOf } from "@/lib/plans";
+import { MONTH_DEFAULT, MONTH_MAX, fullBoardMessage, generationOpen, isSuggesting, roomOn, newCard, planFor, startBuild, startMonth, studentsOf } from "@/lib/plans";
 import { nextLiveStory, storyFor, storyOpen } from "@/lib/storySlides";
 import { cardById as characterCardById, characterOpenTo, nextCardInCategory } from "@/lib/character";
 import { updatePlan } from "@/lib/store";
@@ -52,6 +52,8 @@ export async function POST(request: Request, { params }: Params) {
   if (room <= 0) return NextResponse.json({ error: fullBoardMessage(plan) }, { status: 409 });
 
   if (body.mode === "month") {
+    // A paused plan builds nothing; say so instead of answering with silence (F08-T06 finding).
+    if (!generationOpen(plan)) return NextResponse.json({ error: "This plan is paused. Resume it to build more lessons." }, { status: 409 });
     if (isSuggesting(plan)) return NextResponse.json(plan, { status: 202 });
     const count = Number(body.count ?? MONTH_DEFAULT);
     if (!Number.isInteger(count) || count < 1 || count > MONTH_MAX) {

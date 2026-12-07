@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { LIMIT, readJson } from "@/lib/http";
 import { BRIEF_LIMITS, cleanBrief } from "@/lib/planEngine";
-import { isOpenPlan, planFor, startDraft } from "@/lib/plans";
+import { generationOpen, isOpenPlan, planFor, startDraft } from "@/lib/plans";
 import { briefSources } from "@/lib/sourceSteps";
 import { planEngineOpenTo } from "@/lib/tutorList";
 
@@ -33,6 +33,8 @@ export async function POST(request: Request, { params }: Params) {
     if ("error" in sources) return NextResponse.json({ error: sources.error }, { status: 400 });
     planned = { ...brief, sourceSteps: sources.sourceSteps };
   }
+  // A paused plan drafts nothing; say so instead of answering with silence (F08-T06 finding).
+  if (!generationOpen(found.plan)) return NextResponse.json({ error: "This plan is paused. Resume it to draft goals." }, { status: 409 });
   const { plan, started } = await startDraft(found.plan, planned);
   return NextResponse.json({ plan, started }, { status: 202 });
 }
