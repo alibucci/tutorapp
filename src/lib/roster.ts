@@ -36,3 +36,19 @@ export function filterRoster<T extends RosterEntry>(
 export function groupNamesFor(studentId: string, groups: RosterGroup[]): string[] {
   return groups.filter((g) => g.studentIds.includes(studentId)).map((g) => g.name);
 }
+
+export type GroupMember = { id: string; name: string; href: string | null };
+
+/**
+ * A group's members as they should be listed on the groups page: each child
+ * still on the tutor's list links to their own page; a child who is no longer
+ * listed (archived) is named plainly with no link, and no id is exposed.
+ */
+export function groupMembers(group: { studentIds: string[] }, students: RosterEntry[]): GroupMember[] {
+  return group.studentIds.map((id) => {
+    const s = students.find((k) => k.id === id);
+    return s
+      ? { id, name: s.name, href: `/student/${encodeURIComponent(id)}` }
+      : { id, name: "(archived child)", href: null };
+  });
+}

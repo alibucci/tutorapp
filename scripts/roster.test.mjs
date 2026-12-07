@@ -40,3 +40,23 @@ test("group labels list the groups a child is in", () => {
   assert.deepEqual(groupNamesFor("a", groups), ["Tuesday, little ones"]);
   assert.deepEqual(groupNamesFor("b", groups), []);
 });
+
+import { groupMembers } from "../src/lib/roster.ts";
+
+test("group members link to each listed child's own page", () => {
+  const m = groupMembers(groups[0], kids);
+  assert.deepEqual(m.map((x) => [x.name, x.href]), [
+    ["Zoë Example", "/student/a"],
+    ["Mia Test", "/student/c"],
+  ]);
+});
+
+test("a child no longer on the list is named plainly, with no link", () => {
+  const m = groupMembers({ studentIds: ["a", "gone"] }, kids);
+  assert.equal(m[1].name, "(archived child)");
+  assert.equal(m[1].href, null);
+});
+
+test("an empty group has no members", () => {
+  assert.deepEqual(groupMembers(groups[1], kids), []);
+});
