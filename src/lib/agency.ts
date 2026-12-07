@@ -8,6 +8,8 @@ import {
   listTutors,
   logAgencyEvent,
   logAgencyMove,
+  logReportAccess,
+  revokeStudentReports,
   updateAgency,
   updateStudent,
   updateTutor,
@@ -409,5 +411,18 @@ export async function moveStudentWithinAgency(
     toTutorId,
     by: agencyActor(session),
   });
+
+  // The child's weekly notes were published for the family link while the old
+  // tutor taught them (F16-T04). The move revokes that visibility; the notes
+  // and their publication lines stay, and the new tutor publishes again by
+  // approving. Nothing is sent anywhere (D42).
+  if (await revokeStudentReports(moved.id, "tutor-changed")) {
+    await logReportAccess({
+      event: "report.revoked",
+      studentId: moved.id,
+      reason: "tutor-changed",
+      by: agencyActor(session),
+    });
+  }
   return { student: moved };
 }

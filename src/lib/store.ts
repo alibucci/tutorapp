@@ -250,6 +250,87 @@ export async function logAgencyEvent(entry: {
   await fs.appendFile(path.join(AUDIT_DIR, "agency-events.jsonl"), `${JSON.stringify({ at: new Date().toISOString(), ...entry })}\n`);
 }
 
+/**
+ * An append-only line per weekly-note publication, view and revocation
+ * (F16-T04). Publication here is visibility on the family's own page, not a
+ * send: there is no delivery line, no channel, no recipient address and no
+ * retry, because nothing leaves the app (D42). A line keeps ids and timestamps
+ * only - the report, the child, the tutor who published it, how the family
+ * reached it - plus a one-way fingerprint of the link, never the key itself,
+ * never a name and never a word of the note.
+ *
+ * Publishing and revoking are states, not events: the same report published
+ * again by the same tutor, or the same child's access revoked for the same
+ * reason and the same old link, is already on the record and is not appended
+ * twice. A view is appended every time, because each one is another moment.
+ * Old lines are never rewritten. The file is separate from the other audit
+ * logs so each keeps its exact shape.
+ */
+export type ReportAccessEvent =
+  | { event: "report.published"; reportId: string; studentId: string; tutorId: string; keyId?: string }
+  | { event: "report.viewed"; reportId: string; studentId: string; via: "link" | "family"; keyId?: string }
+  | {
+      event: "report.revoked";
+      studentId: string;
+      reason: "link-regenerated" | "child-archived" | "tutor-changed";
+      by: string;
+      keyId?: string;
+    };
+
+export async function logReportAccess(entry: ReportAccessEvent): Promise<void> {
+  const file = path.join(AUDIT_DIR, "parent-reports.jsonl");
+  const line = { at: new Date().toISOString(), ...entry };
+  try {
+    await fs.mkdir(AUDIT_DIR, { recursive: true });
+    if (entry.event !== "report.viewed") {
+      const rows = (await fs.readFile(file, "utf8").catch(() => ""))
+        .split("\n")
+        .filter(Boolean)
+        .map((text) => {
+          try {
+            return JSON.parse(text) as ReportAccessEvent;
+          } catch {
+            return null; // an unreadable line must not stop a new one
+          }
+        })
+        .filter((row): row is ReportAccessEvent => row !== null);
+      const duplicate = rows.some((row) =>
+        entry.event === "report.published"
+          ? row.event === "report.published" && row.reportId === entry.reportId && row.tutorId === entry.tutorId
+          : row.event === "report.revoked" &&
+            row.studentId === entry.studentId &&
+            row.reason === entry.reason &&
+            row.keyId === entry.keyId,
+      );
+      if (duplicate) return;
+    }
+    await fs.appendFile(file, `${JSON.stringify(line)}\n`);
+  } catch (e) {
+    // A full disk loses an audit line, not the family's page or the tutor's
+    // save: the note itself is still the record of what was published.
+    console.error(`[store] could not write the report access line: ${e instanceof Error ? e.message : e}`);
+  }
+}
+
+/**
+ * The tutor relationship ended (F16-T04): every note of this child stops being
+ * shown on the family page, while the notes and their publication lines stay -
+ * the audit still says they existed. A tutor who now teaches the child
+ * publishes a note again by approving it. Only the move path calls this; a
+ * regenerated link and an archived child are refused at the link itself.
+ */
+export async function revokeStudentReports(studentId: string, reason: "tutor-changed"): Promise<number> {
+  const reports = await listReports(studentId);
+  const at = new Date().toISOString();
+  let revoked = 0;
+  for (const report of reports) {
+    if (report.revokedAt && report.revokedReason === reason) continue;
+    await updateRecord<ParentReport>(REPORT_DIR, report.id, () => ({ revokedAt: at, revokedReason: reason }));
+    revoked += 1;
+  }
+  return revoked;
+}
+
 async function readAll<T>(dir: string): Promise<T[]> {
   await ensureDirs();
   const files = await fs.readdir(dir);

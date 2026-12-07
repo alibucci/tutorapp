@@ -145,6 +145,75 @@ export function reportVisibleToParent(report: ParentReport, current: ParentRepor
   return Boolean(report.approvedAt) && !reportIsStale(report, current);
 }
 
+/**
+ * How a family reached the note: their private link, or their signed-in
+ * family page. Both are the same family; the link is the exact one that
+ * belongs to this child.
+ */
+export type ReportViewer = { via: "link"; key: string } | { via: "family"; studentId: string };
+
+/**
+ * Why a note is (not) shown. The parent's page only ever renders "visible";
+ * the reason is for the tests and for anyone reading a screen that had to
+ * explain itself.
+ */
+export type ReportAccess = "visible" | "wrong-family" | "archived" | "revoked" | "unapproved" | "stale";
+
+/**
+ * Who may see a weekly note (F16-T04, D42).
+ *
+ * Publication is visibility, not sending: an approved, non-stale note is
+ * shown on the family's own page behind the link that already belongs to
+ * that child. Nothing is sent anywhere - no email, WhatsApp, push or text -
+ * so there is no send state, no recipient address, no retry and no outbound
+ * call to add here later. Do not grow one: if the summary is ever delivered
+ * somewhere, that is a new product decision, not a missing branch.
+ *
+ * The link is the authorisation: it must be this child's own parentKey,
+ * exactly, on a record that is not archived. A sibling's link, another
+ * family's link and a made-up link all reach no note. The current tutor must
+ * also be the one who published it: when the child moves to another tutor,
+ * the old tutor's publication stops showing until the new tutor publishes it
+ * again (see revokeStudentReports in the store). Approval and evidence stay
+ * where they were - reportVisibleToParent is reused, never re-implemented.
+ */
+export function reportAccess(
+  report: ParentReport,
+  student: Pick<Student, "id" | "parentKey" | "tutorId" | "archivedAt">,
+  current: ParentReportEvidence,
+  viewer: ReportViewer,
+): ReportAccess {
+  if (report.studentId !== student.id) return "wrong-family";
+  if (viewer.via === "link") {
+    if (!viewer.key || viewer.key !== student.parentKey) return "wrong-family";
+  } else if (viewer.studentId !== student.id) {
+    return "wrong-family";
+  }
+  if (student.archivedAt) return "archived";
+  if (report.revokedAt || (report.publishedBy && report.publishedBy !== student.tutorId)) return "revoked";
+  if (!report.approvedAt) return "unapproved";
+  if (reportIsStale(report, current)) return "stale";
+  return "visible";
+}
+
+/** The page's rule: only this one result is rendered. */
+export function reportVisibleToFamily(
+  report: ParentReport,
+  student: Pick<Student, "id" | "parentKey" | "tutorId" | "archivedAt">,
+  current: ParentReportEvidence,
+  viewer: ReportViewer,
+): boolean {
+  return reportAccess(report, student, current, viewer) === "visible";
+}
+
+/**
+ * A one-way fingerprint of the family link for the audit: enough to say which
+ * link could open the note, never the link itself (a key, not a name).
+ */
+export function linkFingerprint(key: string): string {
+  return createHash("sha256").update(key).digest("hex").slice(0, 16);
+}
+
 const revision = (kind: ParentReportRevision["kind"], by: string, at: string, body: ParentReportBody): ParentReportRevision => ({
   at,
   by,
@@ -242,6 +311,15 @@ export function applyReportPatch(
     }
     // Approving again is safe: it keeps the first approval time.
     next.approvedAt = next.approvedAt ?? now;
+    // Publication is visibility on the family's page (F16-T04): the first
+    // approval is when the family could first see it, and the tutor approving
+    // now is the one it is published for. Nothing is sent (D42). A note that
+    // was revoked because the child changed tutor becomes visible again when
+    // the tutor who now teaches them approves it.
+    next.publishedAt = next.publishedAt ?? now;
+    next.publishedBy = by;
+    delete next.revokedAt;
+    delete next.revokedReason;
     // An approval overrides an earlier rejection.
     delete next.rejectedAt;
     delete next.rejectionReason;
