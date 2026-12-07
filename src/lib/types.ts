@@ -1395,6 +1395,38 @@ export type StudentGroup = {
 };
 
 // ---------------------------------------------------------------------------
+// The teaching copilot (F07-T02)
+// ---------------------------------------------------------------------------
+
+/**
+ * One message in a copilot conversation. `tutor` is what the tutor typed,
+ * `copilot` what the model answered. Text only: a conversation is a short
+ * chat window, never a system of record.
+ */
+export type CopilotMessage = {
+  role: "tutor" | "copilot";
+  text: string;
+  at: string;
+};
+
+/**
+ * One copilot conversation: the tutor, exactly one of their own students, and
+ * a bounded list of messages. Kept so a tutor can resume a chat - not as a
+ * record of what was taught or decided. Both ids are carried so a resumed
+ * conversation can never be opened by another tutor or against another child.
+ */
+export type CopilotConversation = {
+  id: string;
+  tutorId: string;
+  studentId: string;
+  /** The first question, shortened, for the list. */
+  title: string;
+  createdAt: string;
+  updatedAt: string;
+  messages: CopilotMessage[];
+};
+
+// ---------------------------------------------------------------------------
 // Lesson plans and their materials
 // ---------------------------------------------------------------------------
 

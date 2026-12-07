@@ -30,6 +30,7 @@ export type UsagePurpose =
   | "parent_report"
   | "skills"
   | "weekly_brief"
+  | "copilot"
   | "image"
   | "speech"
   | "pronunciation"
@@ -46,6 +47,7 @@ export const PURPOSE_LABELS: Record<UsagePurpose, string> = {
   parent_report: "Parent report",
   skills: "Skills",
   weekly_brief: "Weekly brief",
+  copilot: "Copilot",
   image: "Pictures",
   speech: "Speech to text",
   pronunciation: "Pronunciation checks",

@@ -69,3 +69,12 @@ export async function planEngineOpenTo(tutorId: string): Promise<boolean> {
 export async function characterOpenTo(tutorId: string): Promise<boolean> {
   return (await tutorListed("CHARACTER_TUTORS", tutorId)) && (await plansOpenTo(tutorId));
 }
+
+/**
+ * The teaching copilot (F07-T02): read-only questions about one of the
+ * tutor's own students, for the tutors listed in COPILOT_TUTORS. Unset:
+ * nobody; the page and the API answer "not found" and nothing else changes.
+ */
+export function copilotOpenTo(tutorId: string): Promise<boolean> {
+  return tutorListed("COPILOT_TUTORS", tutorId);
+}

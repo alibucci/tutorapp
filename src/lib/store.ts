@@ -1,7 +1,17 @@
 import { promises as fs } from "fs";
 import path from "path";
 import { randomBytes, randomUUID } from "crypto";
-import type { LearningPolicy, Lesson, LessonPlan, ParentReport, Student, StudentGroup, Tutor } from "./types";
+import type {
+  CopilotConversation,
+  CopilotMessage,
+  LearningPolicy,
+  Lesson,
+  LessonPlan,
+  ParentReport,
+  Student,
+  StudentGroup,
+  Tutor,
+} from "./types";
 import type { Resource, ResourceText } from "./types";
 import type { CardRevisions } from "./slideRevisions";
 
@@ -19,10 +29,11 @@ const IMAGE_DIR = path.join(DATA_DIR, "images");
 const GROUP_DIR = path.join(DATA_DIR, "groups");
 const PLAN_DIR = path.join(DATA_DIR, "plans");
 const PLAN_IMAGE_DIR = path.join(DATA_DIR, "plan-images");
+const COPILOT_DIR = path.join(DATA_DIR, "copilot");
 
 async function ensureDirs() {
   await Promise.all(
-    [LESSON_DIR, STUDENT_DIR, TUTOR_DIR, REPORT_DIR, IMAGE_DIR, GROUP_DIR, PLAN_DIR, PLAN_IMAGE_DIR].map((d) =>
+    [LESSON_DIR, STUDENT_DIR, TUTOR_DIR, REPORT_DIR, IMAGE_DIR, GROUP_DIR, PLAN_DIR, PLAN_IMAGE_DIR, COPILOT_DIR].map((d) =>
       fs.mkdir(d, { recursive: true }),
     ),
   );
@@ -431,6 +442,60 @@ export async function listGroups(tutorId: string): Promise<StudentGroup[]> {
   return groups
     .filter((g) => g.tutorId === tutorId)
     .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+// --- copilot conversations (F07-T02) ---------------------------------------
+
+/**
+ * The chat is a short window, not a record: an old turn is dropped rather
+ * than letting a conversation grow into a second history of the child.
+ */
+export const COPILOT_MAX_MESSAGES = 40;
+/** A first question long enough for a title, short enough for a list row. */
+const COPILOT_TITLE_CHARS = 80;
+
+export async function createCopilotConversation(input: {
+  tutorId: string;
+  studentId: string;
+  title: string;
+  messages?: CopilotMessage[];
+}): Promise<CopilotConversation> {
+  await ensureDirs();
+  const at = new Date().toISOString();
+  const conversation: CopilotConversation = {
+    id: randomUUID(),
+    tutorId: input.tutorId,
+    studentId: input.studentId,
+    title: input.title.trim().slice(0, COPILOT_TITLE_CHARS) || "New conversation",
+    createdAt: at,
+    updatedAt: at,
+    messages: (input.messages ?? []).slice(-COPILOT_MAX_MESSAGES),
+  };
+  await writeJson(path.join(COPILOT_DIR, `${conversation.id}.json`), conversation);
+  return conversation;
+}
+
+export async function getCopilotConversation(id: string): Promise<CopilotConversation | null> {
+  return readJson<CopilotConversation>(recordPath(COPILOT_DIR, id));
+}
+
+/** One tutor's conversations, newest activity first. */
+export async function listCopilotConversations(tutorId: string): Promise<CopilotConversation[]> {
+  const rows = await readAll<CopilotConversation>(COPILOT_DIR);
+  return rows
+    .filter((c) => c.tutorId === tutorId)
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+}
+
+/** Add turns under the conversation's lock; the oldest fall off at the cap. */
+export async function appendCopilotMessages(
+  id: string,
+  messages: CopilotMessage[],
+): Promise<CopilotConversation | null> {
+  return updateRecord<CopilotConversation>(COPILOT_DIR, id, (current) => ({
+    messages: [...current.messages, ...messages].slice(-COPILOT_MAX_MESSAGES),
+    updatedAt: new Date().toISOString(),
+  }));
 }
 
 // --- lesson plans ------------------------------------------------------------
