@@ -135,6 +135,25 @@ export async function canManageTutor(session: Session, tutor: Tutor): Promise<bo
   return canManageAgency(session, tutor.agencyId);
 }
 
+/**
+ * The agency whose shared resources this tutor may see (F17-T04).
+ *
+ * Undefined means "no agency-shared material": the feature is off, the tutor
+ * is not in an agency (the implicit single tenant), the tutor is suspended, or
+ * the agency is archived. Their own library is unaffected - `tutorId` stays
+ * the owner's always. Fail-closed: a stale `agencyId` on a resource is never
+ * enough on its own; the viewer and the resource's owner must both still be
+ * active members of an open agency.
+ */
+export async function agencyScopeOf(tutorId: string): Promise<string | undefined> {
+  if (!agencyTenantsEnabled() || !tutorId) return undefined;
+  const tutor = await getTutor(tutorId);
+  if (!tutor || !tutor.active || !tutor.agencyId) return undefined;
+  const agency = await getAgency(tutor.agencyId);
+  if (!agency || agency.archivedAt) return undefined;
+  return agency.id;
+}
+
 /** The tutors of one agency. Empty while the feature is off. */
 export async function agencyTutorIds(agencyId: string): Promise<string[]> {
   if (!agencyTenantsEnabled() || !agencyId) return [];

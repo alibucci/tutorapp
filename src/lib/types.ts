@@ -2749,9 +2749,22 @@ export type ResourceScope = { kind: "tutor" | "group" | "student"; id: string };
  */
 export type Resource = {
   id: string;
-  /** The owner. Nobody else sees it, by id or by URL. */
+  /** The owner. Nobody else sees it, by id or by URL, unless it is shared below. */
   tutorId: string;
   scope: ResourceScope;
+  /**
+   * F17-T04: the agency this resource is shared with by its owner. Absent: the
+   * owner's alone, as every resource was before. Present: the agency's active
+   * tutors may see it and attach it to their own lessons as a supplement only;
+   * no tutor outside that agency ever sees it. Revoking clears this field - the
+   * one record, its file and its text are never copied or moved (ARCH-F17).
+   * Only meaningful while AGENCY_TENANTS is on.
+   */
+  agencyId?: string;
+  /** When the owner last shared it with that agency (F17-T04). */
+  sharedAt?: string;
+  /** Who shared it: "tutor:<id>" (F17-T04). Provenance only; `tutorId` stays the owner. */
+  sharedBy?: string;
   title: string;
   kind: ResourceKind;
   /** "2nd edition", "2024". */

@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from "crypto";
+import { agencyScopeOf } from "./agency";
 import { extractResource, sniffResource } from "./resourceFiles";
 import { groundingFor, isIncluded, withDeletedSource, type Grounding, type GroundingDoc } from "./resourceGrounding";
 import {
@@ -9,6 +10,7 @@ import {
   listPlans,
   listResources,
   listStudents,
+  listTutors,
   readResourceText,
   removeResourceContent,
   saveResource,
@@ -82,6 +84,84 @@ export function latestRevisions(rows: Resource[]): Resource[] {
     if (!now || r.revision > now.revision) best.set(r.family, r);
   }
   return rows.filter((r) => best.get(r.family) === r);
+}
+
+// ---------------------------------------------------------------------------
+// Agency-shared resources (F17-T04)
+// ---------------------------------------------------------------------------
+
+/**
+ * What the precedent is, said where a shared resource is offered. A shared
+ * resource is an additive suggestion: it may be used on top of a lesson, but
+ * it never replaces the tutor's plan, an approved mandatory objective, a
+ * student's own requirements, or the tutor's and student's personalization.
+ * A formal per-agency policy editor is a documented gap, not invented here.
+ */
+export const SHARED_RESOURCE_NOTE =
+  "Shared with your agency. A shared resource is an additive suggestion: it can be added on top of a lesson, but it never overrides your plan, an approved mandatory objective, a student's specific requirements, or your and the student's personalization.";
+
+/**
+ * A shared resource on another tutor's card is only ever a supplement: it
+ * never becomes the basis of the lesson and cannot be made mandatory for one
+ * activity either. Any role the card asked for is replaced here, at attach
+ * time and again at build time - never silently honoured.
+ */
+export function sharedAttachment(a: CardResource): CardResource {
+  const { blocks: _blocks, ...rest } = a;
+  void _blocks;
+  return { ...rest, use: "supplement" };
+}
+
+/**
+ * What one of this agency's other active tutors has shared: the same records,
+ * never copies. Empty while the feature is off, the viewer has no open agency,
+ * or the owner has left/suspended or archived the resource. The owner's own
+ * resources are not in the pool - they come from their own library, so nothing
+ * is listed twice.
+ */
+export type AgencySharedPool = { agencyId: string; rows: Resource[] };
+
+export async function agencySharedPool(tutorId: string): Promise<AgencySharedPool | null> {
+  const agencyId = await agencyScopeOf(tutorId);
+  if (!agencyId) return null;
+  const members = new Set((await listTutors()).filter((t) => t.agencyId === agencyId && t.active).map((t) => t.id));
+  const rows = (await listAllResources()).filter(
+    (r) =>
+      r.agencyId === agencyId &&
+      r.tutorId !== tutorId &&
+      members.has(r.tutorId) &&
+      r.scope.kind === "tutor" &&
+      !r.deletedAt &&
+      !r.archivedAt,
+  );
+  return { agencyId, rows };
+}
+
+/**
+ * The tutor's own library plus what their agency shares with them, newest
+ * first. The one record is the same resource: no duplicate, no second file
+ * store. While AGENCY_TENANTS is off this is exactly `libraryOf`.
+ */
+export async function visibleLibraryOf(tutorId: string): Promise<Resource[]> {
+  const own = await libraryOf(tutorId);
+  const shared = await agencySharedPool(tutorId);
+  if (!shared?.rows.length) return own;
+  return [...own, ...shared.rows].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+/**
+ * Whether a resource may be attached to this plan: the tutor's own in scope,
+ * or one shared to their open agency (`sharedIds` comes from agencySharedPool).
+ * Synchronous and pure so the build and the attach route use the same rule.
+ */
+export function usableByPlan(
+  r: Resource | null | undefined,
+  plan: Pick<LessonPlan, "tutorId" | "studentId" | "groupId">,
+  sharedIds: ReadonlySet<string> = new Set(),
+): r is Resource {
+  if (!r || r.deletedAt || r.archivedAt) return false;
+  if (r.tutorId === plan.tutorId) return scopeFits(r.scope, plan);
+  return r.scope.kind === "tutor" && sharedIds.has(r.id);
 }
 
 /** Activities one attachment may name a role for: more than any outline has. */
@@ -447,12 +527,16 @@ export async function libraryOf(tutorId: string): Promise<Resource[]> {
  * What the picker offers on one plan: the newest revision of each usable
  * book, and an older revision where the card already has it attached (a
  * lesson built from the 1st edition stays on it until the tutor switches).
+ * Agency-shared resources are offered too (F17-T04); the attach route and the
+ * build keep them supplements only.
  */
 export async function offeredFor(
   plan: Pick<LessonPlan, "tutorId" | "studentId" | "groupId">,
   attached: string[] = [],
 ): Promise<Resource[]> {
-  const usable = (await listResources(plan.tutorId)).filter((r) => usableFor(r, plan));
+  const shared = await agencySharedPool(plan.tutorId);
+  const sharedIds = new Set(shared?.rows.map((r) => r.id) ?? []);
+  const usable = [...(await listResources(plan.tutorId)), ...(shared?.rows ?? [])].filter((r) => usableByPlan(r, plan, sharedIds));
   const latest = new Set(latestRevisions(usable));
   return usable.filter((r) => latest.has(r) || attached.includes(r.id));
 }
@@ -497,6 +581,10 @@ export async function deleteResource(tutorId: string, id: string): Promise<{ car
           unit: undefined,
           source: undefined,
           originalName: undefined,
+          // A deleted resource is nobody's to retrieve, and not the agency's.
+          agencyId: undefined,
+          sharedAt: undefined,
+          sharedBy: undefined,
           hash: "",
           size: 0,
           pages: 0,
@@ -552,6 +640,11 @@ export async function deleteResourcesScopedTo(scope: ResourceScope): Promise<num
  * Every resource is checked again here, at build time: one archived, deleted,
  * re-scoped or someone else's since it was attached is not sent. Names of
  * all the tutor's children are taken out of the excerpts.
+ *
+ * An agency-shared resource (F17-T04) is sent only as a supplement, whatever
+ * role the card stored: it is added on top and never becomes the basis of the
+ * lesson or of one activity, so it cannot silently override the plan, an
+ * approved mandatory objective, or the learner's personalization.
  */
 export async function resourceContext(
   plan: Pick<LessonPlan, "tutorId" | "studentId" | "groupId">,
@@ -561,11 +654,17 @@ export async function resourceContext(
   // One excluded for the card but given a role in an activity is still part of it.
   const attached = card.resources?.filter(isIncluded);
   if (!attached?.length || !(await resourcesOpenTo(plan.tutorId))) return undefined;
+  const shared = await agencySharedPool(plan.tutorId);
+  const sharedIds = new Set(shared?.rows.map((r) => r.id) ?? []);
   const docs: GroundingDoc[] = await Promise.all(
     attached.map(async (attach) => {
       const r = await getResource(attach.id);
-      if (!usableFor(r, plan)) return { attach, resource: null, text: null };
-      return { attach, resource: r, text: await readResourceText(r.id) };
+      if (!r) return { attach, resource: null, text: null };
+      const mine = r.tutorId === plan.tutorId && !r.deletedAt && !r.archivedAt && scopeFits(r.scope, plan);
+      if (!mine && !sharedIds.has(r.id)) return { attach, resource: null, text: null };
+      // The owner's own card role holds; another tutor's shared one is a supplement only.
+      const effective = r.tutorId === plan.tutorId ? attach : sharedAttachment(attach);
+      return { attach: effective, resource: r, text: await readResourceText(r.id) };
     }),
   );
   const names = [...(await listStudents(plan.tutorId, "active")), ...(await listStudents(plan.tutorId, "archived"))].map((s) => s.name);

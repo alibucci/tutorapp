@@ -36,16 +36,22 @@ function TextTag({ r }: { r: ResourceView }) {
 
 /**
  * The tutor's resource library: upload, change, new version, archive,
- * delete. Functional first; the look follows the other tutor pages.
+ * delete, and - inside an open agency (F17-T04) - share one resource with the
+ * agency or stop sharing it. Functional first; the look follows the other
+ * tutor pages. A resource another tutor shared is listed read-only, as a
+ * supplement only; its owner's child/group names are never shown.
  */
 export function ResourceLibrary({
   resources,
   groups,
   students,
+  share,
 }: {
   resources: ResourceView[];
   groups: Option[];
   students: Option[];
+  /** Present only while AGENCY_TENANTS is on and the tutor is in an open agency. */
+  share?: { agencyName: string; canShare: boolean; canRevokeAny: boolean; note: string };
 }) {
   const router = useRouter();
   const [uploading, setUploading] = useState<{ replaces?: ResourceView } | null>(resources.length ? null : {});
@@ -77,6 +83,7 @@ export function ResourceLibrary({
         short excerpts from it go to the lesson writer, with children&apos;s names taken out. Scanned pages and pictures are kept
         but not read.
       </p>
+      {share && <p className="note note-quiet">{share.note}</p>}
 
       {uploading ? (
         <div className="card card-pad">
@@ -97,7 +104,7 @@ export function ResourceLibrary({
       {live.length > 0 && (
         <ul className="card rows">
           {live.map((revs) => (
-            <BookRow key={revs[0].family} revs={revs} scopeName={scopeName} groups={groups} students={students} onNewVersion={() => setUploading({ replaces: revs[0] })} />
+            <BookRow key={revs[0].family} revs={revs} scopeName={scopeName} groups={groups} students={students} share={share} onNewVersion={() => setUploading({ replaces: revs[0] })} />
           ))}
         </ul>
       )}
@@ -110,7 +117,7 @@ export function ResourceLibrary({
           {showArchived && (
             <ul className="card rows">
               {archived.map((revs) => (
-                <BookRow key={revs[0].family} revs={revs} scopeName={scopeName} groups={groups} students={students} />
+                <BookRow key={revs[0].family} revs={revs} scopeName={scopeName} groups={groups} students={students} share={share} />
               ))}
             </ul>
           )}
@@ -125,41 +132,52 @@ function BookRow({
   scopeName,
   groups,
   students,
+  share,
   onNewVersion,
 }: {
   revs: ResourceView[];
   scopeName: (s: ResourceScope) => string;
   groups: Option[];
   students: Option[];
+  share?: { agencyName: string; canShare: boolean; canRevokeAny: boolean; note: string };
   onNewVersion?: () => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [older, setOlder] = useState(false);
   const r = revs[0];
-  if (editing) {
+  // `owned` is set by the page for the viewer; absent means this is the owner's own page (always true before F17-T04).
+  const owned = r.owned !== false;
+  if (editing && owned) {
     return (
       <li className="p-4">
         <EditForm r={r} groups={groups} students={students} onDone={() => setEditing(false)} />
       </li>
     );
   }
+  const canShare = owned && share?.canShare && r.scope.kind === "tutor" && (!r.archivedAt || Boolean(r.agencyId));
+  const canRevoke = (!owned && share?.canRevokeAny) || (owned && share?.canShare && Boolean(r.agencyId));
   return (
     <li className="p-4 stack-sm">
-      <ResourceLine r={r} scopeName={scopeName} />
+      <ResourceLine r={r} scopeName={scopeName} share={share} owned={owned} />
       <div className="flex flex-wrap gap-2">
-        <button className="btn btn-quiet btn-sm" onClick={() => setEditing(true)}>
-          Change
-        </button>
-        {onNewVersion && (
-          <button className="btn btn-quiet btn-sm" onClick={onNewVersion}>
-            New version
-          </button>
+        {owned && (
+          <>
+            <button className="btn btn-quiet btn-sm" onClick={() => setEditing(true)}>
+              Change
+            </button>
+            {onNewVersion && (
+              <button className="btn btn-quiet btn-sm" onClick={onNewVersion}>
+                New version
+              </button>
+            )}
+            <ArchiveButton r={r} />
+          </>
         )}
-        <ArchiveButton r={r} />
         <a className="btn btn-ghost btn-sm" href={`/api/resources/${r.id}/file`}>
           Download
         </a>
-        <DeleteButton r={r} />
+        {owned && <DeleteButton r={r} />}
+        {share && (canShare || canRevoke) && <ShareButton r={r} share={share} shared={Boolean(r.agencyId)} />}
       </div>
       {revs.length > 1 && (
         <div className="stack-sm">
@@ -169,12 +187,13 @@ function BookRow({
           {older &&
             revs.slice(1).map((o) => (
               <div key={o.id} className="card card-quiet p-3 stack-sm">
-                <ResourceLine r={o} scopeName={scopeName} />
+                <ResourceLine r={o} scopeName={scopeName} share={share} owned={o.owned !== false} />
                 <div className="flex flex-wrap gap-2">
                   <a className="btn btn-ghost btn-sm" href={`/api/resources/${o.id}/file`}>
                     Download
                   </a>
-                  <DeleteButton r={o} />
+                  {o.owned !== false && <DeleteButton r={o} />}
+                  {share && o.owned === false && share.canRevokeAny && <ShareButton r={o} share={share} shared={Boolean(o.agencyId)} />}
                 </div>
               </div>
             ))}
@@ -184,7 +203,53 @@ function BookRow({
   );
 }
 
-function ResourceLine({ r, scopeName }: { r: ResourceView; scopeName: (s: ResourceScope) => string }) {
+function ShareButton({
+  r,
+  share,
+  shared,
+}: {
+  r: ResourceView;
+  share: { agencyName: string };
+  shared: boolean;
+}) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <>
+      <button
+        className="btn btn-quiet btn-sm"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          setError(null);
+          const res = await api(`/api/resources/${r.id}/share`, { method: shared ? "DELETE" : "POST" });
+          setBusy(false);
+          if (!res.ok) {
+            setError(res.error);
+            return;
+          }
+          router.refresh();
+        }}
+      >
+        {shared ? "Stop sharing" : `Share with ${share.agencyName}`}
+      </button>
+      {error && <span className="t-caption t-muted">{error}</span>}
+    </>
+  );
+}
+
+function ResourceLine({
+  r,
+  scopeName,
+  share,
+  owned,
+}: {
+  r: ResourceView;
+  scopeName: (s: ResourceScope) => string;
+  share?: { agencyName: string };
+  owned: boolean;
+}) {
   const metaOnly = r.sourceKind === "book" || r.sourceKind === "video";
   return (
     <span className="min-w-0 block">
@@ -214,9 +279,10 @@ function ResourceLine({ r, scopeName }: { r: ResourceView; scopeName: (s: Resour
         )}
       </span>
       <span className="block t-caption t-muted mt-1">
-        {scopeName(r.scope)}
-        {r.source && ` · from ${r.source}`}
-        {r.originalName && ` · ${r.originalName}`}
+        {/* A shared resource's own scope can name another tutor's child or group: show only that it is shared. */}
+        {owned ? scopeName(r.scope) : "Shared with your agency - supplement only"}
+        {owned && r.source && ` · from ${r.source}`}
+        {owned && r.originalName && ` · ${r.originalName}`}
         {r.resourceNotes && ` · ${r.resourceNotes}`}
       </span>
       <span className="mt-1 flex flex-wrap gap-2">
@@ -225,6 +291,8 @@ function ResourceLine({ r, scopeName }: { r: ResourceView; scopeName: (s: Resour
         ) : (
           <TextTag r={r} />
         )}
+        {!owned && <span className="tag tag-info">Shared by your agency</span>}
+        {owned && r.agencyId && share && <span className="tag tag-info">Shared with {share.agencyName}</span>}
         {r.archivedAt && <span className="tag tag-quiet">Archived</span>}
       </span>
       {r.notes.map((n) => (
