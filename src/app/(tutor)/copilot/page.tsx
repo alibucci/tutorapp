@@ -2,18 +2,25 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { CopilotChat } from "@/components/copilot/CopilotChat";
 import { requireSession } from "@/lib/auth";
+import { createProposalView } from "@/lib/copilot/actions";
+import { copilotPlanFor } from "@/lib/copilot/context";
+import { todayCard } from "@/lib/plans";
 import { listCopilotConversations, listStudents } from "@/lib/store";
-import { copilotOpenTo } from "@/lib/tutorList";
+import { copilotOpenTo, plansOpenTo } from "@/lib/tutorList";
 
 export const dynamic = "force-dynamic";
 
 /**
- * The teaching copilot (F07-T02), for the tutors on COPILOT_TUTORS. Unset:
+ * The teaching copilot (F07-T02/T03), for the tutors on COPILOT_TUTORS. Unset:
  * the page is not found, like any other closed pilot.
  *
  * The screen is server-rendered from the store; the send is one POST to
  * /api/copilot. A conversation id in the URL is only a conversation this
  * tutor owns and whose student is still one of theirs.
+ *
+ * When the lesson-plan pilot is open too, the page also has the child's plan:
+ * the lessons an edit can be about, the next one planned as the default, and
+ * any lesson the copilot drafted and the tutor has not kept or discarded.
  */
 export default async function CopilotPage({
   searchParams,
@@ -63,6 +70,23 @@ export default async function CopilotPage({
   const studentId = conversation?.studentId ?? wantedStudent ?? students[0]?.id ?? "";
   const selected = all.find((row) => row.id === conversation?.id);
 
+  // What the copilot may act on (F07-T03): the child's plan, which the
+  // lesson-plan pilot owns, and its editable lessons. A Bible story or
+  // Character Development card is rebuilt whole from its card, so it is not
+  // offered here.
+  const plan = await copilotPlanFor(session.id, studentId);
+  const actionable = Boolean(plan) && (await plansOpenTo(session.id));
+  const editable = plan ? plan.cards.filter((card) => !card.story && !card.character) : [];
+  const lessons = editable.slice(0, 24).map((card) => ({
+    id: card.id,
+    topic: card.topic || "Untitled lesson",
+    slides: card.materials?.slides.length ?? 0,
+  }));
+  const next = plan ? todayCard(plan) : undefined;
+  const lessonId = editable.some((card) => card.id === next?.id) ? next!.id : editable[0]?.id;
+  // A draft the copilot prepared and the tutor has not decided on yet.
+  const draft = plan?.copilotDraft ? createProposalView(plan.copilotDraft) : undefined;
+
   if (!students.length) {
     return (
       <div className="stack-lg max-w-3xl">
@@ -88,6 +112,10 @@ export default async function CopilotPage({
       conversations={conversations}
       conversationId={conversation?.id}
       messages={selected?.messages ?? []}
+      lessons={actionable ? lessons : []}
+      {...(actionable && lessonId && { lessonId })}
+      actionable={actionable}
+      {...(draft && { initialProposal: draft })}
     />
   );
 }
