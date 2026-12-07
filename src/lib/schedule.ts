@@ -8,7 +8,9 @@ import type { LearningPolicy, LearningSchedule, ScheduleEvent } from "./types";
  * The rules, in short:
  * - only the latest slot that has come round counts: slots missed while the
  *   server was down, or long ago, never pile up into a backlog;
- * - a slot is dealt with once (made, deferred or skipped), whatever happens;
+ * - a slot is dealt with once (made, deferred or skipped); a failure is the
+ *   one exception - it gets a single retry inside the same window, and never
+ *   a review made late;
  * - a review the child has not finished, or a draft the tutor has not
  *   approved, holds the next one back - nothing required piles up;
  * - never more than `maxPerWeek` in any seven days, and never more than the
@@ -21,6 +23,8 @@ import type { LearningPolicy, LearningSchedule, ScheduleEvent } from "./types";
 const DAY = 86_400_000;
 /** A slot found later than this (the server was off) is let go, not made late. */
 export const LATE_LIMIT_MS = 12 * 3_600_000;
+/** A slot gets the first try, and one more if that one failed - both inside the window. */
+export const MAX_ATTEMPTS = 2;
 const LOG_KEPT = 20;
 
 export const DEFAULT_TIMEZONE = "Asia/Shanghai";
@@ -156,14 +160,33 @@ export type QueuedReview = {
 
 export type Decision =
   | { kind: "wait" }
-  | { kind: "make"; slot: Slot }
+  | { kind: "make"; slot: Slot; attempt: number }
   | { kind: "skip" | "defer"; slot: Slot; reason: string };
+
+/**
+ * Whether a slot already claimed can be tried once more: the last thing
+ * written for it was a finished failure, the one retry has not been used, and
+ * it is still inside the slot's window. A pending entry means a run is (or
+ * was) in flight, so it is never doubled.
+ */
+function retryDue(s: LearningSchedule, slot: Slot, now: number): boolean {
+  const last = s.log?.at(-1);
+  if (!last || last.slot !== slot.key) return false;
+  if (last.outcome !== "failed" || last.pending || last.deleted) return false;
+  if ((last.attempt ?? 1) >= MAX_ATTEMPTS) return false;
+  return now - slot.at <= LATE_LIMIT_MS;
+}
 
 /** What to do now. Nothing here acts: scheduler.ts does, under the learner's lock. */
 export function decide(s: LearningSchedule, reviews: QueuedReview[], now: number): Decision {
   if (!s.enabled || s.pausedAt || s.mode === "manual" || !s.reviewDays.length) return { kind: "wait" };
   const slot = latestSlot(s, now);
-  if (!slot || (s.lastSlot && slot.key <= s.lastSlot)) return { kind: "wait" };
+  if (!slot || (s.lastSlot && slot.key < s.lastSlot)) return { kind: "wait" };
+  if (slot.key === s.lastSlot) {
+    // A failed slot is tried once more, from where it stopped: the same
+    // review, not a second one, and never once the window has passed.
+    return retryDue(s, slot, now) ? { kind: "make", slot, attempt: MAX_ATTEMPTS } : { kind: "wait" };
+  }
   if (now - slot.at > LATE_LIMIT_MS) {
     return { kind: "skip", slot, reason: "Missed while the app was offline - not made late." };
   }
@@ -176,12 +199,24 @@ export function decide(s: LearningSchedule, reviews: QueuedReview[], now: number
   if (week >= s.maxPerWeek) {
     return { kind: "skip", slot, reason: `Already ${week} this week - the most the schedule allows.` };
   }
-  return { kind: "make", slot };
+  return { kind: "make", slot, attempt: 1 };
 }
 
 /** The schedule with an event added and the slot marked as dealt with. */
 export function logged(s: LearningSchedule, e: ScheduleEvent): LearningSchedule {
   return { ...s, lastSlot: e.slot, log: [...(s.log ?? []), e].slice(-LOG_KEPT) };
+}
+
+/**
+ * The schedule once a run has ended: its outcome takes the place of the
+ * "started" marker that was written when the slot was claimed. The marker is
+ * what the tutor sees if the run never got this far.
+ */
+export function settled(s: LearningSchedule, e: ScheduleEvent): LearningSchedule {
+  const kept = [...(s.log ?? [])];
+  const last = kept.at(-1);
+  if (last?.pending && last.slot === e.slot) kept.pop();
+  return { ...s, lastSlot: e.slot, log: [...kept, e].slice(-LOG_KEPT) };
 }
 
 // ---------------------------------------------------------------------------

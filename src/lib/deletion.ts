@@ -56,7 +56,7 @@ export function withoutLessons(student: Student, gone: ReadonlySet<string>): Par
   if (redo && (redo.length !== student.redo!.length || redo.some((r, i) => r !== student.redo![i]))) changed = true;
 
   const log = student.schedule?.log?.map((e) =>
-    e.lessonId && gone.has(e.lessonId) ? { ...e, lessonId: undefined } : e,
+    e.lessonId && gone.has(e.lessonId) ? { ...e, lessonId: undefined, deleted: true } : e,
   );
   if (log?.some((e, i) => e !== student.schedule!.log![i])) changed = true;
 

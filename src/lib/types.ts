@@ -795,6 +795,15 @@ export type ScheduleEvent = {
   outcome: "sent" | "awaiting_approval" | "deferred" | "skipped" | "failed";
   lessonId?: string;
   reason: string;
+  /** Which try at this slot: 1, or 2 for the one retry. Older entries carry none. */
+  attempt?: number;
+  /**
+   * Written when the slot is claimed, replaced by the outcome when the run
+   * ends. A pending entry still there is a run that stopped before finishing.
+   */
+  pending?: boolean;
+  /** The review this entry named was deleted: the slot is never made again. */
+  deleted?: boolean;
 };
 
 /** A learner's own practice schedule between lessons. */
