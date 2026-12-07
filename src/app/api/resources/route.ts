@@ -10,15 +10,16 @@ import {
   cleanBookMeta,
   cleanMeta,
   cleanVideoMeta,
-  libraryOf,
   offeredFor,
+  visibleLibraryOf,
   type ResourceMeta,
 } from "@/lib/resources";
 import { readResourceText } from "@/lib/store";
 
 /**
  * The tutor's resource library (F09).
- * - GET                      every resource of the tutor's, newest first.
+ * - GET                      every resource of the tutor's, newest first, plus
+ *                            what their agency shares with them (F17-T04).
  * - GET ?planId=&cardId=     what may be attached on that plan's card.
  * - POST (multipart)         upload: file, title, kind, edition, unit, source,
  *                            scopeKind, scopeId, rights=yes, replaces (a new revision).
@@ -28,13 +29,13 @@ export async function GET(request: Request) {
   if (!session) return NextResponse.json({ error: "Not found." }, { status: 404 });
   const url = new URL(request.url);
   const planId = url.searchParams.get("planId");
-  if (!planId) return NextResponse.json({ resources: await viewsOf(await libraryOf(session.id)) });
+  if (!planId) return NextResponse.json({ resources: await viewsOf(await visibleLibraryOf(session.id), session.id) });
 
   const found = await planFor(planId);
   if (!found) return NextResponse.json({ error: "No such plan." }, { status: 404 });
   const card = found.plan.cards.find((c) => c.id === url.searchParams.get("cardId"));
   const attached = card?.resources?.map((a) => a.id) ?? [];
-  return NextResponse.json({ resources: await viewsOf(await offeredFor(found.plan, attached)) });
+  return NextResponse.json({ resources: await viewsOf(await offeredFor(found.plan, attached), session.id) });
 }
 
 export async function POST(request: Request) {
@@ -76,7 +77,7 @@ export async function POST(request: Request) {
     });
     if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json(
-      { resource: viewOf(result.resource, await readResourceText(result.resource.id)), duplicate: result.duplicate },
+      { resource: viewOf(result.resource, await readResourceText(result.resource.id), session.id), duplicate: result.duplicate },
       { status: result.duplicate ? 200 : 201 },
     );
   }
@@ -106,7 +107,7 @@ export async function POST(request: Request) {
   });
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
   return NextResponse.json(
-    { resource: viewOf(result.resource, await readResourceText(result.resource.id)), duplicate: result.duplicate },
+    { resource: viewOf(result.resource, await readResourceText(result.resource.id), session.id), duplicate: result.duplicate },
     { status: result.duplicate ? 200 : 201 },
   );
 }
