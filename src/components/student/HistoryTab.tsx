@@ -101,7 +101,11 @@ export async function HistoryTab({ student, session, lessons, page }: { student:
           <SchedulePanel
             studentId={student.id}
             studentName={student.name}
-            schedule={schedule}
+            // The learner's own number, not the agency's clamp: saving an
+            // unrelated field must never write the limit into their record.
+            // The cap is shown as a note, and everything else is the schedule
+            // in force (mode, days, time).
+            schedule={{ ...schedule, maxPerWeek: student.schedule?.maxPerWeek ?? schedule.maxPerWeek }}
             next={nextView?.text ?? null}
             nextZone={nextView?.timezone}
             nextNote={nextView ? null : why.text}
