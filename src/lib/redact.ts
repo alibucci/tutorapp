@@ -67,6 +67,20 @@ export function maskName(text: string, name: string, standIn = NAME_STAND_IN): s
   return pattern ? text.replace(pattern, standIn) : text;
 }
 
+/**
+ * Like maskName, but case-insensitive. For a transcript an outside service
+ * reads, a lower-case occurrence of the name is still the child's name, and
+ * the cost of a false positive ("will" in an ordinary sentence) is a slightly
+ * odd label - privacy wins. Prompt paths that write the tutor's name back out
+ * keep the case-sensitive maskName.
+ */
+export function maskNameLoose(text: string, name: string, standIn = NAME_STAND_IN): string {
+  const forms = nameForms(name);
+  if (!forms.length) return text;
+  const pattern = new RegExp(forms.map(formPattern).join("|"), "giu");
+  return text.replace(pattern, standIn);
+}
+
 /** The text with the stand-in (as written or in capitals) turned back into the name. */
 export function unmaskName(text: string, name: string, standIn = NAME_STAND_IN): string {
   const whole = name.trim().replace(/\s+/g, " ");

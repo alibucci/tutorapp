@@ -162,11 +162,15 @@ async function checkAndRecord(lessonId: string, summaryCovered: string[]): Promi
  * that run, or makes it if it never happened. Instant for a lesson with no
  * plan.
  */
-export async function ensurePlanCheck(lesson: Pick<Lesson, "id" | "planCard" | "groupId">): Promise<void> {
+export async function ensurePlanCheck(lesson: Pick<Lesson, "id" | "planCard" | "groupId">): Promise<PlanCheck | null> {
   // Neither the lesson nor a group it came from had a plan: nothing to wait for.
-  if (!lesson.planCard && !lesson.groupId) return;
+  if (!lesson.planCard && !lesson.groupId) return null;
   const holder = await checkedLesson(lesson);
-  if (holder && !holder.planCheck) await runPlanCheck(holder.id);
+  if (!holder) return null;
+  // A child's lesson from a group keeps no check of its own: the check is on
+  // the group. Return it, so the caller reads what this lesson actually reached.
+  if (holder.planCheck) return holder.planCheck;
+  return runPlanCheck(holder.id);
 }
 
 /** Add what the summary says was covered to the card's history. */

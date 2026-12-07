@@ -78,7 +78,7 @@ async function writeSummary(id: string, lesson: Lesson, student: Student): Promi
     const inRoom = lesson.capture === "both" && lesson.mode === "classroom" && !lesson.groupId;
     let working = lesson;
     if (inRoom && lesson.transcript.length) {
-      working = { ...lesson, transcript: await labelSpeakers(lesson.transcript) };
+      working = { ...lesson, transcript: await labelSpeakers(lesson.transcript, student.name) };
     }
 
     // Independent of each other, so they run side by side.
@@ -158,19 +158,23 @@ function storyCoveredEnough(check: PlanCheck | undefined, card: Parameters<typeo
  * Extra exercises (and, for Character, an unscored reflection read) grounded
  * in the actual story or scenario this lesson's plan card covered - content-
  * track-aware homework on the same shared engine (F09-T06 follow-up), not a
- * second engine. Gated on the lesson's own plan check (planCheck.ts), not
- * just on the card existing: homework reflects what the lesson actually
+ * second engine. Gated on the plan check covering this lesson (its own, or the
+ * group's it was split from): homework reflects what the lesson actually
  * reached, never the whole card regardless of how the lesson went. Built
  * only from what the card already has written down - no model call, nothing
  * invented, nothing scored about a child's belief or character. A story
  * card is also gated the same way markSent already gates the programme
  * path: unapproved content is skipped, not sent.
  */
-export function trackExercises(lesson: Lesson): { exercises: Exercise[]; read?: ReadAndAnswer } {
+export function trackExercises(
+  lesson: Lesson,
+  /** The check that covers this lesson: its own, or the group's it came from. */
+  planCheck: PlanCheck | undefined = lesson.planCheck,
+): { exercises: Exercise[]; read?: ReadAndAnswer } {
   const storyId = lesson.planCard?.storyId;
   if (storyId) {
     const card = cardById(storyId);
-    if (card?.approved && storyCoveredEnough(lesson.planCheck, card)) {
+    if (card?.approved && storyCoveredEnough(planCheck, card)) {
       return { exercises: storyComprehensionExercises(card) };
     }
     return { exercises: [] };
@@ -178,7 +182,7 @@ export function trackExercises(lesson: Lesson): { exercises: Exercise[]; read?: 
   const characterId = lesson.planCard?.characterId;
   if (characterId) {
     const card = characterCardById(characterId);
-    const check = lesson.planCheck;
+    const check = planCheck;
     // No per-scenario-part tracking exists for Character the way story facts
     // have one - the card's own goal point (set as PlanCard.goal/words when
     // the card was built, coverage.ts's cardPoints) is the only coverage
@@ -201,8 +205,8 @@ async function buildGames(id: string, lesson: Lesson, student: Student): Promise
     // Taught from a plan: the games are built from what the lesson reached,
     // so the check comes first. A group's child would otherwise race the
     // group's check; a lesson with no plan does not wait at all.
-    await ensurePlanCheck(lesson);
-    const track = trackExercises(lesson);
+    const planCheck = await ensurePlanCheck(lesson);
+    const track = trackExercises(lesson, planCheck ?? undefined);
     const checked = await buildExercisesChecked(lesson, student, redo);
     const exercises = [...checked.exercises, ...track.exercises];
     if (exercises.length === 0) return fail("Could not build usable games from this lesson. Try again.", 502);
