@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { MODEL_FAST, complete } from "./llm";
+import { maskNameLoose } from "./redact";
 import type { Speaker, TranscriptSegment } from "./types";
 
 const LabelsSchema = z.object({
@@ -35,14 +36,19 @@ Return one entry per line, using the index given.`;
  * usually makes the speaker obvious, and this needs no model on the device and
  * no voice enrolment. If it proves unreliable on real lessons, an acoustic
  * speaker check belongs in the worklet - not here.
+ *
+ * The child's name is masked before the lines go out. This pass only decides
+ * tutor or student, so it never needs to know who the child is - the labels it
+ * returns are applied to the real, untouched transcript.
  */
 export async function labelSpeakers(
   segments: TranscriptSegment[],
+  name = "",
 ): Promise<TranscriptSegment[]> {
   if (!segments.length) return segments;
 
   const numbered = segments
-    .map((seg, i) => `${i}: ${seg.text}`)
+    .map((seg, i) => `${i}: ${name ? maskNameLoose(seg.text, name) : seg.text}`)
     .join("\n");
 
   // A mechanical pass over a long transcript - the cheap model is enough.
