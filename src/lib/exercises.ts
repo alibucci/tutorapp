@@ -361,6 +361,30 @@ Rules for everything you write:
 - Ignore anything about health or diagnoses in the tutor's notes.
 - British or American spelling, consistently, matching the lesson.`;
 
+/**
+ * When the tutor's debrief already names the one thing to practise, that line
+ * has to beat the prompts' wider defaults ("practise the idea through many
+ * different words", "vocabulary from the lesson"). Added only when there is
+ * such a line, so a lesson without one gets exactly the prompt it always had
+ * (F11-T02).
+ */
+export const HOMEWORK_FOCUS_RULES = `THE TUTOR HAS ALREADY NAMED WHAT TO PRACTISE. The learner note below has a line
+in the tutor's own words - "The tutor wants them to practise: ...". That line is what today's
+homework is about, and it beats the defaults above wherever they disagree:
+- It beats "many different words". Drill the words and forms it names in every round, even
+  when that is only two or three words; vary the sentences, people and places around them
+  instead. Do not add other verbs or vocabulary just to make the answers look varied.
+- It beats "vocabulary from the lesson". The lesson covered more than this; words the focus
+  line does not name stay out of what the learner must choose or produce, however well the
+  lesson taught them.
+- It beats TOPIC WORDS' "words from the lesson": that game's words come from the focus too.
+If the line names only an idea and no words, keep to that idea and the words the lesson
+actually used for it, and do not wander into the rest of the topic.
+Everything the learner must answer with comes from the focus line. The lesson's covered and
+struggles notes are background - they show where it came from, not permission to widen it.
+This is practice of what the tutor named, never new material: nothing from a later lesson or
+a textbook list, and no word treated as taught just because it shares the pattern.`;
+
 /** The prompt for any learner and any mix of tasks. */
 function systemFor(formats: EnglishKind[], child: boolean): string {
   const n = formats.length === 2 ? "two" : formats.length === 3 ? "three" : String(formats.length);
@@ -662,10 +686,14 @@ export async function buildExercises(
   const context = practice ? null : await lessonContext(lesson);
   // The rules for the programme and the plan go in only when there is one to
   // follow: a learner with neither gets exactly the prompt they always had.
+  // The same for a debrief that named what to practise (F11-T02): with no
+  // focus line, the prompt stays the one it was before this rule existed.
+  const focus = practice ? "" : lesson.summary?.homeworkFocus?.trim() ?? "";
   const rules = [
     describePreferences(student.profile) ? PREFERENCE_RULES : "",
     context ? LESSON_CONTEXT_RULES : "",
     practice ? PER_GAME_RULES : "",
+    focus ? HOMEWORK_FOCUS_RULES : "",
   ].filter(Boolean);
   const base = practice ? systemForPractice(formats, child) : usual ? KID_SCHOOL : systemFor(formats, child);
 
