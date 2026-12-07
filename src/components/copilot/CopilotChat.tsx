@@ -3,8 +3,10 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { IntelligencePanel } from "@/components/copilot/IntelligencePanel";
 import { ProposalCard } from "@/components/copilot/ProposalCard";
 import { api } from "@/lib/api";
+import type { IntelligenceAnswer, IntelligenceBrief } from "@/lib/copilot/intelligence";
 import type { CopilotProposal } from "@/lib/types";
 
 type StudentOption = { id: string; name: string };
@@ -30,6 +32,8 @@ export function CopilotChat({
   lessonId,
   actionable = false,
   initialProposal,
+  intelligence,
+  intelligenceOpen = false,
 }: {
   students: StudentOption[];
   studentId: string;
@@ -44,6 +48,10 @@ export function CopilotChat({
   actionable?: boolean;
   /** A draft lesson waiting on the plan for this student. */
   initialProposal?: CopilotProposal;
+  /** The deterministic evidence brief, when the intelligence mode is open. */
+  intelligence?: IntelligenceBrief;
+  /** Both pilots open: show the evidence panel and offer the intelligence mode. */
+  intelligenceOpen?: boolean;
 }) {
   const router = useRouter();
   const [question, setQuestion] = useState("");
@@ -55,16 +63,29 @@ export function CopilotChat({
   // Turns sent in this visit, before the page is reloaded from the store.
   const [sent, setSent] = useState<Message[]>([]);
   const [proposals, setProposals] = useState<CopilotProposal[]>(initialProposal ? [initialProposal] : []);
+  const [mode, setMode] = useState<"answer" | "intelligence">("answer");
+  // The latest intelligence turn, until the page is reloaded from the store.
+  // It is not kept as a record: the conversation stays words, not a new record.
+  const [intel, setIntel] = useState<IntelligenceAnswer | null>(null);
   const shown = [...messages, ...sent];
   const active = students.find((s) => s.id === studentId);
   const working = lessons.find((lesson) => lesson.id === workingOn);
 
   /** One turn, in the tutor's own words. Returns whether it reached the store. */
-  async function sendText(text: string, cardId?: string): Promise<boolean> {
+  async function sendText(
+    text: string,
+    cardId?: string,
+    opts: { mode?: "answer" | "intelligence" } = {},
+  ): Promise<boolean> {
     if (!text || busy || !active) return false;
     setBusy(true);
     setError(null);
-    const result = await api<{ conversationId: string; answer: string; proposal?: CopilotProposal }>(
+    const result = await api<{
+      conversationId: string;
+      answer: string;
+      proposal?: CopilotProposal;
+      intelligence?: IntelligenceAnswer;
+    }>(
       "/api/copilot",
       {
         method: "POST",
@@ -73,6 +94,7 @@ export function CopilotChat({
           question: text,
           ...(cid ? { conversationId: cid } : {}),
           ...(actionable && (cardId ?? workingOn) ? { cardId: cardId ?? workingOn } : {}),
+          ...(opts.mode === "intelligence" && intelligenceOpen ? { mode: "intelligence" } : {}),
         },
       },
       "The copilot could not answer. Try again.",
@@ -83,9 +105,11 @@ export function CopilotChat({
       return false;
     }
     setCid(result.data.conversationId);
-    if (!conversationId && !cid && !result.data.proposal) {
+    if (result.data.intelligence) setIntel(result.data.intelligence);
+    if (!conversationId && !cid && !result.data.proposal && !result.data.intelligence) {
       // First turn with nothing to show: the server made the conversation, so
-      // read it back. With a proposal, stay here so it is not lost on the way.
+      // read it back. With a proposal, stay here so it is not lost on the way;
+      // an intelligence answer is shown in place the same way.
       router.push(`/copilot?conversation=${result.data.conversationId}`);
       router.refresh();
       return true;
@@ -110,7 +134,7 @@ export function CopilotChat({
 
   async function send() {
     const text = question.trim();
-    if (await sendText(text)) setQuestion("");
+    if (await sendText(text, undefined, { mode })) setQuestion("");
   }
 
   return (
@@ -123,6 +147,9 @@ export function CopilotChat({
           {actionable
             ? "It can also draft a lesson, or prepare a change to one slide, a few slides or a lesson card - you see the change and keep or discard it yourself. It never sends or publishes anything."
             : "It cannot change anything or send anything."}
+          {intelligenceOpen
+            ? " It can also read the learner's whole record and keep what was observed separate from your own words and its own interpretation."
+            : ""}
         </p>
       </header>
 
@@ -161,6 +188,20 @@ export function CopilotChat({
               </select>
             </label>
           )}
+          {intelligenceOpen && (
+            <label className="min-w-0 flex-1">
+              <span className="t-eyebrow mb-1 block">Question type</span>
+              <select
+                className="field"
+                value={mode}
+                onChange={(e) => setMode(e.target.value === "intelligence" ? "intelligence" : "answer")}
+                aria-label="Choose the question type"
+              >
+                <option value="answer">Any question</option>
+                <option value="intelligence">What the evidence says</option>
+              </select>
+            </label>
+          )}
           <Link href={`/copilot?student=${encodeURIComponent(active?.id ?? "")}`} className="btn btn-quiet btn-sm">
             New conversation
           </Link>
@@ -170,6 +211,8 @@ export function CopilotChat({
           recording is included.
         </p>
       </section>
+
+      {intelligenceOpen && intelligence && <IntelligencePanel view={intel ?? intelligence} />}
 
       {conversations.length > 0 && (
         <section className="space-y-2">
@@ -250,9 +293,11 @@ export function CopilotChat({
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
             placeholder={
-              actionable
-                ? "Plan a lesson on animals for this student, or make slide 2 shorter…"
-                : "What should I focus on with this student next lesson?"
+              mode === "intelligence" && intelligenceOpen
+                ? "What does this student need next, and why?"
+                : actionable
+                  ? "Plan a lesson on animals for this student, or make slide 2 shorter…"
+                  : "What should I focus on with this student next lesson?"
             }
             required
             disabled={busy}

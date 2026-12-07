@@ -78,3 +78,15 @@ export async function characterOpenTo(tutorId: string): Promise<boolean> {
 export function copilotOpenTo(tutorId: string): Promise<boolean> {
   return tutorListed("COPILOT_TUTORS", tutorId);
 }
+
+/**
+ * The copilot's student-intelligence mode (F07-T04): answers built from the
+ * learner's memory, coverage, plan progress, debrief, homework and review
+ * records. It reads the continuous-learning record, so it needs BOTH pilots
+ * open - COPILOT_TUTORS for the copilot itself and LEARNING_TUTORS for the
+ * evidence. Unset either: the mode is hidden, and the copilot answers exactly
+ * as it did before.
+ */
+export async function copilotIntelligenceOpenTo(tutorId: string): Promise<boolean> {
+  return (await copilotOpenTo(tutorId)) && (await learningOpenTo(tutorId));
+}

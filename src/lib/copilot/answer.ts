@@ -10,7 +10,7 @@
 import { z } from "zod";
 import { complete, InvalidOutput, MODEL_FAST, ModelUnavailable } from "../llm";
 import { appendCopilotMessages, createCopilotConversation, getCopilotConversation } from "../store";
-import { copilotOpenTo } from "../tutorList";
+import { copilotIntelligenceOpenTo, copilotOpenTo } from "../tutorList";
 import { withUsage } from "../usage";
 import type { CopilotMessage, CopilotProposal, LessonPlan, PlanCard } from "../types";
 import {
@@ -28,6 +28,15 @@ import {
   resolveCopilotStudent,
   type StudentChoice,
 } from "./context";
+import {
+  intelligenceOutcome,
+  intelligencePrompt,
+  IntelligenceTurnSchema,
+  isIntelligenceQuestion,
+  loadIntelligenceBrief,
+  type IntelligenceAnswer,
+} from "./intelligence";
+import { nameMasks } from "./redact";
 
 /**
  * What the model returns for one turn. One answer, and what it read from the
@@ -62,6 +71,8 @@ export type CopilotTurnResult = {
   answer: string;
   /** What the copilot prepared, when the tutor asked for a change. */
   proposal?: CopilotProposal;
+  /** The labelled evidence, interpretation and recommendation (F07-T04). */
+  intelligence?: IntelligenceAnswer;
 };
 
 /** A turn that cannot start, with the HTTP status the route should use. */
@@ -135,6 +146,12 @@ export async function answerCopilotTurn(input: {
   conversationId?: string;
   /** The lesson the page's selector is on, when it has one. */
   cardId?: string;
+  /**
+   * "intelligence" asks for the student-intelligence answer (F07-T04). Absent,
+   * a clearly-worded evidence question uses it too, but only while both
+   * pilots are open; otherwise the copilot answers exactly as before.
+   */
+  mode?: "intelligence";
 }): Promise<CopilotTurnResult> {
   const question = input.question.trim();
   if (!question) throw new CopilotRefused(400, "Type a question first.");
@@ -156,6 +173,57 @@ export async function answerCopilotTurn(input: {
       throw new CopilotRefused(404, "No such conversation.");
     }
     history = existing.messages;
+  }
+
+  // F07-T04: the intelligence mode reads the learning record, so it needs both
+  // pilots. An explicit request behind a closed gate is "not found"; a
+  // plainly-worded question simply falls back to the ordinary copilot.
+  const intelligenceOpen = await copilotIntelligenceOpenTo(input.tutorId);
+  if (input.mode === "intelligence" && !intelligenceOpen) {
+    throw new CopilotRefused(404, "Not found.");
+  }
+  const wantsIntelligence =
+    input.mode === "intelligence" || (intelligenceOpen && isIntelligenceQuestion(question));
+  if (wantsIntelligence) {
+    const brief = await loadIntelligenceBrief(input.tutorId, input.studentId);
+    if (!brief) throw new CopilotRefused(404, "No such student.");
+    const masks = nameMasks(context.student.name, context.familyNames);
+    const { system, user } = intelligencePrompt(brief, question, masks);
+
+    // One interpretation call, as in every copilot turn.
+    const raw = await withUsage(
+      { purpose: "copilot", tutorId: input.tutorId, studentId: input.studentId },
+      () =>
+        complete({
+          system,
+          user,
+          schema: IntelligenceTurnSchema,
+          schemaName: "CopilotIntelligence",
+          model: MODEL_FAST,
+          maxTokens: 1200,
+          effort: "low",
+          timeoutMs: 60_000,
+        }),
+    );
+
+    const outcome = intelligenceOutcome(brief, raw);
+    const at = new Date().toISOString();
+    const conversation = input.conversationId
+      ? await appendCopilotMessages(input.conversationId, [
+          { role: "tutor", text: question, at },
+          { role: "copilot", text: outcome.answer, at },
+        ])
+      : await createCopilotConversation({
+          tutorId: input.tutorId,
+          studentId: input.studentId,
+          title: question,
+          messages: [
+            { role: "tutor", text: question, at },
+            { role: "copilot", text: outcome.answer, at },
+          ],
+        });
+    if (!conversation) throw new CopilotRefused(404, "No such conversation.");
+    return { conversationId: conversation.id, answer: outcome.answer, intelligence: outcome.intelligence };
   }
 
   // The tutor may act only when the copilot's own pilot and the lesson-plan
@@ -258,6 +326,7 @@ export async function handleCopilotTurn(
   const conversationId =
     typeof body.conversationId === "string" ? body.conversationId.trim() || undefined : undefined;
   const cardId = typeof body.cardId === "string" ? body.cardId.trim().slice(0, 80) || undefined : undefined;
+  const mode = body.mode === "intelligence" ? ("intelligence" as const) : undefined;
 
   let conversation = null;
   if (conversationId) {
@@ -308,6 +377,7 @@ export async function handleCopilotTurn(
       question,
       conversationId,
       ...(cardId && { cardId }),
+      ...(mode && { mode }),
     });
     return {
       status: 200,
@@ -315,6 +385,7 @@ export async function handleCopilotTurn(
         conversationId: result.conversationId,
         answer: result.answer,
         ...(result.proposal && { proposal: result.proposal }),
+        ...(result.intelligence && { intelligence: result.intelligence }),
         student: { id: choice.student.id, name: choice.student.name },
       },
     };
