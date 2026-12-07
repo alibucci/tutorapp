@@ -1,3 +1,4 @@
+import { backgroundRecordOpen } from "./agency";
 import { gameScore, homeworkDone, resultScore } from "./homework";
 import { getStudent, getTutor } from "./store";
 import { canEmail, escapeHtml, sendEmail, siteUrl } from "./email";
@@ -29,6 +30,8 @@ export function noticeAddress(tutor: Pick<Tutor, "noticeEmail">): string | null 
 async function send(lesson: Lesson): Promise<void> {
   const student = await getStudent(lesson.studentId);
   if (!student) return;
+  // F17-T05: the lesson's own tenant, checked when the notice is sent.
+  if (!(await backgroundRecordOpen(student.tutorId))) return;
   const tutor = await getTutor(student.tutorId);
   if (!tutor) return;
 
@@ -105,8 +108,9 @@ export function noticeReviewWaiting(lesson: Lesson): Promise<void> {
   if (!canNotify() && !canEmail()) return Promise.resolve();
   return (async () => {
     const student = await getStudent(lesson.studentId);
-    const tutor = student && (await getTutor(student.tutorId));
-    if (!student || !tutor) return;
+    if (!student || !(await backgroundRecordOpen(student.tutorId))) return;
+    const tutor = await getTutor(student.tutorId);
+    if (!tutor) return;
     const headline = `A Smart Review for ${student.name} is ready for you to check.`;
     const link = `${siteUrl()}/lesson/${lesson.id}/review#homework`;
     const sends: Promise<unknown>[] = [];

@@ -1,4 +1,5 @@
 import { after } from "next/server";
+import { backgroundRecordOpen } from "./agency";
 import { cardById as characterCardById, characterComprehensionExercises, characterGoal, characterReflectionRead } from "./character";
 import { cardById, moduleOn, storyComprehensionExercises } from "./christianity";
 import { wordPoint } from "./coverage";
@@ -330,6 +331,9 @@ async function pipeline(id: string): Promise<Outcome<Homework | undefined>> {
   let lesson = await getLesson(id);
   const student = lesson ? await getStudent(lesson.studentId) : null;
   if (!lesson || !student) return fail("No such lesson.", 404);
+  // F17-T05: the lesson's own tenant, verified when the job executes. Off by
+  // default, so the pipeline runs exactly as before while AGENCY_TENANTS is off.
+  if (!(await backgroundRecordOpen(student.tutorId))) return fail("No such lesson.", 404);
   if (!buildApplies(lesson, student)) return { ok: true, value: lesson.homework };
   // Whose the calls below are. Extra homework is told apart from a lesson's
   // own: it is priced as a thing of its own.

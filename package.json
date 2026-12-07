@@ -11,6 +11,7 @@
     "smoke": "node scripts/smoke.mjs",
     "release": "bash scripts/release.sh",
     "backup:pull": "bash scripts/backup-pull.sh",
+    "test:matrix": "node --import ./scripts/ts-resolve.mjs --test scripts/tenantMatrix.test.mjs",
     "test:scoring": "node --import ./scripts/ts-resolve.mjs --test scripts/scoring.test.mjs",
     "test:memory": "node --import ./scripts/ts-resolve.mjs --test scripts/memory.test.mjs",
     "test:usage": "node --import ./scripts/ts-resolve.mjs --test scripts/usage.test.mjs",

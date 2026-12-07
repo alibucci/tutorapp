@@ -1,6 +1,7 @@
 import { getFamilySession, getSession, type Session } from "./auth";
 import { homeworkViewer, unavailableReason, type HomeworkUnavailable, type HomeworkViewer } from "./accessRules";
 import { getGroup, getLesson, getStudent } from "./store";
+import { canOpenTutorRecord } from "./tenantDoors";
 import type { Lesson, Student, StudentGroup } from "./types";
 
 /**
@@ -11,7 +12,10 @@ import type { Lesson, Student, StudentGroup } from "./types";
  */
 
 export function owns(session: Session, student: Student): boolean {
-  return session.role === "admin" || student.tutorId === session.id;
+  // F17-T05: one implementation of the record door, in tenantDoors.ts. Its
+  // meaning is unchanged: the owning tutor or the superadmin, never another
+  // tutor - and AGENCY_TENANTS does not widen it.
+  return canOpenTutorRecord(session, student.tutorId);
 }
 
 export async function studentFor(

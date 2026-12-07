@@ -1,4 +1,5 @@
 import { randomUUID } from "crypto";
+import { backgroundRecordOpen } from "./agency";
 import { FIT_STEP, PROPOSE_MAX } from "./planShared";
 import { after } from "next/server";
 import { getSession, type Session } from "./auth";
@@ -326,6 +327,8 @@ export async function startMonth(plan: LessonPlan, count: number): Promise<Lesso
     once(`month:${plan.id}`, plan, async () => {
       try {
         const fresh = (await getPlan(plan.id)) ?? plan;
+        // F17-T05: the plan's own tutor and agency, verified as the job runs.
+        if (!(await backgroundRecordOpen(fresh.tutorId))) return;
         const { students, group } = await studentsOf(fresh);
         // A plan with an approved structure plans its lessons from its next
         // objectives (F08-T02), for tutors the engine is open to.
@@ -402,6 +405,8 @@ export async function startDraft(plan: LessonPlan, brief: PlanBrief): Promise<{ 
       const mine = (current: LessonPlan) => current.drafting?.id === id;
       try {
         const fresh = (await getPlan(plan.id)) ?? plan;
+        // F17-T05: the plan's own tutor and agency, verified as the job runs.
+        if (!(await backgroundRecordOpen(fresh.tutorId))) return;
         const { students, group } = await studentsOf(fresh);
         const proposal = await draftPlan({
           id,
@@ -618,6 +623,8 @@ export async function startBuild(
         const plan = await getPlan(planId);
         const card = plan?.cards.find((c) => c.id === cardId);
         if (!plan || !card) return;
+        // F17-T05: the plan's own tutor and agency, verified as the job runs.
+        if (!(await backgroundRecordOpen(plan.tutorId))) return;
         const { students, group } = await studentsOf(plan);
         if (card.story) {
           await buildStoryCard(plan, card, students);
@@ -992,6 +999,8 @@ export async function startFit(plan: LessonPlan, card: PlanCard): Promise<boolea
   if (!marked || marked.card.building?.step !== FIT_STEP) return false;
   after(() =>
     once(`build:${card.id}`, plan, async () => {
+      // F17-T05: the plan's own tutor and agency, verified as the job runs.
+      if (!(await backgroundRecordOpen(plan.tutorId))) return;
       const tally = newTally();
       const done = new Map<string, Slide>();
       try {
@@ -1167,6 +1176,8 @@ export async function startRedraw(plan: LessonPlan, card: PlanCard, slideId: str
   );
   after(() =>
     once(`redraw:${slideId}`, plan, async () => {
+      // F17-T05: the plan's own tutor and agency, verified as the job runs.
+      if (!(await backgroundRecordOpen(plan.tutorId))) return;
       await drawForCard(plan.id, card.id, slideId).catch((e) => console.error("[plan images]", e));
       await updateCard(plan.id, card.id, () => ({ building: undefined }));
       if (old) await dropUnused(plan.tutorId, { slides: [{ ...slide, image: old }], sheets: [], videos: [], builtAt: "" });

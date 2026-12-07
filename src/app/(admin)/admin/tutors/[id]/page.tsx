@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { requireAdmin } from "@/lib/auth";
 import { styleFor } from "@/lib/gameStyles";
 import { getTutor, listLessons, listStudents } from "@/lib/store";
 
@@ -13,6 +14,8 @@ export default async function TutorPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  // F17-T05: the page is its own superadmin door, not only the layout's.
+  await requireAdmin();
   const { id } = await params;
   const tutor = await getTutor(id);
   if (!tutor) notFound();

@@ -198,6 +198,24 @@ export async function logAgencyMove(entry: {
   await fs.appendFile(path.join(AUDIT_DIR, "agency-moves.jsonl"), `${JSON.stringify({ at: new Date().toISOString(), ...entry })}\n`);
 }
 
+/**
+ * An append-only line per consequential agency change (F17-T05):
+ * archive, attach, detach and role. Ids and the actor only - no tutor name,
+ * no child, no content. Old lines are never rewritten; the file is separate
+ * from agency-moves.jsonl so a move's line keeps its exact shape.
+ */
+export type AgencyEventName = "agency.archived" | "tutor.attached" | "tutor.detached" | "tutor.role";
+
+export async function logAgencyEvent(entry: {
+  agencyId: string;
+  actor: string;
+  event: AgencyEventName;
+  tutorId?: string;
+}): Promise<void> {
+  await fs.mkdir(AUDIT_DIR, { recursive: true });
+  await fs.appendFile(path.join(AUDIT_DIR, "agency-events.jsonl"), `${JSON.stringify({ at: new Date().toISOString(), ...entry })}\n`);
+}
+
 async function readAll<T>(dir: string): Promise<T[]> {
   await ensureDirs();
   const files = await fs.readdir(dir);

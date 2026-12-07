@@ -1,8 +1,11 @@
 import { AddStudentForm } from "@/components/AddStudentForm";
+import { requireSession } from "@/lib/auth";
 
 export const metadata = { title: "Add student" };
 
-export default function NewStudentPage() {
+/** F17-T05: its own session door, not only the tutor layout's. */
+export default async function NewStudentPage() {
+  await requireSession();
   return (
     <div className="stack-lg max-w-xl">
       <header>
