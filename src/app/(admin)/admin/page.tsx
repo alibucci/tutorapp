@@ -1,6 +1,7 @@
 import { AgencyAdmin } from "@/components/AgencyAdmin";
 import { TutorAdmin } from "@/components/TutorAdmin";
 import { agencyTenantsEnabled } from "@/lib/agency";
+import { requireAdmin } from "@/lib/auth";
 import { listAgencies, listStudents, listTutors } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
@@ -8,6 +9,9 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Administration" };
 
 export default async function AdminPage() {
+  // F17-T05: the page is its own door, not only the admin layout's. The
+  // layout still guards the group; this keeps the page safe if it moves.
+  await requireAdmin();
   // Hidden and inert until Alibi opens AGENCY_TENANTS: the page reads exactly
   // as it always has, and no agency file is touched.
   const tenants = agencyTenantsEnabled();

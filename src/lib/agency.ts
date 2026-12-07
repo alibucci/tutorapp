@@ -6,11 +6,13 @@ import {
   getTutor,
   listStudents,
   listTutors,
+  logAgencyEvent,
   logAgencyMove,
   updateAgency,
   updateStudent,
   updateTutor,
 } from "./store";
+import { canActOnBackgroundRecord, canUseAgencyDoor } from "./tenantDoors";
 import { AGENCY_NAME_MAX, type Agency, type AgencyRole, type Student, type Tutor } from "./types";
 
 /**
@@ -67,10 +69,9 @@ async function actingTutor(session: Session): Promise<Tutor | null> {
 export async function canManageAgency(session: Session, agencyId: string): Promise<boolean> {
   if (!agencyTenantsEnabled() || !agencyId) return false;
   const agency = await getAgency(agencyId);
-  if (!agency || agency.archivedAt) return false;
-  if (session.role === "admin") return true;
+  if (!agency) return false;
   const me = await actingTutor(session);
-  return Boolean(me && me.agencyId === agencyId && me.agencyRole === "admin");
+  return canUseAgencyDoor(session, me, agencyId, Boolean(agency.archivedAt), "manage");
 }
 
 /**
@@ -83,11 +84,12 @@ export async function agencyReadDoor(session: Session, agencyId: string): Promis
   if (!agencyTenantsEnabled()) return hidden();
   const agency = await getAgency(agencyId);
   if (!agency) return hidden();
-  if (session.role === "admin") return { ok: true, agency };
   const me = await actingTutor(session);
+  if (canUseAgencyDoor(session, me, agencyId, Boolean(agency.archivedAt), "read")) return { ok: true, agency };
+  // A wrong role is a clean 403; another tenant stays a 404 that never
+  // confirms its agency exists.
   if (!me || me.agencyRole !== "admin") return deny(403, "You cannot read this agency.");
-  if (me.agencyId !== agencyId) return hidden();
-  return { ok: true, agency };
+  return hidden();
 }
 
 /**
@@ -148,6 +150,26 @@ export async function agencyStudents(agencyId: string): Promise<Student[]> {
   return students.filter((s) => ids.has(s.tutorId));
 }
 
+/**
+ * The tenant check a background job makes before it acts on a record (F17-T05).
+ *
+ * The job has no session: the record names its owner. While AGENCY_TENANTS is
+ * off this is true, so every job behaves exactly as it did. With it on, a
+ * record whose tutor is missing or suspended, or whose agency is archived or
+ * gone, is not acted on - revocation at execution, not only at the next request.
+ */
+export async function backgroundRecordOpen(tutorId: string): Promise<boolean> {
+  if (!agencyTenantsEnabled()) return true;
+  const tutor = await getTutor(tutorId);
+  if (!tutor) return false;
+  const agency = tutor.agencyId ? await getAgency(tutor.agencyId) : null;
+  const agencyGone = Boolean(tutor.agencyId && !agency);
+  return canActOnBackgroundRecord(
+    { tutorActive: Boolean(tutor.active), agencyArchived: Boolean(agency?.archivedAt) || agencyGone },
+    true,
+  );
+}
+
 // --- the agency record -------------------------------------------------------
 
 function readAgencyName(value: unknown): string | null {
@@ -196,7 +218,10 @@ export async function archiveAgencyAs(session: Session, id: string): Promise<Age
   if (!agency) return hidden();
   if (agency.archivedAt) return { agency };
   const updated = await updateAgency(id, { archivedAt: new Date().toISOString() });
-  return updated ? { agency: updated } : hidden();
+  if (!updated) return hidden();
+  // Consequential agency change: append-only, ids only (F17-T05).
+  await logAgencyEvent({ agencyId: id, actor: agencyActor(session), event: "agency.archived" });
+  return { agency: updated };
 }
 
 // --- a tutor's place in an agency -------------------------------------------
@@ -236,9 +261,17 @@ export async function attachTutorToAgency(
   }
   // Re-attaching with no role must not silently demote an existing admin.
   if (tutor.agencyId === agencyId && role === undefined) return { tutor };
+  const alreadyIn = tutor.agencyId === agencyId;
   const nextRole = readRole(role) ?? "member";
   const updated = await updateTutor(tutorId, { agencyId, agencyRole: nextRole });
-  return updated ? { tutor: updated } : deny(404, "No such tutor.");
+  if (!updated) return deny(404, "No such tutor.");
+  await logAgencyEvent({
+    agencyId,
+    actor: agencyActor(session),
+    event: alreadyIn ? "tutor.role" : "tutor.attached",
+    tutorId,
+  });
+  return { tutor: updated };
 }
 
 /**
@@ -263,7 +296,9 @@ export async function setTutorAgencyRole(
   if (!tutor) return deny(404, "No such tutor.");
   if (tutor.agencyId !== agencyId) return deny(409, "That tutor is not in this agency.");
   const updated = await updateTutor(tutorId, { agencyRole: readRole(role) ?? undefined });
-  return updated ? { tutor: updated } : deny(404, "No such tutor.");
+  if (!updated) return deny(404, "No such tutor.");
+  await logAgencyEvent({ agencyId, actor: agencyActor(session), event: "tutor.role", tutorId });
+  return { tutor: updated };
 }
 
 /**
@@ -282,7 +317,9 @@ export async function detachTutorFromAgency(session: Session, agencyId: string, 
   if (!tutor) return deny(404, "No such tutor.");
   if (tutor.agencyId !== agencyId) return deny(409, "That tutor is not in this agency.");
   const updated = await updateTutor(tutorId, { agencyId: undefined, agencyRole: undefined });
-  return updated ? { tutor: updated } : deny(404, "No such tutor.");
+  if (!updated) return deny(404, "No such tutor.");
+  await logAgencyEvent({ agencyId, actor: agencyActor(session), event: "tutor.detached", tutorId });
+  return { tutor: updated };
 }
 
 // --- moving one student between two tutors of the same agency ----------------

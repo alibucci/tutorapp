@@ -1,4 +1,5 @@
 import { after } from "next/server";
+import { backgroundRecordOpen } from "./agency";
 import type { Outcome } from "./autoHomework";
 import { PROGRAMME, StoryNotBuilt, buildStoryHomework, cardById, christianityOpenTo, moduleOf, nextStory } from "./christianity";
 import { homeworkDone } from "./homework";
@@ -130,7 +131,10 @@ async function attempt(student: Student): Promise<Outcome<string | null>> {
 /** Prepare whatever programme item is due for this learner, if it runs. */
 export async function continueProgrammes(studentId: string): Promise<void> {
   const student = await getStudent(studentId);
-  if (!student || !(await running(student))) return;
+  if (!student) return;
+  // F17-T05: the learner's own tenant, checked when this job runs.
+  if (!(await backgroundRecordOpen(student.tutorId))) return;
+  if (!(await running(student))) return;
   const result = await startNextStory(student);
   // Busy with the one in hand is the normal case, not a failure.
   if (!result.ok && result.status !== 409) console.error(`[programme] ${studentId}: ${result.error}`);
@@ -147,6 +151,8 @@ export function programmesAfter(studentId: string): void {
  */
 export function startNextAfter(student: Student): void {
   after(async () => {
+    // F17-T05: the programme job acts only on the learner's own tenant.
+    if (!(await backgroundRecordOpen(student.tutorId))) return;
     const result = await startNextStory(student);
     if (!result.ok && result.status !== 409) console.error(`[programme] ${student.id}: ${result.error}`);
   });
