@@ -1,7 +1,7 @@
 import { randomUUID } from "crypto";
 import { usableFor } from "./resources";
 import { getResource } from "./store";
-import type { HomeworkReading, LessonPlan, Resource, SourceBasis, SourceStep } from "./types";
+import type { HomeworkReading, LessonPlan, PlanSourceStep, Resource, SourceBasis, SourceStep } from "./types";
 
 /**
  * A plan's way through books and videos (D33, F09-T06), and the reading or
@@ -129,6 +129,34 @@ export function progressOf(steps: Pick<SourceStep, "coverage">[]): { covered: nu
     partial: steps.filter((s) => s.coverage === "partial").length,
     total: steps.length,
   };
+}
+
+/**
+ * The source steps a source-led plan is drafted from (F08-T02): the plan's
+ * own steps, in the tutor's order, that are not marked done and not already
+ * carried by a live milestone, up to the engine's limit. Labels are the
+ * tutor's words and the resource's own title - never the book's or the
+ * video's contents. A step whose source is archived, deleted or out of
+ * scope stops the draft instead of being planned around: the tutor fixes the
+ * steps first.
+ */
+export async function briefSources(plan: LessonPlan, max: number): Promise<{ sourceSteps: PlanSourceStep[] } | { error: string }> {
+  const steps = plan.sourceSteps ?? [];
+  if (!steps.length) return { error: "This plan has no book or video steps yet. Add them first." };
+  const carried = new Set((plan.milestones ?? []).filter((m) => !m.retiredAt).flatMap((m) => (m.sourceStepId ? [m.sourceStepId] : [])));
+  const next = steps.filter((s) => s.coverage !== "covered" && !carried.has(s.id));
+  if (!next.length) return { error: "Every source step already has its milestone. Add the next part of the book or video first." };
+  const chosen = next.slice(0, Math.max(1, max));
+  const views = new Map((await stepViewsFor(plan)).map((v) => [v.id, v]));
+  const out: PlanSourceStep[] = [];
+  for (const s of chosen) {
+    const view = views.get(s.id);
+    if (!view || view.basis === null) return { error: "One of the source steps points at a resource that is no longer available. Fix the steps first." };
+    // One line each for the prompt: the title is the tutor's own, and may have a line break in it.
+    const title = view.title.replace(/\s+/g, " ").trim();
+    out.push({ id: s.id, label: `${title}, ${s.part}` });
+  }
+  return { sourceSteps: out };
 }
 
 /** A reading or watching task made from a resource the tutor may use here. */
