@@ -12,10 +12,11 @@ import { StudentTabs } from "@/components/student/StudentTabs";
 import { DATE, TabSkeleton } from "@/components/student/shared";
 import { Avatar, ChevronLeft } from "@/components/ui";
 import { studentFor } from "@/lib/access";
+import { activePlan } from "@/lib/plans";
 import { canScoreVoice } from "@/lib/pronounce";
 import { listLessons } from "@/lib/store";
-import { readPage, readTab } from "@/lib/studentPage";
-import { learningOpenTo } from "@/lib/tutorList";
+import { planHref, readPage, readTab } from "@/lib/studentPage";
+import { learningOpenTo, plansOpenTo } from "@/lib/tutorList";
 import { hasVoiceConsent, mayScoreVoice } from "@/lib/voice";
 
 export const dynamic = "force-dynamic";
@@ -42,6 +43,11 @@ export default async function StudentPage({
   if (!found) notFound();
   const { student, session } = found;
   const [lessons, learning, query] = await Promise.all([listLessons(id), learningOpenTo(student.tutorId), searchParams]);
+  // The child's open plan, for the one link out of this page that the four
+  // tabs do not cover (F14-T02: profile, evidence, states, plans, history).
+  const plansOpen = learning && (await plansOpenTo(session.id));
+  const plan = plansOpen ? await activePlan(student.tutorId, { studentId: student.id }) : null;
+  const planUrl = planHref(plan);
 
   const since = lessons.at(-1)?.createdAt ?? student.createdAt;
   // Extra homework sits in the list, but it is not a lesson.
@@ -65,6 +71,11 @@ export default async function StudentPage({
         <Link href={`/student/${student.id}/progress`} className="btn btn-primary btn-sm">
           Progress
         </Link>
+        {planUrl && (
+          <Link href={planUrl} className="btn btn-quiet btn-sm">
+            Plan
+          </Link>
+        )}
         <GameStylePicker studentId={student.id} value={student.gameStyle} ownName={student.customStyle?.name} />
         {student.schedule?.enabled && student.schedule.pausedAt && (
           <span className="tag tag-warn min-h-9 px-3 t-small" title="Nothing will be made by the schedule until you resume.">

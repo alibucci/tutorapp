@@ -16,6 +16,7 @@ import {
   type OperationRow,
 } from "@/lib/operations";
 import { hasParent } from "@/lib/profile";
+import { groupLabel } from "@/lib/roster";
 import { listGroupLessons, listGroups, listLessons, listReports, listStudents } from "@/lib/store";
 import type { Lesson } from "@/lib/types";
 
@@ -41,6 +42,7 @@ export default async function Home() {
     listGroups(session.id),
     listReports(),
   ]);
+  const rosterGroups = savedGroups.map((g) => ({ id: g.id, name: g.name, studentIds: g.studentIds }));
   const names = new Map(students.map((s) => [s.id, s.name]));
   const adults = new Set(students.filter((s) => !hasParent(s)).map((s) => s.id));
   const lessons = (await listLessons()).filter((l) => names.has(l.studentId));
@@ -111,7 +113,7 @@ export default async function Home() {
       <section className="space-y-2.5">
         <h2 className="t-eyebrow">Students</h2>
         <StudentRoster
-          groups={savedGroups.map((g) => ({ id: g.id, name: g.name, studentIds: g.studentIds }))}
+          groups={rosterGroups}
           cards={students.map((student) => {
             const status = statusFor(latest.get(student.id));
             return {
@@ -132,6 +134,11 @@ export default async function Home() {
                       {student.schedule?.enabled && student.schedule.pausedAt && (
                         <span className="tag tag-warn t-caption" title="Nothing will be made by the schedule until you resume.">
                           Paused
+                        </span>
+                      )}
+                      {groupLabel(student.id, rosterGroups) && (
+                        <span className="block max-w-full truncate t-small t-muted">
+                          {groupLabel(student.id, rosterGroups)}
                         </span>
                       )}
                     </span>
