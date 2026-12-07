@@ -2,7 +2,7 @@
 
 import { api } from "@/lib/api";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { ParentReport, ParentReportBody, Student } from "@/lib/types";
 
 /**
@@ -76,6 +76,16 @@ function ReportCard({ report }: { report: ParentReport }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const approved = Boolean(report.approvedAt);
+  // Typed-in changes that are not saved yet.
+  const dirty = JSON.stringify(body) !== JSON.stringify(report.body);
+
+  // Leaving the page would lose them, so the browser asks first.
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
 
   async function save(approve: boolean) {
     setBusy(true);
@@ -134,13 +144,13 @@ function ReportCard({ report }: { report: ParentReport }) {
       />
 
       <div className="flex flex-wrap gap-2 border-t border-line pt-3">
-        {!approved ? (
+        {!approved || dirty ? (
           <button
             onClick={() => void save(true)}
             disabled={busy}
             className="btn btn-primary"
           >
-            {busy ? "Saving..." : "Approve"}
+            {busy ? "Saving..." : approved ? "Approve changes" : "Approve"}
           </button>
         ) : (
           <button
@@ -151,8 +161,32 @@ function ReportCard({ report }: { report: ParentReport }) {
             Unpublish
           </button>
         )}
+        {dirty && (
+          <>
+            <button
+              onClick={() => void save(false)}
+              disabled={busy}
+              className="btn btn-soft"
+            >
+              Save as draft
+            </button>
+            <button
+              onClick={() => setBody(report.body)}
+              disabled={busy}
+              className="btn btn-quiet"
+            >
+              Discard edits
+            </button>
+          </>
+        )}
         <span className="self-center t-caption t-muted">
-          {report.editedByTutor ? "Edited by you" : "Written from the week's lessons"}
+          {dirty
+            ? approved
+              ? "Unsaved edits. The parent still sees the version you approved until you save."
+              : "Unsaved edits."
+            : report.editedByTutor
+              ? "Edited by you"
+              : "Written from the week's lessons"}
         </span>
       </div>
       {error && <p className="note note-warn">{error}</p>}
