@@ -85,6 +85,7 @@ export function HomeworkPanel({
   const answers = homework?.answers;
   const candidates = homework?.candidates ?? [];
   const exercises = homework?.exercises ?? [];
+  const qualityNotes = homework?.qualityNotes ?? [];
   const read = homework?.read;
   // A story told from a fixed card - the scheduled programme's own lesson or
   // a live lesson taught from a Christianity-track plan card, either way.
@@ -332,6 +333,21 @@ export function HomeworkPanel({
               </button>
             )}
           </div>
+
+          {/* Rounds the fairness check left out when the games were built
+              (F11-T03), in plain words: never dropped in silence. */}
+          {qualityNotes.length > 0 && (
+            <div className="note note-quiet space-y-1">
+              <p className="t-small font-semibold">Left out of these games</p>
+              <ul className="space-y-0.5">
+                {qualityNotes.map((note, i) => (
+                  <li key={`${i}-${note}`} className="t-caption">
+                    {note}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           {building ? (
             busy === "auto" || !error ? (

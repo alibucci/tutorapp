@@ -1239,6 +1239,12 @@ export type Homework = {
   scene?: string;
   /** Games built from this lesson's mistakes, for the tutor to check. */
   exercises?: Exercise[];
+  /**
+   * Plain words for the tutor about rounds left out of these games when they
+   * were built because they could not be marked fairly (exerciseQuality.ts,
+   * F11-T03). Absent when nothing was left out; never shown to the child.
+   */
+  qualityNotes?: string[];
   /** When it went to the child - by itself, once built, or by the tutor. */
   sentAt?: string;
   /**

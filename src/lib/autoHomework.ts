@@ -3,7 +3,7 @@ import { cardById as characterCardById, characterComprehensionExercises, charact
 import { cardById, moduleOn, storyComprehensionExercises } from "./christianity";
 import { wordPoint } from "./coverage";
 import { labelSpeakers } from "./diarize";
-import { buildExercises } from "./exercises";
+import { buildExercisesChecked } from "./exercises";
 import { sentStyle, styleFor } from "./gameStyles";
 import { autoEligible, homeworkDone, sendsItself } from "./homework";
 import { writeParentMessage } from "./parentMessage";
@@ -202,7 +202,8 @@ async function buildGames(id: string, lesson: Lesson, student: Student): Promise
     // group's check; a lesson with no plan does not wait at all.
     await ensurePlanCheck(lesson);
     const track = trackExercises(lesson);
-    const exercises = [...(await buildExercises(lesson, student, redo)), ...track.exercises];
+    const checked = await buildExercisesChecked(lesson, student, redo);
+    const exercises = [...checked.exercises, ...track.exercises];
     if (exercises.length === 0) return fail("Could not build usable games from this lesson. Try again.", 502);
     let built = false;
     const updated = await updateLesson(id, (current) => {
@@ -210,7 +211,14 @@ async function buildGames(id: string, lesson: Lesson, student: Student): Promise
       if (current.homework?.answers || current.homework?.results?.length || current.studentId !== student.id) return null;
       const homework = current.homework ?? { focus: current.summary?.homeworkFocus ?? "" };
       built = true;
-      const next = { ...homework, exercises, ...(track.read && !homework.read ? { read: track.read } : {}) };
+      const next = {
+        ...homework,
+        exercises,
+        // Replaced on every build: what this set left out, in plain words for
+        // the tutor. Nothing left out means the note goes, not the old one.
+        qualityNotes: checked.qualityNotes.length ? checked.qualityNotes : undefined,
+        ...(track.read && !homework.read ? { read: track.read } : {}),
+      };
       if (redo.length) next.redo = redo.length;
       else delete next.redo;
       return { homework: next };
