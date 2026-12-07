@@ -48,6 +48,16 @@ export function tabHref(studentId: string, tab: StudentTab, opts: { page?: numbe
 /** The element id a skill's row carries on the Learning tab. */
 export const skillAnchor = (skillId: string) => `skill-${skillId}`;
 
+/**
+ * Where the child's own open plan lives, for the student page's one link out
+ * of the tabs (F14-T02). Only a child's own plan is linked: a group plan is
+ * read on the group's page, not here.
+ */
+export function planHref(plan: { id: string; groupId?: string } | null | undefined): string | null {
+  if (!plan || plan.groupId) return null;
+  return `/plans/${plan.id}`;
+}
+
 // ---------------------------------------------------------------------------
 // History, one page at a time
 // ---------------------------------------------------------------------------
