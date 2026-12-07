@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { api } from "@/lib/api";
+import { scheduleState } from "@/lib/scheduleControls";
 import type { DeliveryMode, LearningSchedule, ScheduleEvent } from "@/lib/types";
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -34,6 +35,8 @@ export function SchedulePanel({
   studentName,
   schedule,
   next,
+  nextZone,
+  nextNote,
   groups = [],
 }: {
   studentId: string;
@@ -41,8 +44,12 @@ export function SchedulePanel({
   schedule: LearningSchedule;
   /** Saved groups this child is in: the same schedule for all of them in one go. */
   groups?: { id: string; name: string }[];
-  /** The next slot in the learner's time, already worded: "Wed 27 Nov, 17:00". */
+  /** The next practice in the learner's time, already worded: "Wed 27 Nov, 17:00". */
   next: string | null;
+  /** That learner's IANA zone, shown beside the wording. */
+  nextZone?: string | null;
+  /** Why there is no next practice to promise (a draft, an open review, the weekly limit). */
+  nextNote?: string | null;
 }) {
   const router = useRouter();
   const [s, setS] = useState(schedule);
@@ -51,6 +58,7 @@ export function SchedulePanel({
   const [saved, setSaved] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const zones = ZONES.includes(s.timezone) ? ZONES : [s.timezone, ...ZONES];
+  const state = scheduleState(s);
 
   async function save(patch: Partial<LearningSchedule> & { paused?: boolean }) {
     setBusy(true);
@@ -78,8 +86,11 @@ export function SchedulePanel({
 
   return (
     <section className="card card-pad stack-sm">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="font-semibold">Learning schedule</h2>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="flex items-center gap-2 font-semibold">
+          Learning schedule
+          {state.paused && <span className="tag tag-warn t-caption">Paused</span>}
+        </h2>
         <label className="flex items-center gap-2 t-small cursor-pointer">
           <input type="checkbox" checked={s.enabled} onChange={(e) => setS({ ...s, enabled: e.target.checked })} />
           On
@@ -88,6 +99,11 @@ export function SchedulePanel({
       <p className="t-small t-muted">
         When Smart Reviews come for {studentName} between lessons. Lesson homework goes out as before, apart from this.
       </p>
+      {state.paused && (
+        <p className="note note-warn t-small" role="status">
+          <b>{state.headline}.</b> {state.detail}
+        </p>
+      )}
 
       <div className="stack-sm">
         <span className="label">Smart Review days</span>
@@ -182,17 +198,19 @@ export function SchedulePanel({
         {saved && <span className="t-small t-muted">Saved.</span>}
       </div>
 
-      <p className="t-small">
-        {!s.enabled
-          ? "Off: nothing is made by itself."
-          : s.pausedAt
-            ? `Paused since ${DATE.format(new Date(s.pausedAt))} - nothing is made until you resume.`
-            : s.mode === "manual"
+      {state.kind !== "paused" && (
+        <p className={`t-small ${state.kind === "running" ? "" : "t-muted"}`}>
+          {state.kind === "off"
+            ? "Off: nothing is made by itself."
+            : state.kind === "manual"
               ? "Nothing is made by itself: make one below when you want."
-              : next
-                ? `Next: ${next} (their time).`
-                : "No day chosen yet."}
-      </p>
+              : state.kind === "no_days"
+                ? "No day chosen yet - nothing will come."
+                : next
+                  ? `Next practice: ${next}${nextZone ? ` (${nextZone})` : ""}.`
+                  : (nextNote ?? "Nothing more is scheduled in the next week.")}
+        </p>
+      )}
 
       {groups.length > 0 && schedule.updatedAt && (
         <div className="flex flex-wrap items-center gap-2">

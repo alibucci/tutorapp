@@ -24,9 +24,20 @@ export function LearningOverviewCard({
         </Link>
       </div>
       <div className="card card-pad stack-sm">
+        {o.paused && (
+          <p className="note note-warn t-small font-semibold">
+            Schedule paused - nothing will be made until you resume.
+          </p>
+        )}
         <p className="t-small">
           {o.status}
-          {o.next && <span className="t-muted"> Next: {o.next}.</span>}
+          {o.next && (
+            <span className="t-muted">
+              {" "}
+              Next practice: {o.next}
+              {o.nextTimezone ? ` (${o.nextTimezone})` : ""}.
+            </span>
+          )}
         </p>
 
         {o.waiting.length > 0 && (

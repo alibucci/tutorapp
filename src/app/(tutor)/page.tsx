@@ -334,7 +334,14 @@ export default async function Home() {
                     <span className="block max-w-full truncate text-[1.0625rem] font-semibold">
                       {student.name}
                     </span>
-                    <StyleTag style={styleFor(student)} />
+                    <span className="flex flex-wrap items-center gap-1">
+                      <StyleTag style={styleFor(student)} />
+                      {student.schedule?.enabled && student.schedule.pausedAt && (
+                        <span className="tag tag-warn t-caption" title="Nothing will be made by the schedule until you resume.">
+                          Paused
+                        </span>
+                      )}
+                    </span>
                   </span>
                   <span className={`mt-auto t-small font-medium ${status.tone}`}>
                     {status.text}

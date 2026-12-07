@@ -1,5 +1,6 @@
 import { ReviewActions } from "@/components/ReviewActions";
 import { reviewOutdated } from "@/lib/review";
+import { reviewWhyNow } from "@/lib/scheduleControls";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ChangeStudent } from "@/components/ChangeStudent";
@@ -58,6 +59,7 @@ export default async function ReviewPage({
   const bible =
     !practice && !student.archivedAt && (await christianityOpenTo(session)) ? await storyStatus(student) : null;
 
+  const why = lesson.review ? reviewWhyNow(student.schedule, lesson) : null;
   const homeworkSent = Boolean(lesson.homework?.sentAt);
   const messageSent = Boolean(lesson.parentMessage?.copiedAt);
   // Green when done, amber on the first one still waiting.
@@ -197,6 +199,15 @@ export default async function ReviewPage({
             ))}
           </ul>
           {lesson.review.comment && <p className="t-small t-muted">You asked: {lesson.review.comment}</p>}
+          {why && (
+            <p
+              className={`t-small ${
+                why.tone === "warn" ? "text-warn" : why.tone === "accent" ? "text-accent" : "t-muted"
+              }`}
+            >
+              <b>Why now:</b> {why.text}
+            </p>
+          )}
           <p className="hint">New questions on these skills, from what the lessons covered. Nothing reaches the child until it is sent.</p>
           {!lesson.homework?.sentAt && reviewOutdated(lesson.review, student.skills) && (
             <p className="note note-warn t-small">

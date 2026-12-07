@@ -11,6 +11,7 @@ import { hasParent } from "@/lib/profile";
 import { storyStatus } from "@/lib/programmes";
 import { reviewState } from "@/lib/review";
 import { scheduleView } from "@/lib/schedule";
+import { nextPracticeInZone, whyNow } from "@/lib/scheduleControls";
 import { getLearningPolicy, listReports } from "@/lib/store";
 import { pageOf, tabHref } from "@/lib/studentPage";
 import type { Lesson, Student } from "@/lib/types";
@@ -31,7 +32,9 @@ export async function HistoryTab({ student, session, lessons, page }: { student:
   ]);
   const story = christianityOpen && !archived ? await storyStatus(student) : null;
   const christianity = moduleOf(student);
-  const { schedule, next } = scheduleView(student.schedule, undefined, policy);
+  const { schedule } = scheduleView(student.schedule, undefined, policy);
+  const nextView = nextPracticeInZone(schedule, lessons);
+  const why = whyNow(schedule, lessons);
   const skills = withIds(student.skills);
   const shown = pageOf(lessons, page);
 
@@ -88,10 +91,21 @@ export async function HistoryTab({ student, session, lessons, page }: { student:
               .filter((l) => l.review)
               .slice(0, 4)
               .map((l) => ({ id: l.id, title: l.title, ...reviewState(l) }))}
+            whyNow={why}
           />
         )}
 
-        {!archived && <SchedulePanel studentId={student.id} studentName={student.name} schedule={schedule} next={next} groups={groups} />}
+        {!archived && (
+          <SchedulePanel
+            studentId={student.id}
+            studentName={student.name}
+            schedule={schedule}
+            next={nextView?.text ?? null}
+            nextZone={nextView?.timezone}
+            nextNote={nextView ? null : why.text}
+            groups={groups}
+          />
+        )}
 
         {christianityOpen && !archived && (
           <ChristianityPanel

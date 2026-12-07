@@ -1,6 +1,7 @@
 import { gameScore, homeworkDone } from "./homework";
 import { pickForReview, withIds } from "./memory";
 import { effectiveMode, scheduleView } from "./schedule";
+import { nextPracticeInZone, scheduleState } from "./scheduleControls";
 import type { LearningPolicy, Lesson, ScheduleEvent, Student } from "./types";
 
 /**
@@ -10,7 +11,11 @@ import type { LearningPolicy, Lesson, ScheduleEvent, Student } from "./types";
  */
 export type LearningOverview = {
   status: string;
+  /** Paused is called out on its own, so it cannot hide in a status line. */
+  paused: boolean;
   next: string | null;
+  /** The learner's own time zone, for wording the next practice. */
+  nextTimezone: string | null;
   waiting: { id: string; title: string }[];
   current: { id: string; title: string; played: number; games: number }[];
   done: { id: string; title: string; score: string | null }[];
@@ -23,20 +28,27 @@ export type LearningOverview = {
 const DAY = 86_400_000;
 
 export function learningOverview(student: Student, lessons: Lesson[], now = Date.now(), policy?: LearningPolicy | null): LearningOverview {
-  const { schedule, next } = scheduleView(student.schedule, now, policy);
+  const { schedule } = scheduleView(student.schedule, now, policy);
+  const state = scheduleState(schedule);
+  const nextView = nextPracticeInZone(schedule, lessons, now);
   const live = lessons.filter((l) => l.review && !(l.review.state === "skipped" || l.review.state === "archived"));
-  const status = !student.schedule?.enabled
-    ? "Schedule off - Smart Reviews only when you make one."
-    : schedule.pausedAt
-      ? "Schedule paused."
-      : schedule.mode === "manual"
-        ? "Schedule on, made only when you ask."
-        : `Schedule on - ${effectiveMode(schedule, policy, student.profile?.learning?.approval) === "auto" ? "sent by itself" : "made ahead for you to approve"}, at most ${schedule.maxPerWeek} a week.`;
+  const status =
+    state.kind === "off"
+      ? "Schedule off - Smart Reviews only when you make one."
+      : state.kind === "paused"
+        ? `${state.headline}.`
+        : state.kind === "manual"
+          ? "Schedule on, made only when you ask."
+          : state.kind === "no_days"
+            ? `${state.headline}. ${state.detail}`
+            : `Schedule on - ${effectiveMode(schedule, policy, student.profile?.learning?.approval) === "auto" ? "sent by itself" : "made ahead for you to approve"}, at most ${schedule.maxPerWeek} a week.`;
   const recentLog = (schedule.log ?? []).filter((e) => now - Date.parse(e.at) < 14 * DAY);
   const evidenceAt = withIds(student.skills).flatMap((s) => (s.evidence ?? []).map((e) => e.at)).sort().at(-1);
   return {
     status,
-    next: student.schedule?.enabled ? next : null,
+    paused: state.paused,
+    next: schedule.enabled ? (nextView?.text ?? null) : null,
+    nextTimezone: schedule.enabled ? (nextView?.timezone ?? null) : null,
     waiting: live.filter((l) => l.homework?.exercises?.length && !l.homework.sentAt).map((l) => ({ id: l.id, title: l.title })),
     current: live
       .filter((l) => l.homework?.sentAt && !homeworkDone(l.homework))
