@@ -410,7 +410,7 @@ export function forTutor(a: LearnerAnalytics): LearnerAnalytics {
 // --- the family ---------------------------------------------------------------
 
 /** States in words a parent reads without a curriculum. "Insufficient evidence" is not said at all. */
-const FAMILY_WORD: Partial<Record<LearningState, string>> = {
+export const FAMILY_WORD: Partial<Record<LearningState, string>> = {
   introduced: "just started",
   needs_practice: "still working on this",
   developing: "getting there",
