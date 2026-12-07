@@ -9,12 +9,18 @@
  *   npm run browser:install                     # once: chromium
  *   BROWSER_TUTOR_EMAIL=... BROWSER_TUTOR_PASSWORD=... npm run browser:pass
  *   BROWSER_SESSION_COOKIE=<tutor_session> npm run browser:pass
+ *   BROWSER_WAIT_FOR_LOGIN=1 npm run browser:pass   # opens a window; you sign in there
  *
  * Optional:
  *   BROWSER_BASE    default https://aloudli.com
  *   BROWSER_PATHS   extra paths, comma-separated (e.g. /student/<id>,/lesson/<id>)
  *   BROWSER_OUT     where screenshots and report.json go (default /tmp/browser-pass-<stamp>)
  *   BROWSER_HEADED  1 to watch it run
+ *   BROWSER_WAIT_FOR_LOGIN  1 opens a visible window, waits for you to sign in
+ *                          there (no password ever reaches this script), then walks
+ *                          the same session. Uses BROWSER_PROFILE (default
+ *                          /tmp/aloudli-browser-pass-profile) — delete it after.
+ *   BROWSER_LOGIN_TIMEOUT  seconds to wait for that sign-in (default 300)
  *
  * The pass records, per page: HTTP status, whether the page is gated off for
  * this account (404/403 on an optional page), a missing expected heading, page
@@ -30,6 +36,9 @@ const EMAIL = process.env.BROWSER_TUTOR_EMAIL;
 const PASSWORD = process.env.BROWSER_TUTOR_PASSWORD;
 const COOKIE = process.env.BROWSER_SESSION_COOKIE;
 const HEADED = process.env.BROWSER_HEADED === "1";
+const WAIT = process.env.BROWSER_WAIT_FOR_LOGIN === "1";
+const PROFILE = process.env.BROWSER_PROFILE ?? join("/tmp", "aloudli-browser-pass-profile");
+const LOGIN_TIMEOUT = Number(process.env.BROWSER_LOGIN_TIMEOUT ?? 300);
 const OUT = process.env.BROWSER_OUT ?? join("/tmp", `browser-pass-${new Date().toISOString().replace(/[:.]/g, "-")}`);
 
 /** The surfaces the pilot flags can open. Optional pages are recorded as gated, not failed. */
@@ -109,16 +118,50 @@ async function visit(page, entry) {
   return { path: entry.path, status, gated, missing, signedOut, failed, errors, consoleErrors, screenshot };
 }
 
+/** Someone signs in in a real window; we never see the password, only the session it leaves behind. */
+async function waitForSignIn(context, page) {
+  // A profile kept from an earlier run may still be signed in: use it rather
+  // than asking again. A /login redirect means it is not.
+  await page.goto(`${BASE}/`, { waitUntil: "domcontentloaded" });
+  if (!new URL(page.url()).pathname.startsWith("/login")) {
+    console.log("[browser] This profile is already signed in; nothing to type.");
+    return "profile";
+  }
+  console.log(`[browser] Sign in in the window that just opened (up to ${LOGIN_TIMEOUT}s), then leave it open.`);
+  const started = Date.now();
+  while (Date.now() - started < LOGIN_TIMEOUT * 1000) {
+    await page.waitForTimeout(1000);
+    if (!new URL(page.url()).pathname.startsWith("/login")) return "window";
+  }
+  throw new Error(`No sign-in within ${LOGIN_TIMEOUT}s. Nothing was changed.`);
+}
+
 async function main() {
   mkdirSync(OUT, { recursive: true });
-  const browser = await chromium.launch({ headless: !HEADED });
-  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
-  const page = await context.newPage();
+  let browser;
+  let context;
+  let page;
+  if (WAIT) {
+    mkdirSync(PROFILE, { recursive: true });
+    context = await chromium.launchPersistentContext(PROFILE, {
+      headless: false,
+      viewport: { width: 1280, height: 900 },
+    });
+    page = context.pages()[0] ?? (await context.newPage());
+  } else {
+    browser = await chromium.launch({ headless: !HEADED });
+    context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    page = await context.newPage();
+  }
+  const close = async () => {
+    if (WAIT) await context.close();
+    else await browser.close();
+  };
   const started = Date.now();
 
   let auth;
   try {
-    auth = await signIn(context, page);
+    auth = WAIT ? await waitForSignIn(context, page) : await signIn(context, page);
     if (auth === "cookie") {
       await page.goto(`${BASE}/`, { waitUntil: "domcontentloaded" });
       if (new URL(page.url()).pathname.startsWith("/login")) {
@@ -126,7 +169,7 @@ async function main() {
       }
     }
   } catch (e) {
-    await browser.close();
+    await close();
     console.error(`[browser] ${e.message}`);
     process.exit(2);
   }
@@ -151,7 +194,10 @@ async function main() {
   writeFileSync(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
 
   console.log(`\n[browser] ${results.length - report.failed}/${results.length} ok, screenshots: ${OUT}`);
-  await browser.close();
+  if (WAIT) {
+    console.log(`[browser] This profile holds the signed-in session: delete ${PROFILE} when you are done (or bump tokenVersion).`);
+  }
+  await close();
   process.exit(report.failed ? 1 : 0);
 }
 
