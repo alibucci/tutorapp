@@ -16,10 +16,10 @@ const ICONS: Record<OperationIcon, ComponentType> = {
 
 /**
  * The dashboard's needs-action list (F14-T04). Each row opens the record that
- * owns the work, and - where the tutor's own decision is the whole operation -
- * offers it in place: send the homework, approve the weekly note. Both go
- * through the routes the lesson and History pages use, so there is one rule
- * and one authorization check, not a second one here.
+ * owns the work, and homework that is ready offers its send in place, through
+ * the route the lesson page uses - one rule, one authorization check, not a
+ * second one here. A weekly note only opens: it must be read before it is
+ * approved (D35), so nothing is published from the dashboard.
  *
  * A failed operation leaves the row where it is and says, plainly, what went
  * wrong; nothing claims to have gone out when it did not.
@@ -43,21 +43,15 @@ function OperationItem({ row }: { row: OperationRow }) {
   const Icon = ICONS[row.icon];
   const tone = row.tone === "warn" ? "bg-warn-soft text-warn" : "bg-accent-soft text-accent";
 
-  async function act() {
+  async function send() {
+    if (!row.lessonId) return;
     setBusy(true);
     setError(null);
-    const result =
-      row.action === "send"
-        ? await api(
-            `/api/lessons/${row.lessonId}/homework`,
-            { method: "PATCH", json: { send: true } },
-            "Could not send it. Try again.",
-          )
-        : await api(
-            `/api/reports/${row.reportId}`,
-            { method: "PATCH", json: { approved: true } },
-            "Could not approve it. Try again.",
-          );
+    const result = await api(
+      `/api/lessons/${row.lessonId}/homework`,
+      { method: "PATCH", json: { send: true } },
+      "Could not send it. Try again.",
+    );
     setBusy(false);
     if (!result.ok) {
       setError(result.error);
@@ -89,9 +83,9 @@ function OperationItem({ row }: { row: OperationRow }) {
             {error}
           </span>
         )}
-        {row.action !== "open" && (
-          <button type="button" className="btn btn-soft btn-sm mt-2" disabled={busy} onClick={() => void act()}>
-            {busy ? (row.action === "send" ? "Sending…" : "Approving…") : row.action === "send" ? "Send now" : "Approve"}
+        {row.action === "send" && (
+          <button type="button" className="btn btn-soft btn-sm mt-2" disabled={busy} onClick={() => void send()}>
+            {busy ? "Sending…" : "Send now"}
           </button>
         )}
       </span>

@@ -9,9 +9,10 @@ import type { Lesson, ParentReport, Student } from "./types";
  * A read model, like assignment.ts: every row is worked out from fields the
  * records already keep - a lesson's homework and review, the schedule's log, a
  * report's approval - so nothing here is stored, nothing is migrated, and the
- * tutor's actions still go through the routes they always did (homework send,
- * report approve) or simply open the page that owns the work (debrief, review,
- * a failed build).
+ * tutor's actions still go through the route they always did (the lesson page's
+ * homework send) or simply open the page that owns the work (debrief, review,
+ * a failed build). A weekly note is never published from here: it opens where
+ * the tutor can read it before approving (D35).
  *
  * The order is a product decision (F14-T04): a failure first, then what has
  * been waiting too long, then what is ready to go out, then what waits for an
@@ -20,7 +21,7 @@ import type { Lesson, ParentReport, Student } from "./types";
  * can hold it to its word.
  */
 
-export type OperationAction = "send" | "approve" | "open";
+export type OperationAction = "send" | "open";
 
 /**
  * failed: something did not get made or sent.
@@ -431,8 +432,8 @@ export function scheduleOperation(student: Student, now = Date.now()): Operation
 
 /**
  * A weekly note written but not yet approved: the parent sees nothing until
- * the tutor says so. The row approves the text as it stands, through the same
- * route the History tab uses.
+ * the tutor reads it and says so (D35). The row therefore opens the note on
+ * its own page - it never publishes anything in one tap from here.
  */
 export function reportOperation(report: ParentReport, name: string, now = Date.now()): OperationRow | null {
   if (report.approvedAt) return null;
@@ -441,13 +442,13 @@ export function reportOperation(report: ParentReport, name: string, now = Date.n
   const week = Number.isFinite(weekEnd) ? `week of ${WEEK.format(weekEnd)}` : "this week";
   return {
     id: `report:${report.id}`,
-    action: "approve",
+    action: "open",
     bucket: overdue ? "overdue" : "approval",
     tone: overdue ? "accent" : "warn",
     icon: "book",
-    title: `Approve ${name}'s weekly note`,
-    detail: `${week} · ${overdue ? "the parent is still waiting" : "read it, then approve"}`,
-    href: tabHref(report.studentId, "history"),
+    title: `Review and approve ${name}'s weekly note`,
+    detail: `${week} · ${overdue ? "the parent is still waiting" : "not yet visible to the parent"}`,
+    href: `${tabHref(report.studentId, "history")}#report-${report.id}`,
     since: report.generatedAt,
     studentId: report.studentId,
     reportId: report.id,

@@ -94,7 +94,8 @@ function ReportCard({ report }: { report: ParentReport }) {
   }
 
   return (
-    <div className="space-y-4 card p-5">
+    // Anchored so the dashboard's "review and approve" row lands on this note.
+    <div id={`report-${report.id}`} className="scroll-mt-6 space-y-4 card p-5">
       <div className="flex items-baseline justify-between gap-3">
         <span className="t-subtitle">
           {WEEK.format(new Date(`${report.weekStart}T12:00:00Z`))} &ndash;{" "}

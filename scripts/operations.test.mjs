@@ -161,7 +161,7 @@ test("a Smart Review: check it, or notice it has sat unfinished too long", () =>
   assert.match(failed.title, /could not be made/);
 });
 
-test("a weekly note waits for an approval, and is overdue once the week is old", () => {
+test("a waiting note opens where it is read, never an inline approve; homework keeps its send", () => {
   const report = (extra = {}) => ({
     id: "r1",
     studentId: "s1",
@@ -177,9 +177,14 @@ test("a weekly note waits for an approval, and is overdue once the week is old",
 
   const waiting = reportOperation(report(), name, NOW);
   assert.equal(waiting.bucket, "approval");
-  assert.equal(waiting.action, "approve");
-  assert.equal(waiting.href, "/student/s1?tab=history");
-  assert.match(waiting.title, /Approve Mia's weekly note/);
+  // D35: read-then-approve. The dashboard row goes to the note, not to publish.
+  assert.equal(waiting.action, "open");
+  assert.equal(waiting.href, "/student/s1?tab=history#report-r1");
+  assert.match(waiting.title, /Review and approve Mia's weekly note/);
+
+  // The inline action stays where it belongs: ordinary homework waiting to go out.
+  const homework = rowOf(taught({ homework: hw({ takenBackAt: AT }) }));
+  assert.equal(homework.action, "send");
 
   // The week ended ten days ago: the parent has been waiting too long.
   const late = reportOperation(report({ weekStart: "2026-11-16", weekEnd: "2026-11-22" }), name, NOW);
