@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { api } from "@/lib/api";
 import { packFresh, STATUS_LABEL, TOPIC_MAX } from "@/lib/planShared";
+import type { ObjectiveProgress } from "@/lib/objectiveProgress";
 import type { CharacterCategory, LessonPlan, PlanCard } from "@/lib/types";
 import { BriefFields, briefOf, emptyBrief, type BriefDraft } from "./BriefFields";
 import { PlanStructure } from "./PlanStructure";
@@ -29,10 +30,13 @@ export function PlanBoard({
   stories,
   characters,
   engine,
+  objectiveProgress,
 }: {
   plan: LessonPlan;
   building: string[];
   suggesting: boolean;
+  /** Each objective's derived status (F08-T03), read by the page from the stored checks. */
+  objectiveProgress?: ObjectiveProgress[];
   /** Goals, milestones and objectives (F08-T02), where the plan engine is open to this tutor. */
   engine?: { drafting: boolean };
   /** The Bible story track, where it is open for these children. */
@@ -123,7 +127,7 @@ export function PlanBoard({
         )}
       </section>
 
-      {engine && <PlanStructure plan={plan} drafting={engine.drafting} />}
+      {engine && <PlanStructure plan={plan} drafting={engine.drafting} objectiveProgress={objectiveProgress} />}
 
       <section className="grid gap-4 sm:grid-cols-2">
         <form

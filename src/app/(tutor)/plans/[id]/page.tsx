@@ -2,10 +2,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PlanBoard } from "@/components/plans/PlanBoard";
 import { ChevronLeft } from "@/components/ui";
-import { isBuilding, isDrafting, isSuggesting, planFor, studentsOf } from "@/lib/plans";
+import { isBuilding, isDrafting, isSuggesting, planFor, studentsOf, taughtLessonsOf } from "@/lib/plans";
 import { PROGRAMME } from "@/lib/christianity";
 import { nextLiveStory, storyOpen } from "@/lib/storySlides";
 import { characterOpenTo } from "@/lib/character";
+import { objectiveProgress } from "@/lib/objectiveProgress";
 import { planEngineOpenTo, resourcesOpenTo } from "@/lib/tutorList";
 import { SourceSteps } from "@/components/resources/SourceSteps";
 import { offeredFor } from "@/lib/resources";
@@ -30,6 +31,8 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
   const characterOpen = await characterOpenTo(plan.tutorId);
   // Goals, milestones and objectives (F08-T02): a pilot, for tutors on PLAN_ENGINE_TUTORS.
   const engineOpen = await planEngineOpenTo(plan.tutorId);
+  // Each objective's progress (F08-T03): read from the checks the lessons already recorded, never a new call.
+  const progress = engineOpen ? objectiveProgress(shown, await taughtLessonsOf(shown)) : undefined;
   // Book and video steps (D33, F09-T06): with teaching resources, for the same pilot tutors.
   const stepsOpen = await resourcesOpenTo(plan.tutorId);
 
@@ -61,6 +64,7 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
         building={plan.cards.filter(isBuilding).map((c) => c.id)}
         suggesting={isSuggesting(plan)}
         engine={engineOpen ? { drafting: isDrafting(plan) } : undefined}
+        objectiveProgress={progress}
       />
       {stepsOpen && (
         <SourceSteps
