@@ -2086,6 +2086,12 @@ export type PlanMilestone = PlanEntity & {
   prerequisiteIds?: string[];
   /** The tutor's own step (1-based, PlanBrief.steps) this milestone carries out, in a tutor-directed plan. */
   step?: number;
+  /**
+   * In a source-led plan: the plan's source step (LessonPlan.sourceSteps.id)
+   * this milestone carries out, in the tutor's order. The stable reference -
+   * `step` is only its place in that order.
+   */
+  sourceStepId?: string;
 };
 
 /** Roughly how many lessons an objective takes: small about one, medium two, large three (planEngine.ts). */
@@ -2102,10 +2108,23 @@ export type PlanObjective = PlanEntity & {
 /**
  * How a plan's structure is asked for (F08-T02). "auto": from the
  * learners' profiles and practice. "tutor": from the tutor's own steps,
- * kept in their order and mandatory. One engine for both (planEngine.ts);
- * a curriculum-led way in joins it later.
+ * kept in their order and mandatory. "source": from the ordered book and
+ * video steps already on the plan (F09-T06), kept in that order and
+ * mandatory. One engine for all three (planEngine.ts).
  */
-export type PlanPath = "auto" | "tutor";
+export type PlanPath = "auto" | "tutor" | "source";
+
+/**
+ * A source step a source-led plan is drafted from (F08-T02): the plan's own
+ * step id (LessonPlan.sourceSteps) and the tutor's words for it. Never the
+ * book's or the video's contents - the id keeps the reference stable if the
+ * tutor reorders the steps later.
+ */
+export type PlanSourceStep = {
+  id: string;
+  /** "The Kind Fox, Chapter 2" - the tutor's own words. */
+  label: string;
+};
 
 export type PlanBrief = {
   path: PlanPath;
@@ -2113,6 +2132,12 @@ export type PlanBrief = {
   goal?: string;
   /** A tutor-directed plan's steps, in order. */
   steps?: string[];
+  /**
+   * A source-led plan's steps, in order (set by the draft route from the
+   * plan's own sourceSteps; never sent by the client). The approved plan keeps
+   * them in its brief, so every milestone's sourceStepId still has a name.
+   */
+  sourceSteps?: PlanSourceStep[];
   /** Planned lessons a week: what the time available is worked out from. F13 still books them. */
   lessonsPerWeek: number;
   /** An end date ("2027-03-01"). Absent: ongoing. */

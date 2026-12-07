@@ -40,6 +40,12 @@ export function LearningOverviewCard({
           )}
         </p>
 
+        {o.workloadNote && (
+          <p className="note note-warn t-small">
+            <b>Workload:</b> {o.workloadNote}
+          </p>
+        )}
+
         {o.waiting.length > 0 && (
           <div className="note note-warn t-small">
             <b>Waiting for you:</b>{" "}

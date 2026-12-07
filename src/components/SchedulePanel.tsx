@@ -37,6 +37,7 @@ export function SchedulePanel({
   next,
   nextZone,
   nextNote,
+  limitNote,
   groups = [],
 }: {
   studentId: string;
@@ -50,6 +51,8 @@ export function SchedulePanel({
   nextZone?: string | null;
   /** Why there is no next practice to promise (a draft, an open review, the weekly limit). */
   nextNote?: string | null;
+  /** The agency's cap lowering this learner's own per-week number. */
+  limitNote?: string | null;
 }) {
   const router = useRouter();
   const [s, setS] = useState(schedule);
@@ -172,6 +175,12 @@ export function SchedulePanel({
           </select>
         </label>
       </div>
+
+      {limitNote && (
+        <p className="note note-warn t-small">
+          <b>Agency limit:</b> {limitNote}
+        </p>
+      )}
 
       <fieldset className="stack-sm">
         <legend className="label">How it reaches {studentName}</legend>

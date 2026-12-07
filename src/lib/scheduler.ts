@@ -2,7 +2,7 @@ import { markSent } from "./autoHomework";
 import { homeworkDone } from "./homework";
 import { noticeReviewWaiting } from "./notices";
 import { makeSmartReview } from "./review";
-import { type QueuedReview, decide, effectiveMode, logged } from "./schedule";
+import { type QueuedReview, decide, effectiveSchedule, logged } from "./schedule";
 import { getLearningPolicy, getStudent, listLessons, listStudents, updateLesson, updateStudent } from "./store";
 import { learningOpenTo } from "./tutorList";
 import type { Lesson, ScheduleEvent } from "./types";
@@ -41,7 +41,10 @@ export async function runSchedule(studentId: string, now = Date.now()): Promise<
   const schedule = student?.schedule;
   if (!student || !schedule || student.archivedAt || !(await learningOpenTo(student.tutorId))) return null;
   const reviews = (await listLessons(studentId)).filter((l) => l.review).map(queued);
-  const d = decide(schedule, reviews, now);
+  // The agency's policy applies as it is read, so a change mid-week reaches the
+  // next slot without touching anything already made or sent.
+  const effective = effectiveSchedule(schedule, reviews, await getLearningPolicy(), now, student.profile?.learning?.approval);
+  const d = decide(effective.schedule, reviews, now);
   if (d.kind === "wait") return null;
 
   let claimed = false;
@@ -60,7 +63,7 @@ export async function runSchedule(studentId: string, now = Date.now()): Promise<
   }
 
   // Written now, from the newest results - not when the slot was planned.
-  const made = await makeSmartReview(student, { minutes: schedule.minutes, by: "schedule", slot: d.slot.key });
+  const made = await makeSmartReview(student, { minutes: effective.schedule.minutes, by: "schedule", slot: d.slot.key });
   if ("error" in made || !made.built) {
     const e: ScheduleEvent = {
       slot: d.slot.key,
@@ -74,7 +77,7 @@ export async function runSchedule(studentId: string, now = Date.now()): Promise<
   }
   const lessonId = made.lesson.id;
   // The agency's policy and "I approve practice first" both override "sent by itself".
-  if (effectiveMode(schedule, await getLearningPolicy(), student.profile?.learning?.approval) === "auto") {
+  if (effective.schedule.mode === "auto") {
     const sent = await updateLesson(lessonId, (current) => {
       // A Smart Review never carries a Character plan card - nothing to recheck.
       const r = markSent(current, student, true);
