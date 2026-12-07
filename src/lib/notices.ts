@@ -96,10 +96,14 @@ ${details.length ? `<ul style="margin:0 0 16px;padding-left:20px">${details.map(
 /**
  * A scheduled Smart Review is ready and waits for the tutor's yes. Worth a
  * notice: with approval on, nothing reaches the child until they look.
+ *
+ * Returned rather than fired and forgotten, so the runner sends it only once
+ * the outcome behind it is on the record; a failed notice still never fails
+ * the run (it is caught here).
  */
-export function noticeReviewWaiting(lesson: Lesson): void {
-  if (!canNotify() && !canEmail()) return;
-  void (async () => {
+export function noticeReviewWaiting(lesson: Lesson): Promise<void> {
+  if (!canNotify() && !canEmail()) return Promise.resolve();
+  return (async () => {
     const student = await getStudent(lesson.studentId);
     const tutor = student && (await getTutor(student.tutorId));
     if (!student || !tutor) return;

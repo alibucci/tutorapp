@@ -164,7 +164,11 @@ export function whyNow(s: LearningSchedule | undefined, lessons: Lesson[], now =
 export function reviewWhyNow(s: LearningSchedule | undefined, lesson: Lesson): WhyNow {
   const review = lesson.review;
   if (review?.by === "schedule" && review.slot && s) {
-    const event = (s.log ?? []).find((e) => e.slot === review.slot && e.lessonId === lesson.id);
+    // The newest finished event: a retried slot has two, and the outcome is
+    // the later one - never the "started" marker.
+    const event = (s.log ?? [])
+      .filter((e) => e.slot === review.slot && e.lessonId === lesson.id && !e.pending)
+      .at(-1);
     const label = slotLabel(review.slot, s);
     const reason = event?.reason ?? "Made from the newest results.";
     return { text: `${label} slot (${learnerTimezone({ schedule: s })}). ${reason}`, tone: "accent" };
