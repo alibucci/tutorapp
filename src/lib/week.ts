@@ -152,7 +152,7 @@ export function plannedMinutes(lesson: Pick<Lesson, "review">): number | null {
 }
 
 /** A Smart Review as the queue sees it (the same reading as scheduler.ts). */
-function queued(lesson: Lesson): QueuedReview {
+export function queuedReview(lesson: Lesson): QueuedReview {
   return {
     id: lesson.id,
     by: lesson.review?.by ?? "tutor",
@@ -174,7 +174,7 @@ export type NextPractice = { at: number; withTime: boolean };
  */
 export function nextPractice(schedule: LearningSchedule | undefined, lessons: Lesson[], now: number): NextPractice | null {
   if (!schedule || schedule.mode === "manual") return null;
-  const reviews = lessons.filter((l) => l.review).map(queued);
+  const reviews = lessons.filter((l) => l.review).map(queuedReview);
   let from = now;
   for (let i = 0; i < 4; i++) {
     const slot = nextSlot(schedule, from);

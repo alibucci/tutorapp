@@ -66,6 +66,11 @@ export default async function StudentPage({
           Progress
         </Link>
         <GameStylePicker studentId={student.id} value={student.gameStyle} ownName={student.customStyle?.name} />
+        {student.schedule?.enabled && student.schedule.pausedAt && (
+          <span className="tag tag-warn min-h-9 px-3 t-small" title="Nothing will be made by the schedule until you resume.">
+            Schedule paused
+          </span>
+        )}
         <span className="tag tag-quiet min-h-9 px-3 t-small">{student.recordingConsent ? "Both voices recorded" : "Tutor's voice only"}</span>
         {canScoreVoice() && mayScoreVoice(student) && (
           // The learner decides this on their own screen; the tutor only sees it.

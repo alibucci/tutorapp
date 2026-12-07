@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
+import type { WhyNow } from "@/lib/scheduleControls";
 
 type Pick = { id: string; topic: string; role: "weak" | "consolidate" | "apply"; why: string };
 export type ReviewRow = { id: string; title: string; state: string; tone: string };
@@ -24,11 +25,14 @@ export function SmartReviewPanel({
   studentName,
   skills,
   recent,
+  whyNow,
 }: {
   studentId: string;
   studentName: string;
   skills: { id: string; topic: string }[];
   recent: ReviewRow[];
+  /** Why a review is (or is not) due now, as the schedule's queue reads it. */
+  whyNow?: WhyNow;
 }) {
   const router = useRouter();
   const [minutes, setMinutes] = useState(10);
@@ -80,6 +84,15 @@ export function SmartReviewPanel({
         New questions on what {studentName} still finds hard, what is due back, and what they know - from what the lessons
         covered. You see it before it is sent.
       </p>
+      {whyNow && (
+        <p
+          className={`t-small ${
+            whyNow.tone === "warn" ? "text-warn" : whyNow.tone === "accent" ? "text-accent" : "t-muted"
+          }`}
+        >
+          <b>Why now:</b> {whyNow.text}
+        </p>
+      )}
 
       <div className="flex gap-2" role="radiogroup" aria-label="How long">
         {[5, 10, 15].map((m) => (
