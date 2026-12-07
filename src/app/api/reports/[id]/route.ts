@@ -1,28 +1,63 @@
 import { LIMIT, readJson } from "@/lib/http";
 import { NextResponse } from "next/server";
 import { studentFor } from "@/lib/access";
-import { getReport, saveReport } from "@/lib/store";
-import { applyReportPatch } from "@/lib/reportApproval";
-import type { ParentReportBody } from "@/lib/types";
+import { getReport, listLessons, saveReport } from "@/lib/store";
+import { draftParentReport, lessonsInWeek } from "@/lib/parentReport";
+import { applyReportPatch, reportEvidence, type ReportPatch } from "@/lib/reportApproval";
+import { withUsage } from "@/lib/usage";
 
 type Params = { params: Promise<{ id: string }> };
 
-/** Edit the draft and/or approve it. Approval is what makes it visible, and an edit withdraws it. */
+/**
+ * Edit the draft, approve it, revalidate it, reject it or write it again.
+ * Approval is what makes it visible, an edit withdraws it, and evidence that
+ * changed since it was written keeps it hidden until the tutor revalidates.
+ */
 export async function PATCH(request: Request, { params }: Params) {
   const { id } = await params;
   const report = await getReport(id);
-  if (!report || !(await studentFor(report.studentId))) {
+  const found = report ? await studentFor(report.studentId) : null;
+  if (!report || !found) {
     return NextResponse.json({ error: "No such report." }, { status: 404 });
   }
 
-  const parsed = await readJson<{
-    body?: ParentReportBody;
-    approved?: boolean;
-  }>(request, LIMIT.medium);
+  const parsed = await readJson<ReportPatch>(request, LIMIT.medium);
   if (parsed instanceof Response) return parsed;
   const patch = parsed && typeof parsed === "object" ? parsed : {};
 
-  const result = applyReportPatch(report, patch, new Date().toISOString());
+  const lessons = lessonsInWeek(await listLessons(report.studentId), report.weekStart, report.weekEnd);
+  const evidence = reportEvidence(lessons, found.student, report.weekEnd);
+
+  // Writing it again reads the same week from the store and asks the model for
+  // fresh words. An approved note is refused before anything is generated.
+  let fresh: { body: Awaited<ReturnType<typeof draftParentReport>>["body"]; model: string } | undefined;
+  if (patch.regenerate === true) {
+    if (report.approvedAt) {
+      return NextResponse.json(
+        { error: "This note is approved. Withdraw the approval before regenerating it." },
+        { status: 409 },
+      );
+    }
+    if (!lessons.length) {
+      return NextResponse.json({ error: "No lessons in that week to write from." }, { status: 400 });
+    }
+    try {
+      const draft = await withUsage(
+        { purpose: "parent_report", studentId: found.student.id, tutorId: found.student.tutorId },
+        () => draftParentReport(found.student, lessons, report.weekStart, report.weekEnd),
+      );
+      fresh = { body: draft.body, model: draft.model };
+    } catch (e) {
+      const message = e instanceof Error ? e.message : "Could not write the note again.";
+      return NextResponse.json({ error: message }, { status: 502 });
+    }
+  }
+
+  const result = applyReportPatch(report, patch, new Date().toISOString(), {
+    by: found.student.tutorId,
+    evidence,
+    ...(fresh && { fresh }),
+  });
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: 400 });
 
   return NextResponse.json(await saveReport(result.report));

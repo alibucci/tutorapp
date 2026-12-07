@@ -3,6 +3,7 @@ import { z } from "zod";
 import { MODEL, complete } from "./llm";
 import { describeForFamily, forWeeklyNote } from "./learningOutputs";
 import { NAME_STAND_IN, maskName, unmaskNameDeep } from "./redact";
+import { reportEvidence } from "./reportApproval";
 import type { Lesson, ParentReport, Student } from "./types";
 
 /** The lessons handed in are already this week's (lessonsInWeek): count all of their homework. */
@@ -181,14 +182,21 @@ export async function draftParentReport(
     outputLanguage: "English",
   });
 
+  const body = unmaskNameDeep(parsed, student.name);
+  const at = new Date().toISOString();
   return {
     id: randomUUID(),
     studentId: student.id,
     weekStart: start,
     weekEnd: end,
     lessonIds: lessons.map((l) => l.id),
-    body: unmaskNameDeep(parsed, student.name),
-    generatedAt: new Date().toISOString(),
+    body,
+    // The generated text is kept apart from the note itself (F16-T03):
+    // later edits are traceable, and changed evidence can make it stale.
+    original: body,
+    revisions: [{ at, by: "model", kind: "generated", body }],
+    evidence: reportEvidence(lessons, student, end, at),
+    generatedAt: at,
     model: MODEL,
     editedByTutor: false,
   };

@@ -47,6 +47,28 @@ export const MISSED_DAYS = 7;
 /** How far back performance and engagement look unless the caller says. */
 const WINDOW_DAYS = 30;
 
+/**
+ * The newest piece of evidence among these lessons and the learner's skills:
+ * when the lesson happened, when its summary was written or corrected, when
+ * homework went out, when a game was handed in, and what the tutor recorded
+ * about a skill. Anything written from that evidence reads it through here,
+ * so a new practice result or a corrected summary counts as new evidence.
+ */
+export function newestEvidenceAt(student: Pick<Student, "skills">, lessons: Lesson[] = []): string | undefined {
+  return [
+    ...lessons.flatMap((l) => [
+      l.createdAt,
+      l.summary?.generatedAt,
+      l.homework?.sentAt,
+      ...(l.homework?.results ?? []).map((r) => r.finishedAt),
+    ]),
+    ...(student.skills ?? []).flatMap((s) => (s.evidence ?? []).map((e) => e.at)),
+  ]
+    .filter((at): at is string => Boolean(at))
+    .sort()
+    .at(-1);
+}
+
 /** A count with its denominator spelt out. Never a percentage. */
 export type Tally = {
   right: number;

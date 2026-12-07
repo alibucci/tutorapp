@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { MODEL, MODEL_FAST, complete } from "./llm";
 import { homeworkDone, resultScore } from "./homework";
-import { analyseLearner, forBrief } from "./learningOutputs";
+import { analyseLearner, forBrief, newestEvidenceAt } from "./learningOutputs";
 import { withIds } from "./memory";
 import { describePreferences } from "./profile";
 import { NAME_STAND_IN, maskName, unmaskNameDeep } from "./redact";
@@ -62,7 +62,10 @@ export function briefFacts(student: Student, lessons: Lesson[], now = Date.now()
   const prefs = describePreferences(student.profile);
   if (prefs) lines.push("", prefs);
 
-  const upTo = [...lessons.map((l) => l.createdAt), ...skills.flatMap((s) => (s.evidence ?? []).map((e) => e.at))].sort().at(-1);
+  // New practice results and a corrected summary are new evidence too, not
+  // only a new lesson or a new skill note (F16-T03): the brief reads as out
+  // of date as soon as any of them lands.
+  const upTo = newestEvidenceAt({ ...student, skills }, lessons);
   return { text: lines.join("\n"), ...(upTo && { upTo }) };
 }
 
