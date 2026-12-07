@@ -53,7 +53,7 @@ export function PlanStructure({ plan, drafting }: { plan: LessonPlan; drafting: 
       {plan.draftError && !drafting && <p className="note note-warn">{plan.draftError}</p>}
 
       {asking && !drafting && !plan.proposal && (
-        <DraftForm planId={plan.id} replacing={hasApproved} onClose={() => setAsking(false)} />
+        <DraftForm planId={plan.id} replacing={hasApproved} sourceCount={plan.sourceSteps?.length ?? 0} onClose={() => setAsking(false)} />
       )}
 
       {plan.proposal && !drafting && <ProposalReview key={plan.proposal.id} planId={plan.id} proposal={plan.proposal} replacing={hasApproved} />}
@@ -76,7 +76,18 @@ export function PlanStructure({ plan, drafting }: { plan: LessonPlan; drafting: 
 // Asking for a draft
 // ---------------------------------------------------------------------------
 
-function DraftForm({ planId, replacing, onClose }: { planId: string; replacing: boolean; onClose: () => void }) {
+function DraftForm({
+  planId,
+  replacing,
+  sourceCount,
+  onClose,
+}: {
+  planId: string;
+  replacing: boolean;
+  /** The plan's own book and video steps (F09-T06): a source-led draft follows them in order. */
+  sourceCount: number;
+  onClose: () => void;
+}) {
   const router = useRouter();
   const [path, setPath] = useState<PlanPath>("auto");
   const [goal, setGoal] = useState("");
@@ -135,6 +146,20 @@ function DraftForm({ planId, replacing, onClose }: { planId: string; replacing: 
             <span className="block t-muted">Kept in your order, and all of them required.</span>
           </span>
         </label>
+        {sourceCount > 0 && (
+          <label className="flex items-start gap-2 t-small">
+            <input type="radio" className="mt-1" name="path" checked={path === "source"} onChange={() => setPath("source")} />
+            <span>
+              <span className="font-medium">From the book or video steps on this plan</span>
+              <span className="block t-muted">
+                Kept in your order, and all of them required.{" "}
+                {sourceCount > STEPS_MAX
+                  ? `The next ${STEPS_MAX} of ${sourceCount} steps; the rest when you come to them.`
+                  : `${sourceCount} step${sourceCount === 1 ? "" : "s"}.`}
+              </span>
+            </span>
+          </label>
+        )}
       </fieldset>
 
       <label className="block">
@@ -238,7 +263,11 @@ function ProposalReview({ planId, proposal, replacing }: { planId: string; propo
         <p className="t-small">
           About {lessons} lesson{lessons === 1 ? "" : "s"} of work
           {fit !== undefined && proposal.brief.until ? `; about ${fit} fit before ${proposal.brief.until}` : ""}.
-          {proposal.brief.path === "tutor" ? " Made from your steps." : " Made from what we know about the learner."}
+          {proposal.brief.path === "tutor"
+            ? " Made from your steps."
+            : proposal.brief.path === "source"
+              ? " Made from the book or video steps on this plan."
+              : " Made from what we know about the learner."}
           {" "}Look it over, change what you like, then approve it.
         </p>
       </div>
@@ -394,6 +423,7 @@ function StructureEditor({ planId, proposal, onDone }: { planId: string; proposa
   const [error, setError] = useState<string | null>(null);
   const [problems, setProblems] = useState<string[]>([]);
   const steps = proposal.brief.steps ?? [];
+  const stepLabel = (n: number) => steps[n - 1] ?? proposal.brief.sourceSteps?.[n - 1]?.label;
 
   const patch = <T extends { id: string }>(set: React.Dispatch<React.SetStateAction<T[]>>, id: string, change: Partial<T>) =>
     set((rows) => rows.map((r) => (r.id === id ? { ...r, ...change } : r)));
@@ -474,7 +504,10 @@ function StructureEditor({ planId, proposal, onDone }: { planId: string; proposa
                   <div className="flex flex-wrap items-end gap-2">
                     <label className="block min-w-0 flex-1">
                       <span className="label">
-                        Milestone{m.step !== undefined && steps[m.step - 1] ? ` - your step ${m.step}: ${steps[m.step - 1]}` : ""}
+                        Milestone
+                        {m.step !== undefined && stepLabel(m.step)
+                          ? ` - ${proposal.brief.path === "source" ? "source" : "your"} step ${m.step}: ${stepLabel(m.step)}`
+                          : ""}
                       </span>
                       <input className="field" maxLength={TEXT_MAX} value={m.text} onChange={(e) => patch(setMilestones, m.id, { text: e.target.value })} />
                     </label>

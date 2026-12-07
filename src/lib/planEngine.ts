@@ -21,14 +21,16 @@ import type {
  * then milestones, then objectives a tutor can check - whichever way in the
  * tutor chose. The model drafts; everything that can be checked without it
  * is checked here: every link resolves, nothing waits for itself in a loop,
- * the tutor's own steps are all there and in their order, and the work is
- * set against the time there is. The draft is a proposal: the plan changes
- * only when the tutor approves it, and approving it again changes nothing.
+ * the tutor's own steps (or the plan's own book and video steps) are all
+ * there and in their order, and the work is set against the time there is.
+ * The draft is a proposal: the plan changes only when the tutor approves it,
+ * and approving it again changes nothing.
  *
  * Nothing about a child's name reaches the model: learners are described
  * without names (learnerContext.ts), and the tutor's own words are masked.
- * No textbook contents are asked for or invented; progress is never stored
- * here - it is read from evidence later (F02), and nothing is promised.
+ * No textbook contents are asked for or invented; a source step is only
+ * where a lesson sits. Progress is never stored here - it is read from
+ * evidence later (F02), and nothing is promised.
  */
 
 // ---------------------------------------------------------------------------
@@ -50,7 +52,7 @@ const dayOf = (iso: string) => Date.parse(`${iso.slice(0, 10)}T00:00:00Z`);
 export function cleanBrief(raw: unknown, now: string): PlanBrief | { error: string } {
   if (!raw || typeof raw !== "object") return { error: "Say what the plan is for." };
   const r = raw as Record<string, unknown>;
-  if (r.path !== "auto" && r.path !== "tutor") return { error: "Choose how the plan is made." };
+  if (r.path !== "auto" && r.path !== "tutor" && r.path !== "source") return { error: "Choose how the plan is made." };
 
   const goal = typeof r.goal === "string" ? r.goal.trim().replace(/\s+/g, " ") : "";
   if (goal.length > BRIEF_LIMITS.goal) return { error: `Keep the goal under ${BRIEF_LIMITS.goal} characters.` };
@@ -192,18 +194,35 @@ export function checkStructure(s: Structure, brief: PlanBrief, now: string, unkn
   }
   problems.push(...prerequisiteIssues(milestones, "milestones"), ...prerequisiteIssues(objectives, "objectives"));
 
-  // The tutor's own steps: every one carried out, in the tutor's order.
-  if (brief.path === "tutor" && brief.steps?.length) {
+  // The tutor's own steps, or the plan's source steps: every one carried out,
+  // in the tutor's order.
+  const labelled = brief.path === "tutor" ? brief.steps : brief.path === "source" ? brief.sourceSteps?.map((s) => s.label) : undefined;
+  if (brief.path === "source" && !brief.sourceSteps?.length) {
+    problems.push("This plan has no source steps to plan from. Add the book or video steps first.");
+  }
+  if (labelled?.length) {
     for (const m of milestones) {
-      if (m.step !== undefined && (m.step < 1 || m.step > brief.steps.length)) {
-        problems.push(`Milestone ${label(m)} names step ${m.step}, but there are ${brief.steps.length} steps.`);
+      if (m.step !== undefined && (m.step < 1 || m.step > labelled.length)) {
+        problems.push(`Milestone ${label(m)} names step ${m.step}, but there are ${labelled.length} steps.`);
       }
     }
-    brief.steps.forEach((step, i) => {
+    labelled.forEach((step, i) => {
       if (!milestones.some((m) => m.step === i + 1)) problems.push(`Step ${i + 1} ("${step}") has no milestone.`);
     });
     const order = milestones.flatMap((m) => (m.step ? [m.step] : []));
     if (order.some((n, i) => i > 0 && n < order[i - 1])) problems.push("The milestones do not follow the order of the steps.");
+  }
+  if (brief.path === "source" && brief.sourceSteps?.length) {
+    // The reference itself must be the right step, not just the right place:
+    // the tutor can reorder the plan's source steps at any time.
+    const known = new Map(brief.sourceSteps.map((s) => [s.id, s]));
+    for (const m of milestones) {
+      if (m.sourceStepId !== undefined && !known.has(m.sourceStepId)) {
+        problems.push(`Milestone ${label(m)} names a source step that is not in this plan.`);
+      } else if (m.step !== undefined && m.sourceStepId !== brief.sourceSteps[m.step - 1]?.id) {
+        problems.push(`Milestone ${label(m)} is at step ${m.step}, but not for that source step.`);
+      }
+    }
   }
 
   const lessons = lessonsNeeded(objectives);
@@ -283,8 +302,6 @@ Rules:
 - Promise nothing: no level or exam result by a date, no "fluent".
 - What you are not told stays unknown. Do not guess a level, an age or what
   the family wants: plan carefully and say what you needed in "unknowns".
-- No textbook, book or school programme is used here: never name units,
-  pages or what any book contains.
 - Nothing about any particular child: no names, no personal details. Say
   "the learner".
 - English first. No religion, politics, fear or violence.
@@ -294,15 +311,32 @@ Rules:
 - Plan from where the learner is: build on what they have had, do not plan
   it again as new.`;
 
-const AUTO_RULES = `
+const NO_SOURCE_RULES = `
+- No textbook, book or school programme is used here: never name units,
+  pages or what any book contains.`;
+
+const AUTO_RULES = `${NO_SOURCE_RULES}
 - Every milestone's "step" is 0.`;
 
-const TUTOR_RULES = `
+const TUTOR_RULES = `${NO_SOURCE_RULES}
 - The tutor gave their own steps, in order (below). Keep them: each step is
   carried out by at least one milestone, mandatory, with that step's number
   in "step", and the milestones follow the tutor's order. A milestone you
   add yourself, only where it is needed to reach a step, has "step" 0 and is
   not mandatory.`;
+
+const SOURCE_RULES = `
+- This plan follows a source the tutor uses, in the order they set it out
+  below: sections of a book or segments of a video the tutor is authorized
+  to use. Keep it: each source step is carried out by at least one
+  milestone, mandatory, with that step's number in "step", and the
+  milestones follow the order of the source steps. A milestone you add
+  yourself, only where it is needed to reach a source step, has "step" 0
+  and is not mandatory.
+- The source steps are only where a lesson sits, never what it says. Never
+  name the book, the video, a unit or a page, and never write what a chapter
+  or a segment contains. The objectives are about the English and must hold
+  up without the source.`;
 
 /**
  * The draft as a structure. Ids are new ones by default; checking passes
@@ -321,20 +355,23 @@ export function fromDraft(draft: Draft, brief: PlanBrief, now: string, asKeys = 
   const o = (k: string) => idOf("o", k);
   const base = { createdAt: now };
   const tutorPath = brief.path === "tutor";
+  const sourcePath = brief.path === "source";
 
   const goals: PlanGoal[] = draft.goals.map((x) => ({ ...base, id: g(x.key), text: x.text, mandatory: x.mandatory }));
   const milestones: PlanMilestone[] = draft.milestones.map((x) => {
-    const step = tutorPath && x.step > 0 ? x.step : undefined;
+    const step = (tutorPath || sourcePath) && x.step > 0 ? x.step : undefined;
+    const source = sourcePath && step !== undefined ? brief.sourceSteps?.[step - 1] : undefined;
     const after = x.after.map(m);
     return {
       ...base,
       id: m(x.key),
       goalId: g(x.goal),
       text: x.text,
-      // A tutor's step is required, whatever the model said.
+      // A tutor's step, or a source step, is required, whatever the model said.
       mandatory: x.mandatory || step !== undefined,
       ...(after.length && { prerequisiteIds: after }),
       ...(step !== undefined && { step }),
+      ...(source && { sourceStepId: source.id }),
     };
   });
   const objectives: PlanObjective[] = draft.objectives.map((x) => {
@@ -414,6 +451,9 @@ export function draftPrompt(input: DraftInput): { system: string; user: string; 
     input.had.length ? `Already had:\n${input.had.map((t) => `- ${t}`).join("\n")}` : "",
     brief.goal ? `What the learner works towards (the tutor's words): ${brief.goal}` : "The tutor gave no goal: take it from the learner's profile, or say in \"unknowns\" that it is missing.",
     brief.path === "tutor" && brief.steps?.length ? `The tutor's steps, in order:\n${brief.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}` : "",
+    brief.path === "source" && brief.sourceSteps?.length
+      ? `The source steps the tutor set, in order (a book, a video or a file they use - only where a lesson sits):\n${brief.sourceSteps.map((s, i) => `${i + 1}. ${s.label}`).join("\n")}`
+      : "",
     `Lessons: ${brief.lessonsPerWeek} a week, ${input.minutes} minutes each.`,
     fit !== undefined
       ? `The plan ends on ${brief.until}: about ${fit} lessons fit before then. The objectives add up to about that, required ones first.`
@@ -422,7 +462,8 @@ export function draftPrompt(input: DraftInput): { system: string; user: string; 
   ]
     .filter(Boolean)
     .join("\n\n");
-  const system = withTeaching(withProgrammes(SYSTEM + (brief.path === "tutor" ? TUTOR_RULES : AUTO_RULES), input.learners), input.teaching, "month");
+  const rules = brief.path === "tutor" ? TUTOR_RULES : brief.path === "source" ? SOURCE_RULES : AUTO_RULES;
+  const system = withTeaching(withProgrammes(SYSTEM + rules, input.learners), input.teaching, "month");
   return { system, user: maskNames(user, input.names), lessons };
 }
 
@@ -565,7 +606,7 @@ export function editedProposal(
   };
 
   // Ids: the draft's own, or new ones the screen made up - nothing else.
-  const known = new Map<string, { createdAt: string; prerequisiteIds?: string[]; step?: number }>();
+  const known = new Map<string, { createdAt: string; prerequisiteIds?: string[]; step?: number; sourceStepId?: string }>();
   for (const r of [...proposal.goals, ...proposal.milestones, ...proposal.objectives]) known.set(r.id, r);
   const fresh = new Map<string, string>();
   const idOf = (v: unknown): string | null => {
@@ -607,11 +648,12 @@ export function editedProposal(
       id,
       goalId,
       text: t,
-      // A tutor's step stays required.
+      // A tutor's step, or a source step, stays required.
       mandatory: bool(r.mandatory) || was?.step !== undefined,
       createdAt: was?.createdAt ?? now,
       ...(was?.prerequisiteIds && { prerequisiteIds: was.prerequisiteIds }),
       ...(was?.step !== undefined && { step: was.step }),
+      ...(was?.sourceStepId !== undefined && { sourceStepId: was.sourceStepId }),
     });
   }
   const objectives: PlanObjective[] = [];
