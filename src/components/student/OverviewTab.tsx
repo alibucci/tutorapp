@@ -1,13 +1,15 @@
 import Link from "next/link";
 import { IntroNoteButton } from "@/components/IntroNoteButton";
 import { LearningOverviewCard } from "@/components/LearningOverviewCard";
+import { RankedSuggestionList } from "@/components/student/RankedSuggestionList";
 import { MISSED_DAYS, analyseLearner, forTutor, type LearnerAnalytics } from "@/lib/learningOutputs";
 import { memoryForTutor } from "@/lib/learningMemory";
 import { pickForReview } from "@/lib/memory";
 import { learningOverview } from "@/lib/overview";
 import { GOALS } from "@/lib/profile";
 import { getLearningPolicy } from "@/lib/store";
-import { insightLevel, recentObservations, suggestedNext, tabHref, type SuggestedStep } from "@/lib/studentPage";
+import { insightLevel, recentObservations, suggestedNext, tabHref } from "@/lib/studentPage";
+import { rankSuggestions, type RankedSuggestions } from "@/lib/suggestionRanking";
 import { suggestionsForTutor } from "@/lib/suggestions";
 import type { Lesson, Student } from "@/lib/types";
 import { DATE, Unavailable, safely } from "./shared";
@@ -23,7 +25,7 @@ import { DATE, Unavailable, safely } from "./shared";
  * - readings (the evidence rules): with "why" behind each topic;
  * - facts: what the tutor typed, what was recorded, when.
  */
-export async function OverviewTab({ student, lessons }: { student: Student; lessons: Lesson[] }) {
+export async function OverviewTab({ student, lessons, copilotOpen = false }: { student: Student; lessons: Lesson[]; copilotOpen?: boolean }) {
   const policy = await getLearningPolicy();
   const archived = Boolean(student.archivedAt);
   const analytics = safely("analytics", student.id, () => forTutor(analyseLearner(student, lessons)));
@@ -33,8 +35,22 @@ export async function OverviewTab({ student, lessons }: { student: Student; less
     pickForReview(student.skills, { minutes: 15 }).map((p) => ({ skillId: p.skill.id!, topic: p.skill.topic, why: p.why })),
   );
   const steps = suggestedNext({ studentId: student.id, archived, lessons, waiting: overview?.waiting ?? [], picks: picks ?? [] });
-  // Only the ones the tutor can act on: a stale one waits on the Profile tab with its reason.
-  const pendingSuggestions = archived ? 0 : suggestionsForTutor(student).pending.filter((s) => !s.stale).length;
+  // F14-T03 / D44: the same queues as before, ranked by urgency and evidence
+  // strength, each with its reason, source and uncertainty. Stale and dismissed
+  // ones stay on the Profile tab, counted here, never repeated as new.
+  const ranked = rankSuggestions({
+    studentId: student.id,
+    queue: archived ? { pending: [], dismissed: [] } : suggestionsForTutor(student),
+    steps,
+    copilotOpen,
+    limit: 5,
+  });
+  // Only the titles the ranked suggestions point at go to the browser.
+  const suggestionLessons = Object.fromEntries(
+    lessons
+      .filter((l) => student.suggestions?.some((s) => s.evidence.some((e) => e.lessonId === l.id)))
+      .map((l) => [l.id, l.title]),
+  );
   const lastSummary = lessons.find((l) => l.summary && l.kind !== "practice");
 
   return (
@@ -43,8 +59,9 @@ export async function OverviewTab({ student, lessons }: { student: Student; less
         <SuggestedCard
           studentId={student.id}
           studentName={student.name}
-          steps={steps}
-          pendingSuggestions={pendingSuggestions}
+          intro={steps.some((s) => s.kind === "intro")}
+          ranked={ranked}
+          lessons={suggestionLessons}
           nextLesson={lastSummary?.summary?.nextLesson ?? []}
           nextLessonFrom={lastSummary?.title}
         />
@@ -74,50 +91,41 @@ export async function OverviewTab({ student, lessons }: { student: Student; less
   );
 }
 
-/** The app's suggestions for what to do next. Tinted and labelled, so they never read as facts. */
+/** The app's suggestions for what to do next, ranked. Tinted and labelled, so they never read as facts. */
 function SuggestedCard({
   studentId,
   studentName,
-  steps,
-  pendingSuggestions,
+  intro,
+  ranked,
+  lessons,
   nextLesson,
   nextLessonFrom,
 }: {
   studentId: string;
   studentName: string;
-  steps: SuggestedStep[];
-  pendingSuggestions: number;
+  intro: boolean;
+  ranked: RankedSuggestions;
+  lessons: Record<string, string>;
   nextLesson: string[];
   nextLessonFrom?: string;
 }) {
-  const intro = steps.some((s) => s.kind === "intro");
-  const items = steps.filter((s) => s.kind !== "intro");
-  const nothing = !intro && !items.length && !pendingSuggestions && !nextLesson.length;
+  const nothing = !intro && !ranked.items.length && !nextLesson.length && !ranked.stale && !ranked.dismissed;
+  const onlyWaitingElsewhere = !ranked.items.length && (ranked.stale > 0 || ranked.dismissed > 0);
   return (
     <section aria-labelledby="suggested-next" className="space-y-3">
       <h2 id="suggested-next" className="t-title">
         Suggested next
       </h2>
-      <p className="t-small t-muted">The app&rsquo;s suggestions, from what is already recorded. You decide; nothing waits on them.</p>
+      <p className="t-small t-muted">
+        The app&rsquo;s suggestions, from what is already recorded. You decide; nothing waits on them, and nothing changes until you accept it.
+      </p>
       {/* A learner with no lessons yet: the one thing that gives the app something to go on. */}
       {intro && <IntroNoteButton studentId={studentId} studentName={studentName} />}
-      {(items.length > 0 || pendingSuggestions > 0 || nextLesson.length > 0) && (
+      {(ranked.items.length > 0 || nextLesson.length > 0 || onlyWaitingElsewhere) && (
         <div className="card card-accent card-pad stack-sm">
-          {items.length > 0 && (
-            <ul className="stack-sm">
-              {items.map((s) => (
-                <li key={`${s.kind}${s.text}`}>
-                  {s.href ? (
-                    <Link href={s.href} className="font-semibold underline underline-offset-2">
-                      {s.text}
-                    </Link>
-                  ) : (
-                    <span className="font-semibold">{s.text}</span>
-                  )}
-                  <span className="block t-caption t-muted">Why: {s.why}</span>
-                </li>
-              ))}
-            </ul>
+          <RankedSuggestionList studentId={studentId} items={ranked.items} lessons={lessons} />
+          {ranked.items.length === 0 && onlyWaitingElsewhere && (
+            <p className="t-small t-muted">Nothing you can act on here; the rest waits on the Profile tab.</p>
           )}
           {nextLesson.length > 0 && (
             <div>
@@ -130,14 +138,17 @@ function SuggestedCard({
               {nextLessonFrom && <p className="t-caption t-muted mt-1">From the summary of &ldquo;{nextLessonFrom}&rdquo;.</p>}
             </div>
           )}
-          {pendingSuggestions > 0 && (
+          {ranked.stale > 0 || ranked.dismissed > 0 || ranked.more > 0 ? (
             <p className="t-small">
               <Link href={`${tabHref(studentId, "profile")}#suggestions`} className="font-semibold underline underline-offset-2">
-                {pendingSuggestions} profile {pendingSuggestions === 1 ? "suggestion" : "suggestions"} to look at
+                {ranked.more > 0 ? `${ranked.more} more on the Profile tab` : "Open the Profile tab suggestions"}
               </Link>
-              <span className="t-muted"> - not on the profile until you accept.</span>
+              <span className="t-muted">
+                {ranked.stale > 0 && ` · ${ranked.stale} no longer actionable`}
+                {ranked.dismissed > 0 && ` · ${ranked.dismissed} dismissed, kept there`}
+              </span>
             </p>
-          )}
+          ) : null}
         </div>
       )}
       {nothing && <p className="note note-quiet">Nothing waiting for you.</p>}
