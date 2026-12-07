@@ -8,8 +8,10 @@ import {
   type ParentLearning,
   type ParentSkillState,
 } from "@/lib/parentSummary";
-import { listGroupLessons, listLessons, listReports } from "@/lib/store";
 import type { ParentEvidence } from "@/lib/parentEvidence";
+import { lessonsInWeek } from "@/lib/parentReport";
+import { reportEvidence, reportVisibleToParent } from "@/lib/reportApproval";
+import { listGroupLessons, listLessons, listReports } from "@/lib/store";
 import { parentTimeline, type ParentItem } from "@/lib/timeline";
 import { learningOpenTo } from "@/lib/tutorList";
 import {
@@ -48,9 +50,13 @@ export async function ParentHome({
   // The family's copy is what the page renders. The summary (below) reads the
   // stored records and returns only plain states, titles and counts.
   const student = forFamily(record);
-  const reports = (await listReports(student.id)).filter((r) => r.approvedAt);
-  const [latest, ...older] = reports;
   const rawLessons = await listLessons(student.id);
+  // An approval written from evidence that has since changed stays hidden
+  // until the tutor revalidates it (F16-T03).
+  const reports = (await listReports(student.id)).filter((r) =>
+    reportVisibleToParent(r, reportEvidence(lessonsInWeek(rawLessons, r.weekStart, r.weekEnd), record, r.weekEnd)),
+  );
+  const [latest, ...older] = reports;
   const lessons = rawLessons.map(forFamilyLesson);
   const homework = lessons.filter((l) => l.homework?.sentAt);
   const timeline = parentTimeline(lessons);

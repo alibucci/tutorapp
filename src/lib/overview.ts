@@ -1,5 +1,6 @@
 import { gameScore, homeworkDone } from "./homework";
-import { pickForReview, withIds } from "./memory";
+import { newestEvidenceAt } from "./learningOutputs";
+import { pickForReview } from "./memory";
 import { scheduleView } from "./schedule";
 import { nextPracticeInZone, scheduleState } from "./scheduleControls";
 import type { LearningPolicy, Lesson, ScheduleEvent, Student } from "./types";
@@ -48,7 +49,7 @@ export function learningOverview(student: Student, lessons: Lesson[], now = Date
             ? `${state.headline}. ${state.detail}`
             : `Schedule on - ${schedule.mode === "auto" ? "sent by itself" : "made ahead for you to approve"}, at most ${schedule.maxPerWeek} a week.`;
   const recentLog = (schedule.log ?? []).filter((e) => now - Date.parse(e.at) < 14 * DAY);
-  const evidenceAt = withIds(student.skills).flatMap((s) => (s.evidence ?? []).map((e) => e.at)).sort().at(-1);
+  const evidenceAt = newestEvidenceAt(student, lessons);
   return {
     status,
     paused: state.paused,

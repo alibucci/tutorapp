@@ -3,7 +3,7 @@
 import { api } from "@/lib/api";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import type { ParentReport, ParentReportBody, Student } from "@/lib/types";
+import type { ParentReport, ParentReportBody, ParentReportRevision, Student } from "@/lib/types";
 
 /**
  * The tutor gate. A draft is written by the model; nothing reaches a parent
@@ -11,13 +11,18 @@ import type { ParentReport, ParentReportBody, Student } from "@/lib/types";
  */
 /** Week dates are calendar days; read at noon UTC so no timezone shifts them. */
 const WEEK = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+/** Revision times are shown in one fixed zone, so server and browser agree. */
+const CHANGE_AT = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
 
 export function ReportsPanel({
   student,
   reports,
+  staleReports = [],
 }: {
   student: Student;
   reports: ParentReport[];
+  /** Notes whose evidence changed after they were written (F16-T03). */
+  staleReports?: string[];
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -62,7 +67,11 @@ export function ReportsPanel({
       ) : (
         <div className="space-y-4">
           {reports.map((report) => (
-            <ReportCard key={report.id} report={report} />
+            <ReportCard
+              key={report.id}
+              report={report}
+              stale={staleReports.includes(report.id)}
+            />
           ))}
         </div>
       )}
@@ -70,12 +79,13 @@ export function ReportsPanel({
   );
 }
 
-function ReportCard({ report }: { report: ParentReport }) {
+function ReportCard({ report, stale }: { report: ParentReport; stale: boolean }) {
   const router = useRouter();
   const [body, setBody] = useState<ParentReportBody>(report.body);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const approved = Boolean(report.approvedAt);
+  const rejected = Boolean(report.rejectedAt) && !approved;
   // Typed-in changes that are not saved yet.
   const dirty = JSON.stringify(body) !== JSON.stringify(report.body);
 
@@ -87,13 +97,13 @@ function ReportCard({ report }: { report: ParentReport }) {
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
 
-  async function save(approve: boolean) {
+  async function send(patch: Record<string, unknown>, fallback: string) {
     setBusy(true);
     setError(null);
     const result = await api(
       `/api/reports/${report.id}`,
-      { method: "PATCH", json: { body, approved: approve } },
-      "Could not save the note.",
+      { method: "PATCH", json: patch },
+      fallback,
     );
     setBusy(false);
     if (!result.ok) {
@@ -101,6 +111,22 @@ function ReportCard({ report }: { report: ParentReport }) {
       return;
     }
     router.refresh();
+  }
+
+  const save = (approve: boolean) => send({ body, approved: approve }, "Could not save the note.");
+  // The tutor has looked again at the evidence as it now is: the approved
+  // words stand, and the parent can see them again. If they also edited the
+  // text, the edited version is saved (and needs approving again).
+  const revalidate = () => send({ body, revalidated: true }, "Could not revalidate the note.");
+  // A fresh draft from the current week, for notes not yet approved.
+  const regenerate = () => send({ regenerate: true }, "Could not write the note again.");
+  function reject() {
+    const reason = window.prompt("Why are you rejecting this draft? The reason stays with the note.") ?? "";
+    if (!reason.trim()) {
+      setError("Say why you are rejecting this draft.");
+      return;
+    }
+    void send({ rejected: { reason } }, "Could not reject the note.");
   }
 
   return (
@@ -112,9 +138,28 @@ function ReportCard({ report }: { report: ParentReport }) {
           {WEEK.format(new Date(`${report.weekEnd}T12:00:00Z`))}
         </span>
         <span className="t-caption t-muted">
-          {approved ? "visible to parent" : "not yet visible to the parent"}
+          {stale
+            ? approved
+              ? "hidden from the parent until you revalidate it"
+              : "not yet visible to the parent"
+            : approved
+              ? "visible to parent"
+              : "not yet visible to the parent"}
         </span>
       </div>
+
+      {stale && (
+        <p className="note note-warn">
+          The evidence changed since this note was written: a new lesson or
+          practice result, or a corrected summary. Check it against the facts
+          as they are now, or write it again.
+        </p>
+      )}
+      {rejected && (
+        <p className="note note-warn">
+          Rejected: {report.rejectionReason} The draft and its history are kept.
+        </p>
+      )}
 
       <Field
         label="What moved this week"
@@ -143,8 +188,20 @@ function ReportCard({ report }: { report: ParentReport }) {
         onChange={(atHome) => setBody({ ...body, atHome })}
       />
 
+      {report.original && report.editedByTutor && (
+        <OriginalText original={report.original} revisions={report.revisions} />
+      )}
+
       <div className="flex flex-wrap gap-2 border-t border-line pt-3">
-        {!approved || dirty ? (
+        {stale ? (
+          <button
+            onClick={() => void revalidate()}
+            disabled={busy}
+            className="btn btn-primary"
+          >
+            {busy ? "Saving..." : dirty ? "Save and revalidate" : "Revalidated - still accurate"}
+          </button>
+        ) : !approved || dirty ? (
           <button
             onClick={() => void save(true)}
             disabled={busy}
@@ -155,6 +212,15 @@ function ReportCard({ report }: { report: ParentReport }) {
         ) : (
           <button
             onClick={() => void save(false)}
+            disabled={busy}
+            className="btn btn-quiet"
+          >
+            Unpublish
+          </button>
+        )}
+        {stale && approved && (
+          <button
+            onClick={() => void send({ approved: false }, "Could not withdraw the approval.")}
             disabled={busy}
             className="btn btn-quiet"
           >
@@ -179,18 +245,79 @@ function ReportCard({ report }: { report: ParentReport }) {
             </button>
           </>
         )}
+        {!approved && !dirty && (
+          <>
+            <button onClick={() => void regenerate()} disabled={busy} className="btn btn-soft">
+              Write it again
+            </button>
+            <button onClick={reject} disabled={busy} className="btn btn-quiet">
+              Reject draft
+            </button>
+          </>
+        )}
         <span className="self-center t-caption t-muted">
-          {dirty
-            ? approved
-              ? "Unsaved edits. The parent still sees the version you approved until you save."
-              : "Unsaved edits."
-            : report.editedByTutor
-              ? "Edited by you"
-              : "Written from the week's lessons"}
+          {stale
+            ? "The parent is not shown this note meanwhile."
+            : dirty
+              ? approved
+                ? "Unsaved edits. The parent still sees the version you approved until you save."
+                : "Unsaved edits."
+              : rejected
+                ? "Rejected. Write it again from the current evidence, or edit and approve it."
+                : report.editedByTutor
+                  ? "Edited by you"
+                  : "Written from the week's lessons"}
         </span>
       </div>
       {error && <p className="note note-warn">{error}</p>}
     </div>
+  );
+}
+
+/**
+ * The text exactly as the model wrote it, so an edit is traceable to what it
+ * changed. Collapsed until the tutor asks for it.
+ */
+function OriginalText({
+  original,
+  revisions = [],
+}: {
+  original: ParentReportBody;
+  revisions?: ParentReportRevision[];
+}) {
+  const last = revisions.at(-1);
+  // Notes from before revisions were recorded only have the text from before
+  // the next edit; say that rather than call it the generated text.
+  const generated = revisions[0]?.kind === "generated";
+  const lists: [string, string[]][] = [
+    ["Strengths", original.strengths],
+    ["Wins", original.wins],
+    ["Working on", original.working],
+    ["At home", original.atHome],
+  ];
+  return (
+    <details className="border-t border-line pt-3">
+      <summary className="cursor-pointer t-caption t-muted">
+        {generated ? "Original generated text" : "Text before the first kept change"}
+        {revisions.length > 0 && ` · ${revisions.length} change${revisions.length === 1 ? "" : "s"} kept`}
+      </summary>
+      <div className="mt-2 space-y-2 t-small">
+        <p>{original.trajectory}</p>
+        {lists
+          .filter(([, items]) => items.length > 0)
+          .map(([label, items]) => (
+            <p key={label}>
+              <span className="t-muted">{label}: </span>
+              {items.join("; ")}
+            </p>
+          ))}
+        {last && (
+          <p className="t-caption t-muted">
+            Last change {CHANGE_AT.format(new Date(last.at))} by {last.by === "model" ? "the model" : "you"}.
+          </p>
+        )}
+      </div>
+    </details>
   );
 }
 

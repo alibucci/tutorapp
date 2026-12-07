@@ -19,6 +19,8 @@ import { hasParent } from "@/lib/profile";
 import { groupLabel } from "@/lib/roster";
 import { listGroupLessons, listGroups, listLessons, listReports, listStudents } from "@/lib/store";
 import type { Lesson } from "@/lib/types";
+import { lessonsInWeek } from "@/lib/parentReport";
+import { reportEvidence, reportIsStale } from "@/lib/reportApproval";
 
 export const dynamic = "force-dynamic";
 
@@ -50,6 +52,14 @@ export default async function Home() {
   const groups = (await listGroupLessons()).filter((l) => names.has(l.studentId));
   // Only this tutor's students: listReports reads the whole store, like listLessons.
   const reports = allReports.filter((r) => names.has(r.studentId));
+  const studentById = new Map(students.map((s) => [s.id, s]));
+  // An approved note written from evidence that changed is not shown to the
+  // parent until the tutor revalidates it, so it comes back into the list.
+  const staleOf = (report: (typeof reports)[number]) => {
+    const owner = studentById.get(report.studentId);
+    if (!owner) return false;
+    return reportIsStale(report, reportEvidence(lessonsInWeek(lessons, report.weekStart, report.weekEnd), owner, report.weekEnd));
+  };
   // One list, in the order the work should be done (F14-T04): failures first,
   // then what has been waiting too long, then what is ready to send, then
   // what waits for an approval.
@@ -58,7 +68,7 @@ export default async function Home() {
     ...students.map(programmeOperation).filter((r): r is OperationRow => r !== null),
     ...students.map((s) => scheduleOperation(s)).filter((r): r is OperationRow => r !== null),
     ...lessonOperations(lessons, names, adults),
-    ...reports.map((r) => reportOperation(r, names.get(r.studentId) ?? "your student")).filter((r): r is OperationRow => r !== null),
+    ...reports.map((r) => reportOperation(r, names.get(r.studentId) ?? "your student", undefined, staleOf(r))).filter((r): r is OperationRow => r !== null),
   ]);
   const activity = recentActivity(lessons, students);
 

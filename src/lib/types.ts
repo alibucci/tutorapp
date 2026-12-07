@@ -2586,6 +2586,39 @@ export type ParentReportBody = {
   atHome: string[];
 };
 
+/**
+ * What a weekly note was written from (F16-T03). A digest, not the evidence
+ * itself: if the lessons of that week, their summaries, their practice
+ * results or the learner's evidence for it change, the digest no longer
+ * matches and the note is stale. Taken when the note is written and again
+ * when the tutor revalidates it.
+ */
+export type ParentReportEvidence = {
+  digest: string;
+  /** The newest piece of evidence it covered. */
+  upTo?: string;
+  /** When the digest was taken. */
+  at: string;
+};
+
+/**
+ * One meaningful change to a weekly note, kept so an edited bit stays
+ * traceable to the generated text (F16-T03): who changed it, when, which
+ * fields, and the text after the change.
+ */
+export type ParentReportRevision = {
+  at: string;
+  /** The tutor's id, or "model" for text the model wrote. */
+  by: string;
+  kind: "generated" | "edited" | "regenerated" | "rejected";
+  /** Fields that changed, on an edit. */
+  changed?: (keyof ParentReportBody)[];
+  /** The tutor's reason, on a reject. */
+  reason?: string;
+  /** The note after this revision. */
+  body: ParentReportBody;
+};
+
 export type ParentReport = {
   id: string;
   studentId: string;
@@ -2599,6 +2632,21 @@ export type ParentReport = {
   /** Nothing is visible to a parent until the tutor approves it. */
   approvedAt?: string;
   editedByTutor: boolean;
+  /**
+   * The evidence the note was written from. Absent on notes from before it
+   * was recorded: nothing to compare, so they are never called stale.
+   */
+  evidence?: ParentReportEvidence;
+  /** The text exactly as first generated; edits never overwrite it. */
+  original?: ParentReportBody;
+  /** The generated text and each change since, oldest first. */
+  revisions?: ParentReportRevision[];
+  /** The tutor re-checked a stored note against the evidence as it now is. */
+  revalidatedAt?: string;
+  revalidatedBy?: string;
+  /** The tutor turned this draft down; the reason stays with it. */
+  rejectedAt?: string;
+  rejectionReason?: string;
 };
 
 export const DEBRIEF_PROMPTS = [

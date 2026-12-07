@@ -451,10 +451,13 @@ export function scheduleOperation(student: Student, now = Date.now()): Operation
 /**
  * A weekly note written but not yet approved: the parent sees nothing until
  * the tutor reads it and says so (D35). The row therefore opens the note on
- * its own page - it never publishes anything in one tap from here.
+ * its own page - it never publishes anything in one tap from here. An
+ * approved note whose evidence has since changed is here too, for the
+ * revalidation that makes it visible again (F16-T03).
  */
-export function reportOperation(report: ParentReport, name: string, now = Date.now()): OperationRow | null {
-  if (report.approvedAt) return null;
+export function reportOperation(report: ParentReport, name: string, now = Date.now(), stale = false): OperationRow | null {
+  const approved = Boolean(report.approvedAt);
+  if (approved && !stale) return null;
   const weekEnd = Date.parse(`${report.weekEnd}T12:00:00Z`);
   const overdue = Number.isFinite(weekEnd) && now - weekEnd > REPORT_OVERDUE_MS;
   const week = Number.isFinite(weekEnd) ? `week of ${WEEK.format(weekEnd)}` : "this week";
@@ -464,8 +467,10 @@ export function reportOperation(report: ParentReport, name: string, now = Date.n
     bucket: overdue ? "overdue" : "approval",
     tone: overdue ? "accent" : "warn",
     icon: "book",
-    title: `Review and approve ${name}'s weekly note`,
-    detail: `${week} · ${overdue ? "the parent is still waiting" : "not yet visible to the parent"}`,
+    title: approved ? `Revalidate ${name}'s weekly note` : `Review and approve ${name}'s weekly note`,
+    detail: approved
+      ? `${week} · the evidence changed since you approved it · hidden from the parent`
+      : `${week} · ${overdue ? "the parent is still waiting" : "not yet visible to the parent"}`,
     href: `${tabHref(report.studentId, "history")}#report-${report.id}`,
     since: report.generatedAt,
     studentId: report.studentId,

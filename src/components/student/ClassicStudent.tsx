@@ -12,6 +12,8 @@ import { PROGRAMME, christianityOpenTo, moduleOf } from "@/lib/christianity";
 import { styleFor } from "@/lib/gameStyles";
 import { withIds } from "@/lib/memory";
 import { hasParent } from "@/lib/profile";
+import { lessonsInWeek } from "@/lib/parentReport";
+import { reportEvidence, reportIsStale } from "@/lib/reportApproval";
 import { storyStatus } from "@/lib/programmes";
 import { getTutor, listReports } from "@/lib/store";
 import type { Lesson, Student } from "@/lib/types";
@@ -39,6 +41,10 @@ export async function ClassicStudent({ student, session, lessons }: { student: S
   const programme = student.profile?.learning;
   const parentWish = student.profile?.parentWish;
   const about = { ...student.profile, learning: undefined, parentWish: undefined, changed: undefined };
+  // A note written from evidence that has moved since is stale (F16-T03).
+  const staleReports = reports
+    .filter((r) => reportIsStale(r, reportEvidence(lessonsInWeek(lessons, r.weekStart, r.weekEnd), student, r.weekEnd)))
+    .map((r) => r.id);
 
   return (
     <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start">
@@ -100,7 +106,7 @@ export async function ClassicStudent({ student, session, lessons }: { student: S
           />
         )}
 
-        {hasParent(student) && <ReportsPanel student={student} reports={reports} />}
+        {hasParent(student) && <ReportsPanel student={student} reports={reports} staleReports={staleReports} />}
 
         <PrivateLinks student={student} />
 
