@@ -8,6 +8,7 @@ import type {
   ExerciseKind,
   Lesson,
   Progression,
+  Skill,
   SkillEvidence,
   SkillStatus,
   Student,
@@ -325,6 +326,132 @@ export function learnerEvidence(
       points,
       // The check itself is a fact; its unclear points are what wait for the tutor.
       reliability: "reliable",
+    });
+  }
+
+  return [...out.values()].sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id));
+}
+
+// ---------------------------------------------------------------------------
+// Reconciliation (F10-T04, D40): neither side wins until the tutor says
+// ---------------------------------------------------------------------------
+
+/**
+ * One point the debrief and the evidence do not agree on, or the evidence
+ * cannot settle. Kept apart from the evidence records: it is a question for
+ * the tutor, not a result. While it stands, the skill it names writes no
+ * conclusion (F08) and is not counted towards a state (F02): the evidence side
+ * is not read as if the debrief had not spoken, and the debrief is not read as
+ * if it were proof (D40).
+ *
+ * Confirmation is the tutor's own word on the skill, recorded through the
+ * existing correction path (memoryPolicy skill_correction, source "tutor",
+ * at or after the point). Nothing else confirms it: a later model summary, a
+ * group lesson's check or a game cannot.
+ */
+export type PendingVerdict = {
+  /** Stable: reading the same disagreement again is the same item, never a second one. */
+  id: string;
+  /** conflict: the two sources disagree. missing: nothing settles it either way. */
+  kind: "conflict" | "missing";
+  /** The point, in the record's own words. */
+  what: string;
+  /** A conflict's two sides, as each put it. */
+  debrief?: string;
+  evidence?: string;
+  lessonId: string;
+  at: string;
+  /** The tracked skill it holds back, when it names one. */
+  skillId?: string;
+  /** The evidence records behind the evidence side. */
+  refs: string[];
+  why: string;
+};
+
+const norm = (text: string) => text.trim().toLowerCase().replace(/\s+/g, " ");
+
+/** The tutor's explicit word on this skill at or after the point: D40's confirmation. */
+const tutorConfirmed = (skill: Pick<Skill, "evidence">, at: string) =>
+  (skill.evidence ?? []).some((e) => e.source === "tutor" && e.at >= at);
+
+/**
+ * What waits for the tutor: a debrief that disagrees with the recording
+ * (`Lesson.conflicts`, F10-T03), a plan point the check could not settle, and
+ * evidence marked uncertain, missing or conflicting. Each is one item, read
+ * from records that are themselves deduplicated, and only for evidence that
+ * is the learner's own - a group lesson's disagreements stay with the group.
+ */
+export function pendingVerdicts(
+  student: Pick<Student, "id" | "skills">,
+  lessons: Lesson[] = [],
+  groupLessons: Lesson[] = [],
+  evidence: EvidenceRecord[] = learnerEvidence(student, lessons, groupLessons),
+): PendingVerdict[] {
+  const skills = withIds(student.skills ?? []);
+  const out = new Map<string, PendingVerdict>();
+  const keep = (v: PendingVerdict) => {
+    if (!out.has(v.id)) out.set(v.id, v);
+  };
+  const skillFor = (text: string) => findSkill(skills, text);
+
+  // 1. What the debrief and the recording say differently about the lesson.
+  for (const lesson of lessons) {
+    if (attributionOf(lesson, student.id) !== "individual") continue;
+    const at = lesson.endedAt ?? lesson.startedAt ?? lesson.createdAt;
+    for (const c of lesson.conflicts ?? []) {
+      const skill = skillFor(c.what);
+      if (skill && tutorConfirmed(skill, at)) continue;
+      keep({
+        id: `conflict:${lesson.id}|${norm(c.what)}`,
+        kind: "conflict",
+        what: c.what,
+        debrief: c.debrief,
+        evidence: c.lesson,
+        lessonId: lesson.id,
+        at,
+        ...(skill && { skillId: skill.id! }),
+        refs: evidence
+          .filter((r) => r.lessonId === lesson.id && (!skill || r.skillIds.includes(skill.id!)))
+          .map((r) => r.id),
+        why: "the debrief and the recording disagree; the tutor confirms",
+      });
+    }
+  }
+
+  // 2. Plan points the check could not settle: missing, never guessed.
+  for (const r of evidence) {
+    if (r.source !== "coverage" || r.attribution !== "individual" || !r.points) continue;
+    for (const point of r.points.unclear) {
+      const skill = skillFor(point);
+      if (skill && tutorConfirmed(skill, r.at)) continue;
+      keep({
+        id: `missing:${r.id}|${norm(point)}`,
+        kind: "missing",
+        what: point,
+        lessonId: r.lessonId,
+        at: r.at,
+        ...(skill && { skillId: skill.id! }),
+        refs: [r.id],
+        why: "no evidence either way; the tutor confirms",
+      });
+    }
+  }
+
+  // 3. Evidence the source itself could not vouch for.
+  for (const r of evidence) {
+    if (r.attribution !== "individual" || r.reliability === "reliable" || !r.skillIds.length) continue;
+    const skillId = r.skillIds[0];
+    const skill = skills.find((s) => s.id === skillId);
+    if (skill && tutorConfirmed(skill, r.at)) continue;
+    keep({
+      id: `evidence:${r.id}`,
+      kind: "missing",
+      what: skill?.topic ?? r.id,
+      lessonId: r.lessonId,
+      at: r.at,
+      skillId,
+      refs: [r.id],
+      why: `${r.reliability}: kept for the tutor, not counted`,
     });
   }
 

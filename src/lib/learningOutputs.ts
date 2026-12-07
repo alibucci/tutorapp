@@ -1,7 +1,7 @@
 import { KIND_ASSESSMENT, RULES_VERSION, assessSkill, isObservation, readEvidence, recurringByItem } from "./evidence";
 import { forFamily, forFamilyLesson } from "./familyView";
 import { homeworkDone } from "./homework";
-import { learnerEvidence, legacyRecordId, participationOf, type EvidenceRecord, type Participation } from "./learningEvidence";
+import { learnerEvidence, legacyRecordId, participationOf, pendingVerdicts, type EvidenceRecord, type Participation, type PendingVerdict } from "./learningEvidence";
 import { movementSince, type Movement } from "./learningMemory";
 import { memoryState, withIds } from "./memory";
 import { domainOf } from "./taxonomy";
@@ -86,6 +86,12 @@ export type SkillOutput = {
   uncertain: boolean;
   /** Seen done with help (evidence.ts): said as help, never as alone. */
   helped: boolean;
+  /**
+   * Held back (F10-T04, D40): the debrief and the evidence disagree about
+   * this skill, so it names no conclusion until the tutor confirms. The
+   * state is still shown to the tutor, marked as waiting.
+   */
+  unresolved: boolean;
   due: boolean;
   /** Smart Review's view (memory.ts): it drives review timing, which stays as it is. */
   memory: MemoryState;
@@ -144,6 +150,12 @@ export type LearnerAnalytics = {
   };
   /** Evidence that is a group's, not this learner's. The tutor's only. */
   groupEvidence: EvidenceRecord[];
+  /**
+   * What waits for the tutor (F10-T04, D40): a debrief that disagrees with the
+   * recording, a plan point no evidence settles, or evidence the source could
+   * not vouch for. A conflict here holds its skill back from every conclusion.
+   */
+  unresolved: PendingVerdict[];
   /** Every record a ref can point at. */
   evidence: EvidenceRecord[];
 };
@@ -173,7 +185,7 @@ const isGame = (r: EvidenceRecord) => r.source === "homework" || r.source === "r
 /** A learner's own game result that may count: the rule in learningEvidence.ts admit. */
 const ownGame = (r: EvidenceRecord) => isGame(r) && r.movesState;
 
-function skillOutput(skill: Skill, evidence: EvidenceRecord[], now: string): SkillOutput {
+function skillOutput(skill: Skill, evidence: EvidenceRecord[], now: string, unresolved = false): SkillOutput {
   const id = skill.id!;
   const a = assessSkill(skill, now);
   const about = evidence.filter((r) => r.skillIds.includes(id));
@@ -196,6 +208,7 @@ function skillOutput(skill: Skill, evidence: EvidenceRecord[], now: string): Ski
     retained: a.retained,
     uncertain: a.uncertain,
     helped: a.helped,
+    unresolved,
     due: Boolean(skill.reviewAt && skill.reviewAt <= now),
     memory: memoryState(skill, now),
     results: tally(about.filter(ownGame)),
@@ -240,9 +253,15 @@ export function analyseLearner(
   const now = opts.now ?? new Date().toISOString();
   const since = opts.since ?? new Date(Date.parse(now) - WINDOW_DAYS * DAY).toISOString();
   const skills = withIds(student.skills ?? []);
-  const evidence = learnerEvidence({ ...student, skills }, lessons, opts.groupLessons ?? []);
-  const outputs = skills.map((s) => skillOutput(s, evidence, now));
+  const groupLessons = opts.groupLessons ?? [];
+  const evidence = learnerEvidence({ ...student, skills }, lessons, groupLessons);
+  const unresolved = pendingVerdicts({ ...student, skills }, lessons, groupLessons, evidence);
+  // Only a debrief-vs-evidence conflict holds a conclusion back (D40). Missing
+  // evidence is already never counted, and is never guessed either way.
+  const held = new Set(unresolved.filter((p) => p.kind === "conflict" && p.skillId).map((p) => p.skillId!));
+  const outputs = skills.map((s) => skillOutput(s, evidence, now, held.has(s.id!)));
   const conclusion = (o: SkillOutput): Conclusion => ({ skillId: o.id, topic: o.topic, state: o.state, why: o.why, refs: o.refs });
+  const concluded = (state: LearningState) => outputs.filter((o) => !o.unresolved && o.state === state).map(conclusion);
   const inWindow = (at: string) => at >= since && at <= now;
 
   const games = evidence.filter((r) => ownGame(r) && inWindow(r.at));
@@ -250,7 +269,7 @@ export function analyseLearner(
     LEVELS.map((l) => [l, tally(games.filter((r) => (r.kind ? KIND_ASSESSMENT[r.kind] : r.assessment) === l))]),
   ) as Record<PracticeLevel, Tally>;
 
-  const participation = participationOf(student.id, lessons, opts.groupLessons ?? []);
+  const participation = participationOf(student.id, lessons, groupLessons);
   const quiet = new Set(participation.filter((p) => p.how === "no_record").map((p) => p.groupLessonId));
   const coverage: LearnerAnalytics["coverage"] = { taught: [], notReached: [], unsure: [] };
   for (const r of evidence.filter((x) => x.category === "coverage" && x.points)) {
@@ -271,20 +290,23 @@ export function analyseLearner(
     since,
     rulesVersion: RULES_VERSION,
     skills: outputs,
-    strengths: outputs.filter((o) => o.state === "demonstrated_strength").map(conclusion),
-    needs: outputs.filter((o) => o.state === "needs_practice").map(conclusion),
-    developing: outputs.filter((o) => o.state === "developing").map(conclusion),
+    strengths: concluded("demonstrated_strength"),
+    needs: concluded("needs_practice"),
+    developing: concluded("developing"),
     mistakes: outputs
       .flatMap((o) => o.recurring.map((m) => ({ skillId: o.id, topic: o.topic, ...m })))
       .sort((x, y) => y.times - x.times),
-    progress: movementSince(skills, since, now).map((m) => ({
-      ...m,
-      refs: evidence.filter((r) => r.skillIds.includes(m.id) && r.at > since && r.movesState).map((r) => r.id),
-    })),
+    progress: movementSince(skills, since, now)
+      .filter((m) => !held.has(m.id))
+      .map((m) => ({
+        ...m,
+        refs: evidence.filter((r) => r.skillIds.includes(m.id) && r.at > since && r.movesState).map((r) => r.id),
+      })),
     performance: { firstTry: tally(games), byLevel },
     engagement: engagementOf(student.id, lessons, participation, since, now),
     coverage,
     groupEvidence: evidence.filter((r) => r.attribution === "group"),
+    unresolved,
     evidence,
   };
 }
@@ -330,7 +352,7 @@ function engagementOf(studentId: string, lessons: Lesson[], participation: Parti
 /** The lesson planner (F03): what to practise and how, anonymous. No names, no answers word for word. */
 export function forPlanner(a: LearnerAnalytics) {
   return a.skills
-    .filter((s) => s.state !== "insufficient_evidence")
+    .filter((s) => s.state !== "insufficient_evidence" && !s.unresolved)
     .map((s) => ({ topic: s.topic, state: s.state, shown: s.shown, due: s.due, results: s.results.line, refs: s.refs }));
 }
 
@@ -345,6 +367,8 @@ export function forReview(a: LearnerAnalytics) {
       due: s.due,
       retained: s.retained,
       uncertain: s.uncertain,
+      /** The state is contested (D40): shown as why, never counted. */
+      unresolved: s.unresolved,
       recurring: s.recurring.map((m) => m.item),
       refs: [...new Set([...s.refs, ...s.recurring.flatMap((m) => m.refs)])],
     }));
@@ -362,7 +386,8 @@ export function forBrief(a: LearnerAnalytics): { skills: string[]; engagement: s
     return (
       `- ${s.topic}: ${MEMORY_STATE_LABEL[s.memory]}; evidence: ${LEARNING_STATE_LABEL[s.state]} (${s.why})` +
       (games.length ? `; practice ${s.results.line}; newest first go ${games.map((g) => `${g.right}/${g.total}`).join(", ")}` : "; not practised in homework") +
-      (recurring.length ? `; keeps coming back: ${recurring.join(", ")}` : "")
+      (recurring.length ? `; keeps coming back: ${recurring.join(", ")}` : "") +
+      (s.unresolved ? "; held back: the debrief and the recording disagree - the tutor confirms" : "")
     );
   });
   const e = a.engagement;
