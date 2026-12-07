@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { clearLiveResume, saveLiveResume } from "@/lib/liveResume";
 import type { ChildCheck } from "@/lib/liveSessions";
 import type { StudentState } from "@/lib/liveSession";
 
@@ -11,6 +12,7 @@ import type { StudentState } from "@/lib/liveSession";
  * put in front of the class. It posts answers only - the server marks them.
  *
  * The polling payload is stateFor(): never a peer's name, never an answer.
+ * The one exception is the current check's answer after the tutor reveals it.
  */
 /** The idempotency key the browser makes for one answer, outside render. */
 function newResultId(): string {
@@ -57,6 +59,9 @@ export function LiveStudent({
         setState(data.state);
         rev.current = data.state.rev;
         setJoined(true);
+        // This device remembers where it was in the lesson; the home page
+        // offers to continue, but still joins with the code next time.
+        saveLiveResume(linkKey, sessionId);
       }
     } catch {
       setError("The lesson could not be reached. Try again.");
@@ -93,6 +98,11 @@ export function LiveStudent({
       clearInterval(timer);
     };
   }, [joined, sessionId, linkKey]);
+
+  // A session that has ended is no longer worth continuing.
+  useEffect(() => {
+    if (joined && state && !state.open) clearLiveResume(linkKey);
+  }, [joined, state, linkKey]);
 
   // A new check starts at its first question, with nothing chosen.
   useEffect(() => {
@@ -284,6 +294,12 @@ export function LiveStudent({
           </>
         )}
       </section>
+
+      {state.reveal && state.reveal.checkId === check.id && (
+        <p className="note">
+          The answer: <strong>{state.reveal.answers[round] || "—"}</strong>
+        </p>
+      )}
 
       {error && (
         <p role="alert" className="note note-warn">

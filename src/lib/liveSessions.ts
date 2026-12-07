@@ -7,18 +7,22 @@ import {
   admit,
   answerGuard,
   close,
+  hide,
   isOpen,
   join,
   keepResult,
   makeJoinCode,
   newSession,
+  readingsOf,
   removeMember,
+  reveal,
   stateFor,
   type AnswerRefusal,
   type JoinRefusal,
   type LiveSession,
   type SessionMember,
   type SessionMode,
+  type SessionReadings,
 } from "./liveSession";
 import { applyMemoryWrite, tutorActor } from "./memoryPolicy";
 import { updateCard } from "./plans";
@@ -35,7 +39,7 @@ import {
   updateStudent,
 } from "./store";
 import { learningOpenTo } from "./tutorList";
-import { LIVE_UNMARKED, type Exercise, type Lesson, type LessonPlan, type LiveResult, type PlanCard } from "./types";
+import { LIVE_UNMARKED, type Exercise, type Lesson, type LessonPlan, type LiveCheck, type LiveResult, type PlanCard } from "./types";
 
 /**
  * Live lesson sessions, wired to the store (F05-T03 slice 2). The rules are
@@ -129,6 +133,8 @@ const joinRefusal = (reason: JoinRefusal): LiveRefusal => {
       return refuse(409, "This lesson has ended.");
     case "expired":
       return refuse(410, "This lesson link has expired. Ask your tutor for a new one.");
+    case "tutor_device":
+      return refuse(409, "This lesson runs on your tutor's device.");
     case "wrong_code":
       return refuse(403, "That code is not right.");
     case "not_in_lesson":
@@ -247,11 +253,56 @@ export async function advanceCheck(id: string, checkId: string): Promise<Outcome
       return null;
     }
     const next = advance(current, checkId);
-    return { currentCheckId: next.currentCheckId, rev: next.rev };
+    // Advancing is also the end of any reveal; write the cleared fields too.
+    return {
+      currentCheckId: next.currentCheckId,
+      revealedCheckId: next.revealedCheckId,
+      revealedAt: next.revealedAt,
+      rev: next.rev,
+    };
   });
   if (refusal) return refusal;
   if (!updated) return refuse(404, "No such lesson.");
   return { ok: true, session: updated };
+}
+
+/**
+ * Show the answer to the check in front of the class (F05 safeguard A). There
+ * is no checkId in the request on purpose: only the current check can be
+ * revealed, so a page cannot reach back to an earlier question. Advancing
+ * clears the reveal on the session record itself.
+ */
+export async function revealCurrent(id: string): Promise<Outcome<{ session: LiveSession }>> {
+  const existing = await getLiveSession(id);
+  if (!existing) return refuse(404, "No such lesson.");
+  let refusal: LiveRefusal | null = null;
+  const updated = await updateLiveSession(id, (current) => {
+    if (!isOpen(current)) {
+      refusal = refuse(409, "This lesson has ended.");
+      return null;
+    }
+    if (!current.currentCheckId) {
+      refusal = refuse(409, "There is no activity to reveal yet.");
+      return null;
+    }
+    const next = reveal(current);
+    if (next === current) return null;
+    return { revealedCheckId: next.revealedCheckId, revealedAt: next.revealedAt, rev: next.rev };
+  });
+  if (refusal) return refusal;
+  return { ok: true, session: updated ?? existing };
+}
+
+/** Hide a revealed answer again. Harmless when nothing is revealed. */
+export async function hideReveal(id: string): Promise<Outcome<{ session: LiveSession }>> {
+  const existing = await getLiveSession(id);
+  if (!existing) return refuse(404, "No such lesson.");
+  const updated = await updateLiveSession(id, (current) => {
+    const next = hide(current);
+    if (next === current) return null;
+    return { revealedCheckId: undefined, revealedAt: undefined, rev: next.rev };
+  });
+  return { ok: true, session: updated ?? existing };
 }
 
 export async function closeSession(id: string): Promise<Outcome<{ session: LiveSession }>> {
@@ -290,6 +341,8 @@ function answerRefusal(reason: AnswerRefusal): LiveRefusal {
       return refuse(409, "This lesson has ended.");
     case "expired":
       return refuse(410, "This lesson link has expired.");
+    case "tutor_device":
+      return refuse(409, "This lesson runs on your tutor's device.");
     case "not_joined":
       return refuse(403, "Join the lesson before answering.");
     case "not_admitted":
@@ -346,6 +399,9 @@ export async function submitAnswer(
         id: input.id,
         checkId: check.id,
         checkVersion: check.version,
+        // The link already says who this is; naming them keeps the readings
+        // and the evidence per child instead of crediting the class.
+        studentId: student.id,
         round: input.round,
         ...(input.reply !== undefined && { reply: input.reply }),
         assistance: input.assistance,
@@ -488,6 +544,25 @@ async function lessonCard(
   return card ? { lesson, plan, card } : null;
 }
 
+/** The check in front of the class, or null; used only to word a reveal. */
+async function currentCheck(session: LiveSession): Promise<LiveCheck | null> {
+  if (!session.currentCheckId || session.revealedCheckId !== session.currentCheckId) return null;
+  const found = await lessonCard(session);
+  if (!found) return null;
+  return checksOf(found.card.materials?.slides ?? []).get(session.currentCheckId) ?? null;
+}
+
+/**
+ * The four readings for the tutor's view (F05-T03): per child, from the
+ * answers already saved on the lesson card. Attendance and access are the
+ * session's; participation and performance are the card's live results. No
+ * total, no score, and nothing about a child who is not in this session.
+ */
+export async function sessionReadings(session: LiveSession): Promise<SessionReadings> {
+  const found = await lessonCard(session);
+  return readingsOf(session, found?.card.live ?? []);
+}
+
 /** The children a plan is for, as recordAnswer needs them. */
 async function learnerIds(plan: { studentId?: string; groupId?: string }): Promise<string[]> {
   if (plan.studentId) return [plan.studentId];
@@ -496,7 +571,12 @@ async function learnerIds(plan: { studentId?: string; groupId?: string }): Promi
   return group?.studentIds ?? [];
 }
 
-/** What a child's device is allowed to know. Used by the state route's child branch. */
-export function childState(session: LiveSession, studentId: string) {
-  return stateFor(session, studentId);
+/**
+ * What a child's device is allowed to know. Used by the state and join
+ * routes. The card is read only when a reveal is actually in force, so an
+ * ordinary poll stays one record read.
+ */
+export async function childState(session: LiveSession, studentId: string) {
+  const check = await currentCheck(session);
+  return stateFor(session, studentId, new Date().toISOString(), check);
 }

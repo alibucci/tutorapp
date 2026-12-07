@@ -20,7 +20,7 @@ export async function POST(request: Request, { params }: Params) {
   const joined = await joinSession(id, body.key, body.code);
   if (!joined.ok) return NextResponse.json({ error: joined.error }, { status: joined.status });
   return NextResponse.json(
-    { ok: true, state: childState(joined.session, joined.member.studentId) },
+    { ok: true, state: await childState(joined.session, joined.member.studentId) },
     { headers: { "Cache-Control": "no-store" } },
   );
 }

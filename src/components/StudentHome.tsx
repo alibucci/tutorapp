@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LiveResume } from "@/components/LiveResume";
 import { gameFonts } from "@/lib/fonts";
 import { paletteVars, skinOf, styleFor, themeOf } from "@/lib/gameStyles";
 import { gameScore, homeworkDone, homeworkImageUrl } from "@/lib/homework";
@@ -83,6 +84,9 @@ export async function StudentHome({
                 : "Nothing to do right now."}
         </h1>
       </header>
+
+      {/* A live lesson this device joined recently, if it is still open. */}
+      {linkKey && <LiveResume linkKey={linkKey} />}
 
       {learning ? (
         <WeekStrip week={learning} style={style} questHref={questHref} hasQuests={quests.length > 0} />

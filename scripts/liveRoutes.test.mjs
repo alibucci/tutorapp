@@ -156,6 +156,18 @@ async function act(sessionId, body) {
   return read(await call(sessionRoute, patch(body), { id: sessionId }));
 }
 
+async function childStateOf(sessionId, key) {
+  return read(
+    await call(stateRoute, get(`http://localhost/api/live/${sessionId}/state?key=${encodeURIComponent(key)}`), {
+      id: sessionId,
+    }),
+  );
+}
+
+async function tutorStateOf(sessionId) {
+  return read(await call(stateRoute, get(`http://localhost/api/live/${sessionId}/state`), { id: sessionId }));
+}
+
 // ---------------------------------------------------------------------------
 
 test("only the owning tutor, while learning is open, can start a live session", async () => {
@@ -387,7 +399,7 @@ test("closing the session blocks joins and answers, and keeps the record", async
   assert.equal(stored.members.length, 1, "attendance stays");
 });
 
-test("cross-tutor answer, admit, advance and close are all 404", async () => {
+test("cross-tutor answer, admit, advance, reveal, hide and close are all 404", async () => {
   const fx = await fixture();
   const opened = await open(fx);
   const other = (await fixture()).tutor;
@@ -395,6 +407,8 @@ test("cross-tutor answer, admit, advance and close are all 404", async () => {
 
   assert.equal((await act(opened.id, { action: "advance", checkId: fx.firstCheck.id })).status, 404);
   assert.equal((await act(opened.id, { action: "admit", studentId: fx.student.id })).status, 404);
+  assert.equal((await act(opened.id, { action: "reveal" })).status, 404);
+  assert.equal((await act(opened.id, { action: "hide" })).status, 404);
   assert.equal((await act(opened.id, { action: "close" })).status, 404);
   const denied = await answer(opened.id, fx.student.studentKey, {
     id: "answer-other-tutor-1",
@@ -403,6 +417,145 @@ test("cross-tutor answer, admit, advance and close are all 404", async () => {
     reply: 0,
   });
   assert.equal(denied.status, 403, "the child has not joined this session");
+});
+
+test("a tutor-device session stores its mode, signs no child in, and still puts checks up", async () => {
+  const fx = await fixture();
+  asTutor(fx.tutor);
+  const unsupported = await read(await call(openSessionRoute, post({ lessonId: fx.lesson.id, mode: "shared_device" })));
+  assert.equal(unsupported.status, 400, "slice 3 offers student devices or this device only");
+
+  const opened = await open(fx, { mode: "tutor_device" });
+  assert.equal(opened.mode, "tutor_device");
+  assert.equal((await store.getLiveSessionRecord(opened.id)).mode, "tutor_device");
+
+  const refused = await join(opened.id, fx.student.studentKey, opened.joinCode);
+  assert.equal(refused.status, 409);
+  assert.match(refused.body.error, /tutor's device/i);
+
+  // The tutor can still advance the lesson; no child device can answer it.
+  assert.equal((await act(opened.id, { action: "advance", checkId: fx.firstCheck.id })).status, 200);
+  const fromChild = await answer(opened.id, fx.student.studentKey, {
+    id: "tutor-mode-answer-1",
+    checkId: fx.firstCheck.id,
+    round: 0,
+    reply: 0,
+  });
+  assert.equal(fromChild.status, 409);
+  assert.match(fromChild.body.error, /tutor's device/i);
+
+  asTutor(fx.tutor);
+  const state = await tutorStateOf(opened.id);
+  assert.equal(state.body.mode, "tutor_device");
+  assert.deepEqual(state.body.members, [], "there are no members on a tutor's device");
+  assert.deepEqual(state.body.readings.attendance, []);
+});
+
+test("reveal belongs to the current check only, and hide puts the answer away", async () => {
+  const fx = await fixture("code");
+  const opened = await open(fx);
+  await join(opened.id, fx.student.studentKey, opened.joinCode);
+
+  const early = await act(opened.id, { action: "reveal" });
+  assert.equal(early.status, 409, "nothing in front of the class to reveal");
+
+  await act(opened.id, { action: "advance", checkId: fx.firstCheck.id });
+  const before = await childStateOf(opened.id, fx.student.studentKey);
+  assert.equal("reveal" in before.body, false);
+  assert.doesNotMatch(before.text, /went/, "no unrevealed answer in the child's JSON");
+
+  const shown = await act(opened.id, { action: "reveal" });
+  assert.equal(shown.status, 200);
+  assert.equal(shown.body.revealedCheckId, fx.firstCheck.id);
+
+  const after = await childStateOf(opened.id, fx.student.studentKey);
+  assert.deepEqual(after.body.reveal, { checkId: fx.firstCheck.id, answers: ["went"] });
+  assert.match(after.text, /went/);
+
+  const hidden = await act(opened.id, { action: "hide" });
+  assert.equal(hidden.status, 200);
+  assert.equal("revealedCheckId" in hidden.body, false);
+  const quiet = await childStateOf(opened.id, fx.student.studentKey);
+  assert.equal("reveal" in quiet.body, false);
+  assert.doesNotMatch(quiet.text, /went/);
+});
+
+test("advancing clears the reveal, and the next check's answer is the only one shown", async () => {
+  const fx = await fixture("code");
+  const opened = await open(fx);
+  await join(opened.id, fx.student.studentKey, opened.joinCode);
+  await act(opened.id, { action: "advance", checkId: fx.firstCheck.id });
+  await act(opened.id, { action: "reveal" });
+
+  const moved = await act(opened.id, { action: "advance", checkId: fx.secondCheck.id });
+  assert.equal(moved.status, 200);
+  asTutor(fx.tutor);
+  const tutor = await tutorStateOf(opened.id);
+  assert.equal("revealedCheckId" in tutor.body, false, "advancing clears the reveal on the record");
+
+  const child = await childStateOf(opened.id, fx.student.studentKey);
+  assert.equal("reveal" in child.body, false);
+  assert.doesNotMatch(child.text, /went/);
+
+  await act(opened.id, { action: "reveal" });
+  const shown = await childStateOf(opened.id, fx.student.studentKey);
+  assert.deepEqual(shown.body.reveal, { checkId: fx.secondCheck.id, answers: ["cat"] });
+  assert.doesNotMatch(shown.text, /went/, "an earlier check's answer never comes back");
+});
+
+test("the tutor's readings are per child, from the card, with no total and no score", async () => {
+  const fx = await fixture("code");
+  // The same lesson with two children in it: both may join, one answers.
+  await store.updateLesson(fx.lesson.id, { groupStudentIds: [fx.student.id, fx.other.id] });
+  const opened = await open(fx);
+  await join(opened.id, fx.student.studentKey, opened.joinCode);
+  await join(opened.id, fx.other.studentKey, opened.joinCode);
+  await act(opened.id, { action: "advance", checkId: fx.firstCheck.id });
+  const answered = await answer(opened.id, fx.student.studentKey, {
+    id: "readings-answer-1",
+    checkId: fx.firstCheck.id,
+    round: 0,
+    reply: 0,
+  });
+  assert.equal(answered.status, 200);
+
+  asTutor(fx.tutor);
+  const state = await tutorStateOf(opened.id);
+  const readings = state.body.readings;
+  assert.deepEqual(Object.keys(readings).sort(), ["access", "attendance", "participation", "performance"]);
+  assert.deepEqual(readings.attendance.map((r) => r.studentId), [fx.student.id, fx.other.id]);
+  assert.equal(readings.participation.find((r) => r.studentId === fx.student.id).answers, 1);
+  assert.equal(readings.participation.find((r) => r.studentId === fx.other.id).answers, 0);
+  assert.deepEqual(readings.performance.find((r) => r.studentId === fx.student.id), {
+    studentId: fx.student.id,
+    right: 1,
+    answered: 1,
+    notCounted: 0,
+  });
+  assert.equal("score" in readings, false, "no score");
+  assert.equal("total" in readings, false, "no total");
+  assert.doesNotMatch(JSON.stringify(readings), /"score"|"total"/i);
+});
+
+test("a child who comes back keeps the same membership, so Continue resumes the lesson", async () => {
+  const fx = await fixture("code");
+  const opened = await open(fx);
+  const first = await join(opened.id, fx.student.studentKey, opened.joinCode);
+  assert.equal(first.body.state.joined, true);
+  assert.equal(first.body.state.admitted, true);
+
+  // What the child's home does after "Continue": the same normal join, no
+  // auto-answer and no other way in.
+  const again = await join(opened.id, fx.student.studentKey, opened.joinCode);
+  assert.equal(again.status, 200);
+  assert.equal(again.body.state.joined, true);
+  assert.equal(again.body.state.admitted, true);
+  assert.equal(again.body.state.rev, first.body.state.rev, "a second tap is not a new arrival");
+
+  asTutor(fx.tutor);
+  const tutor = await tutorStateOf(opened.id);
+  assert.equal(tutor.body.members.length, 1);
+  assert.equal(tutor.body.readings.attendance.length, 1);
 });
 
 test("state answers 304 with an empty body when since equals the revision", async () => {
