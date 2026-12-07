@@ -6,89 +6,93 @@ import { api } from "@/lib/api";
 import type { CopilotProposal } from "@/lib/types";
 
 /**
- * One proposal from the copilot (F07-T03): what it will change, a real
- * preview, and two buttons. Nothing has happened yet.
+ * One proposal from the copilot (F07-T03/T05): what it will change, a real
+ * preview, and what the stored approval's state allows. Nothing has happened
+ * yet: applying posts to the approval endpoint, which re-checks ownership,
+ * the action, the base revision and idempotency, and then goes through an
+ * existing save (the plan's card save, the lesson card's save, the slides'
+ * save). This card adds no write path of its own.
  *
- * Keeping a drafted lesson, or applying a change, goes through an existing
- * save: the plan's own card save for a draft, the lesson card's save for its
- * fields, the slides' save for a slide rewrite. This card adds no write path
- * of its own, so the slide stale-check and the version kept for undo are the
- * ones the editor already has. Functional only: the app's existing cards,
+ * A stale proposal is shown in plain words and offers a fresh preview - it is
+ * never applied over newer work. Functional only: the app's existing cards,
  * buttons and notes.
  */
 export function ProposalCard({
   proposal,
   onResolved,
+  onRepreview,
 }: {
   proposal: CopilotProposal;
-  /** Called once it is kept, applied or discarded, so the page can refresh. */
+  /** Called once it is applied or discarded, so the page can refresh. */
   onResolved: () => void;
+  /** Ask the copilot again with the tutor's original words, for a stale preview. */
+  onRepreview?: (request: string, cardId?: string) => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<{ cardId?: string; action: "kept" | "applied" | "discarded" } | null>(null);
+  const [state, setState] = useState<CopilotProposal["state"]>(proposal.state);
+  const [appliedCardId, setAppliedCardId] = useState<string | undefined>();
+  const [repreviewing, setRepreviewing] = useState(false);
 
-  const apply = proposal.apply;
   const keepLabel = proposal.kind === "create_lesson" ? "Keep this lesson" : "Apply this change";
 
-  async function keep() {
+  async function apply() {
     setBusy(true);
     setError(null);
-    if (apply.via === "draft") {
-      const saved = await api<{ ok: boolean; cardId: string }>(
-        "/api/copilot/proposal",
-        { method: "POST", json: { action: "keep", planId: proposal.planId, draftId: apply.draftId } },
-        "The lesson could not be kept. Try again.",
-      );
-      setBusy(false);
-      if (!saved.ok) {
-        setError(saved.error);
-        return;
-      }
-      setResult({ cardId: saved.data.cardId, action: "kept" });
-      onResolved();
-      return;
-    }
-    const url =
-      apply.via === "slide-ops"
-        ? `/api/plans/${proposal.planId}/cards/${apply.cardId}/slides`
-        : `/api/plans/${proposal.planId}/cards/${apply.cardId}`;
-    const saved = await api(
-      url,
-      { method: "PATCH", json: apply.via === "slide-ops" ? { ops: apply.ops, ai: true } : apply.fields },
-      "The change could not be saved. Try again.",
+    const saved = await api<{ ok: boolean; cardId?: string; already?: boolean; state?: CopilotProposal["state"] }>(
+      "/api/copilot/proposal",
+      {
+        method: "POST",
+        json: {
+          action: "apply",
+          planId: proposal.planId,
+          proposalId: proposal.id,
+          ...(proposal.idempotencyKey && { idempotencyKey: proposal.idempotencyKey }),
+        },
+      },
+      "The change could not be applied. Try again.",
     );
     setBusy(false);
     if (!saved.ok) {
+      // A stale refusal marks the stored proposal stale; show that plainly
+      // rather than pretending nothing happened or retrying silently.
+      if (saved.data?.state) setState(saved.data.state);
       setError(saved.error);
       return;
     }
-    setResult({ cardId: apply.cardId, action: "applied" });
+    setState("applied");
+    setAppliedCardId(saved.data.cardId);
     onResolved();
   }
 
   async function discard() {
     setBusy(true);
     setError(null);
-    if (apply.via === "draft") {
-      const dropped = await api(
-        "/api/copilot/proposal",
-        { method: "POST", json: { action: "discard", planId: proposal.planId, draftId: apply.draftId } },
-        "The draft could not be discarded. Try again.",
-      );
-      setBusy(false);
-      if (!dropped.ok) {
-        setError(dropped.error);
-        return;
-      }
-    } else {
-      setBusy(false);
+    const dropped = await api<{ ok: boolean; state?: CopilotProposal["state"] }>(
+      "/api/copilot/proposal",
+      { method: "POST", json: { action: "discard", planId: proposal.planId, proposalId: proposal.id } },
+      "The proposal could not be discarded. Try again.",
+    );
+    setBusy(false);
+    if (!dropped.ok) {
+      if (dropped.data?.state) setState(dropped.data.state);
+      setError(dropped.error);
+      return;
     }
-    setResult({ action: "discarded" });
+    setState("discarded");
     onResolved();
   }
 
-  const lessonHref = result?.cardId ? `/plans/${proposal.planId}/${result.cardId}` : undefined;
+  async function repreview() {
+    if (!onRepreview || !proposal.request) return;
+    setRepreviewing(true);
+    setError(null);
+    await onRepreview(proposal.request, proposal.cardId);
+    setRepreviewing(false);
+  }
+
+  const shownCardId = appliedCardId ?? (state === "applied" ? proposal.cardId : undefined);
+  const lessonHref = shownCardId ? `/plans/${proposal.planId}/${shownCardId}` : undefined;
 
   return (
     <section className="card card-pad space-y-3" aria-label="Copilot proposal">
@@ -210,13 +214,21 @@ export function ProposalCard({
         </ul>
       )}
 
-      {result ? (
+      {state === "stale" ? (
+        <div className="space-y-2">
+          <p className="note note-warn" role="status">
+            The plan changed since this preview, so nothing was applied. Ask the copilot for a fresh preview
+            and read it before keeping anything.
+          </p>
+          {onRepreview && proposal.request && (
+            <button className="btn btn-primary" onClick={() => void repreview()} disabled={busy || repreviewing}>
+              {repreviewing ? "Asking…" : "Preview again"}
+            </button>
+          )}
+        </div>
+      ) : state === "applied" ? (
         <p className="note note-quiet" role="status">
-          {result.action === "kept"
-            ? "Kept. The lesson is on the plan."
-            : result.action === "applied"
-              ? "Applied. The lesson is saved."
-              : "Discarded. Nothing on the plan changed."}
+          Applied. The lesson is saved.
           {lessonHref && (
             <>
               {" "}
@@ -226,17 +238,26 @@ export function ProposalCard({
             </>
           )}
         </p>
+      ) : state === "discarded" || state === "rejected" ? (
+        <p className="note note-quiet" role="status">
+          {state === "rejected" ? "Turned down." : "Discarded."} Nothing on the plan changed.
+        </p>
       ) : (
-        <div className="flex flex-wrap items-center gap-2">
-          <button className="btn btn-primary" onClick={() => void keep()} disabled={busy}>
-            {busy ? "Saving…" : keepLabel}
-          </button>
-          <button className="btn btn-quiet" onClick={() => void discard()} disabled={busy}>
-            Discard
-          </button>
-          <Link href={`/plans/${proposal.planId}`} className="btn btn-quiet btn-sm">
-            Open the plan
-          </Link>
+        <div className="space-y-2">
+          <p className="t-caption t-muted" role="status">
+            Waiting for your decision. Nothing on the plan has changed yet.
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <button className="btn btn-primary" onClick={() => void apply()} disabled={busy}>
+              {busy ? "Saving…" : keepLabel}
+            </button>
+            <button className="btn btn-quiet" onClick={() => void discard()} disabled={busy}>
+              Discard
+            </button>
+            <Link href={`/plans/${proposal.planId}`} className="btn btn-quiet btn-sm">
+              Open the plan
+            </Link>
+          </div>
         </div>
       )}
 

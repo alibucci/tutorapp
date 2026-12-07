@@ -334,14 +334,16 @@ test("a request for a lesson is classified and drafted by the existing builder",
     "the rules say the plan's objectives are fixed",
   );
 
-  // Nothing is on the plan: the draft is only held on the plan's record.
+  // Nothing is on the plan: the proposal is only held on the plan's record.
   const stored = await store.getPlan(plan.id);
   assert.equal(stored.cards.length, 1, "the plan's board is unchanged");
-  assert.ok(stored.copilotDraft, "the draft is held on the plan record");
-  assert.equal(stored.copilotDraft.id, proposal.id);
-  assert.equal(stored.copilotDraft.card.objectiveIds[0], "o1", "the lesson serves the plan's approved objective");
-  assert.ok((stored.copilotDraft.card.materials?.slides.length ?? 0) >= 1);
-  assert.ok(!stored.cards.some((card) => card.id === stored.copilotDraft.card.id), "the draft card is not on the board");
+  const pending = stored.copilotApprovals?.find((row) => row.status === "pending");
+  assert.ok(pending, "the proposal is held on the plan record");
+  assert.equal(pending.id, proposal.id);
+  assert.equal(pending.kind, "create_lesson");
+  assert.equal(pending.payload.card.objectiveIds[0], "o1", "the lesson serves the plan's approved objective");
+  assert.ok((pending.payload.card.materials?.slides.length ?? 0) >= 1);
+  assert.ok(!stored.cards.some((card) => card.id === pending.payload.card.id), "the draft card is not on the board");
 
   // The proposal is not a chat record: the conversation holds the words only.
   const conversation = await store.getCopilotConversation(reply.body.conversationId);
@@ -360,7 +362,7 @@ test("creation asks only for the topic, the one essential the records cannot sup
   assert.match(reply.body.answer, /what should the lesson be about/i);
   assert.equal(calls.length - before, 1, "only the interpretation call: the builder is not asked");
   const stored = await store.getPlan(plan.id);
-  assert.equal(stored.copilotDraft, undefined);
+  assert.ok(!stored.copilotApprovals?.some((row) => row.status === "pending"));
   assert.equal(stored.cards.length, 1);
 });
 
@@ -379,14 +381,16 @@ test("nothing is applied, kept or published without the tutor's explicit keep", 
   assert.equal(kept.ok, true);
   const afterKeep = await store.getPlan(plan.id);
   assert.equal(afterKeep.cards.length, 2, "one lesson added");
-  assert.equal(afterKeep.copilotDraft, undefined, "the draft is gone once kept");
-  assert.deepEqual(afterKeep.cards[1].materials, drafted.copilotDraft.card.materials, "the kept lesson is the preview");
+  assert.ok(!afterKeep.copilotApprovals?.some((row) => row.status === "pending"), "the proposal is decided once kept");
+  assert.equal(afterKeep.copilotApprovals?.find((row) => row.id === proposal.id)?.status, "applied");
+  assert.deepEqual(afterKeep.cards[1].materials, drafted.copilotApprovals.find((row) => row.id === proposal.id).payload.card.materials, "the kept lesson is the preview");
   assert.equal(kept.cardId, afterKeep.cards[1].id);
 
-  // A repeated keep is refused rather than doubled; T05 formalizes idempotency.
+  // A repeated keep is the same result, never a second lesson (F07-T05).
   const again = await actions.keepCopilotDraft({ tutorId: tutorA.id, planId: plan.id, draftId: proposal.id });
-  assert.equal(again.ok, false);
-  assert.equal(again.status, 409);
+  assert.equal(again.ok, true);
+  assert.equal(again.already, true);
+  assert.equal(again.cardId, kept.cardId);
   assert.equal((await store.getPlan(plan.id)).cards.length, 2, "no duplicate lesson");
 
   // Discard forgets a draft that was never on the plan; no card changes.
@@ -400,7 +404,8 @@ test("nothing is applied, kept or published without the tutor's explicit keep", 
   });
   assert.equal(dropped.ok, true);
   const afterDiscard = await store.getPlan(plan.id);
-  assert.equal(afterDiscard.copilotDraft, undefined);
+  assert.ok(!afterDiscard.copilotApprovals?.some((row) => row.status === "pending"));
+  assert.equal(afterDiscard.copilotApprovals?.find((row) => row.id === second.body.proposal.id)?.status, "discarded");
   assert.equal(afterDiscard.cards.length, 2, "discarding adds and removes nothing");
 });
 
@@ -568,7 +573,7 @@ test("acting needs the lesson-plan pilot too; with it closed the turn only answe
     assert.equal(reply.status, 200);
     assert.equal(reply.body.proposal, undefined, "no action offered without the plan pilot");
     assert.equal(calls.length - before, 1, "only the interpretation call");
-    assert.equal((await store.getPlan(plan.id)).copilotDraft, undefined);
+    assert.ok(!(await store.getPlan(plan.id)).copilotApprovals?.some((row) => row.status === "pending"));
   } finally {
     process.env.LESSON_PLANS_TUTORS = PILOT;
   }

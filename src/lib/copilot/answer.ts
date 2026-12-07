@@ -202,7 +202,7 @@ export async function answerCopilotTurn(input: {
       say = "What should I change? Name the lesson and the slide, and say what you want changed.";
     } else {
       ({ proposal, say } = await runAction(() =>
-        proposeLessonEdit({ plan, card: card ?? null, extract: editExtract(raw.edit) }),
+        proposeLessonEdit({ plan, card: card ?? null, extract: editExtract(raw.edit), request: question }),
       ));
     }
   }

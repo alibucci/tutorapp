@@ -59,9 +59,9 @@ export function CopilotChat({
   const active = students.find((s) => s.id === studentId);
   const working = lessons.find((lesson) => lesson.id === workingOn);
 
-  async function send() {
-    const text = question.trim();
-    if (!text || busy || !active) return;
+  /** One turn, in the tutor's own words. Returns whether it reached the store. */
+  async function sendText(text: string, cardId?: string): Promise<boolean> {
+    if (!text || busy || !active) return false;
     setBusy(true);
     setError(null);
     const result = await api<{ conversationId: string; answer: string; proposal?: CopilotProposal }>(
@@ -72,7 +72,7 @@ export function CopilotChat({
           studentId: active.id,
           question: text,
           ...(cid ? { conversationId: cid } : {}),
-          ...(actionable && workingOn ? { cardId: workingOn } : {}),
+          ...(actionable && (cardId ?? workingOn) ? { cardId: cardId ?? workingOn } : {}),
         },
       },
       "The copilot could not answer. Try again.",
@@ -80,7 +80,7 @@ export function CopilotChat({
     if (!result.ok) {
       setBusy(false);
       setError(result.error);
-      return;
+      return false;
     }
     setCid(result.data.conversationId);
     if (!conversationId && !cid && !result.data.proposal) {
@@ -88,7 +88,7 @@ export function CopilotChat({
       // read it back. With a proposal, stay here so it is not lost on the way.
       router.push(`/copilot?conversation=${result.data.conversationId}`);
       router.refresh();
-      return;
+      return true;
     }
     setSent((current) => [
       ...current,
@@ -97,10 +97,20 @@ export function CopilotChat({
     ]);
     if (result.data.proposal) {
       const proposal = result.data.proposal;
-      setProposals((current) => [...current.filter((row) => row.id !== proposal.id), proposal]);
+      // A fresh preview replaces the stale card it was asked for; other
+      // pending proposals stay until they are decided.
+      setProposals((current) => [
+        ...current.filter((row) => row.id !== proposal.id && row.state !== "stale"),
+        proposal,
+      ]);
     }
-    setQuestion("");
     setBusy(false);
+    return true;
+  }
+
+  async function send() {
+    const text = question.trim();
+    if (await sendText(text)) setQuestion("");
   }
 
   return (
@@ -216,6 +226,9 @@ export function CopilotChat({
                     // Kept in place, with its result and the link to the lesson;
                     // the page refresh brings the plan's own state up to date.
                     onResolved={() => router.refresh()}
+                    // A stale preview is asked for again in the tutor's own
+                    // words - a fresh, readable preview, never a silent apply.
+                    onRepreview={(request, cardId) => void sendText(request, cardId)}
                   />
                 </li>
               ))}
