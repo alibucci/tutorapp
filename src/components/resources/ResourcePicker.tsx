@@ -97,6 +97,8 @@ export function ResourcePicker({
     const r = offered?.find((o) => o.id === id);
     return r ? `${r.title}${r.edition ? `, ${r.edition}` : ""}${r.revision > 1 ? ` (version ${r.revision})` : ""}` : "Unavailable resource";
   };
+  /** A resource another tutor shared with this agency: a supplement only (F17-T04). */
+  const isShared = (id: string) => offered?.find((o) => o.id === id)?.owned === false;
   const canAdd = (offered ?? []).filter((r) => !list.some((a) => a.id === r.id));
 
   return (
@@ -107,6 +109,10 @@ export function ResourcePicker({
           Build this lesson from your own textbook or worksheet. Must use: the lesson is made from it. May use: used where it
           fits. Supplement only: added on top, never the basis. Excluded: kept here, not used. Once the lesson has an outline, a
           resource can have its own role in single activities. Changes count from the next build.
+        </p>
+        <p className="t-small t-muted mt-1">
+          A resource a colleague shares with your agency is always a supplement: it is added on top and never replaces your plan,
+          an approved mandatory objective, a student&apos;s own requirements, or your and the student&apos;s personalization.
         </p>
       </div>
 
@@ -140,19 +146,25 @@ export function ResourcePicker({
           {list.map((a, i) => (
             <li key={a.id} className="py-2 flex flex-wrap items-center gap-2">
               <span className="min-w-0 flex-1 font-semibold t-small">{nameOf(a.id)}</span>
-              <select
-                className="field w-auto"
-                value={a.use}
-                disabled={busy || building}
-                onChange={(e) => void save(list.map((x, k) => (k === i ? { ...x, use: e.target.value as CardResource["use"] } : x)))}
-                aria-label="How the lesson uses it"
-              >
-                {ROLES.map((r) => (
-                  <option key={r.value} value={r.value}>
-                    {r.label}
-                  </option>
-                ))}
-              </select>
+              {isShared(a.id) ? (
+                <span className="tag tag-info" title="A colleague's resource shared with your agency: added on top, never the basis.">
+                  Shared - supplement only
+                </span>
+              ) : (
+                <select
+                  className="field w-auto"
+                  value={a.use}
+                  disabled={busy || building}
+                  onChange={(e) => void save(list.map((x, k) => (k === i ? { ...x, use: e.target.value as CardResource["use"] } : x)))}
+                  aria-label="How the lesson uses it"
+                >
+                  {ROLES.map((r) => (
+                    <option key={r.value} value={r.value}>
+                      {r.label}
+                    </option>
+                  ))}
+                </select>
+              )}
               <input
                 className="field w-28"
                 defaultValue={a.pages ?? ""}
@@ -168,7 +180,7 @@ export function ResourcePicker({
               <button className="btn btn-ghost btn-sm" disabled={busy || building} onClick={() => void save(list.filter((_, k) => k !== i))}>
                 Remove
               </button>
-              {activities.length > 0 && (
+              {activities.length > 0 && !isShared(a.id) && (
                 <details className="w-full t-small">
                   <summary className="cursor-pointer t-muted">
                     By activity
@@ -214,6 +226,7 @@ export function ResourcePicker({
                 {r.title}
                 {r.edition ? `, ${r.edition}` : ""}
                 {r.sourceKind === "book" ? " (book, details only)" : r.sourceKind === "video" ? " (video, details only)" : r.text === "none" ? " (no text read)" : ""}
+                {r.owned === false ? " (shared with your agency - supplement only)" : ""}
               </option>
             ))}
           </select>
@@ -221,7 +234,8 @@ export function ResourcePicker({
             className="btn btn-quiet btn-sm"
             disabled={!adding || busy || building || list.length >= 5}
             onClick={() => {
-              void save([...list, { id: adding, use: "mandatory" }]);
+              const shared = offered?.find((r) => r.id === adding)?.owned === false;
+              void save([...list, { id: adding, use: shared ? "supplement" : "mandatory" }]);
               setAdding("");
             }}
           >

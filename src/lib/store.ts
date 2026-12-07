@@ -222,18 +222,27 @@ export async function logCopilotDecision(entry: {
 }
 
 /**
- * An append-only line per consequential agency change (F17-T05):
- * archive, attach, detach and role. Ids and the actor only - no tutor name,
- * no child, no content. Old lines are never rewritten; the file is separate
+ * An append-only line per consequential agency change (F17-T05, F17-T04):
+ * archive, attach, detach, role, and sharing a resource with the agency. Ids
+ * and the actor only - no tutor name, no child, no resource title or content.
+ * Old lines are never rewritten; the file is separate
  * from agency-moves.jsonl so a move's line keeps its exact shape.
  */
-export type AgencyEventName = "agency.archived" | "tutor.attached" | "tutor.detached" | "tutor.role";
+export type AgencyEventName =
+  | "agency.archived"
+  | "tutor.attached"
+  | "tutor.detached"
+  | "tutor.role"
+  | "resource.shared"
+  | "resource.unshared";
 
 export async function logAgencyEvent(entry: {
   agencyId: string;
   actor: string;
   event: AgencyEventName;
   tutorId?: string;
+  /** The resource a share/revoke line is about (F17-T04): an id, never its title or contents. */
+  resourceId?: string;
 }): Promise<void> {
   await fs.mkdir(AUDIT_DIR, { recursive: true });
   await fs.appendFile(path.join(AUDIT_DIR, "agency-events.jsonl"), `${JSON.stringify({ at: new Date().toISOString(), ...entry })}\n`);

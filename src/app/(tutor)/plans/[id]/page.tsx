@@ -66,11 +66,13 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
         engine={engineOpen ? { drafting: isDrafting(plan) } : undefined}
         objectiveProgress={progress}
       />
+      {/* Source steps become mandatory plan structure, so an agency-shared resource is not offered here:
+          it stays a supplement on a card instead (F17-T04). */}
       {stepsOpen && (
         <SourceSteps
           planId={plan.id}
           initial={await stepViewsFor(plan)}
-          offered={(await offeredFor(plan)).map((r) => ({ id: r.id, title: r.title, kind: kindOf(r), basis: basisOf(r) }))}
+          offered={(await offeredFor(plan)).filter((r) => r.tutorId === plan.tutorId).map((r) => ({ id: r.id, title: r.title, kind: kindOf(r), basis: basisOf(r) }))}
           lessons={shown.cards.map((c) => ({ id: c.id, title: c.topic || "Untitled lesson" }))}
         />
       )}

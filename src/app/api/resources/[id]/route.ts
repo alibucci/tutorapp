@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { LIMIT, readJson } from "@/lib/http";
-import { resourceFor, viewOf } from "@/lib/resourceAccess";
+import { resourceFor, resourceReaderFor, viewOf } from "@/lib/resourceAccess";
 import { changeResource, checkScope, cleanMeta, deleteResource } from "@/lib/resources";
 import { readResourceText } from "@/lib/store";
 
@@ -9,11 +9,12 @@ type Params = { params: Promise<{ id: string }> };
 /** Not the tutor's, deleted, or never there: one answer for all three. */
 const notFound = () => NextResponse.json({ error: "No such resource." }, { status: 404 });
 
+/** The owner, or - while it is shared with their open agency - an agency tutor (F17-T04). */
 export async function GET(_request: Request, { params }: Params) {
   const { id } = await params;
-  const found = await resourceFor(id);
+  const found = await resourceReaderFor(id);
   if (!found) return notFound();
-  return NextResponse.json(viewOf(found.resource, await readResourceText(id)));
+  return NextResponse.json(viewOf(found.resource, await readResourceText(id), found.session.id));
 }
 
 /** Title, kind, edition, unit, source, who it is for, or `archived`. */
@@ -40,7 +41,7 @@ export async function PATCH(request: Request, { params }: Params) {
     ...(typeof body.archived === "boolean" && { archived: body.archived }),
   });
   if (!changed) return notFound();
-  return NextResponse.json(viewOf(changed, await readResourceText(id)));
+  return NextResponse.json(viewOf(changed, await readResourceText(id), found.session.id));
 }
 
 /** Delete for good: needs `{ confirm: true }`. Lessons that attached it are told it was deleted. */
