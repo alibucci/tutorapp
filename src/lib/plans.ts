@@ -37,6 +37,7 @@ import { drawForCard, dropUnused, picturesOn } from "./planImages";
 import { childMemory } from "./planMemory";
 import { learnerFacts, plannerLearner } from "./learnerContext";
 import { approvedPlan, discardedPlan, draftPlan, editedProposal, maskNames } from "./planEngine";
+import { decidedAdaptation, derivedAdaptation, type AdaptationDecision } from "./planAdaptation";
 import { cardObjectives, hasStructure, nextObjectives } from "./planObjectives";
 import { legacyPlanWishes } from "./profile";
 import { resourceContext } from "./resources";
@@ -44,7 +45,7 @@ import { sourceGapsAfter } from "./resourceGrounding";
 import { buildStorySlides, storyFor, storyOpen } from "./storySlides";
 import { teachingFor, type Teaching } from "./teaching";
 import { planEngineOpenTo, plansOpenTo } from "./tutorList";
-import type { BuildStats, Lesson, LessonBlueprint, LessonMaterials, LessonPlan, LiveCheck, PlanBrief, PlanCard, Slide, Student, StudentGroup } from "./types";
+import type { BuildStats, Lesson, LessonBlueprint, LessonMaterials, LessonPlan, LiveCheck, PlanAdaptation, PlanBrief, PlanCard, Slide, Student, StudentGroup } from "./types";
 import { newTally, tallied, withUsage } from "./usage";
 import { lessonProposal, proposedSlide, rewrittenLesson, type LessonProposal } from "./slideProposal";
 import { heldAfter, SLIDES_MAX } from "./slideSave";
@@ -468,6 +469,53 @@ export async function discardProposal(planId: string, proposalId: string): Promi
   const out: { error?: string } = {};
   const plan = await updatePlan(planId, (current) => {
     const r = discardedPlan(current, proposalId);
+    if ("error" in r) out.error = r.error;
+    return "patch" in r ? r.patch : null;
+  });
+  return { plan, ...out };
+}
+
+// ---------------------------------------------------------------------------
+// Adapting an approved plan (F08-T04)
+// ---------------------------------------------------------------------------
+
+/**
+ * Read what the plan's lessons recorded and, when an objective is met, save
+ * a suggestion to skip it. No model call, nothing applied, and asking again
+ * for the same objective adds no second suggestion. Proposing is lazy on
+ * purpose: a plan nobody looks at costs nothing.
+ */
+export async function proposeAdaptation(
+  planId: string,
+): Promise<{ plan: LessonPlan | null; proposal?: PlanAdaptation; existing?: PlanAdaptation }> {
+  const plan = await getPlan(planId);
+  if (!plan) return { plan: null };
+  const lessons = await taughtLessonsOf(plan);
+  const now = new Date().toISOString();
+  const out: { proposal?: PlanAdaptation; existing?: PlanAdaptation } = {};
+  const updated = await updatePlan(planId, (current) => {
+    const derived = derivedAdaptation(current, lessons, now);
+    if (!derived) return null;
+    if ("existing" in derived) {
+      out.existing = derived.existing;
+      return null;
+    }
+    out.proposal = derived.proposal;
+    return { adaptations: [...(current.adaptations ?? []), derived.proposal] };
+  });
+  return { plan: updated ?? plan, ...out };
+}
+
+/** The tutor approves or rejects one waiting suggestion. Only approval applies anything. */
+export async function decideAdaptation(
+  planId: string,
+  proposalId: string,
+  decision: AdaptationDecision,
+  now = new Date().toISOString(),
+): Promise<{ plan: LessonPlan | null; error?: string }> {
+  const out: { error?: string } = {};
+  const plan = await updatePlan(planId, (current) => {
+    const r = decidedAdaptation(current, proposalId, decision, now);
     if ("error" in r) out.error = r.error;
     return "patch" in r ? r.patch : null;
   });

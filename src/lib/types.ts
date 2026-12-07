@@ -2173,6 +2173,37 @@ export type PlanProposal = {
 };
 
 /**
+ * A change to a live plan suggested from what the lessons' checks recorded,
+ * waiting for the tutor (F08-T04). This slice proposes one kind only: skip
+ * an objective the evidence says is met, so planning moves on to what is
+ * not. Moving, removing or replacing an objective or milestone is
+ * consequential, so it is never applied without the tutor's decision; the
+ * proposal rides on the plan's own record rather than a store of its own.
+ */
+export type PlanAdaptation = {
+  id: string;
+  kind: "skip_objective";
+  /** The live objective it would retire: kept as history, never deleted. */
+  objectiveId: string;
+  milestoneId: string;
+  /** The lessons whose plan checks it was read from, so the evidence is traceable. */
+  evidenceRefs: string[];
+  /** Why, in plain words, with the counts it was read from. */
+  reason: string;
+  /**
+   * The plan's structure when it was read (planRevision in
+   * planAdaptation.ts). A plan that moved on since makes it stale: a stale
+   * suggestion is refused, never guessed at.
+   */
+  baseRevision: string;
+  /** What it asks for before it can happen. Consequential changes need the tutor. */
+  authorisation: "tutor_approval";
+  createdAt: string;
+  status: "proposed" | "approved" | "rejected" | "stale";
+  decidedAt?: string;
+};
+
+/**
  * A learner's (or a saved group's) lessons, in order: a board of cards. One
  * open plan per student/group (`isOpenPlan` in plans.ts) - paused counts as
  * open, completed and superseded don't. A card named by the tutor and a
@@ -2201,6 +2232,12 @@ export type LessonPlan = {
   proposal?: PlanProposal;
   /** The last proposal approved: approving it again is a no-op, not a second copy. */
   appliedProposalId?: string;
+  /**
+   * Suggested changes to the approved structure, from what the lessons
+   * recorded, and what the tutor decided about each (F08-T04). The one with
+   * status "proposed" is waiting; the rest are history, never deleted.
+   */
+  adaptations?: PlanAdaptation[];
   /** A structure being drafted in the background; `id` is the proposal it will be. */
   drafting?: { since: string; id: string };
   draftError?: string;
