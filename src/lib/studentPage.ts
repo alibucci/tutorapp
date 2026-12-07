@@ -42,7 +42,7 @@ export function tabHref(studentId: string, tab: StudentTab, opts: { page?: numbe
   if (tab === "history" && opts.page && opts.page > 1) q.set("page", String(opts.page));
   if (tab === "learning" && opts.skill) q.set("skill", opts.skill);
   const query = q.toString();
-  return `/student/${studentId}${query ? `?${query}` : ""}${tab === "learning" && opts.skill ? `#${skillAnchor(opts.skill)}` : ""}`;
+  return `/student/${encodeURIComponent(studentId)}${query ? `?${query}` : ""}${tab === "learning" && opts.skill ? `#${skillAnchor(opts.skill)}` : ""}`;
 }
 
 /** The element id a skill's row carries on the Learning tab. */
