@@ -15,6 +15,7 @@ import type {
 } from "./types";
 import type { Resource, ResourceText } from "./types";
 import type { CardRevisions } from "./slideRevisions";
+import type { LiveSession } from "./liveSession";
 
 /**
  * File-backed store. One JSON file per record, plus homework pictures.
@@ -33,10 +34,11 @@ const PLAN_IMAGE_DIR = path.join(DATA_DIR, "plan-images");
 const COPILOT_DIR = path.join(DATA_DIR, "copilot");
 const AGENCY_DIR = path.join(DATA_DIR, "agencies");
 const AUDIT_DIR = path.join(DATA_DIR, "audit");
+const LIVE_SESSION_DIR = path.join(DATA_DIR, "live-sessions");
 
 async function ensureDirs() {
   await Promise.all(
-    [LESSON_DIR, STUDENT_DIR, TUTOR_DIR, REPORT_DIR, IMAGE_DIR, GROUP_DIR, PLAN_DIR, PLAN_IMAGE_DIR, COPILOT_DIR, AGENCY_DIR].map((d) =>
+    [LESSON_DIR, STUDENT_DIR, TUTOR_DIR, REPORT_DIR, IMAGE_DIR, GROUP_DIR, PLAN_DIR, PLAN_IMAGE_DIR, COPILOT_DIR, AGENCY_DIR, LIVE_SESSION_DIR].map((d) =>
       fs.mkdir(d, { recursive: true }),
     ),
   );
@@ -854,6 +856,38 @@ export async function removeResourceContent(id: string, fileName: string): Promi
   if (RESOURCE_FILE_NAME.test(fileName)) await fs.rm(path.join(RESOURCE_FILE_DIR, fileName), { force: true });
   const text = recordPath(RESOURCE_TEXT_DIR, id);
   if (text) await fs.rm(text, { force: true });
+}
+
+// --- live lesson sessions (F05-T03) ----------------------------------------
+
+/**
+ * One file per session, in data/live-sessions. The write path is the same
+ * locked read-change-write as every other record, so a join and an admission
+ * arriving together cannot drop one another. No answers live here: they stay
+ * on the lesson card (`PlanCard.live`), where marking already keeps them.
+ */
+export async function createLiveSessionRecord(session: LiveSession): Promise<LiveSession> {
+  await ensureDirs();
+  const file = recordPath(LIVE_SESSION_DIR, session.id);
+  if (file) await writeJson(file, session);
+  return session;
+}
+
+export async function getLiveSessionRecord(id: string): Promise<LiveSession | null> {
+  return readJson<LiveSession>(recordPath(LIVE_SESSION_DIR, id));
+}
+
+export async function updateLiveSessionRecord(
+  id: string,
+  change: Change<LiveSession>,
+): Promise<LiveSession | null> {
+  return updateRecord<LiveSession>(LIVE_SESSION_DIR, id, change);
+}
+
+/** A tutor's sessions, newest first. */
+export async function listLiveSessionRecords(tutorId: string): Promise<LiveSession[]> {
+  const all = await readAll<LiveSession>(LIVE_SESSION_DIR);
+  return all.filter((s) => s.tutorId === tutorId).sort((a, b) => b.openedAt.localeCompare(a.openedAt));
 }
 
 // --- kept versions of a lesson's slides (F06-T04) ---------------------------
