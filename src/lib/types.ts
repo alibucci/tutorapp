@@ -1502,39 +1502,93 @@ export type CopilotProposalChange = {
 };
 
 /**
- * A lesson the copilot drafted but has not put on the plan (F07-T03). The
- * existing F03/F04 builder wrote it from the tutor's brief; the tutor keeps it
- * or discards it. One at a time per plan - a newer draft replaces it - and it
- * is never a record of anything taught. T05's shared approval registry will
- * replace this holding place.
+ * What happened to a stored copilot proposal (F07-T05). Only a "pending" one
+ * may be applied or discarded; the rest are history and are never deleted.
+ * "stale": the plan or the card changed since the preview, so nothing was
+ * written. "rejected": kept for a future consequential approval; this slice
+ * records "discarded" for a proposal the tutor puts away.
  */
-export type CopilotCreateDraft = {
-  id: string;
-  planId: string;
-  at: string;
-  /** The tutor's request, in their words. */
-  request: string;
-  /** The card the builder wrote, materials and all. Not in the plan's `cards` until kept. */
-  card: PlanCard;
-  /** What the request set, and what the records already knew. */
-  fields: {
+export type CopilotApprovalStatus = "pending" | "applied" | "discarded" | "stale" | "rejected";
+
+/** What applying a stored proposal writes, read from the preview the tutor saw. */
+export type CopilotApprovalPayload =
+  /** create_lesson: the card the builder wrote, off the board until applied. */
+  | { via: "draft"; card: PlanCard }
+  /** edit_slides: the editor's own operations, checked again on apply. */
+  | { via: "slide-ops"; cardId: string; ops: unknown[] }
+  /** edit_card: only the card fields the tutor named. */
+  | { via: "card-fields"; cardId: string; fields: { topic?: string; goal?: string; words?: string[] } };
+
+/**
+ * What the tutor saw before deciding: the same preview the chat card shows,
+ * stored so a decision is bound to what was actually read. It is content for
+ * display, not a second copy of the lesson: the payload holds what applying
+ * writes, and nothing here is on the plan before that.
+ */
+export type CopilotApprovalPreview = {
+  title: string;
+  /** One line: what applying it will do. */
+  summary: string;
+  fields?: {
     topic: string;
     level?: string;
     minutes: number;
     objectives: string[];
     wishes?: string;
   };
-  /** What to look at before keeping it: the lesson checks, and what this slice does not do. */
+  /** create_lesson: the materials as written. */
+  slides?: CopilotProposalSlide[];
+  /** edit_slides: the slides it changes, with what changes on each. */
+  items?: CopilotProposalItem[];
+  /** edit_card: the card's fields, before and after. */
+  changes?: CopilotProposalChange[];
   notes: CopilotProposalNote[];
 };
 
 /**
- * What the copilot proposes, as the tutor's card in the chat shows it. Nothing
- * here has been saved: applying it goes through an existing save (the lesson
- * card's own save, or the slides' save), never a new write path.
+ * One stored copilot proposal (F07-T05): what the copilot prepared, for whom,
+ * from which version of the plan, and what the tutor decided. This replaces
+ * F07-T03's off-board draft: it is the one record of a waiting change, and
+ * every apply re-checks the tutor, the plan and the base revision before
+ * writing anything. One waiting proposal at a time per plan; a newer one
+ * supersedes the waiting one, which is kept as history.
+ */
+export type CopilotApproval = {
+  id: string;
+  kind: "create_lesson" | "edit_slides" | "edit_card";
+  planId: string;
+  /** The child the plan is for, when it is a single child's plan. */
+  studentId?: string;
+  /** edit_slides / edit_card: the lesson the change is for. */
+  cardId?: string;
+  /** The signed-in tutor who asked for it. Never the only authorization: the plan is re-checked on apply. */
+  requester: string;
+  /** The tutor's request in their own words, so a stale preview can be asked for again. */
+  request: string;
+  preview: CopilotApprovalPreview;
+  /**
+   * The plan and target card as the preview was read from (approvalRevision
+   * in approval.ts). A later plan or card makes this approval stale.
+   */
+  baseRevision: string;
+  status: CopilotApprovalStatus;
+  /** One per proposal: a repeated apply carrying this key is a replay, never a second write. */
+  idempotencyKey: string;
+  createdAt: string;
+  decidedAt?: string;
+  /** The card an applied proposal wrote, so a replay returns the same result. */
+  appliedCardId?: string;
+  /** What applying writes. Off the board until the approval is applied. */
+  payload: CopilotApprovalPayload;
+};
+
+/**
+ * What the copilot proposes, as the tutor's card in the chat shows it. It is a
+ * view of a stored CopilotApproval: applying it re-checks ownership, the
+ * action and the base revision, then goes through an existing save, never a
+ * new write path.
  */
 export type CopilotProposal = {
-  /** create_lesson: the draft's id; the others: this proposal's own id, not stored. */
   id: string;
   kind: "create_lesson" | "edit_slides" | "edit_card";
   planId: string;
@@ -1556,7 +1610,13 @@ export type CopilotProposal = {
   /** edit_card: the card's fields, before and after. */
   changes?: CopilotProposalChange[];
   notes: CopilotProposalNote[];
-  /** How applying it goes through an existing save. */
+  /** Where the stored proposal stands. Only "pending" can be applied. */
+  state: CopilotApprovalStatus;
+  /** The request that made it, for a re-preview after a stale refusal. */
+  request?: string;
+  /** Sent back on apply so a retry is recognised, never a second write. */
+  idempotencyKey?: string;
+  /** How applying it goes through an existing save (shown for the tests and the audit). */
   apply:
     | { via: "draft"; draftId: string }
     | { via: "slide-ops"; cardId: string; ops: unknown[] }
@@ -2400,12 +2460,12 @@ export type LessonPlan = {
   /** A drafted structure waiting for the tutor to approve or discard. */
   proposal?: PlanProposal;
   /**
-   * A lesson the copilot drafted and the tutor has not kept or discarded yet
-   * (F07-T03). Not on the board: it is not a card of the plan until kept, and
-   * nothing is sent or published by it. One at a time; a newer draft replaces
-   * it. T05's approval registry will take this over.
+   * The copilot proposals prepared for this plan and what the tutor decided
+   * about each (F07-T05). One "pending" at a time; a newer proposal
+   * supersedes the waiting one, and none is deleted. Nothing in here is on
+   * the plan's board until an apply succeeds.
    */
-  copilotDraft?: CopilotCreateDraft;
+  copilotApprovals?: CopilotApproval[];
   /** The last proposal approved: approving it again is a no-op, not a second copy. */
   appliedProposalId?: string;
   /**

@@ -265,7 +265,7 @@ export const TENANT_DOORS: readonly TenantDoor[] = [
 
   // --- API routes: tutor-own -------------------------------------------------
   route(`${APP}/api/copilot/route.ts`, ["POST"], ["tutor-own"], "tutor-record", "handleCopilotTurn resolves the child from the tutor's own roster", "handleCopilotTurn"),
-  route(`${APP}/api/copilot/proposal/route.ts`, ["POST"], ["tutor-own"], "tutor-record", "a plan proposal: planFor", "planFor"),
+  route(`${APP}/api/copilot/proposal/route.ts`, ["POST"], ["tutor-own"], "tutor-record", "a stored proposal: approval.ts re-checks the plan, student and both pilots", "applyCopilotProposal"),
   route(`${APP}/api/groups/route.ts`, ["GET", "POST"], ["tutor-own"], "tutor-record", "the tutor's own saved groups", "getSession"),
   route(`${APP}/api/groups/[id]/route.ts`, ["GET", "PATCH"], ["tutor-own"], "tutor-record", "one saved group: groupFor", "groupFor"),
   route(`${APP}/api/lessons/route.ts`, ["GET", "POST"], ["tutor-own"], "tutor-record", "lessons of the tutor's own students: studentFor and listStudents(session.id)", "studentFor"),

@@ -199,6 +199,29 @@ export async function logAgencyMove(entry: {
 }
 
 /**
+ * An append-only line per copilot plan/lesson decision (F07-T05): who
+ * decided, which action, on which plan, card and student, from which
+ * proposal, and what was decided. Ids and decisions only - never a child's
+ * name, a lesson's words or anything the model wrote. Old lines are never
+ * rewritten, and there is no rotation yet (retention is still an open product
+ * question; see F07-T05's report).
+ */
+export async function logCopilotDecision(entry: {
+  by: string;
+  agencyId?: string;
+  action: string;
+  planId: string;
+  cardId?: string;
+  studentId?: string;
+  proposalId: string;
+  decision: "applied" | "discarded" | "rejected" | "stale" | "superseded" | "refused";
+  note?: string;
+}): Promise<void> {
+  await fs.mkdir(AUDIT_DIR, { recursive: true });
+  await fs.appendFile(path.join(AUDIT_DIR, "copilot.jsonl"), `${JSON.stringify({ at: new Date().toISOString(), ...entry })}\n`);
+}
+
+/**
  * An append-only line per consequential agency change (F17-T05):
  * archive, attach, detach and role. Ids and the actor only - no tutor name,
  * no child, no content. Old lines are never rewritten; the file is separate

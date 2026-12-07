@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { CopilotChat } from "@/components/copilot/CopilotChat";
 import { requireSession } from "@/lib/auth";
-import { createProposalView } from "@/lib/copilot/actions";
+import { pendingCopilotProposal, proposalView } from "@/lib/copilot/approval";
 import { copilotPlanFor } from "@/lib/copilot/context";
 import { todayCard } from "@/lib/plans";
 import { listCopilotConversations, listStudents } from "@/lib/store";
@@ -20,7 +20,8 @@ export const dynamic = "force-dynamic";
  *
  * When the lesson-plan pilot is open too, the page also has the child's plan:
  * the lessons an edit can be about, the next one planned as the default, and
- * any lesson the copilot drafted and the tutor has not kept or discarded.
+ * any proposal the copilot prepared and the tutor has not decided on yet
+ * (F07-T05: the stored approval, not a separate draft).
  */
 export default async function CopilotPage({
   searchParams,
@@ -84,8 +85,9 @@ export default async function CopilotPage({
   }));
   const next = plan ? todayCard(plan) : undefined;
   const lessonId = editable.some((card) => card.id === next?.id) ? next!.id : editable[0]?.id;
-  // A draft the copilot prepared and the tutor has not decided on yet.
-  const draft = plan?.copilotDraft ? createProposalView(plan.copilotDraft) : undefined;
+  // A proposal the copilot prepared and the tutor has not decided on yet.
+  const pending = plan ? pendingCopilotProposal(plan) : undefined;
+  const draft = pending ? proposalView(pending) : undefined;
 
   if (!students.length) {
     return (
