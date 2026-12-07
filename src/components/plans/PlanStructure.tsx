@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { api } from "@/lib/api";
+import { OBJECTIVE_STATUS_LABEL, milestoneLine, milestoneProgress, type ObjectiveProgress, type ObjectiveStatus } from "@/lib/objectiveProgress";
 import type { LessonPlan, PlanEffort, PlanGoal, PlanMilestone, PlanObjective, PlanPath, PlanProposal } from "@/lib/types";
 
 /**
@@ -19,6 +20,15 @@ const EFFORT_LABEL: Record<PlanEffort, string> = {
   large: "about 3 lessons",
 };
 
+/** The tags a status is shown with: met is done, partly is progress, the rest wait quietly. */
+const STATUS_TAG: Record<ObjectiveStatus, string> = {
+  met: "tag-done",
+  partly: "tag-info",
+  not_yet: "tag-quiet",
+  nothing_recorded: "tag-quiet",
+  history: "tag-quiet",
+};
+
 /** The same limits the server checks (planEngine.ts BRIEF_LIMITS, EDIT_LIMITS). */
 const GOAL_MAX = 300;
 const STEP_MAX = 160;
@@ -29,7 +39,16 @@ type Structure = { goals: PlanGoal[]; milestones: PlanMilestone[]; objectives: P
 
 const live = <T extends { retiredAt?: string }>(rows: T[] | undefined): T[] => (rows ?? []).filter((r) => !r.retiredAt);
 
-export function PlanStructure({ plan, drafting }: { plan: LessonPlan; drafting: boolean }) {
+export function PlanStructure({
+  plan,
+  drafting,
+  objectiveProgress,
+}: {
+  plan: LessonPlan;
+  drafting: boolean;
+  /** Each objective's derived status (F08-T03), read from the stored checks by the page. */
+  objectiveProgress?: ObjectiveProgress[];
+}) {
   const approved: Structure = { goals: live(plan.goals), milestones: live(plan.milestones), objectives: live(plan.objectives) };
   const hasApproved = approved.objectives.length > 0;
   const [asking, setAsking] = useState(false);
@@ -59,7 +78,7 @@ export function PlanStructure({ plan, drafting }: { plan: LessonPlan; drafting: 
       {plan.proposal && !drafting && <ProposalReview key={plan.proposal.id} planId={plan.id} proposal={plan.proposal} replacing={hasApproved} />}
 
       {hasApproved && !plan.proposal && (
-        <ApprovedStructure structure={approved} cards={plan.cards} />
+        <ApprovedStructure structure={approved} progress={objectiveProgress ?? []} group={Boolean(plan.groupId)} />
       )}
 
       {!hasApproved && !plan.proposal && !drafting && !asking && (
@@ -325,12 +344,14 @@ function ProposalReview({ planId, proposal, replacing }: { planId: string; propo
 /** Goals, then their milestones in order, then each milestone's objectives. */
 function StructureTree({
   structure,
-  counts,
+  progress,
 }: {
   structure: Structure;
-  /** Lessons on the board for each objective, when the structure is in use. */
-  counts?: Map<string, { planned: number; done: number }>;
+  /** Each objective's status and why, when the plan has one (F08-T03). */
+  progress?: ObjectiveProgress[];
 }) {
+  const byId = new Map((progress ?? []).map((p) => [p.id, p]));
+  const live = (progress ?? []).filter((p) => p.status !== "history");
   return (
     <div className="stack">
       {structure.goals.map((g) => (
@@ -341,40 +362,44 @@ function StructureTree({
           <ol className="stack-sm border-l pl-4" style={{ borderColor: "var(--line, #e5e5e5)" }}>
             {structure.milestones
               .filter((m) => m.goalId === g.id)
-              .map((m) => (
-                <li key={m.id} className="stack-sm">
-                  <p className="font-medium">
-                    {m.step !== undefined && <span className="t-muted">Step {m.step}: </span>}
-                    {m.text} {m.mandatory && <span className="tag tag-info">Required</span>}
-                  </p>
-                  <ul className="stack-sm">
-                    {structure.objectives
-                      .filter((o) => o.milestoneId === m.id)
-                      .map((o) => {
-                        const c = counts?.get(o.id);
-                        return (
-                          <li key={o.id} className="card card-quiet p-3">
-                            <span className="flex flex-wrap items-center gap-2">
-                              <span>{o.text}</span>
-                              {o.mandatory ? <span className="tag tag-info">Required</span> : <span className="tag tag-quiet">Optional</span>}
-                              <span className="tag tag-quiet">{EFFORT_LABEL[o.estimatedEffort ?? "medium"]}</span>
-                              {c && (c.planned > 0 || c.done > 0) && (
-                                <span className={`tag ${c.done > 0 && c.planned === 0 ? "tag-done" : "tag-quiet"}`}>
-                                  {c.done > 0 ? `${c.done} taught` : ""}
-                                  {c.done > 0 && c.planned > 0 ? " · " : ""}
-                                  {c.planned > 0 ? `${c.planned} on the board` : ""}
-                                </span>
+              .map((m) => {
+                const rows = live.filter((p) => p.milestoneId === m.id);
+                const line = progress ? milestoneLine(rows) : undefined;
+                const state = progress ? milestoneProgress(rows) : undefined;
+                return (
+                  <li key={m.id} className="stack-sm">
+                    <p className="font-medium">
+                      {m.step !== undefined && <span className="t-muted">Step {m.step}: </span>}
+                      {m.text} {m.mandatory && <span className="tag tag-info">Required</span>}
+                      {state && <><span className="t-muted"> </span><span className={`tag ${STATUS_TAG[state.status]}`}>{OBJECTIVE_STATUS_LABEL[state.status]}</span></>}
+                      {line && <span className="t-small t-muted"> · {line}</span>}
+                    </p>
+                    <ul className="stack-sm">
+                      {structure.objectives
+                        .filter((o) => o.milestoneId === m.id)
+                        .map((o) => {
+                          const p = byId.get(o.id);
+                          return (
+                            <li key={o.id} className="card card-quiet p-3">
+                              <span className="flex flex-wrap items-center gap-2">
+                                <span>{o.text}</span>
+                                {o.mandatory ? <span className="tag tag-info">Required</span> : <span className="tag tag-quiet">Optional</span>}
+                                <span className="tag tag-quiet">{EFFORT_LABEL[o.estimatedEffort ?? "medium"]}</span>
+                                {p && p.status !== "history" && (
+                                  <span className={`tag ${STATUS_TAG[p.status]}`}>{OBJECTIVE_STATUS_LABEL[p.status]}</span>
+                                )}
+                              </span>
+                              {o.successCriteria && (
+                                <span className="block t-small t-muted mt-1">Check: {o.successCriteria}</span>
                               )}
-                            </span>
-                            {o.successCriteria && (
-                              <span className="block t-small t-muted mt-1">Check: {o.successCriteria}</span>
-                            )}
-                          </li>
-                        );
-                      })}
-                  </ul>
-                </li>
-              ))}
+                              {p && p.status !== "history" && <span className="block t-small t-muted">{p.why}</span>}
+                            </li>
+                          );
+                        })}
+                    </ul>
+                  </li>
+                );
+              })}
           </ol>
         </div>
       ))}
@@ -382,26 +407,37 @@ function StructureTree({
   );
 }
 
-function ApprovedStructure({ structure, cards }: { structure: Structure; cards: LessonPlan["cards"] }) {
-  const counts = new Map<string, { planned: number; done: number }>();
-  for (const c of cards) {
-    if (c.status === "moved") continue;
-    for (const id of c.objectiveIds ?? []) {
-      const n = counts.get(id) ?? { planned: 0, done: 0 };
-      if (c.status === "done") n.done++;
-      else n.planned++;
-      counts.set(id, n);
-    }
-  }
+function ApprovedStructure({
+  structure,
+  progress,
+  group,
+}: {
+  structure: Structure;
+  progress: ObjectiveProgress[];
+  /** A group's plan: its check is the group's joint evidence, not a child's. */
+  group: boolean;
+}) {
+  const live = progress.filter((p) => p.status !== "history");
+  const count = (status: ObjectiveStatus) => live.filter((p) => p.status === status).length;
   const required = structure.objectives.filter((o) => o.mandatory).length;
+  const said = [
+    count("met") && `${count("met")} met`,
+    count("partly") && `${count("partly")} partly`,
+    count("not_yet") && `${count("not_yet")} not yet`,
+    count("nothing_recorded") && `${count("nothing_recorded")} with nothing recorded`,
+  ].filter(Boolean);
   return (
     <details>
       <summary className="cursor-pointer t-small">
         {structure.goals.length} goal{structure.goals.length === 1 ? "" : "s"}, {structure.objectives.length} objective
-        {structure.objectives.length === 1 ? "" : "s"} ({required} required). &ldquo;Suggest a month&rdquo; plans from the next ones.
+        {structure.objectives.length === 1 ? "" : "s"} ({required} required). {said.length > 0 && `${said.join(", ")}. `}&ldquo;Suggest a month&rdquo; plans from the next ones.
       </summary>
-      <div className="mt-3">
-        <StructureTree structure={structure} counts={counts} />
+      <div className="mt-3 stack-sm">
+        <StructureTree structure={structure} progress={progress} />
+        <p className="hint">
+          Read from the plan checks the lessons already recorded; a finished lesson on its own does not mark anything met.
+          {group && " A group lesson's check is the group's joint evidence, not a record of what any one child can do."}
+        </p>
       </div>
     </details>
   );
