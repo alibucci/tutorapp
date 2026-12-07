@@ -391,15 +391,27 @@ export async function getStudentByUsername(
   return students.find((s) => s.login?.username === wanted) ?? null;
 }
 
+/**
+ * The one child a shareable link belongs to. Plain list lookup, so the rule
+ * can be tested without the store; a link is an exact match on its own kind,
+ * and an archived child's links stop working.
+ */
+export function findStudentByKey<T extends Pick<Student, "studentKey" | "parentKey" | "archivedAt">>(
+  students: T[],
+  kind: "studentKey" | "parentKey",
+  key: string,
+): T | null {
+  if (!key) return null;
+  return students.find((s) => s[kind] === key && !s.archivedAt) ?? null;
+}
+
 /** Resolve one of the shareable links back to its student. */
 export async function getStudentByKey(
   kind: "studentKey" | "parentKey",
   key: string,
 ): Promise<Student | null> {
-  if (!key) return null;
   const students = await readAll<Student>(STUDENT_DIR);
-  // An archived child's links stop working, like their sign-in.
-  return students.find((s) => s[kind] === key && !s.archivedAt) ?? null;
+  return findStudentByKey(students, kind, key);
 }
 
 // --- lessons ---------------------------------------------------------------

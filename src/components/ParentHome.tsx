@@ -1,7 +1,15 @@
 import { gameScore, homeworkDone, homeworkImageUrl, progressByTopic, resultScore } from "@/lib/homework";
 import { forFamily, forFamilyLesson } from "@/lib/familyView";
-import { parentEvidence, type ParentEvidence } from "@/lib/parentEvidence";
+import {
+  NOT_ENOUGH_COVERAGE,
+  NOT_ENOUGH_LEARNING,
+  parentSummary,
+  type ParentCoverage,
+  type ParentLearning,
+  type ParentSkillState,
+} from "@/lib/parentSummary";
 import { listGroupLessons, listLessons, listReports } from "@/lib/store";
+import type { ParentEvidence } from "@/lib/parentEvidence";
 import { parentTimeline, type ParentItem } from "@/lib/timeline";
 import { learningOpenTo } from "@/lib/tutorList";
 import {
@@ -9,7 +17,6 @@ import {
   HOMEWORK_TASKS,
   type Lesson,
   type ParentReportBody,
-  type Skill,
   type Student,
 } from "@/lib/types";
 import { ACTIVITY_LABEL, type ActivityKind, type ParentWeek, activityKind, parentWeek, plannedMinutes } from "@/lib/week";
@@ -38,22 +45,28 @@ export async function ParentHome({
   /** The parent's private link key, when they came in by link. */
   linkKey?: string;
 }) {
-  // Only what the family may see is in hand from here on (familyView.ts).
+  // The family's copy is what the page renders. The summary (below) reads the
+  // stored records and returns only plain states, titles and counts.
   const student = forFamily(record);
   const reports = (await listReports(student.id)).filter((r) => r.approvedAt);
   const [latest, ...older] = reports;
-  const lessons = (await listLessons(student.id)).map(forFamilyLesson);
+  const rawLessons = await listLessons(student.id);
+  const lessons = rawLessons.map(forFamilyLesson);
   const homework = lessons.filter((l) => l.homework?.sentAt);
   const timeline = parentTimeline(lessons);
   // "This week" is part of continuous learning: without it the page stays as it was.
   const learningOn = await learningOpenTo(student.tutorId);
   const week = learningOn ? parentWeekIfAny(student, lessons, homework.length > 0) : null;
   // Group lessons the child took part in count as lessons held (listLessons leaves them out).
-  // Who took part is read from the stored lesson; only the family's copy goes further.
-  const groupLessons = learningOn
-    ? (await listGroupLessons()).filter((l) => l.groupStudentIds?.includes(student.id)).map(forFamilyLesson)
+  // The stored lesson says who took part; the summary filters that again, and
+  // only its plain states, titles and counts go further.
+  const rawGroupLessons = learningOn
+    ? (await listGroupLessons()).filter((l) => l.groupStudentIds?.includes(student.id))
     : [];
-  const evidence = learningOn ? parentEvidence(lessons, groupLessons) : null;
+  // The summary reads the tutor's confirmed coverage from the records before
+  // the family's copy is made; what it returns is plain states, titles and counts.
+  const summary = learningOn ? parentSummary(record, rawLessons, rawGroupLessons) : null;
+  const evidence = summary?.evidence ?? null;
 
   return (
     <div className="stack-lg">
@@ -126,9 +139,11 @@ export async function ParentHome({
         </>
       )}
 
-      {week && <ThisWeek week={week} name={student.name} />}
+      {week && summary && <ThisWeek week={week} name={student.name} learning={summary.learning} />}
 
       {evidence && <EvidenceBasis evidence={evidence} />}
+
+      {summary && <CoverageBasis coverage={summary.coverage} />}
 
       <LessonTimeline items={timeline} />
 
@@ -165,6 +180,36 @@ function EvidenceBasis({ evidence: e }: { evidence: ParentEvidence }) {
   );
 }
 
+/**
+ * What the lessons' own checks confirmed was covered (D35): story items and
+ * character topics, as counts - never a score, never a rating of the child or
+ * of what they believe. Kept apart from the English states above, because
+ * taught is not learnt.
+ */
+function CoverageBasis({ coverage: c }: { coverage: ParentCoverage }) {
+  const stories = c.stories.map((s) => `${s.title} (${s.items} ${s.items === 1 ? "item" : "items"})`);
+  return (
+    <section className="card card-pad space-y-2">
+      <h2 className="t-eyebrow">What was covered</h2>
+      {c.stories.length > 0 && (
+        <p className="t-body">
+          Bible stories: {c.stories.length} &mdash; {stories.join("; ")}.
+        </p>
+      )}
+      {c.stories.length > 0 && (
+        <p className="t-small t-muted">Story items covered: {c.storyItems}.</p>
+      )}
+      {c.topics.length > 0 && (
+        <p className="t-body">
+          Character topics: {c.topics.length} &mdash; {c.topics.join("; ")}.
+        </p>
+      )}
+      {!c.confirmed && <p className="t-small t-muted">{NOT_ENOUGH_COVERAGE}</p>}
+      <p className="t-small t-muted">This is what was taught. It is not a measure of English progress.</p>
+    </section>
+  );
+}
+
 /** The week, unless there is nothing at all to say about it yet. */
 function parentWeekIfAny(student: Student, lessons: Lesson[], anyHomework: boolean): ParentWeek | null {
   // Every lesson, drafts included: a Smart Review waiting for the tutor holds the next one back.
@@ -188,13 +233,13 @@ const PHRASE: Record<ActivityKind, (n: number) => string> = {
  * practice, not proof, so nothing here says a child "knows" something because
  * of a game - and a game not played yet is never shown as a wrong answer.
  */
-function ThisWeek({ week, name }: { week: ParentWeek; name: string }) {
-  const { current, focus } = week;
+function ThisWeek({ week, name, learning }: { week: ParentWeek; name: string; learning: ParentLearning }) {
+  const { current } = week;
   const parts = (Object.keys(PHRASE) as ActivityKind[])
     .filter((k) => week.doneBy[k] > 0)
     .map((k) => PHRASE[k](week.doneBy[k]));
   const reviewOpen = current && activityKind(current) === "review";
-  const learnt = focus.practice.length + focus.coming.length + focus.solid.length > 0;
+  const learnt = learning.said.length > 0;
   return (
     <section className="space-y-3">
       <div className="flex items-baseline justify-between gap-3">
@@ -248,18 +293,24 @@ function ThisWeek({ week, name }: { week: ParentWeek; name: string }) {
         )}
       </div>
 
-      {learnt && (
+      {learnt ? (
         <div className="card card-pad space-y-4">
           <div>
             <p className="font-semibold">What {name} is learning</p>
             <p className="t-small t-muted mt-0.5">
-              From what the tutor saw in lessons. The games bring things back for practice; they do not decide
-              what is learnt.
+              The same states the tutor&rsquo;s lessons record, in the words this page uses. The games bring things
+              back for practice; they do not decide what is learnt.
             </p>
           </div>
-          <FocusGroup title="Needs more practice" skills={focus.practice} tone="tag-quiet" />
-          <FocusGroup title="Coming along" skills={focus.coming} tone="tag-info" />
-          <FocusGroup title="Solid in lessons" skills={focus.solid} tone="tag-done" />
+          <FocusGroup title="Doing this confidently" skills={learning.strengths} tone="tag-done" />
+          <FocusGroup title="Getting there" skills={learning.developing} tone="tag-info" />
+          <FocusGroup title="Still working on this" skills={learning.needsPractice} tone="tag-quiet" />
+          <FocusGroup title="Just started" skills={learning.started} tone="tag-quiet" />
+        </div>
+      ) : (
+        <div className="card card-pad">
+          <p className="font-semibold">What {name} is learning</p>
+          <p className="t-small t-muted mt-1">{NOT_ENOUGH_LEARNING}</p>
         </div>
       )}
     </section>
@@ -292,7 +343,7 @@ function CurrentActivity({ lesson, name }: { lesson: Lesson; name: string }) {
 }
 
 /** A few skills under one plain heading; a long list folds into a count. */
-function FocusGroup({ title, skills, tone }: { title: string; skills: Skill[]; tone: string }) {
+function FocusGroup({ title, skills, tone }: { title: string; skills: ParentSkillState[]; tone: string }) {
   if (skills.length === 0) return null;
   const SHOWN = 6;
   return (
@@ -300,7 +351,7 @@ function FocusGroup({ title, skills, tone }: { title: string; skills: Skill[]; t
       <p className="t-small t-muted">{title}</p>
       <ul className="mt-1.5 flex flex-wrap gap-1.5">
         {skills.slice(0, SHOWN).map((s) => (
-          <li key={s.id ?? s.topic} className={`tag ${tone} whitespace-normal`}>
+          <li key={s.topic} className={`tag ${tone} whitespace-normal`}>
             {s.topic}
           </li>
         ))}
