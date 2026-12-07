@@ -312,7 +312,7 @@ export async function submitAnswer(
   id: string,
   key: string,
   input: SessionAnswerInput,
-): Promise<Outcome<{ result: LiveResult; duplicate: boolean }>> {
+): Promise<Outcome<{ result: LiveResult; duplicate: boolean; reveal: boolean }>> {
   const session = await getLiveSession(id);
   if (!session) return refuse(404, "No such lesson.");
   const student = await getStudentByKey("studentKey", key);
@@ -369,8 +369,11 @@ export async function submitAnswer(
   if (refusal) return refusal;
   if (!updated) return refuse(409, "This lesson has no activity to mark.");
 
+  // A "check" is an independent answer: the child is told nothing until the
+  // tutor says (F05 safeguard A). Practice games may answer right away.
+  const reveal = check.mode !== "check";
   if (duplicate) {
-    return { ok: true, result: duplicate, duplicate: true };
+    return { ok: true, result: duplicate, duplicate: true, reveal };
   }
 
   const result = (updated.card.live ?? []).find((r) => r.id === input.id);
@@ -389,7 +392,7 @@ export async function submitAnswer(
     console.error("[live] evidence", e);
   }
 
-  return { ok: true, result, duplicate: false };
+  return { ok: true, result, duplicate: false, reveal };
 }
 
 // ---------------------------------------------------------------------------

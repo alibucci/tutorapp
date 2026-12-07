@@ -30,7 +30,10 @@ export async function POST(request: Request, { params }: Params) {
   return NextResponse.json(
     {
       saved: true,
-      right: saved.result.right,
+      // A "check" hides the verdict until the tutor says (F05 safeguard A);
+      // practice games may show it at once. The verdict never leaves the server
+      // for a check, so the page cannot reveal what it was not told.
+      ...(saved.reveal && { right: saved.result.right }),
       attempt: saved.result.attempt,
       ...(saved.duplicate && { duplicate: true }),
     },

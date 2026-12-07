@@ -87,7 +87,7 @@ async function fixture(admission = "admit") {
   const firstCheck = {
     id: `chk-${n}-a`,
     version: 1,
-    mode: "check",
+    mode: "practice",
     exercise: {
       kind: "choose",
       title: "Pick the past tense",
@@ -278,6 +278,34 @@ test("admission is required before answering, and bumps the revision", async () 
   assert.equal(allowed.body.saved, true);
   assert.equal(allowed.body.right, true, "marked on the server, the page's right is ignored");
   assert.equal(allowed.body.attempt, 1);
+});
+
+test("a check hides the verdict until the tutor says; a practice game may show it", async () => {
+  const fx = await fixture("verdict");
+  const opened = await open(fx);
+  await join(opened.id, fx.student.studentKey, opened.joinCode);
+  await act(opened.id, { action: "admit", studentId: fx.student.id });
+
+  await act(opened.id, { action: "advance", checkId: fx.secondCheck.id });
+  const checked = await answer(opened.id, fx.student.studentKey, {
+    id: "check-verdict-1",
+    checkId: fx.secondCheck.id,
+    round: 0,
+    reply: 0,
+  });
+  assert.equal(checked.status, 200);
+  assert.equal(checked.body.saved, true, "the answer is kept");
+  assert.equal("right" in checked.body, false, "the verdict never leaves the server for a check");
+
+  await act(opened.id, { action: "advance", checkId: fx.firstCheck.id });
+  const practised = await answer(opened.id, fx.student.studentKey, {
+    id: "practice-verdict-1",
+    checkId: fx.firstCheck.id,
+    round: 0,
+    reply: 0,
+  });
+  assert.equal(practised.status, 200);
+  assert.equal(practised.body.right, true, "a practice game may answer at once");
 });
 
 test("a duplicate result id is kept once and gets the first verdict", async () => {
