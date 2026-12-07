@@ -181,6 +181,17 @@ export async function activePlan(tutorId: string, who: { studentId?: string; gro
   return open.sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
 }
 
+/**
+ * The lessons the plan's cards were taught from, for reading what their
+ * checks recorded (F08-T03). A card remembers the last lesson taught from
+ * it, so a group's check is read once, not once per child who was there.
+ */
+export async function taughtLessonsOf(plan: Pick<LessonPlan, "cards">): Promise<Lesson[]> {
+  const ids = [...new Set(plan.cards.flatMap((c) => (c.lessonId ? [c.lessonId] : [])))];
+  const found = await Promise.all(ids.map((id) => getLesson(id)));
+  return found.filter((l): l is Lesson => Boolean(l));
+}
+
 type PrereqItem = { id: string; prerequisiteIds?: string[] };
 
 function hasPrerequisiteCycle(items: PrereqItem[]): boolean {
