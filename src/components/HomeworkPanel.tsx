@@ -1,5 +1,6 @@
 "use client";
 
+import { gameSkillLine } from "@/lib/reviewCard";
 import { api } from "@/lib/api";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -54,6 +55,7 @@ export function HomeworkPanel({
   canDraw,
   redo,
   sendOn = [],
+  skillTopics = {},
 }: {
   lesson: Lesson;
   studentName: string;
@@ -67,6 +69,8 @@ export function HomeworkPanel({
   redo: { kept: number; usedIn?: string };
   /** The tutor's other children this homework can be sent on to (empty when it cannot). */
   sendOn?: { id: string; name: string }[];
+  /** Skill id → topic, so a Smart Review game can say which skill it tests (F12-T05). */
+  skillTopics?: Record<string, string>;
 }) {
   const router = useRouter();
   const homework = lesson.homework;
@@ -403,7 +407,7 @@ export function HomeworkPanel({
                       )}
                     </div>
                     <p className="t-caption t-muted mt-0.5">
-                      {exercise.topic}
+                      {(lesson.review && gameSkillLine(exercise, skillTopics)) || exercise.topic}
                       {exercise.edited && " · changed by you"}
                     </p>
                     {canEdit && editableKind(exercise.kind) && editing !== index && (

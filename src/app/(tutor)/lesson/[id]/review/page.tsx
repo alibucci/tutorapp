@@ -253,6 +253,7 @@ export default async function ReviewPage({
           styleName={styleFor(student).name}
           canDraw={canDrawPictures()}
           redo={redoState(student, lesson.id)}
+          skillTopics={Object.fromEntries(student.skills.filter((k) => k.id).map((k) => [k.id!, k.topic]))}
           sendOn={
             copyBlocked(lesson)
               ? []
