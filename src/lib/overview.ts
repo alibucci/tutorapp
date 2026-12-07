@@ -66,7 +66,7 @@ export function learningOverview(student: Student, lessons: Lesson[], now = Date
         return { id: l.id, title: l.title, score: s.total ? `${s.right}/${s.total} right` : null };
       }),
     heldBack: recentLog.filter((e) => e.outcome === "deferred" || e.outcome === "skipped").slice(-3).reverse(),
-    failed: recentLog.filter((e) => e.outcome === "failed").slice(-2).reverse(),
+    failed: recentLog.filter((e) => e.outcome === "failed" && !e.pending && !e.deleted).slice(-2).reverse(),
     recommended: pickForReview(student.skills, { minutes: 15 }).slice(0, 3).map((p) => ({ topic: p.skill.topic, why: p.why })),
     briefStale: Boolean(student.brief && evidenceAt && evidenceAt > (student.brief.upTo ?? student.brief.at)),
     workloadNote,

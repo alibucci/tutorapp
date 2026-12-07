@@ -68,6 +68,13 @@ export const TODO_WINDOW_MS = 14 * DAY;
 /** The schedule's failure is only news this fresh; older ones are history. */
 const SCHEDULE_FAILURE_MS = 3 * DAY;
 
+/**
+ * A run that was claimed this long ago and never wrote its outcome is one the
+ * server stopped under. Well past a tick and any model call, so a run still
+ * working is never called a failure.
+ */
+const SCHEDULE_STARTED_STALE_MS = 30 * 60_000;
+
 /** A schedule paused for two weeks is a loose end, as before. */
 const PAUSED_STALE_MS = 14 * DAY;
 
@@ -386,7 +393,18 @@ export function scheduleOperation(student: Student, now = Date.now()): Operation
   if (!schedule?.enabled || student.archivedAt) return null;
   const href = `/student/${student.id}`;
   const failed = (schedule.log ?? [])
-    .filter((e) => e.outcome === "failed" && !e.lessonId && now - Date.parse(e.at) < SCHEDULE_FAILURE_MS)
+    .filter(
+      (e) =>
+        e.outcome === "failed" &&
+        !e.lessonId &&
+        // Deleted on purpose: history, not a failure to chase.
+        !e.deleted &&
+        // A "started" entry is a run still in flight - or one the server died
+        // under. Only the second is a failure worth the tutor's attention.
+        (e.pending
+          ? now - Date.parse(e.at) > SCHEDULE_STARTED_STALE_MS
+          : now - Date.parse(e.at) < SCHEDULE_FAILURE_MS),
+    )
     .at(-1);
   if (failed) {
     return failedRow({

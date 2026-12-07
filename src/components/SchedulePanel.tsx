@@ -248,9 +248,11 @@ export function SchedulePanel({
         <details className="t-small">
           <summary className="cursor-pointer">What the schedule did</summary>
           <ul className="mt-2 stack-sm">
-            {[...(s.log ?? [])].reverse().slice(0, 6).map((e) => (
-              <li key={`${e.slot}-${e.at}`}>
-                <span className="font-medium">{DATE.format(new Date(`${e.slot}T12:00:00Z`))}</span> · {OUTCOME[e.outcome]}
+            {[...(s.log ?? [])].reverse().slice(0, 6).map((e, i) => (
+              <li key={`${e.slot}-${e.at}-${i}`}>
+                <span className="font-medium">{DATE.format(new Date(`${e.slot}T12:00:00Z`))}</span> ·{" "}
+                {e.pending ? "Started, not finished" : OUTCOME[e.outcome]}
+                {!e.pending && e.attempt === 2 && e.outcome !== "skipped" ? " (retry)" : ""}
                 <span className="block t-caption t-muted">
                   {e.reason}
                   {e.lessonId && (
