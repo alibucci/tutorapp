@@ -1,9 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { api } from "@/lib/api";
 import { GROUP_MAX, GROUP_MIN, GROUP_NAME_MAX, GROUP_OBJECTIVES_MAX } from "@/lib/groupRules";
+import { groupMembers } from "@/lib/roster";
 import type { StudentGroup } from "@/lib/types";
 
 type Kid = { id: string; name: string };
@@ -43,7 +45,18 @@ export function GroupsManager({ groups, students }: { groups: StudentGroup[]; st
                 <span className="min-w-0">
                   <span className="block font-semibold">{g.name}</span>
                   <span className="block t-small t-muted">
-                    {g.studentIds.map(nameOf).join(", ")}
+                    {groupMembers(g, students).map((m, i) => (
+                      <span key={m.id}>
+                        {i > 0 && ", "}
+                        {m.href ? (
+                          <Link href={m.href} className="underline">
+                            {m.name}
+                          </Link>
+                        ) : (
+                          m.name
+                        )}
+                      </span>
+                    ))}
                   </span>
                   {g.objectives && <span className="block t-caption t-muted mt-1">Together: {g.objectives}</span>}
                   {g.studentIds.length < GROUP_MIN && (
