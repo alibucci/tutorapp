@@ -519,8 +519,13 @@ export async function decideAdaptation(
   now = new Date().toISOString(),
 ): Promise<{ plan: LessonPlan | null; error?: string }> {
   const out: { error?: string } = {};
+  // F08-T06: the plan's structure may be unchanged while its evidence moved.
+  // Read the checks as they are now, so a corrected check makes the waiting
+  // suggestion stale instead of applying a skip the evidence no longer supports.
+  const before = await getPlan(planId);
+  const lessons = before ? await taughtLessonsOf(before) : [];
   const plan = await updatePlan(planId, (current) => {
-    const r = decidedAdaptation(current, proposalId, decision, now);
+    const r = decidedAdaptation(current, proposalId, decision, now, lessons);
     if ("error" in r) out.error = r.error;
     return "patch" in r ? r.patch : null;
   });

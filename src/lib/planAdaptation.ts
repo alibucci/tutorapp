@@ -15,9 +15,10 @@ import type { Lesson, LessonPlan, PlanAdaptation } from "./types";
  * The tutor keeps authority. Moving, removing or replacing an objective or
  * milestone is consequential (`authorisation: "tutor_approval"`), so nothing
  * is applied until they approve; a suggestion they reject is not raised
- * again for the same objective, and a suggestion whose plan has moved on is
- * refused as stale rather than applied to a plan it was not read from. A
- * paused plan produces no suggestion and applies none.
+ * again for the same objective, and a suggestion whose plan has moved on -
+ * or whose evidence has (a corrected check takes the objective back below
+ * met) - is refused as stale rather than applied to a plan it was not read
+ * from. A paused plan produces no suggestion and applies none.
  */
 
 /** The part of a plan this needs: its structure, state and suggestions. */
@@ -115,6 +116,9 @@ export function derivedAdaptation(
 /** What the tutor did. Only "approve" changes the plan, and only after the checks. */
 export type AdaptationDecision = "approve" | "reject";
 
+/** The lessons, as they are now, whose checks the plan's progress is read from. */
+export type AdaptationLessons = Pick<Lesson, "id" | "planCheck">[];
+
 export type AdaptationOutcome =
   | { patch: Partial<LessonPlan> }
   /** A stale suggestion: the plan moved on. Recorded as stale, nothing applied. */
@@ -134,6 +138,16 @@ export function decidedAdaptation(
   proposalId: string,
   decision: AdaptationDecision,
   now: string,
+  /**
+   * The lessons whose checks the plan's progress is read from (F08-T06). The
+   * plan's structure can stay exactly as it was while its evidence moves: a
+   * corrected check can take an objective from met back to not reached. Where
+   * these are given, a skip suggestion is re-read against them before it is
+   * applied, so it goes stale with the evidence rather than skipping work that
+   * is no longer done. Callers that do not read evidence pass nothing and get
+   * the structure check alone, as before.
+   */
+  lessons?: AdaptationLessons,
 ): AdaptationOutcome {
   const adaptations = plan.adaptations ?? [];
   const waiting = adaptations.find((a) => a.id === proposalId && a.status === "proposed");
@@ -156,12 +170,21 @@ export function decidedAdaptation(
     };
   }
 
-  const stale = (): AdaptationOutcome => ({
+  const stale = (why = "The plan has moved on since this was suggested. Nothing was changed."): AdaptationOutcome => ({
     patch: { adaptations: adaptations.map((a) => (a.id === waiting.id ? { ...a, status: "stale", decidedAt: now } : a)) },
-    error: "The plan has moved on since this was suggested. Nothing was changed.",
+    error: why,
   });
   if (planRevision(plan) !== waiting.baseRevision) return stale();
   if (!(plan.objectives ?? []).some((o) => o.id === waiting.objectiveId && !o.retiredAt)) return stale();
+  // The structure can stand while its evidence moves (F08-T06): an objective
+  // that is no longer met must not be skipped on the strength of an old check.
+  if (
+    lessons &&
+    waiting.kind === "skip_objective" &&
+    !objectiveProgress(plan, lessons).some((r) => r.id === waiting.objectiveId && r.status === "met" && r.refs.length)
+  ) {
+    return stale("The evidence behind this suggestion has changed. Nothing was changed.");
+  }
 
   return {
     patch: {
