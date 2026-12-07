@@ -19,8 +19,8 @@ a run is dead — only a human (Viktor, from a local session) may confirm a
 run has actually died (checked logs / Handoff Log / the run itself) and
 then manually push a release.
 
-STATE: UNLOCKED
-HOLDER: none
-SINCE: none
+STATE: LOCKED
+HOLDER: 01BsT6XyViktorCloud-2026-12-07T13:50:06Z
+SINCE: 2026-12-07T13:50:06Z
 LAST_RELEASE_ELAPSED_SECONDS: 420
 LAST_RELEASE_BY: 01BsT6Y1jhjXJ47piLZqoS7C
