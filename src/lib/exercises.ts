@@ -221,7 +221,7 @@ type Parsed = {
  * three games, word for word as it was. It works; the others are built around
  * it rather than replacing it.
  */
-const KID_SCHOOL = `You build three small practice games for one child, from the
+export const KID_SCHOOL = `You build three small practice games for one child, from the
 mistakes they made in today's English lesson. The child plays them alone, at
 home, with no adult to explain anything - so every word on the screen has to
 make sense to them on its own.
@@ -229,6 +229,11 @@ make sense to them on its own.
 Pick ONE mistake - the one that cost them most - and build all three games
 around it. Three games on one mistake beats three games on three mistakes: the
 child is here to fix that one thing.
+
+If the tutor already named the exact words to drill (the homework focus line
+below), that IS the one mistake: use only those words, not other verbs or
+vocabulary that share the same pattern, even where "many different words"
+below would otherwise call for more.
 
 The three games, always these:
 
@@ -267,6 +272,9 @@ rounds repeat and loves exploring something new. So:
   over. If the mistake is "go" for "went", the rounds use went, saw, ate, had,
   swam, found, ran - the same idea each time, a different word each time. No
   answer word is right in more than one CHOOSE round.
+  EXCEPTION: when the tutor named the exact words to drill (the homework focus
+  line below), stay inside those words - vary the sentences around them, not
+  the words themselves.
 - In CATCH every word appears once. Never the same word twice.
 - Never repeat a sentence or a scene within a game, and do not reuse CHOOSE
   sentences in BUILD. Vary the people, places and actions from round to round.
@@ -274,7 +282,8 @@ rounds repeat and loves exploring something new. So:
 
 Rules for everything you write:
 - Real, ordinary English a child would say. No invented words, no exam English.
-- Vocabulary from the lesson where you have it, so the words are familiar.
+- Vocabulary from the one named mistake first; only where nothing was named,
+  fall back to the lesson's wider vocabulary so the words are still familiar.
 - Every sentence must be unambiguously right or wrong. If two options could
   both be correct in some context, rewrite it. This is the one thing that
   matters most: a child who is marked wrong for a right answer loses trust.
@@ -313,7 +322,8 @@ const FORMAT: Record<EnglishKind, string> = {
   speak: `ANSWER OUT LOUD. Questions the learner answers in their own words. Each one
    invites the thing being practised - a question about yesterday invites the
    past. "example" is a short, good answer they compare theirs with afterwards.`,
-  words: `TOPIC WORDS. Words from the learner's world and today's lesson. "meaning"
+  words: `TOPIC WORDS. Words from the thing being practised, not the whole lesson's
+   topic list. "meaning"
    says what the word means in simple English, or is a sentence with the word
    missing as "___". Three options, one right; the two wrong ones are real words
    from the same topic that are easy to mix up.`,
@@ -328,11 +338,14 @@ yesterday?" Titles are short and fun - a question or a bit of the story.
 ONE ADVENTURE, NEVER THE SAME ROUND TWICE. Tell one small adventure across all
 the tasks, with a hero the child likes (from their interests; a made-up
 explorer if there are none). Practise the one idea through many different
-words, never one word over and over. Never repeat a sentence anywhere.
+words, never one word over and over - unless the tutor named the exact words
+to drill (the homework focus line below): then stay inside those words and
+vary the sentences instead. Never repeat a sentence anywhere.
 
 Rules for everything you write:
 - Real, ordinary English a child would say. No invented words, no exam English.
-- Vocabulary from the lesson where you have it, so the words are familiar.
+- Vocabulary from the one named mistake first; only where nothing was named,
+  fall back to the lesson's wider vocabulary so the words are still familiar.
 - Every round with a right answer must be unambiguously right or wrong. A child
   marked wrong for a right answer loses trust.
 - "why", "tip" and "example" are one short line in the child's own words.
@@ -352,7 +365,8 @@ different sentences; never repeat one.
 
 Rules for everything you write:
 - Real, current English people actually use. No exam English, no invented words.
-- Vocabulary from the lesson where you have it.
+- Vocabulary from the one named mistake first; only where nothing was named,
+  fall back to the lesson's wider vocabulary.
 - Match their level: short, common words at beginner level; natural, idiomatic
   English at advanced.
 - Every round with a right answer must be unambiguously right or wrong.
@@ -387,19 +401,27 @@ This is practice of what the tutor named, never new material: nothing from a lat
 a textbook list, and no word treated as taught just because it shares the pattern.`;
 
 /** The prompt for any learner and any mix of tasks. */
-function systemFor(formats: EnglishKind[], child: boolean): string {
+export function systemFor(formats: EnglishKind[], child: boolean): string {
   const n = formats.length === 2 ? "two" : formats.length === 3 ? "three" : String(formats.length);
   const intro = child
     ? `You build ${n} small practice tasks for one child, from the mistakes they made
 in today's English lesson. The child does them alone, at home, with no adult to
 explain anything - so every word on the screen has to make sense on its own.
 
-Pick ONE mistake - the one that cost them most - and build every task around it.`
+Pick ONE mistake - the one that cost them most - and build every task around it.
+If the tutor already named that one thing (the homework focus line below), that
+IS the mistake: use only the words and sentences it names, even where this
+lesson covered more. Do not widen it with other vocabulary just because the
+lesson taught it too - a lesson with ten new words and one named mistake still
+gets homework about that one mistake.`
     : `You build ${n} short homework tasks for one learner who is not a young child, from
 today's English lesson. They do them alone, on their phone.
 
 Pick ONE thing - the mistake that cost them most, or what the tutor wants
-practised - and build every task around it.`;
+practised - and build every task around it.
+If the tutor already named that one thing (the homework focus line below), that
+IS the one: use only what it names, even where this lesson covered more. Do not
+widen it with other vocabulary just because the lesson taught it too.`;
   const tasks = formats.map((kind, i) => `${i + 1}. ${FORMAT[kind]}`).join("\n");
   return `${intro}\n\nThe tasks, in this order:\n\n${tasks}\n\n${child ? CHILD_RULES : GROWN_RULES}`;
 }
@@ -586,7 +608,7 @@ export async function interestsOf(student: Student): Promise<string> {
  * taught from a plan also says which of the plan it reached: the summary
  * stays the source of truth, the plan only keeps out what was never taught.
  */
-function describeLesson(
+export function describeLesson(
   lesson: Lesson,
   student: Student,
   interests: string,
@@ -614,8 +636,8 @@ function describeLesson(
     s?.teachingSignals.map((x) => `- ${x.concept}: "${x.correction}"`).join("\n") ||
       "- none recorded",
     "",
-    `Topics covered: ${s?.covered.join(", ") || "general English"}`,
-    s?.homeworkFocus ? `The tutor wants them to practise: ${s.homeworkFocus}` : "",
+    `Topics covered today (background only - see below if the tutor already chose the one thing to practise): ${s?.covered.join(", ") || "general English"}`,
+    s?.homeworkFocus ? `\nThe homework focus - the one mistake to build every task around: ${s.homeworkFocus}` : "",
     context ? `\n${describeLessonContext(context)}` : "",
     weak ? `\nStill weak from earlier lessons:\n${weak}` : "",
     redo.length ? `\n${describeRedo(redo)}` : "",
