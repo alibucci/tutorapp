@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Add student — aloudli prototype</title>
+    <link rel="stylesheet" href="../assets/proto.css" />
+  </head>
+  <body>
+    <div class="proto-bar">
+      <div class="page page-wide">
+        <span><strong>Prototype</strong> &nbsp;05 Add student</span>
+        <a href="../index.html">All screens</a>
+      </div>
+    </div>
+    <header class="app-header">
+      <div class="page page-wide header-inner">
+        <a class="brand" href="home.html">
+          <span class="brand-mark">a</span>
+          <span class="brand-name">aloudli</span>
+        </a>
+        <nav class="nav">
+          <a class="btn btn-ghost btn-sm is-active" href="home.html">Home</a>
+          <a class="btn btn-ghost btn-sm" href="plans.html">Plans</a>
+          <a class="btn btn-ghost btn-sm" href="resources.html">Resources</a>
+          <a class="btn btn-ghost btn-sm" href="copilot.html">Copilot</a>
+          <a class="btn btn-ghost btn-sm" href="groups.html">Groups</a>
+          <a class="btn btn-ghost btn-sm" href="help.html">Help</a>
+          <a class="btn btn-primary btn-sm" href="lesson-new.html">New lesson</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="main page page-wide">
+      <div class="stack">
+        <header class="section-head">
+          <div>
+            <h1 class="t-display">Add a student</h1>
+            <p class="t-small t-muted" style="margin-top: var(--space-2)">Only a name and a level to start; the rest can wait for the first call.</p>
+          </div>
+          <a class="btn btn-ghost btn-sm" href="home.html">Cancel</a>
+        </header>
+        <form class="card card-pad">
+          <div class="field-group">
+            <div class="grid-2">
+              <div>
+                <label class="label" for="student-name">Student name</label>
+                <input class="field" id="student-name" name="name" type="text" value="Jonas Weber" />
+              </div>
+              <div>
+                <label class="label" for="student-age">Age</label>
+                <input class="field" id="student-age" name="age" type="number" value="8" />
+              </div>
+            </div>
+
+            <div>
+              <span class="label">Level</span>
+              <div class="grid-2">
+                <div class="choice">
+                  <span class="badge badge-lg">A1</span>
+                  <div><p class="t-subtitle">Beginner</p><p class="t-caption t-muted">First words, one sound at a time</p></div>
+                </div>
+                <div class="choice choice-on">
+                  <span class="badge badge-lg">A2</span>
+                  <div><p class="t-subtitle">Elementary</p><p class="t-caption t-muted">Short stories, past tense, 300 words</p></div>
+                </div>
+                <div class="choice">
+                  <span class="badge badge-lg">B1</span>
+                  <div><p class="t-subtitle">Intermediate</p><p class="t-caption t-muted">Opinions, retelling, longer reading</p></div>
+                </div>
+                <div class="choice">
+                  <span class="badge badge-lg">B2</span>
+                  <div><p class="t-subtitle">Upper intermediate</p><p class="t-caption t-muted">Fluency, precision, debate</p></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <div>
+                <label class="label" for="student-slot">Weekly slot</label>
+                <select class="field" id="student-slot" name="slot">
+                  <option>Wednesdays 16:30</option>
+                  <option>Tuesdays 16:30</option>
+                  <option>Thursdays 17:15</option>
+                  <option>Fridays 15:00</option>
+                </select>
+              </div>
+              <div>
+                <label class="label" for="parent-email">Parent email</label>
+                <input class="field" id="parent-email" name="email" type="email" value="s.weber@example.com" />
+                <span class="hint">The weekly note and homework go here. One email per child.</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="row-between" style="margin-top: var(--space-6)">
+            <span class="t-caption t-muted">Jonas can be moved to the pilot week later from his page.</span>
+            <div class="row-gap">
+              <a class="btn btn-quiet" href="student-new.html">Save as draft</a>
+              <a class="btn btn-primary" href="student.html">Add student</a>
+            </div>
+          </div>
+        </form>
+        <section class="card card-quiet card-pad">
+          <h2 class="t-subtitle">After this</h2>
+          <div class="grid-3" style="margin-top: var(--space-3)">
+            <p class="t-small t-muted"><strong class="t-small">1.</strong> A call link — one big button, no login.</p>
+            <p class="t-small t-muted"><strong class="t-small">2.</strong> A programme, or a pilot week first.</p>
+            <p class="t-small t-muted"><strong class="t-small">3.</strong> First debrief the same evening.</p>
+          </div>
+        </section>
+      </div>
+    </main>
+  </body>
+</html>

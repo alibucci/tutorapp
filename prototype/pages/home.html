@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Home — aloudli prototype</title>
+    <link rel="stylesheet" href="../assets/proto.css" />
+  </head>
+  <body>
+    <div class="proto-bar">
+      <div class="page page-wide">
+        <span><strong>Prototype</strong> &nbsp;01 Home</span>
+        <a href="../index.html">All screens</a>
+      </div>
+    </div>
+
+    <header class="app-header">
+      <div class="page page-wide header-inner">
+        <a class="brand" href="home.html">
+          <span class="brand-mark">a</span>
+          <span class="brand-name">aloudli</span>
+        </a>
+        <nav class="nav">
+          <a class="btn btn-ghost btn-sm is-active" href="home.html">Home</a>
+          <a class="btn btn-ghost btn-sm" href="plans.html">Plans</a>
+          <a class="btn btn-ghost btn-sm" href="resources.html">Resources</a>
+          <a class="btn btn-ghost btn-sm" href="copilot.html">Copilot</a>
+          <a class="btn btn-ghost btn-sm" href="groups.html">Groups</a>
+          <a class="btn btn-ghost btn-sm" href="help.html">Help</a>
+          <a class="btn btn-primary btn-sm" href="lesson-new.html">New lesson</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="main page page-wide">
+      <div class="stack-lg">
+        <div class="section-head">
+          <div>
+            <p class="t-eyebrow">Wednesday, 9 December</p>
+            <h1 class="t-display" style="margin-top: var(--space-2)">Good morning, Nadia</h1>
+          </div>
+          <a class="btn btn-quiet btn-sm" href="account.html">Account</a>
+        </div>
+
+        <!-- The one focal surface on this screen. -->
+        <section class="card card-focus card-pad">
+          <div class="section-head">
+            <h2 class="t-title">Two things need you</h2>
+            <span class="pill">Overdue 1</span>
+          </div>
+          <div class="rows" style="margin-top: var(--space-3)">
+            <a class="row row-link" href="student.html" style="padding-inline: 0">
+              <span class="row-gap">
+                <span class="avatar">M</span>
+                <span>
+                  <span class="t-subtitle" style="display: block">Mia Chen</span>
+                  <span class="t-small t-muted">Homework not sent — lesson was 2 days ago</span>
+                </span>
+              </span>
+              <span class="tag tag-warn">Needs you</span>
+            </a>
+            <a class="row row-link" href="student.html" style="padding-inline: 0">
+              <span class="row-gap">
+                <span class="avatar">N</span>
+                <span>
+                  <span class="t-subtitle" style="display: block">Noah Baker</span>
+                  <span class="t-small t-muted">Weekly note is ready to approve</span>
+                </span>
+              </span>
+              <span class="tag tag-info">Ready</span>
+            </a>
+          </div>
+        </section>
+
+        <section>
+          <div class="section-head">
+            <h2 class="t-title">Students</h2>
+            <div class="row-gap">
+              <a class="btn btn-ghost btn-sm" href="groups.html">Groups</a>
+              <a class="btn btn-soft btn-sm" href="student-new.html">Add student</a>
+            </div>
+          </div>
+          <div class="grid-3" style="margin-top: var(--space-4)">
+            <a class="card card-pad card-press" href="student.html">
+              <div class="row-gap">
+                <span class="avatar">M</span>
+                <div>
+                  <p class="t-subtitle">Mia Chen</p>
+                  <p class="t-small t-muted">A2 · Tuesdays 16:30</p>
+                </div>
+              </div>
+              <p class="t-small" style="margin-top: var(--space-3)">Last lesson Thu 4 Dec</p>
+              <span class="tag tag-warn" style="margin-top: var(--space-2)">Homework not sent</span>
+            </a>
+
+            <a class="card card-pad card-press" href="student.html">
+              <div class="row-gap">
+                <span class="avatar">N</span>
+                <div>
+                  <p class="t-subtitle">Noah Baker</p>
+                  <p class="t-small t-muted">B1 · Thursdays 17:15</p>
+                </div>
+              </div>
+              <p class="t-small" style="margin-top: var(--space-3)">Last lesson Mon 8 Dec</p>
+              <span class="tag tag-done" style="margin-top: var(--space-2)">Homework in</span>
+            </a>
+
+            <a class="card card-pad card-press" href="student.html">
+              <div class="row-gap">
+                <span class="avatar">L</span>
+                <div>
+                  <p class="t-subtitle">Leo Fischer</p>
+                  <p class="t-small t-muted">A1 · Wednesdays 16:30</p>
+                </div>
+              </div>
+              <p class="t-small" style="margin-top: var(--space-3)">Lesson today at 16:30</p>
+              <span class="tag tag-info" style="margin-top: var(--space-2)">Today</span>
+            </a>
+
+            <a class="card card-pad card-press" href="student.html">
+              <div class="row-gap">
+                <span class="avatar">A</span>
+                <div>
+                  <p class="t-subtitle">Amara Okafor</p>
+                  <p class="t-small t-muted">B2 · Fridays 15:00</p>
+                </div>
+              </div>
+              <p class="t-small" style="margin-top: var(--space-3)">Last lesson Fri 5 Dec</p>
+              <span class="tag tag-quiet" style="margin-top: var(--space-2)">Homework sent</span>
+            </a>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-pad" style="padding-bottom: 0">
+            <div class="section-head">
+              <h2 class="t-title">Recent</h2>
+              <a class="btn btn-ghost btn-sm" href="lesson.html">Open last lesson</a>
+            </div>
+          </div>
+          <div class="rows" style="padding: var(--space-2) var(--space-4) var(--space-3)">
+            <div class="minor">
+              <span class="badge badge-sm">N</span>
+              <div>
+                <p class="t-small"><strong>Noah Baker</strong> finished “Past tenses — story swap”</p>
+                <p class="t-caption t-muted">Today, 09:12</p>
+              </div>
+            </div>
+            <div class="minor">
+              <span class="badge badge-sm">M</span>
+              <div>
+                <p class="t-small"><strong>Mia Chen</strong> lesson recorded, debrief saved</p>
+                <p class="t-caption t-muted">Monday, 18:04</p>
+              </div>
+            </div>
+            <div class="minor">
+              <span class="badge badge-sm">L</span>
+              <div>
+                <p class="t-small"><strong>Leo Fischer</strong> moved from A1 to A1+</p>
+                <p class="t-caption t-muted">Sunday, 11:40</p>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </body>
+</html>

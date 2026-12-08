@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Learning — aloudli prototype</title>
+    <link rel="stylesheet" href="../assets/proto.css" />
+  </head>
+  <body>
+    <div class="proto-bar">
+      <div class="page page-wide">
+        <span><strong>Prototype</strong> &nbsp;28 Learning</span>
+        <a href="../index.html">All screens</a>
+      </div>
+    </div>
+
+    <header class="app-header">
+      <div class="page page-wide header-inner">
+        <a class="brand" href="admin.html">
+          <span class="brand-mark">a</span>
+          <span class="brand-name">aloudli</span>
+          <span class="tag tag-quiet">Admin</span>
+        </a>
+        <nav class="nav">
+          <a class="btn btn-ghost btn-sm" href="admin.html">Overview</a>
+          <a class="btn btn-ghost btn-sm is-active" href="admin-learning.html">Learning</a>
+          <a class="btn btn-ghost btn-sm" href="admin-usage.html">Usage</a>
+          <a class="btn btn-ghost btn-sm" href="../index.html">Sign out</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="main page page-wide">
+      <div class="stack-lg">
+        <div class="section-head">
+          <div>
+            <p class="t-eyebrow">Week of 8 December</p>
+            <h1 class="t-display" style="margin-top: var(--space-2)">Learning</h1>
+          </div>
+          <div class="row-gap">
+            <span class="pill">47 students</span>
+            <a class="btn btn-soft btn-sm" href="admin-usage.html">Usage</a>
+          </div>
+        </div>
+
+        <section class="card card-accent card-pad">
+          <div class="row-between">
+            <div>
+              <p class="t-subtitle">Four students moved up a level this week</p>
+              <p class="t-small t-muted">Two from A1 to A2, two from A2 to B1 — each after six or more lessons at the old level.</p>
+            </div>
+            <span class="tag tag-done">Level change</span>
+          </div>
+        </section>
+
+        <section>
+          <div class="section-head">
+            <h2 class="t-title">Students</h2>
+            <span class="t-small t-muted">Weeks active, last lesson, status</span>
+          </div>
+          <div class="row-gap" style="margin-top: var(--space-3)">
+            <span class="pill pill-done">All 47</span>
+            <span class="pill">A1 · 12</span>
+            <span class="pill">A2 · 14</span>
+            <span class="pill">B1 · 13</span>
+            <span class="pill">B2 · 8</span>
+            <span class="pill">Needs attention · 3</span>
+          </div>
+          <div class="card" style="margin-top: var(--space-3)">
+            <div class="rows">
+              <div class="row">
+                <span class="t-eyebrow">Student · level</span>
+                <div class="row-gap"><span class="t-eyebrow">Weeks</span><span class="t-eyebrow">Last lesson</span><span class="t-eyebrow">Status</span></div>
+              </div>
+              <a class="row row-link" href="admin-tutor.html">
+                <div class="row-gap"><span class="avatar">M</span><p class="t-subtitle">Mia Chen</p><span class="pill">A2</span></div>
+                <div class="row-gap"><span class="t-small t-muted t-num">8 wks</span><span class="t-small t-muted">Mon 8 Dec</span><span class="tag tag-done">On track</span></div>
+              </a>
+              <a class="row row-link" href="admin-tutor.html">
+                <div class="row-gap"><span class="avatar">N</span><p class="t-subtitle">Noah Baker</p><span class="pill">B1</span></div>
+                <div class="row-gap"><span class="t-small t-muted t-num">14 wks</span><span class="t-small t-muted">Mon 8 Dec</span><span class="tag tag-done">On track</span></div>
+              </a>
+              <a class="row row-link" href="admin-tutor.html">
+                <div class="row-gap"><span class="avatar">L</span><p class="t-subtitle">Leo Fischer</p><span class="pill">A1</span></div>
+                <div class="row-gap"><span class="t-small t-muted t-num">3 wks</span><span class="t-small t-muted">Wed 3 Dec</span><span class="tag tag-info">Moved up</span></div>
+              </a>
+              <a class="row row-link" href="admin-tutor.html">
+                <div class="row-gap"><span class="avatar">A</span><p class="t-subtitle">Amara Okafor</p><span class="pill">B2</span></div>
+                <div class="row-gap"><span class="t-small t-muted t-num">21 wks</span><span class="t-small t-muted">Fri 5 Dec</span><span class="tag tag-done">On track</span></div>
+              </a>
+              <a class="row row-link" href="admin-tutor.html">
+                <div class="row-gap"><span class="avatar">Y</span><p class="t-subtitle">Yusuf Kaya</p><span class="pill">A2</span></div>
+                <div class="row-gap"><span class="t-small t-muted t-num">6 wks</span><span class="t-small t-muted">Tue 25 Nov</span><span class="tag tag-warn">Needs attention</span></div>
+              </a>
+              <a class="row row-link" href="admin-tutor.html">
+                <div class="row-gap"><span class="avatar">E</span><p class="t-subtitle">Elena Rossi</p><span class="pill">B1</span></div>
+                <div class="row-gap"><span class="t-small t-muted t-num">11 wks</span><span class="t-small t-muted">Thu 4 Dec</span><span class="tag tag-quiet">Quiet</span></div>
+              </a>
+              <a class="row row-link" href="admin-tutor.html">
+                <div class="row-gap"><span class="avatar">T</span><p class="t-subtitle">Tomas Novak</p><span class="pill">A1</span></div>
+                <div class="row-gap"><span class="t-small t-muted t-num">2 wks</span><span class="t-small t-muted">Tue 9 Dec</span><span class="tag tag-info">Pilot</span></div>
+              </a>
+            </div>
+          </div>
+        </section>
+
+        <div class="row-between">
+          <p class="t-small t-muted">Three students are flagged — one has not had a lesson since 25 November.</p>
+          <div class="row-gap">
+            <a class="btn btn-ghost btn-sm" href="admin.html">Overview</a>
+            <a class="btn btn-ghost btn-sm" href="admin-usage.html">Usage and spend</a>
+          </div>
+        </div>
+      </div>
+    </main>
+  </body>
+</html>

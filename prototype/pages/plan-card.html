@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Plan card — aloudli prototype</title>
+    <link rel="stylesheet" href="../assets/proto.css" />
+  </head>
+  <body>
+    <div class="proto-bar">
+      <div class="page page-wide">
+        <span><strong>Prototype</strong> &nbsp;13 Plan card</span>
+        <a href="../index.html">All screens</a>
+      </div>
+    </div>
+
+    <header class="app-header">
+      <div class="page page-wide header-inner">
+        <a class="brand" href="home.html">
+          <span class="brand-mark">a</span>
+          <span class="brand-name">aloudli</span>
+        </a>
+        <nav class="nav">
+          <a class="btn btn-ghost btn-sm" href="home.html">Home</a>
+          <a class="btn btn-ghost btn-sm is-active" href="plans.html">Plans</a>
+          <a class="btn btn-ghost btn-sm" href="resources.html">Resources</a>
+          <a class="btn btn-ghost btn-sm" href="copilot.html">Copilot</a>
+          <a class="btn btn-ghost btn-sm" href="groups.html">Groups</a>
+          <a class="btn btn-ghost btn-sm" href="help.html">Help</a>
+          <a class="btn btn-primary btn-sm" href="lesson-new.html">New lesson</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="main page page-wide">
+      <div class="stack-lg">
+        <div class="section-head">
+          <div>
+            <p class="t-eyebrow">Everyday stories · Card 4 of 6</p>
+            <h1 class="t-display" style="margin-top: var(--space-2)">Past tense story swap</h1>
+          </div>
+          <div class="row-gap">
+            <a class="btn btn-ghost btn-sm" href="plan.html">Back to plan</a>
+            <a class="btn btn-quiet btn-sm" href="library.html">Save to library</a>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <section class="card card-pad">
+            <div class="field-group">
+              <div>
+                <label class="label" for="card-title">Title</label>
+                <input class="field" id="card-title" type="text" value="Past tense story swap" />
+              </div>
+              <div>
+                <label class="label" for="card-instructions">Instructions</label>
+                <textarea class="field" id="card-instructions" rows="5">Put the two story halves face down. The child picks one, reads the first three sentences aloud, then swaps the underlined verbs into the past simple before finishing the story in their own words.</textarea>
+                <span class="hint">Read it aloud as written — the child hears the task, not a list of rules.</span>
+              </div>
+              <div>
+                <p class="label">Duration</p>
+                <div class="row-gap">
+                  <label class="choice"><input type="radio" name="duration" /> <span class="t-small">5 min</span></label>
+                  <label class="choice choice-on"><input type="radio" name="duration" checked /> <span class="t-small">10 min</span></label>
+                  <label class="choice"><input type="radio" name="duration" /> <span class="t-small">15 min</span></label>
+                </div>
+                <span class="hint">Ten minutes is what this card usually takes with Mia.</span>
+              </div>
+            </div>
+          </section>
+
+          <section class="stack">
+            <div class="card card-pad">
+              <div class="section-head">
+                <h2 class="t-title">What the child does</h2>
+                <span class="tag tag-info">Speaking</span>
+              </div>
+              <ul class="stack-xs t-small" style="margin-top: var(--space-3); padding-left: var(--space-5)">
+                <li>Reads the first half of the story aloud, then stops.</li>
+                <li>Swaps the three underlined verbs into the past simple.</li>
+                <li>Retells the second half from memory in four past-tense sentences.</li>
+                <li>Picks one sentence to keep as the line of the day.</li>
+              </ul>
+            </div>
+            <div class="card card-pad card-quiet">
+              <p class="t-eyebrow">In this plan</p>
+              <p class="t-small" style="margin-top: var(--space-2)">Everyday stories, card 4 of 6 · 10 min · pairs</p>
+              <a class="btn btn-ghost btn-sm" href="plan.html" style="margin-top: var(--space-2)">Open plan</a>
+            </div>
+          </section>
+        </div>
+
+        <div class="row-gap">
+          <a class="btn btn-primary" href="plan.html">Save card</a>
+          <a class="btn btn-ghost" href="plan.html">Cancel</a>
+          <span class="t-small t-muted">Saving returns to the plan with the card order kept.</span>
+        </div>
+      </div>
+    </main>
+  </body>
+</html>
