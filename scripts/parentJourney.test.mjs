@@ -88,3 +88,18 @@ test("the week text carries a tutor's private skill note for no one", () => {
   const text = renderWeek([lesson("l1", "2026-12-02T08:00:00.000Z")], kid);
   assert.ok(!text.includes("PRIVATE-TUTOR-NOTE"), "tutor notes stay out of the model's week");
 });
+
+// ---- Slice 2: evidence digest is order- and read-time-independent (the approval depends on it) ----
+import { reportEvidence } from "../src/lib/reportApproval.ts";
+
+const NOW = "2026-12-08T09:00:00.000Z";
+const LATER = "2026-12-09T09:00:00.000Z";
+const WEEK_END = "2026-12-06";
+const kid = student({ archivedAt: undefined });
+
+test("the evidence digest ignores lesson order and the time it was read", () => {
+  const a = lesson("a", "2026-12-01T10:00:00.000Z");
+  const b = lesson("b", "2026-12-02T10:00:00.000Z");
+  assert.equal(reportEvidence([a, b], kid, WEEK_END, NOW).digest, reportEvidence([b, a], kid, WEEK_END, LATER).digest);
+  assert.notEqual(reportEvidence([a], kid, WEEK_END, NOW).digest, reportEvidence([a, b], kid, WEEK_END, NOW).digest);
+});
