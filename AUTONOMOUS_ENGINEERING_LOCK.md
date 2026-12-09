@@ -19,7 +19,7 @@ a run is dead — only a human (Viktor, from a local session) may confirm a
 run has actually died (checked logs / Handoff Log / the run itself) and
 then manually push a release.
 
-STATE: UNLOCKED
+STATE: LOCKED (01BsT6YcloudRun 2026-12-09T17:00Z)
 HOLDER: none
 SINCE: none
 LAST_RELEASE_ELAPSED_SECONDS: 0
