@@ -41,8 +41,8 @@ test("an 'open' row is a single link and holds no nested button", () => {
   assert.match(src, /row\.action === "open" \? \(\s*<Link href=\{row\.href\} className="card card-press todo">/);
 });
 
-test("finding: a stored row.error is plain text, not announced (documented gap)", () => {
-  // Visible but not role=alert. Kept as a documented finding for the report;
-  // flip this assertion if the markup is later changed to announce it.
-  assert.match(src, /\{row\.error && <span className="mt-1 block t-small text-warn">/);
+test("a stored row.error is exposed as a polite status region", () => {
+  // role=status (polite), not alert: a list can hold many stored errors and
+  // none should interrupt a screen-reader user on page load.
+  assert.match(src, /\{row\.error && <span role="status" className="mt-1 block t-small text-warn">/);
 });
