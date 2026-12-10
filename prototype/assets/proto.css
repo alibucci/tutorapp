@@ -1503,3 +1503,97 @@ img.brand-mark {
   .facts { grid-template-columns: minmax(0, 1fr); }
   .lead { font-size: 1.375rem; }
 }
+
+/* v2 — student: tabs, suggestions, topics -------------------------------- */
+
+.tabline {
+  display: flex;
+  gap: var(--space-1);
+  border-bottom: 1px solid var(--border);
+}
+.tabline a {
+  padding: var(--space-3) var(--space-4);
+  margin-bottom: -1px;
+  border-bottom: 2px solid transparent;
+  font-weight: 600;
+  font-size: var(--text-small);
+  color: var(--muted);
+}
+.tabline a.on {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+.suggest {
+  background: linear-gradient(160deg, var(--accent-soft) 0%, var(--surface) 70%);
+  border-color: color-mix(in oklab, var(--accent) 22%, var(--border));
+  box-shadow: var(--shadow);
+}
+.reason {
+  font-size: var(--text-caption);
+  color: var(--muted);
+}
+.topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.topic {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0.375rem 0.75rem;
+  border-radius: var(--radius-pill);
+  font-size: var(--text-small);
+  font-weight: 600;
+  border: 1px solid transparent;
+}
+.topic::before {
+  content: "";
+  height: 0.5rem;
+  width: 0.5rem;
+  border-radius: var(--radius-pill);
+  background: currentColor;
+}
+.topic-solid { background: var(--live-soft); color: var(--live); }
+.topic-dev { background: var(--info-soft); color: var(--info); }
+.topic-need { background: var(--warn-soft); color: var(--warn); }
+.topic-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-3) var(--space-5);
+}
+.topic-row + .topic-row,
+details.topic-row + details.topic-row { border-top: 1px solid var(--border); }
+details.topic-row { display: block; }
+details.topic-row summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  align-items: center;
+  cursor: pointer;
+  list-style: none;
+}
+details.topic-row summary::-webkit-details-marker { display: none; }
+.stat-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+.stat-box {
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.stat-box b {
+  display: block;
+  font-size: 1.75rem;
+  line-height: 1.1;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 900px) {
+  .stat-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

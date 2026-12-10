@@ -37,93 +37,121 @@
         </div>
 
     <main class="main page page-wide">
-      <div class="stack">
-        <header class="row-between">
-          <div class="row-gap">
-            <span class="avatar avatar-lg">M</span>
-            <div>
-              <h1 class="t-display">Mia Chen</h1>
-              <p class="t-small t-muted">Age 9 · A2 · Tuesdays 16:30 · 45 min with Nadia</p>
-            </div>
-          </div>
-          <div class="row-gap">
-            <a class="btn btn-primary btn-sm btn-pill" href="lesson-new.html">Lesson with Mia</a>
-            <a class="btn btn-quiet btn-sm" href="student-progress.html">Progress</a>
-            <a class="btn btn-quiet btn-sm" href="student-pilot.html">Pilot</a>
-          </div>
-        </header>
+          <div class="stack">
+            <header class="row-between">
+              <div class="row-gap">
+                <span class="avatar avatar-lg">L</span>
+                <div>
+                  <h1 class="t-display">Leo Fischer</h1>
+                  <p class="t-small t-muted">Age 7 · A1 · Wednesdays 16:30 · with Nadia since September · mum Sofia</p>
+                </div>
+              </div>
+              <div class="row-gap">
+                <a class="btn btn-quiet btn-sm btn-pill" href="student.html">Game style: Story swap ▾</a>
+                <a class="btn btn-primary btn-sm btn-pill" href="lesson-new.html">Lesson with Leo</a>
+              </div>
+            </header>
+            <nav class="tabline">
+              <a class="on" href="student.html">Overview</a>
+              <a  href="student-progress.html">Progress</a>
+            </nav>
+            <div class="home-grid">
+              <div class="stack">
+                <!-- The one focal surface: the app's suggestions, labelled so they never read as facts. -->
+                <section class="card card-pad suggest">
+                  <div class="section-head">
+                    <h2 class="t-title">For the next lesson</h2>
+                    <span class="chip">Suggested · you decide</span>
+                  </div>
+                  <div class="rows" style="margin-top: var(--space-2)">
+                    <div class="row" style="padding-inline: 0">
+                      <div>
+                        <p class="t-small" style="font-weight: 600">The “th” sound at the start of words</p>
+                        <p class="reason">Missed in 2 lessons running · “fink”, “free” for three</p>
+                      </div>
+                      <a class="btn btn-soft btn-sm btn-pill" href="student.html">Add</a>
+                    </div>
+                    <div class="row" style="padding-inline: 0">
+                      <div>
+                        <p class="t-small" style="font-weight: 600">Past simple: saw, made</p>
+                        <p class="reason">“Went” is solid now · “seed” and “maked” in today’s lesson</p>
+                      </div>
+                      <a class="btn btn-soft btn-sm btn-pill" href="student.html">Add</a>
+                    </div>
+                  </div>
+                  <a class="btn btn-primary btn-sm btn-pill" href="copilot.html" style="margin-top: var(--space-3)">Plan Wed 16 Dec with Copilot</a>
+                </section>
 
-        <section class="card card-focus card-pad">
-          <div class="section-head">
-            <div>
-              <p class="t-eyebrow">Current programme</p>
-              <h2 class="t-title" style="margin-top: var(--space-2)">Story first — A2 Movers</h2>
-            </div>
-            <span class="pill pill-done">Week 6 of 10</span>
-          </div>
-          <p class="t-small t-muted" style="margin-top: var(--space-3)">
-            Mia retells a picture story each lesson; we repair the past tense and the words she reaches for.
-          </p>
-          <div class="row-gap" style="margin-top: var(--space-4)">
-            <span class="t-small">Next <strong>Tue 15 Dec, 16:30</strong></span>
-            <span class="t-small t-muted">Last Tue 8 Dec</span>
-            <span class="t-small t-muted">9 of 10 attended</span>
-          </div>
-        </section>
-        <div class="grid-2">
-          <section class="card card-pad">
-            <div class="section-head">
-              <h2 class="t-subtitle">Homework</h2>
-              <span class="tag tag-done">Sent by itself</span>
-            </div>
-            <p class="t-small t-muted" style="margin-top: var(--space-3)">
-              “Four answers about my week” went out after Tuesday’s lesson. Mia has done 2 of 4.
-            </p>
-            <div class="row-gap" style="margin-top: var(--space-4)">
-              <a class="btn btn-quiet btn-sm" href="quest.html">See what Mia sees</a>
-            </div>
-          </section>
+                <section class="card card-pad">
+                  <div class="section-head">
+                    <h2 class="t-title">What the lessons show</h2>
+                    <a class="btn btn-ghost btn-sm" href="student-progress.html">Why →</a>
+                  </div>
+                  <p class="t-eyebrow" style="margin-top: var(--space-4)">Strengths</p>
+                  <div class="topics" style="margin-top: var(--space-2)">
+                    <a class="topic topic-solid" href="student-progress.html">Telling a story</a>
+                    <a class="topic topic-solid" href="student-progress.html">Past simple: went</a>
+                    <a class="topic topic-solid" href="student-progress.html">I like / I have</a>
+                  </div>
+                  <p class="t-eyebrow" style="margin-top: var(--space-4)">Needs practice</p>
+                  <div class="topics" style="margin-top: var(--space-2)">
+                    <a class="topic topic-need" href="student-progress.html">/θ/ — think, three</a>
+                    <a class="topic topic-dev" href="student-progress.html">Past simple: saw, made</a>
+                  </div>
+                  <p class="t-small t-muted" style="margin-top: var(--space-4)"><strong style="color: var(--foreground)">Moved up this month:</strong> past simple “went”.</p>
+                </section>
 
-          <section class="card card-focus card-pad" id="note">
-            <div class="section-head">
-              <h2 class="t-subtitle">Weekly note to Elena</h2>
-              <span class="tag tag-info">Ready</span>
-            </div>
-            <p class="msg t-small" style="margin-top: var(--space-3)">
-              This week Mia retold “The lost kite” on her own and used “went” and “saw” without help. Next:
-              the words she reaches for when she describes people. Yes — reading it to her grandmother
-              on Sunday is perfect practice.
-            </p>
-            <p class="t-caption t-muted" style="margin-top: var(--space-2)">Answers Elena’s question from Tue 8 Dec · drafted from this week’s lessons</p>
-            <div class="row-gap" style="margin-top: var(--space-3)">
-              <a class="btn btn-primary btn-sm btn-pill" href="parent.html">Approve</a>
-              <a class="btn btn-ghost btn-sm" href="student.html">Edit</a>
-            </div>
-          </section>
-        </div>
+                <section class="card card-pad">
+                  <h2 class="t-title">Recent lessons</h2>
+                  <div class="rows" style="margin-top: var(--space-2)">
+                    <a class="row row-link" href="lesson-review.html" style="padding-inline: 0">
+                      <div><p class="t-small" style="font-weight: 600">“The lost kite” — told the first half alone</p><p class="t-caption t-muted">Today · lesson 14 · 41 min</p></div>
+                      <span class="tag tag-done">Homework sent</span>
+                    </a>
+                    <a class="row row-link" href="group-done.html" style="padding-inline: 0">
+                      <div><p class="t-small" style="font-weight: 600">Story club — “went” on the first try</p><p class="t-caption t-muted">Wed 2 Dec · group · 44 min</p></div>
+                      <span class="tag tag-done">Homework done</span>
+                    </a>
+                    <a class="row row-link" href="lesson-review.html" style="padding-inline: 0">
+                      <div><p class="t-small" style="font-weight: 600">Sound hunt and a picture story</p><p class="t-caption t-muted">Wed 2 Dec · lesson 13 · 40 min</p></div>
+                      <span class="tag tag-done">Homework done</span>
+                    </a>
+                  </div>
+                </section>
+              </div>
 
-        <section class="card card-pad">
-          <div class="section-head">
-            <h2 class="t-title">Recent lessons</h2>
-            
-          </div>
-          <div class="rows" style="margin-top: var(--space-2)">
-            <div class="minor">
-              <div>
-                <p class="t-small"><strong>“The lost kite”</strong> — retold alone, 11 new words</p>
-                <p class="t-caption t-muted">Tue 8 Dec · 44 min · <a href="lesson-review.html">Review</a></p>
+              <div class="stack">
+                <section class="card card-pad" id="note">
+                  <div class="section-head">
+                    <h2 class="t-subtitle">Weekly note to Sofia</h2>
+                    <span class="tag tag-info">Ready</span>
+                  </div>
+                  <p class="msg t-small" style="margin-top: var(--space-3)">Leo is telling stories on his own now — and this week he started catching his own mistakes. A big step at A1.</p>
+                  <p class="t-caption t-muted" style="margin-top: var(--space-2)">1 – 7 Dec · plus three things to try at home</p>
+                  <div class="row-gap" style="margin-top: var(--space-3)">
+                    <a class="btn btn-primary btn-sm btn-pill" href="parent.html">Approve</a>
+                    <a class="btn btn-ghost btn-sm" href="student.html">Edit</a>
+                  </div>
+                </section>
+
+                <section class="card card-pad">
+                  <div class="section-head">
+                    <h2 class="t-subtitle">Homework</h2>
+                    <span class="tag tag-done">Sent by itself</span>
+                  </div>
+                  <p class="t-small t-muted" style="margin-top: var(--space-2)">Five games from today’s lesson. Leo has finished 3.</p>
+                  <a class="btn btn-quiet btn-sm btn-pill" href="quest.html" style="margin-top: var(--space-3)">See what Leo sees</a>
+                </section>
+
+                <section class="card card-pad">
+                  <h2 class="t-subtitle">Working towards</h2>
+                  <p class="t-small" style="margin-top: var(--space-2)">Tell a short story in the past tense by February.</p>
+                  <p class="t-caption t-muted" style="margin-top: var(--space-2)">Plan: <a href="plan.html" style="color: var(--accent); font-weight: 600">Everyday stories</a> · card 3 of 6</p>
+                </section>
               </div>
             </div>
-            <div class="minor">
-              <div>
-                <p class="t-small">Past simple gap-fill, then a sound hunt for /θ/ · 41 min</p>
-                <p class="t-caption t-muted">Tue 1 Dec · <a href="lesson-review.html">Lesson</a></p>
-              </div>
-            </div>
           </div>
-        </section>
-      </div>
-    </main>
+        </main>
       </div>
     </div>
   </body>
