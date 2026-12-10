@@ -1273,3 +1273,114 @@ img.brand-mark {
   .lesson-grid { grid-template-columns: minmax(0, 1fr); }
   .timer { font-size: 2.5rem; }
 }
+
+/* v2 — group lesson: in the room, debrief per child, who said what -------- */
+
+.kids {
+  display: flex;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+.kid-chip {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4) var(--space-2) var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-weight: 600;
+  font-size: var(--text-small);
+}
+.kid-chip .avatar {
+  height: 1.75rem;
+  width: 1.75rem;
+  border-radius: var(--radius-pill);
+  font-size: var(--text-caption);
+}
+.tip {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--kid-yellow);
+  font-size: var(--text-small);
+  line-height: var(--leading-snug);
+}
+.tip strong { display: block; margin-bottom: 2px; }
+
+/* One tab per child in the group debrief. */
+.seg {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  padding: var(--space-1);
+  border-radius: var(--radius-lg);
+  background: var(--sunken);
+}
+.seg a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 2.75rem;
+  border-radius: var(--radius);
+  font-size: var(--text-small);
+  font-weight: 600;
+  color: var(--muted);
+}
+.seg a.on {
+  background: var(--surface);
+  color: var(--foreground);
+  box-shadow: var(--shadow-sm);
+}
+.seg small { font-weight: 500; color: var(--muted); }
+.seg .ok { color: var(--accent); }
+
+/* Who said what: one run of lines, one choice. */
+.run {
+  display: grid;
+  grid-template-columns: 3rem minmax(0, 1fr);
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+}
+.run + .run { border-top: 1px solid var(--border); }
+.run.check { background: color-mix(in oklab, var(--warn-soft) 70%, var(--surface)); }
+.run-time {
+  font-size: var(--text-caption);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  padding-top: 2px;
+}
+.run-lines p + p { margin-top: 2px; }
+.run.tutor .run-lines { color: var(--muted); }
+.who {
+  display: flex;
+  gap: var(--space-1);
+  flex-wrap: wrap;
+  margin-top: var(--space-2);
+}
+.who a {
+  padding: 0.25rem 0.75rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  color: var(--muted);
+}
+.who a.on {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+.why {
+  font-size: var(--text-caption);
+  color: var(--muted);
+  margin-top: var(--space-1);
+}
+.run.check .why { color: var(--warn); font-weight: 600; }
+.run.tutor { padding-block: var(--space-3); }
+.run.tutor .run-lines p.t-small { font-size: var(--text-caption); }
