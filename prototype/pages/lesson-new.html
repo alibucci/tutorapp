@@ -37,87 +37,68 @@
         </div>
 
     <main class="main page page-wide">
-      <div class="stack">
+      <div class="stack form-card">
         <header class="section-head">
           <div>
             <h1 class="t-display">New lesson</h1>
-            <p class="t-small t-muted" style="margin-top: var(--space-2)">Who it is, what level, how we play. Three taps and you are live.</p>
+            <p class="t-small t-muted" style="margin-top: var(--space-2)">Thirty seconds of setup, then nothing else until the lesson ends.</p>
           </div>
           <a class="btn btn-ghost btn-sm" href="home.html">Cancel</a>
         </header>
 
-        <section>
+        <section class="stack-sm">
           <div class="section-head">
-            <h2 class="t-title">1 · Student</h2>
+            <h2 class="t-title">Who</h2>
             <a class="btn btn-ghost btn-sm" href="lesson-group.html">Group lesson instead</a>
           </div>
-          <div class="grid-2" style="margin-top: var(--space-3)">
+          <div class="grid-2">
             <div class="choice choice-on">
               <span class="avatar">L</span>
-              <div><p class="t-subtitle">Leo Fischer</p><p class="t-caption t-muted">A1 · Wed 16:30 · today, next up</p></div>
+              <div><p class="t-subtitle">Leo Fischer</p><p class="t-caption t-muted">Today 16:30 · next up</p></div>
             </div>
             <div class="choice">
               <span class="avatar">M</span>
-              <div><p class="t-subtitle">Mia Chen</p><p class="t-caption t-muted">A2 · Tue 16:30 · story first</p></div>
+              <div><p class="t-subtitle">Mia Chen</p><p class="t-caption t-muted">Tue 16:30</p></div>
             </div>
             <div class="choice">
               <span class="avatar">N</span>
-              <div><p class="t-subtitle">Noah Baker</p><p class="t-caption t-muted">B1 · Thu 17:15 · debate</p></div>
+              <div><p class="t-subtitle">Noah Baker</p><p class="t-caption t-muted">Thu 17:15</p></div>
             </div>
             <div class="choice">
               <span class="avatar">A</span>
-              <div><p class="t-subtitle">Amara Okafor</p><p class="t-caption t-muted">B2 · Fri 15:00 · reading</p></div>
+              <div><p class="t-subtitle">Amara Okafor</p><p class="t-caption t-muted">Fri 15:00</p></div>
+            </div>
+            <div class="choice">
+              <span class="avatar">T</span>
+              <div><p class="t-subtitle">Tom Reed</p><p class="t-caption t-muted">Thu 16:00</p></div>
             </div>
           </div>
-        </section>
-        <section>
-          <div class="section-head">
-            <h2 class="t-title">2 · Level</h2>
-            <span class="t-small t-muted">defaults to what Leo has now</span>
-          </div>
-          <div class="row-gap" style="margin-top: var(--space-3)">
-            <a class="pill pill-done" href="lesson-new.html">A1</a>
-            <a class="pill" href="lesson-new.html">A2</a>
-            <a class="pill" href="lesson-new.html">B1</a>
-            <a class="pill" href="lesson-new.html">B2</a>
-            <a class="pill" href="lesson-new.html">C1</a>
-          </div>
+          <p class="tip"><strong>Both voices will be recorded</strong>Sofia Fischer agreed to it. Only the words are kept, never the audio.</p>
         </section>
 
-        <section>
-          <div class="section-head">
-            <h2 class="t-title">3 · Game style</h2>
-            <span class="t-small t-muted">last used 3 days ago</span>
-          </div>
-          <div class="grid-3" style="margin-top: var(--space-3)">
+        <section class="stack-sm">
+          <h2 class="t-title">What</h2>
+          <input class="field field-xl" value="The lost kite" aria-label="Lesson" />
+          <p class="t-caption t-muted">From the plan “Everyday stories”, lesson 3 of 6. After the lesson the summary shows what of it you reached. <a href="plans.html">Another lesson from the plan</a></p>
+        </section>
+
+        <section class="stack-sm">
+          <h2 class="t-title">Where</h2>
+          <div class="grid-2">
             <div class="choice choice-on">
-              <div><p class="t-subtitle">Story swap</p><p class="t-caption t-muted">He tells half, you tell half, then he closes it.</p></div>
+              <div><p class="t-subtitle">Online</p><p class="t-caption t-muted">Your mic is already apart from Leo's. Nothing to set up.</p></div>
             </div>
             <div class="choice">
-              <div><p class="t-subtitle">Sound hunt</p><p class="t-caption t-muted">Ten words hidden in one picture; /θ/ and /ð/ today.</p></div>
-            </div>
-            <div class="choice">
-              <div><p class="t-subtitle">Ask me anything</p><p class="t-caption t-muted">He interviews you, then flips it round.</p></div>
+              <div><p class="t-subtitle">In the room</p><p class="t-caption t-muted">Only speech close to your phone is written down.</p></div>
             </div>
           </div>
+          <p class="t-caption t-muted">Lesson in English · <a href="lesson-new.html">change</a></p>
         </section>
 
-        <section class="card card-focus card-pad">
-          <div class="section-head">
-            <div>
-              <p class="t-eyebrow">Ready</p>
-              <h2 class="t-title" style="margin-top: var(--space-2)">Leo Fischer · A1 · Story swap</h2>
-            </div>
-            <span class="pill pill-done">25 min</span>
-          </div>
-          <p class="t-small t-muted" style="margin-top: var(--space-3)">
-            Opens with “The lost kite”, repairs the past tense from Monday, ends on reading. Nothing records until you press start.
-          </p>
-          <div class="row-between" style="margin-top: var(--space-4)">
-            <a class="btn btn-ghost btn-sm" href="plans.html">Pick a plan instead</a>
-            <a class="btn btn-primary btn-lg" href="lesson.html">Start lesson</a>
-          </div>
-        </section>
+        <div class="row-between" style="margin-top: var(--space-2)">
+          <span class="t-small t-muted">Nothing records until you start.</span>
+          <a class="btn btn-primary btn-lg" href="lesson.html">Start lesson</a>
+        </div>
       </div>
     </main>
       </div>
