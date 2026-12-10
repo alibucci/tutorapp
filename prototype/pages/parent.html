@@ -3,79 +3,92 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>This week — aloudli prototype</title>
+    <title>Parent — aloudli prototype</title>
     <link rel="stylesheet" href="../assets/proto.css" />
   </head>
-  <body>
+  <body class="fam">
     <div class="proto-bar">
       <div class="page page-wide">
-        <span><strong>Prototype</strong> &nbsp;24 Parent</span>
+        <span><strong>Prototype</strong> &nbsp;24 Parent — weekly note</span>
         <a href="../index.html">All screens</a>
       </div>
     </div>
 
-    <main class="main page">
-      <div class="phone">
-        <header class="row-between">
-          <span class="brand">
-            <img class="brand-mark" src="../assets/mark.png" alt="" />
-            <span class="brand-name">This week</span>
-          </span>
-          <span class="tag tag-quiet">Noah · B1</span>
-        </header>
+    <div class="fam-wrap">
+      <header class="fam-head">
+        <img class="brand-mark" src="../assets/mark.png" alt="Aloudli" style="height: 2.25rem" />
+        <nav class="tabs" aria-label="Family pages">
+          <a href="quest.html">Leo</a>
+          <a class="on" href="parent.html">Parent</a>
+        </nav>
+        <a class="me" href="family-me.html" title="Family account">F</a>
+      </header>
 
-        <div class="stack" style="margin-top: var(--space-5)">
-          <div>
-            <p class="t-eyebrow">Week of 8 December</p>
-            <h1 class="t-display" style="margin-top: var(--space-2)">Noah's week</h1>
-            <p class="t-lead" style="margin-top: var(--space-3)">
-              Noah read a full page out loud on Monday.
-            </p>
-          </div>
-
-          <section class="card card-pad stack-sm">
-            <div class="section-head">
-              <h2 class="t-title">From Monday's lesson</h2>
-              <span class="t-caption t-muted">8 Dec</span>
-            </div>
-            <p class="t-body t-muted">
-              Past tenses, with two stories from his weekend. Noah still reaches for “did”
-              when he means “made” — we wrote both on a card he keeps by his desk.
-            </p>
-            <div class="row-gap">
-              <span class="tag tag-done">Past tenses</span>
-              <span class="tag tag-quiet">Speaking</span>
-            </div>
-          </section>
-
-          <section class="card">
-            <div class="row">
-              <div>
-                <p class="t-subtitle">Homework</p>
-                <p class="t-small t-muted">Story swap · finished today</p>
-              </div>
-              <span class="tag tag-done">Handed in</span>
-            </div>
-          </section>
-
-          <section class="card">
-            <div class="row">
-              <div>
-                <p class="t-subtitle">Next lesson</p>
-                <p class="t-small t-muted">Thursday, 11 December · 17:15</p>
-              </div>
-              <span class="tag tag-quiet">45 min</span>
-            </div>
-          </section>
-
-          <div class="stack-sm">
-            <a class="btn btn-quiet btn-block" href="family-me.html">Your settings</a>
-            <p class="t-caption t-muted">Name, email, and how often notes arrive.</p>
-          </div>
-
-          <p class="t-caption t-muted">Only you and Nadia can see this page.</p>
+      <article class="stack" style="margin-top: var(--space-8)">
+        <div class="row-between" style="align-items: flex-end">
+          <p class="t-eyebrow">Leo · 1 – 7 December</p>
         </div>
-      </div>
-    </main>
+        <div>
+          <p class="lead">Leo is telling stories on his own now — and this week he started catching his own mistakes. A big step at A1.</p>
+          <div class="signed">
+            <span class="avatar" style="height: 1.75rem; width: 1.75rem; font-size: var(--text-caption)">N</span>
+            Nadia, his tutor · approved Mon 8 Dec
+          </div>
+        </div>
+
+        <section class="card card-pad wins">
+          <h2 class="t-eyebrow">Going well</h2>
+          <ul class="list-plain" style="margin-top: var(--space-2)">
+            <li><span>⭐</span><span>Told the first half of “The lost kite” with no prompts — a first.</span></li>
+            <li><span>⭐</span><span>Heard himself say “goed” and changed it to “went”, twice.</span></li>
+            <li><span>⭐</span><span>Stayed 41 minutes, his longest lesson so far.</span></li>
+          </ul>
+        </section>
+
+        <section class="card card-pad">
+          <h2 class="t-eyebrow">Still working on</h2>
+          <ul class="list-plain" style="margin-top: var(--space-2)">
+            <li><span>·</span><span>The “th” sound — he says “fink” for “think”.</span></li>
+            <li><span>·</span><span>“Saw” and “made” — he knows them, but reaches for “seed” and “maked”.</span></li>
+          </ul>
+        </section>
+
+        <!-- The one accented surface: the only thing on the page a parent does. -->
+        <section class="card card-pad at-home">
+          <h2 class="t-title">Things to try at home</h2>
+          <ol>
+            <li><span class="badge badge-lg">1</span><span>Three sentences at bedtime, out loud: “I went…”, “I saw…”, “I made…”.</span></li>
+            <li><span class="badge badge-lg">2</span><span>Spot things that start with “th” — three, thumb, thank you. Tongue between the teeth.</span></li>
+            <li><span class="badge badge-lg">3</span><span>Ask him to tell you the kite story. He wants to change the ending — let him.</span></li>
+          </ol>
+        </section>
+
+        <section class="facts">
+          <div class="fact"><span class="t-small t-muted">Next lesson</span><b>Wed 16 Dec, 16:30</b></div>
+          <div class="fact"><span class="t-small t-muted">Games this week</span><b>3 of 5 finished</b></div>
+          <div class="fact"><span class="t-small t-muted">Lessons this week</span><b>1 held</b></div>
+        </section>
+
+        <section>
+          <h2 class="t-eyebrow">Earlier weeks</h2>
+          <div class="stack-sm" style="margin-top: var(--space-3)">
+            <details class="card card-pad">
+              <summary class="t-body" style="cursor: pointer; font-weight: 600">24 – 30 November</summary>
+              <p class="t-small t-muted" style="margin-top: var(--space-3)">Leo is more relaxed in lessons and answers in full sentences when he knows the words.</p>
+            </details>
+            <details class="card card-pad">
+              <summary class="t-body" style="cursor: pointer; font-weight: 600">17 – 23 November</summary>
+              <p class="t-small t-muted" style="margin-top: var(--space-3)">A good first month. Leo now says “I like” and “I have” without thinking about it.</p>
+            </details>
+          </div>
+        </section>
+
+        <section class="card card-pad">
+          <h2 class="t-eyebrow">What this page is based on</h2>
+          <p class="t-body" style="margin-top: var(--space-2)">4 lessons held, 3 with a note sent to you, 11 games finished.</p>
+          <p class="t-small t-muted" style="margin-top: var(--space-1)">Covers 10 November – 7 December. Only your family and Nadia can see this page.</p>
+        </section>
+      </article>
+    </div>
   </body>
 </html>

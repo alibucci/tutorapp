@@ -3,10 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Your settings — aloudli prototype</title>
+    <title>Family account — aloudli prototype</title>
     <link rel="stylesheet" href="../assets/proto.css" />
   </head>
-  <body>
+  <body class="fam">
     <div class="proto-bar">
       <div class="page page-wide">
         <span><strong>Prototype</strong> &nbsp;25 Family account</span>
@@ -14,68 +14,53 @@
       </div>
     </div>
 
-    <main class="main page">
-      <div class="phone">
-        <header class="row-between">
-          <span class="brand">
-            <img class="brand-mark" src="../assets/mark.png" alt="" />
-            <span class="brand-name">Your settings</span>
-          </span>
-          <span class="tag tag-quiet">Parent</span>
-        </header>
+    <div class="fam-wrap">
+      <header class="fam-head">
+        <img class="brand-mark" src="../assets/mark.png" alt="Aloudli" style="height: 2.25rem" />
+        <nav class="tabs" aria-label="Family pages">
+          <a href="quest.html">Leo</a>
+          <a  href="parent.html">Parent</a>
+        </nav>
+        <a class="me" href="family-me.html" title="Family account">F</a>
+      </header>
 
-        <div class="stack" style="margin-top: var(--space-5)">
-          <div class="row-gap">
-            <span class="avatar avatar-lg">H</span>
-            <div>
-              <h1 class="t-title">Helen Baker</h1>
-              <p class="t-small t-muted">Noah's mum · B1</p>
-            </div>
-          </div>
-
-          <section class="card">
-            <div class="rows">
-              <div class="row">
-                <div>
-                  <p class="t-small t-muted">Email</p>
-                  <p class="t-subtitle">helen.baker@example.com</p>
-                </div>
-              </div>
-              <div class="row">
-                <div>
-                  <p class="t-small t-muted">Child</p>
-                  <p class="t-subtitle">Noah Baker</p>
-                </div>
-                <span class="tag tag-quiet">B1</span>
-              </div>
-            </div>
-          </section>
-
-          <section class="stack-sm">
-            <h2 class="t-title">How often you get notes</h2>
-            <p class="t-small t-muted">Nadia approves every note before it reaches you.</p>
-            <div class="choice">
-              <p class="t-subtitle">After every lesson<br />
-                <span class="t-small t-muted">A short note within an hour of each lesson.</span></p>
-            </div>
-            <div class="choice choice-on">
-              <p class="t-subtitle">Once a week<br />
-                <span class="t-small t-muted">One longer note, Friday afternoons.</span></p>
-            </div>
-            <div class="choice">
-              <p class="t-subtitle">Only when something needs me<br />
-                <span class="t-small t-muted">No regular note. Nadia writes if something is missed.</span></p>
-            </div>
-          </section>
-
-          <div class="stack-sm">
-            <a class="btn btn-primary btn-lg btn-block" href="family-me.html">Save</a>
-            <a class="btn btn-ghost btn-block" href="parent.html">Back to this week</a>
-          </div>
-
-          <p class="t-caption t-muted">Your email is used for these notes only.</p>
+      <div class="stack" style="margin-top: var(--space-8)">
+        <div>
+          <h1 class="t-display">Family account</h1>
+          <p class="t-body t-muted" style="margin-top: var(--space-2)">One sign-in for Leo and for you.</p>
         </div>
+
+        <section class="card">
+          <div class="rows">
+            <div class="row">
+              <div><p class="t-small t-muted">Signs in as</p><p class="t-subtitle">fischer-family</p></div>
+            </div>
+            <div class="row">
+              <div><p class="t-small t-muted">Child</p><p class="t-subtitle">Leo Fischer</p></div>
+              <span class="chip">A1</span>
+            </div>
+            <div class="row">
+              <div><p class="t-small t-muted">Tutor</p><p class="t-subtitle">Nadia Petrov</p></div>
+              <span class="t-small t-muted">Wednesdays 16:30</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="card card-pad">
+          <h2 class="t-subtitle">Weekly notes</h2>
+          <p class="t-small t-muted" style="margin-top: var(--space-2)">
+            Once a week, on the Parent tab. Nadia reads and approves every note first.
+            Nothing is emailed — the note lives on this page.
+          </p>
+        </section>
+
+        <section class="card card-pad">
+          <h2 class="t-subtitle">Keep it one tap away</h2>
+          <p class="t-small t-muted" style="margin-top: var(--space-2)">On your phone: Share → Add to Home Screen. It opens straight on Leo’s page.</p>
+        </section>
+
+        <a class="btn btn-quiet btn-pill btn-block" href="../index.html">Sign out</a>
       </div>
-    </main>
+    </div>
   </body>
 </html>
