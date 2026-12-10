@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Review — aloudli prototype</title>
+    <link rel="stylesheet" href="../assets/proto.css" />
+  </head>
+  <body>
+    <div class="proto-bar">
+      <div class="page page-wide">
+        <span><strong>Prototype</strong> &nbsp;09 After the lesson</span>
+        <a href="../index.html">All screens</a>
+      </div>
+    </div>
+    <div class="shell">
+      <aside class="side">
+        <a href="home.html" aria-label="aloudli home"><img class="brand-logo" src="../assets/logo.png" alt="Aloudli" /></a>
+        <a class="btn btn-primary btn-pill btn-block" href="lesson-new.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> New lesson</a>
+        <nav class="side-nav">
+          <a class="is-active" href="home.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></a>
+          <a href="plans.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5z"/><path d="m3 13 9 5 9-5"/></svg><span>Plans</span></a>
+          <a href="groups.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c1.9.7 3.1 2.6 3.5 5.2"/></svg><span>Groups</span></a>
+          <a href="resources.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/></svg><span>Resources</span></a>
+          <div class="side-sep"></div>
+          <a href="copilot.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c.6 4.6 2.4 6.4 7 7-4.6.6-6.4 2.4-7 7-.6-4.6-2.4-6.4-7-7 4.6-.6 6.4-2.4 7-7z"/></svg><span>Copilot</span></a>
+        </nav>
+        <nav class="side-nav side-foot">
+          <a href="agency.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="1.5"/><path d="M9 7h1M14 7h1M9 11h1M14 11h1M10 21v-4h4v4"/></svg><span>Agency</span></a>
+          <a href="help.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5V14M12 17.2v.1"/></svg><span>Help</span></a>
+        </nav>
+      </aside>
+      <div>
+        <div class="topbar">
+          <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Search students, plans, resources…</span><kbd>⌘K</kbd></div>
+          <a class="me" href="account.html" title="Account">N</a>
+        </div>
+
+    <main class="main page page-wide">
+          <div class="stack">
+            <header class="row-between">
+              <div class="row-gap">
+                <span class="avatar avatar-lg">L</span>
+                <div>
+                  <h1 class="t-display">Leo’s lesson is done</h1>
+                  <p class="t-small t-muted">Lesson 14 · Wednesday 9 December · 41 minutes</p>
+                </div>
+              </div>
+              <ol class="flow">
+                <li class="done"><b>✓</b>Summary</li>
+                <li class="done"><b>✓</b>Homework</li>
+                <li class="now"><b>3</b>Parent</li>
+              </ol>
+            </header>
+
+            <div class="done-banner">✓ Homework went to Leo by itself at 17:18 — five games from today’s mistakes.</div>
+
+            <!-- The one focal surface: the only step left for the tutor. -->
+            <section class="card card-focus card-pad" id="parent">
+              <div class="section-head">
+                <div>
+                  <p class="t-eyebrow">Last step</p>
+                  <h2 class="t-title" style="margin-top: var(--space-2)">Message for Sofia, Leo’s mum</h2>
+                </div>
+                <span class="tag tag-warn">Not sent yet</span>
+              </div>
+              <p class="msg t-body" style="margin-top: var(--space-4)">
+                Hi Sofia! Leo told the first half of “The lost kite” all by himself today — a first. He also
+                caught “goed” → “went” on his own, twice. This week: three sentences a day out loud —
+                “I went…”, “I saw…”, “I made…”. His games are in his quest.
+              </p>
+              <div class="row-gap" style="margin-top: var(--space-4)">
+                <a class="btn btn-primary btn-pill" href="lesson-review.html">Copy for WeChat</a>
+                <a class="btn btn-quiet btn-pill" href="lesson-review.html">Edit</a>
+              </div>
+            </section>
+
+            <div class="grid-2">
+              <section class="card card-pad" id="homework">
+                <div class="section-head">
+                  <h2 class="t-title">Homework</h2>
+                  <span class="tag tag-done">Sent by itself</span>
+                </div>
+                <div class="rows" style="margin-top: var(--space-2)">
+                  <div class="row" style="padding-inline: 0"><span class="t-small">Story swap</span><span class="t-caption t-muted">3 min</span></div>
+                  <div class="row" style="padding-inline: 0"><span class="t-small">Sound hunt — /θ/</span><span class="t-caption t-muted">2 min</span></div>
+                  <div class="row" style="padding-inline: 0"><span class="t-small">Picture words</span><span class="t-caption t-muted">2 min</span></div>
+                  <div class="row" style="padding-inline: 0"><span class="t-small">The lost word</span><span class="t-caption t-muted">2 min</span></div>
+                  <div class="row" style="padding-inline: 0"><span class="t-small">Tell it back</span><span class="t-caption t-muted">1 min</span></div>
+                </div>
+                <div class="row-gap" style="margin-top: var(--space-3)">
+                  <a class="btn btn-soft btn-sm btn-pill" href="quest.html">See what Leo sees</a>
+                  <a class="btn btn-ghost btn-sm" href="lesson-review.html">Build different ones</a>
+                </div>
+                <p class="t-caption t-muted" style="margin-top: var(--space-2)">You can swap them until Leo starts.</p>
+              </section>
+
+              <section class="card card-pad" id="summary">
+                <div class="section-head">
+                  <h2 class="t-title">Summary</h2>
+                  <span class="t-caption t-muted">6 corrections · 9 new words</span>
+                </div>
+                <div class="rows" style="margin-top: var(--space-2)">
+                  <div class="row" style="padding-inline: 0">
+                    <div><p class="t-small">“I <strong>goed</strong>” → “I went”</p><p class="t-caption t-muted">fixed it himself after one nudge</p></div>
+                    <span class="tag tag-warn">Past tense</span>
+                  </div>
+                  <div class="row" style="padding-inline: 0">
+                    <div><p class="t-small">“<strong>fink</strong>” → “think”</p><p class="t-caption t-muted">right on the third try</p></div>
+                    <span class="tag tag-quiet">/θ/</span>
+                  </div>
+                  <div class="row" style="padding-inline: 0">
+                    <div><p class="t-small">“very big rain” → “heavy rain”</p><p class="t-caption t-muted">he liked this one</p></div>
+                    <span class="tag tag-quiet">Words</span>
+                  </div>
+                </div>
+                <p class="t-small" style="margin-top: var(--space-3)"><strong>Went well:</strong> told half the story with no prompts; longest lesson so far.</p>
+              </section>
+            </div>
+
+            <section class="card card-pad">
+              <div class="section-head">
+                <h2 class="t-title">Next time</h2>
+                <a class="btn btn-soft btn-sm btn-pill" href="copilot.html">Plan the next lesson</a>
+              </div>
+              <div class="rows" style="margin-top: var(--space-2)">
+                <div class="row" style="padding-inline: 0">
+                  <span class="t-small">Add topic <strong>/θ/ at the start of words</strong> — think, three, thirsty</span>
+                  <a class="btn btn-quiet btn-sm" href="lesson-review.html">Add</a>
+                </div>
+                <div class="row" style="padding-inline: 0">
+                  <span class="t-small">Mark <strong>past simple: went</strong> as learned</span>
+                  <a class="btn btn-quiet btn-sm" href="lesson-review.html">Mark</a>
+                </div>
+              </div>
+            </section>
+
+            <div class="row-between">
+              <a class="btn btn-ghost btn-sm" href="lesson-debrief.html">Correct the debrief</a>
+              <a class="btn btn-quiet btn-pill" href="student.html">Back to Leo’s page</a>
+            </div>
+          </div>
+        </main>
+      </div>
+    </div>
+  </body>
+</html>

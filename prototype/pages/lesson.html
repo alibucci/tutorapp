@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Lesson — aloudli prototype</title>
+    <link rel="stylesheet" href="../assets/proto.css" />
+  </head>
+  <body>
+    <div class="proto-bar">
+      <div class="page page-wide">
+        <span><strong>Prototype</strong> &nbsp;07 Lesson</span>
+        <a href="../index.html">All screens</a>
+      </div>
+    </div>
+    <div class="shell">
+      <aside class="side">
+        <a href="home.html" aria-label="aloudli home"><img class="brand-logo" src="../assets/logo.png" alt="Aloudli" /></a>
+        <a class="btn btn-primary btn-pill btn-block" href="lesson-new.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> New lesson</a>
+        <nav class="side-nav">
+          <a class="is-active" href="home.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></a>
+          <a href="plans.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5z"/><path d="m3 13 9 5 9-5"/></svg><span>Plans</span></a>
+          <a href="groups.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c1.9.7 3.1 2.6 3.5 5.2"/></svg><span>Groups</span></a>
+          <a href="resources.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/></svg><span>Resources</span></a>
+          <div class="side-sep"></div>
+          <a href="copilot.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c.6 4.6 2.4 6.4 7 7-4.6.6-6.4 2.4-7 7-.6-4.6-2.4-6.4-7-7 4.6-.6 6.4-2.4 7-7z"/></svg><span>Copilot</span></a>
+        </nav>
+        <nav class="side-nav side-foot">
+          <a href="agency.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="1.5"/><path d="M9 7h1M14 7h1M9 11h1M14 11h1M10 21v-4h4v4"/></svg><span>Agency</span></a>
+          <a href="help.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5V14M12 17.2v.1"/></svg><span>Help</span></a>
+        </nav>
+      </aside>
+      <div>
+        <div class="topbar">
+          <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Search students, plans, resources…</span><kbd>⌘K</kbd></div>
+          <a class="me" href="account.html" title="Account">N</a>
+        </div>
+
+    <main class="main page page-wide">
+          <div class="stack">
+            <header class="row-between">
+              <div class="row-gap">
+                <span class="avatar avatar-lg">L</span>
+                <div>
+                  <h1 class="t-display">Leo Fischer</h1>
+                  <p class="t-small t-muted">Lesson 14 · A1 · online · Story swap, “The lost kite”</p>
+                </div>
+              </div>
+              <span class="rec">Recording</span>
+            </header>
+
+            <!-- The one focal surface: the clock and the way out. -->
+            <section class="card card-focus card-pad">
+              <div class="row-between">
+                <div>
+                  <p class="timer">12:48</p>
+                  <p class="t-small t-muted" style="margin-top: var(--space-2)">Of 45 minutes. Only the words are kept — the audio is never stored.</p>
+                </div>
+                <div class="row-gap">
+                  <a class="btn btn-quiet btn-lg btn-pill" href="lesson.html">Pause</a>
+                  <a class="btn btn-primary btn-lg btn-pill" href="lesson-debrief.html">End lesson</a>
+                </div>
+              </div>
+              <ol class="flow" style="margin-top: var(--space-5)">
+                <li class="done"><b>✓</b>Story, half each</li>
+                <li class="now"><b>2</b>Past simple</li>
+                <li><b>3</b>Reading, page 4</li>
+              </ol>
+            </section>
+
+            <div class="lesson-grid">
+              <section class="card card-pad">
+                <div class="section-head">
+                  <h2 class="t-title">On Leo’s screen</h2>
+                  <span class="t-small t-muted">slide 3 of 6 · from “Everyday stories”</span>
+                </div>
+                <div class="slide" style="margin-top: var(--space-4)">
+                  <p class="slide-line">Yesterday I <span class="blank">&nbsp;</span> to the park.</p>
+                  <div class="row-gap" style="justify-content: center">
+                    <span class="word">went</span><span class="word">saw</span><span class="word">had</span><span class="word">made</span>
+                  </div>
+                </div>
+                <div class="row-between" style="margin-top: var(--space-4)">
+                  <a class="btn btn-ghost btn-sm" href="lesson.html">← Back</a>
+                  <a class="btn btn-soft btn-sm btn-pill" href="lesson.html">Put on Leo’s screen</a>
+                  <a class="btn btn-ghost btn-sm" href="lesson.html">Next →</a>
+                </div>
+              </section>
+
+              <div class="stack">
+                <section class="card card-pad">
+                  <div class="section-head">
+                    <h2 class="t-subtitle">Note to self</h2>
+                    <span class="t-caption t-muted">only you see it</span>
+                  </div>
+                  <textarea class="field" rows="4" style="margin-top: var(--space-3)" aria-label="Note to self">Caught “goed” himself twice. Wants to change the kite ending — ask him next time.</textarea>
+                </section>
+
+                <section class="card card-pad">
+                  <h2 class="t-subtitle">Heard just now</h2>
+                  <div class="rows" style="margin-top: var(--space-2)">
+                    <div class="minor">
+                      <span class="badge badge-sm">L</span>
+                      <p class="t-small">“The wind was very big and the kite goed away.”</p>
+                    </div>
+                    <div class="minor">
+                      <span class="badge badge-sm">N</span>
+                      <p class="t-small">“Almost — the kite <strong>went</strong> away.”</p>
+                    </div>
+                  </div>
+                </section>
+              </div>
+            </div>
+          </div>
+        </main>
+      </div>
+    </div>
+  </body>
+</html>

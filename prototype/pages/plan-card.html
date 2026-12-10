@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Plan card — aloudli prototype</title>
+    <link rel="stylesheet" href="../assets/proto.css" />
+  </head>
+  <body>
+    <div class="proto-bar">
+      <div class="page page-wide">
+        <span><strong>Prototype</strong> &nbsp;13 Plan card</span>
+        <a href="../index.html">All screens</a>
+      </div>
+    </div>
+
+    <div class="shell">
+      <aside class="side">
+        <a href="home.html" aria-label="aloudli home"><img class="brand-logo" src="../assets/logo.png" alt="Aloudli" /></a>
+        <a class="btn btn-primary btn-pill btn-block" href="lesson-new.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> New lesson</a>
+        <nav class="side-nav">
+          <a href="home.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></a>
+          <a class="is-active" href="plans.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5z"/><path d="m3 13 9 5 9-5"/></svg><span>Plans</span></a>
+          <a href="groups.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c1.9.7 3.1 2.6 3.5 5.2"/></svg><span>Groups</span></a>
+          <a href="resources.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/></svg><span>Resources</span></a>
+          <div class="side-sep"></div>
+          <a href="copilot.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c.6 4.6 2.4 6.4 7 7-4.6.6-6.4 2.4-7 7-.6-4.6-2.4-6.4-7-7 4.6-.6 6.4-2.4 7-7z"/></svg><span>Copilot</span></a>
+        </nav>
+        <nav class="side-nav side-foot">
+          <a href="agency.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="1.5"/><path d="M9 7h1M14 7h1M9 11h1M14 11h1M10 21v-4h4v4"/></svg><span>Agency</span></a>
+          <a href="help.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5V14M12 17.2v.1"/></svg><span>Help</span></a>
+        </nav>
+      </aside>
+      <div>
+        <div class="topbar">
+          <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Search students, plans, resources…</span><kbd>⌘K</kbd></div>
+          <a class="me" href="account.html" title="Account">N</a>
+        </div>
+
+    <main class="main page page-wide">
+          <div class="stack">
+            <header class="row-between">
+              <div>
+                <p class="t-eyebrow">Leo Fischer · lesson 4 of 6 · Wed 16 Dec</p>
+                <h1 class="t-display" style="margin-top: var(--space-2)">Saw and made</h1>
+                <p class="t-small t-muted" style="margin-top: var(--space-1)">30 min · Story swap · for: use “saw” and “made”</p>
+              </div>
+              <div class="row-gap">
+                <a class="btn btn-quiet btn-pill" href="plan.html">Back to the plan</a>
+                <a class="btn btn-primary btn-lg btn-pill" href="lesson.html">Start lesson</a>
+              </div>
+            </header>
+
+            <!-- The one focal surface: the slides Leo will see. -->
+            <section class="card card-pad">
+              <div class="section-head">
+                <h2 class="t-title">Slides</h2>
+                <span class="t-small t-muted">3 of 6 · what Leo sees</span>
+              </div>
+              <div class="slide" style="margin-top: var(--space-4)">
+                <p class="slide-line">At the zoo I <span class="blank">&nbsp;</span> a big lion.</p>
+                <div class="row-gap" style="justify-content: center">
+                  <span class="word">saw</span><span class="word">made</span><span class="word">seed</span>
+                </div>
+              </div>
+              <div class="thumbs" style="margin-top: var(--space-4)">
+                <a class="thumb-s" href="plan-card.html">Hello again!</a>
+                <a class="thumb-s" href="plan-card.html">Last time: the kite 🪁</a>
+                <a class="thumb-s on" href="plan-card.html">At the zoo I ___</a>
+                <a class="thumb-s" href="plan-card.html">I ___ a cake</a>
+                <a class="thumb-s" href="plan-card.html">Your story</a>
+                <a class="thumb-s" href="plan-card.html">Bye! ⭐</a>
+              </div>
+            </section>
+
+            <div class="grid-3">
+              <section class="card card-pad">
+                <h2 class="t-subtitle">Words</h2>
+                <div class="topics" style="margin-top: var(--space-3)">
+                  <span class="chip">saw</span><span class="chip">made</span><span class="chip">zoo</span><span class="chip">lion</span><span class="chip">cake</span>
+                </div>
+              </section>
+              <section class="card card-pad">
+                <h2 class="t-subtitle">Notes for you</h2>
+                <p class="t-small" style="margin-top: var(--space-2)">Start from the kite — he wants to change the ending. Model “saw” once, then let him try. Expect “seed”.</p>
+              </section>
+              <section class="card card-pad">
+                <h2 class="t-subtitle">What it checks</h2>
+                <ul class="list-plain" style="margin-top: var(--space-1)">
+                  <li><span>·</span><span class="t-small">Says “saw” in his own sentence</span></li>
+                  <li><span>·</span><span class="t-small">Says “made” in his own sentence</span></li>
+                </ul>
+              </section>
+            </div>
+
+            <div class="row-between">
+              <a class="btn btn-ghost btn-sm" href="plan-card.html">Make it again</a>
+              <a class="btn btn-ghost btn-sm" href="library.html">Save to library</a>
+            </div>
+          </div>
+        </main>
+      </div>
+    </div>
+  </body>
+</html>

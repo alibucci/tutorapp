@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Pilot — aloudli prototype</title>
+    <link rel="stylesheet" href="../assets/proto.css" />
+  </head>
+  <body>
+    <div class="proto-bar">
+      <div class="page page-wide">
+        <span><strong>Prototype</strong> &nbsp;04 Pilot — practice between lessons</span>
+        <a href="../index.html">All screens</a>
+      </div>
+    </div>
+    <div class="shell">
+      <aside class="side">
+        <a href="home.html" aria-label="aloudli home"><img class="brand-logo" src="../assets/logo.png" alt="Aloudli" /></a>
+        <a class="btn btn-primary btn-pill btn-block" href="lesson-new.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> New lesson</a>
+        <nav class="side-nav">
+          <a class="is-active" href="home.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></a>
+          <a href="plans.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5z"/><path d="m3 13 9 5 9-5"/></svg><span>Plans</span></a>
+          <a href="groups.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c1.9.7 3.1 2.6 3.5 5.2"/></svg><span>Groups</span></a>
+          <a href="resources.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/></svg><span>Resources</span></a>
+          <div class="side-sep"></div>
+          <a href="copilot.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c.6 4.6 2.4 6.4 7 7-4.6.6-6.4 2.4-7 7-.6-4.6-2.4-6.4-7-7 4.6-.6 6.4-2.4 7-7z"/></svg><span>Copilot</span></a>
+        </nav>
+        <nav class="side-nav side-foot">
+          <a href="agency.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="1.5"/><path d="M9 7h1M14 7h1M9 11h1M14 11h1M10 21v-4h4v4"/></svg><span>Agency</span></a>
+          <a href="help.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5V14M12 17.2v.1"/></svg><span>Help</span></a>
+        </nav>
+      </aside>
+      <div>
+        <div class="topbar">
+          <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Search students, plans, resources…</span><kbd>⌘K</kbd></div>
+          <a class="me" href="account.html" title="Account">N</a>
+        </div>
+
+    <main class="main page page-wide">
+          <div class="stack">
+            <header class="row-between">
+              <div class="row-gap">
+                <span class="avatar avatar-lg">L</span>
+                <div>
+                  <h1 class="t-display">Leo Fischer</h1>
+                  <p class="t-small t-muted">Age 7 · A1 · Wednesdays 16:30 · with Nadia since September · mum Sofia</p>
+                </div>
+              </div>
+              <div class="row-gap">
+                <a class="btn btn-quiet btn-sm btn-pill" href="student.html">Game style: Minecraft ▾</a>
+                <a class="btn btn-primary btn-sm btn-pill" href="lesson-new.html">Lesson with Leo</a>
+              </div>
+            </header>
+            <nav class="tabline">
+              <a href="student.html">Overview</a>
+              <a href="student-progress.html">Progress</a>
+              <a class="on" href="student-pilot.html">Pilot</a>
+            </nav>
+
+            <div class="row-between">
+              <div>
+                <h2 class="t-title">Pilot: practice between lessons</h2>
+                <p class="t-small t-muted" style="margin-top: var(--space-1)">Started Mon 16 Nov · 4 weeks · this is week 4. Only what the app recorded — what Sofia says goes in the notes.</p>
+              </div>
+              <span class="row-gap" style="gap: var(--space-1)"><a class="btn btn-ghost btn-sm" href="student-pilot.html">Change</a><a class="btn btn-ghost btn-sm" href="student-pilot.html">End the pilot</a></span>
+            </div>
+
+            <!-- The one focal surface: the weeks side by side. -->
+            <section class="card" style="overflow-x: auto">
+              <table class="tbl">
+                <thead><tr><th></th><th>16 Nov</th><th>23 Nov</th><th>30 Nov</th><th class="now">7 Dec</th><th>All</th></tr></thead>
+                <tbody>
+                  <tr><td>Finished<small>of homework and reviews sent</small></td><td>4 of 5</td><td>5 of 5</td><td>4 of 6</td><td class="now">3 of 5</td><td class="all">16 of 21</td></tr>
+                  <tr><td>Time to finish<small>middle value, sent to last game</small></td><td>31 h</td><td>22 h</td><td>26 h</td><td class="now">19 h</td><td class="all">24 h</td></tr>
+                  <tr><td>Right first time<small>marked answers only</small></td><td>64%</td><td>71%</td><td>69%</td><td class="now">78%</td><td class="all">71%</td></tr>
+                  <tr><td>Retention<small>earlier material, in reviews</small></td><td>—</td><td>60%</td><td>67%</td><td class="now">75%</td><td class="all">68%</td></tr>
+                  <tr><td>Mistakes<small>and how many came back</small></td><td>9 (—)</td><td>7 (3 again)</td><td>8 (2 again)</td><td class="now">5 (1 again)</td><td class="all">29 (6 again)</td></tr>
+                  <tr><td>Active days<small>a game was finished</small></td><td>3</td><td>4</td><td>3</td><td class="now">3</td><td class="all">13</td></tr>
+                  <tr><td>Replays<small>played again by choice</small></td><td>1</td><td>3</td><td>2</td><td class="now">4</td><td class="all">10</td></tr>
+                  <tr><td>Your work<small>approved · rebuilt · briefs</small></td><td>1 · 0 · 1</td><td>1 · 1 · 0</td><td>1 · 0 · 0</td><td class="now">1 · 0 · 1</td><td class="all">4 · 1 · 2</td></tr>
+                  <tr><td>AI cost<small>all (practice)</small></td><td>$0.21 ($0.12)</td><td>$0.19 ($0.11)</td><td>$0.24 ($0.14)</td><td class="now">$0.18 ($0.10)</td><td class="all">$0.82 ($0.47)</td></tr>
+                </tbody>
+              </table>
+            </section>
+
+            <section>
+              <h2 class="t-title">Notes, week by week</h2>
+              <div class="card card-pad" style="margin-top: var(--space-3)">
+                <p class="t-eyebrow">This week · 7 Dec</p>
+                <div class="grid-2" style="margin-top: var(--space-3)">
+                  <div>
+                    <label class="label" for="psaid">Sofia said</label>
+                    <textarea class="field" id="psaid" rows="2">He does the games in the car before school. Asked for “the kite one” again.</textarea>
+                  </div>
+                  <div>
+                    <label class="label" for="tsaw">You saw</label>
+                    <textarea class="field" id="tsaw" rows="2" placeholder="Enjoyed it? Too long? Easier in the lesson?"></textarea>
+                  </div>
+                </div>
+                <a class="btn btn-soft btn-sm btn-pill" href="student-pilot.html" style="margin-top: var(--space-3)">Save notes</a>
+              </div>
+              <details class="card card-pad" style="margin-top: var(--space-3)">
+                <summary class="t-body" style="cursor: pointer; font-weight: 600">30 Nov</summary>
+                <p class="t-small" style="margin-top: var(--space-3)"><strong>Sofia:</strong> One evening he cried at the sound game — too long. <strong>You:</strong> Cut it to four words.</p>
+              </details>
+            </section>
+          </div>
+        </main>
+      </div>
+    </div>
+  </body>
+</html>

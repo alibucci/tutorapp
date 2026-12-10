@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Copilot — aloudli prototype</title>
+    <link rel="stylesheet" href="../assets/proto.css" />
+  </head>
+  <body>
+    <div class="proto-bar">
+      <div class="page page-wide">
+        <span><strong>Prototype</strong> &nbsp;15 Copilot</span>
+        <a href="../index.html">All screens</a>
+      </div>
+    </div>
+
+    <div class="shell">
+      <aside class="side">
+        <a href="home.html" aria-label="aloudli home"><img class="brand-logo" src="../assets/logo.png" alt="Aloudli" /></a>
+        <a class="btn btn-primary btn-pill btn-block" href="lesson-new.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> New lesson</a>
+        <nav class="side-nav">
+          <a href="home.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></a>
+          <a href="plans.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5z"/><path d="m3 13 9 5 9-5"/></svg><span>Plans</span></a>
+          <a href="groups.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c1.9.7 3.1 2.6 3.5 5.2"/></svg><span>Groups</span></a>
+          <a href="resources.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/></svg><span>Resources</span></a>
+          <div class="side-sep"></div>
+          <a class="is-active" href="copilot.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c.6 4.6 2.4 6.4 7 7-4.6.6-6.4 2.4-7 7-.6-4.6-2.4-6.4-7-7 4.6-.6 6.4-2.4 7-7z"/></svg><span>Copilot</span></a>
+        </nav>
+        <nav class="side-nav side-foot">
+          <a href="agency.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="1.5"/><path d="M9 7h1M14 7h1M9 11h1M14 11h1M10 21v-4h4v4"/></svg><span>Agency</span></a>
+          <a href="help.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5V14M12 17.2v.1"/></svg><span>Help</span></a>
+        </nav>
+      </aside>
+      <div>
+        <div class="topbar">
+          <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Search students, plans, resources…</span><kbd>⌘K</kbd></div>
+          <a class="me" href="account.html" title="Account">N</a>
+        </div>
+
+    <main class="main page page-wide">
+          <div class="stack">
+            <header class="row-between" style="align-items: flex-end">
+              <div>
+                <h1 class="t-display">Copilot</h1>
+                <p class="t-small t-muted" style="margin-top: var(--space-1)">Ask about a child, draft a lesson or change one. You see every change first; it never sends or publishes anything.</p>
+              </div>
+              <div class="ctx">
+                <a href="copilot.html"><small>Talking about</small>Leo Fischer ▾</a>
+                <a href="copilot.html"><small>Working on</small>Saw and made ▾</a>
+              </div>
+            </header>
+
+            <div class="home-grid">
+              <!-- The one focal surface: the conversation and the change it proposes. -->
+              <section class="card card-pad">
+                <div class="chat">
+                  <p class="bubble bubble-me">Slide 3 is too easy for him now. Can you add a second gap with “made”?</p>
+                  <p class="bubble bubble-ai">Yes — one slide, two gaps, both from his own story. “Seed” stays as the wrong choice, since he still reaches for it.</p>
+
+                  <div class="card card-pad proposal">
+                    <div class="section-head">
+                      <p class="t-eyebrow">Proposed change · Saw and made, slide 3</p>
+                      <span class="tag tag-quiet">Not applied</span>
+                    </div>
+                    <dl class="change" style="margin-top: var(--space-3)">
+                      <dt>Was</dt><dd class="was">At the zoo I ___ a big lion.</dd>
+                      <dt>Becomes</dt><dd>At the zoo I ___ a big lion. Then I ___ a lion cake!</dd>
+                      <dt>Choices</dt><dd>saw · made · seed</dd>
+                    </dl>
+                    <div class="slide" style="margin-top: var(--space-4); min-height: 9rem; padding: var(--space-5)">
+                      <p class="slide-line" style="font-size: 1.25rem">At the zoo I <span class="blank">&nbsp;</span> a big lion.<br />Then I <span class="blank">&nbsp;</span> a lion cake!</p>
+                    </div>
+                    <div class="row-gap" style="margin-top: var(--space-4)">
+                      <a class="btn btn-primary btn-sm btn-pill" href="plan-card.html">Apply this change</a>
+                      <a class="btn btn-quiet btn-sm btn-pill" href="copilot.html">Discard</a>
+                      <a class="btn btn-ghost btn-sm" href="copilot.html">Preview again</a>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="topics" style="margin-top: var(--space-6)">
+                  <a class="chip" href="copilot.html">Make it easier</a>
+                  <a class="chip" href="copilot.html">Add a listening slide</a>
+                  <a class="chip" href="copilot.html">Draft the next lesson</a>
+                  <a class="chip" href="copilot.html">How is Leo doing with /θ/?</a>
+                </div>
+                <div class="composer" style="margin-top: var(--space-3)">
+                  <span>Ask about Leo or this lesson…</span>
+                  <a class="go" href="copilot.html" aria-label="Send">→</a>
+                </div>
+              </section>
+
+              <div class="stack">
+                <section class="card card-pad">
+                  <h2 class="t-subtitle">What the evidence says</h2>
+                  <div class="ev" style="margin-top: var(--space-3)">
+                    <span class="tag tag-done">Observed</span>
+                    <p class="t-small" style="margin-top: var(--space-2)">“Went” right in lessons 13 and 14. /θ/ missed in both.</p>
+                  </div>
+                  <div class="ev">
+                    <span class="tag tag-quiet">Your observation</span>
+                    <p class="t-small" style="margin-top: var(--space-2)">“Wants to change the kite ending.”</p>
+                  </div>
+                  <div class="ev">
+                    <span class="tag tag-info">AI interpretation · not a fact</span>
+                    <p class="t-small" style="margin-top: var(--space-2)">He may be ready for two past verbs in one sentence.</p>
+                  </div>
+                </section>
+
+                <section class="card card-pad">
+                  <h2 class="t-subtitle">Earlier</h2>
+                  <div class="rows" style="margin-top: var(--space-2)">
+                    <a class="row row-link" href="copilot.html" style="padding-inline: 0"><span class="t-small">Leo · a lesson for the zoo trip</span><span class="t-caption t-muted">Mon</span></a>
+                    <a class="row row-link" href="copilot.html" style="padding-inline: 0"><span class="t-small">Mia · describing people</span><span class="t-caption t-muted">Sun</span></a>
+                    <a class="row row-link" href="copilot.html" style="padding-inline: 0"><span class="t-small">Story club · fixed order</span><span class="t-caption t-muted">2 Dec</span></a>
+                  </div>
+                </section>
+              </div>
+            </div>
+          </div>
+        </main>
+      </div>
+    </div>
+  </body>
+</html>
