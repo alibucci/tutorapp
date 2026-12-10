@@ -18,14 +18,14 @@
       <div class="page page-wide header-inner">
         <a class="brand" href="admin.html">
           <img class="brand-logo" src="../assets/logo.png" alt="Aloudli" />
-          <span class="tag tag-quiet">Admin</span>
+          <span class="tag tag-quiet">Administration</span>
         </a>
-        <nav class="nav">
-          <a class="btn btn-ghost btn-sm is-active" href="admin.html">Overview</a>
-          <a class="btn btn-ghost btn-sm" href="admin-learning.html">Learning</a>
-          <a class="btn btn-ghost btn-sm" href="admin-usage.html">Usage</a>
-          <a class="btn btn-ghost btn-sm" href="../index.html">Sign out</a>
+        <nav class="admin-nav">
+          <a class="is-active" href="admin.html">Tutors and agencies</a>
+          <a href="admin-learning.html">Learning</a>
+          <a href="admin-usage.html">Usage</a>
         </nav>
+        <a class="btn btn-ghost btn-sm" href="../index.html">Sign out</a>
       </div>
     </header>
 
@@ -33,81 +33,44 @@
       <div class="stack-lg">
         <div class="section-head">
           <div>
-            <p class="t-eyebrow">Tutor · Bright Lane</p>
+            <a class="t-small t-muted" href="admin.html">← Tutors and agencies</a>
             <h1 class="t-display" style="margin-top: var(--space-2)">Nadia Petrov</h1>
+            <p class="t-body t-muted" style="margin-top: var(--space-2)">nadia@example.com · <a href="admin-agency.html">Bright Minds Tutoring</a>, admin</p>
           </div>
           <div class="row-gap">
-            <span class="pill">12 students</span>
-            <a class="btn btn-quiet btn-sm" href="admin-agency.html">Bright Lane</a>
+            <button class="btn btn-ghost btn-sm" type="button">Reset password</button>
+            <button class="btn btn-ghost btn-sm" type="button">Suspend</button>
           </div>
         </div>
 
-        <section class="card card-focus card-pad">
-          <div class="row-between">
-            <div class="row-gap">
-              <span class="avatar avatar-lg">NP</span>
-              <div>
-                <p class="t-subtitle">Bright Lane · Manchester</p>
-                <p class="t-small t-muted">Joined September 2024 · teaches A1–B1</p>
-                <p class="t-small t-muted">Last lesson today, 09:12 with Mia Chen</p>
+        <section class="stack">
+          <h2 class="t-title">Students (5)</h2>
+          <div class="card">
+            <div class="rows">
+              <div class="row">
+                <div><p class="t-subtitle">Leo Fischer</p><p class="t-small t-muted">Minecraft · has sign-in · consent on file</p></div>
+                <span class="t-small t-muted">14 lessons · last 3 Dec</span>
+              </div>
+              <div class="row">
+                <div><p class="t-subtitle">Mia Chen</p><p class="t-small t-muted">Fairy tale · has sign-in · consent on file</p></div>
+                <span class="t-small t-muted">11 lessons · last 3 Dec</span>
+              </div>
+              <div class="row">
+                <div><p class="t-subtitle">Tom Reed</p><p class="t-small t-muted">Basketball · has sign-in · consent on file</p></div>
+                <span class="t-small t-muted">9 lessons · last 3 Dec</span>
+              </div>
+              <div class="row">
+                <div><p class="t-subtitle">Amara Okafor</p><p class="t-small t-muted">Zootopia · has sign-in</p></div>
+                <span class="t-small t-muted">4 lessons · last 5 Dec</span>
+              </div>
+              <div class="row">
+                <div><p class="t-subtitle">Ana Silva</p><p class="t-small t-muted">Clean · no sign-in</p></div>
+                <span class="t-small t-muted">0 lessons</span>
               </div>
             </div>
-            <div>
-              <p class="t-eyebrow">Lessons this month</p>
-              <p class="stat" style="margin-top: var(--space-2)">8</p>
-              <p class="t-caption t-muted">of 9 planned</p>
-            </div>
           </div>
+          <p class="t-caption t-muted">Names and counts only. Lessons, transcripts and notes stay with the tutor.</p>
         </section>
-
-        <section class="card card-pad">
-          <div class="section-head">
-            <h2 class="t-title">Usage this month</h2>
-            
-          </div>
-          <div class="rows" style="margin-top: var(--space-3)">
-            <div class="row" style="padding-inline: 0"><span class="t-small">Lesson minutes</span><span class="t-small t-num">318</span></div>
-            <div class="row" style="padding-inline: 0"><span class="t-small">Minutes this week</span><span class="t-small t-num">112</span></div>
-            <div class="row" style="padding-inline: 0"><span class="t-small">Debriefs saved</span><span class="t-small t-num">6 of 8</span></div>
-            <div class="row" style="padding-inline: 0"><span class="t-small">Estimated cost</span><span class="t-small t-num">$15.20</span></div>
-          </div>
-          <p class="t-caption t-muted" style="margin-top: var(--space-3)">Cost is estimated from speech minutes and debriefs, about $1.90 per lesson.</p>
-        </section>
-
-        <section class="card card-pad">
-          <div class="section-head">
-            <h2 class="t-title">Recent lessons</h2>
-            <span class="t-small t-muted">December</span>
-          </div>
-          <div class="rows" style="margin-top: var(--space-3)">
-            <div class="row" style="padding-inline: 0">
-              <div>
-                <p class="t-small"><strong>Mia Chen</strong> · “Past tenses — story swap”</p>
-                <p class="t-caption t-muted">Mon 8 Dec, 16:30 · 42 minutes</p>
-              </div>
-              <span class="tag tag-done">Debrief saved</span>
-            </div>
-            <div class="row" style="padding-inline: 0">
-              <div>
-                <p class="t-small"><strong>Noah Baker</strong> · “What if — conditionals”</p>
-                <p class="t-caption t-muted">Mon 8 Dec, 17:15 · 38 minutes</p>
-              </div>
-              <span class="tag tag-done">Debrief saved</span>
-            </div>
-            <div class="row" style="padding-inline: 0">
-              <div>
-                <p class="t-small"><strong>Mia Chen</strong> · “Story swap, second try”</p>
-                <p class="t-caption t-muted">Thu 4 Dec, 16:30 · 35 minutes</p>
-              </div>
-              <span class="tag tag-warn">Debrief missing</span>
-            </div>
-          </div>
-        </section>
-
-        <div class="row-between">
-          <p class="t-small t-muted">Week of 8 December · Bright Lane</p>
-          
-        </div>
       </div>
     </main>
   </body>

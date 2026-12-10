@@ -3,13 +3,13 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Admin overview — aloudli prototype</title>
+    <title>Tutors and agencies — aloudli prototype</title>
     <link rel="stylesheet" href="../assets/proto.css" />
   </head>
   <body>
     <div class="proto-bar">
       <div class="page page-wide">
-        <span><strong>Prototype</strong> &nbsp;26 Admin overview</span>
+        <span><strong>Prototype</strong> &nbsp;26 Tutors and agencies</span>
         <a href="../index.html">All screens</a>
       </div>
     </div>
@@ -18,87 +18,88 @@
       <div class="page page-wide header-inner">
         <a class="brand" href="admin.html">
           <img class="brand-logo" src="../assets/logo.png" alt="Aloudli" />
-          <span class="tag tag-quiet">Admin</span>
+          <span class="tag tag-quiet">Administration</span>
         </a>
-        <nav class="nav">
-          <a class="btn btn-ghost btn-sm is-active" href="admin.html">Overview</a>
-          <a class="btn btn-ghost btn-sm" href="admin-learning.html">Learning</a>
-          <a class="btn btn-ghost btn-sm" href="admin-usage.html">Usage</a>
-          <a class="btn btn-ghost btn-sm" href="../index.html">Sign out</a>
+        <nav class="admin-nav">
+          <a class="is-active" href="admin.html">Tutors and agencies</a>
+          <a href="admin-learning.html">Learning</a>
+          <a href="admin-usage.html">Usage</a>
         </nav>
+        <a class="btn btn-ghost btn-sm" href="../index.html">Sign out</a>
       </div>
     </header>
 
     <main class="main page page-wide">
       <div class="stack-lg">
-        <div class="section-head">
-          <div>
-            <p class="t-eyebrow">Week of 8 December</p>
-            <h1 class="t-display" style="margin-top: var(--space-2)">Platform overview</h1>
-          </div>
-          
+        <div>
+          <p class="t-eyebrow">Administration</p>
+          <h1 class="t-display" style="margin-top: var(--space-2)">Tutors and agencies</h1>
+          <p class="t-body t-muted" style="margin-top: var(--space-2)">Nobody signs up on their own. Every account starts here.</p>
         </div>
 
-        <section class="card card-focus card-pad">
-          <p class="t-eyebrow">Lessons taught this week</p>
-          <p class="stat" style="margin-top: var(--space-2)">17</p>
-          <p class="t-small t-muted" style="margin-top: var(--space-2)">624 minutes since Monday, across three agencies. Four more lessons are booked before Friday.</p>
+        <section class="stack">
+          <div class="section-head">
+            <h2 class="t-title">Tutors</h2>
+            <span class="t-small t-muted">8 tutors</span>
+          </div>
+          <form class="card card-pad add-line" onsubmit="return false">
+            <input class="field" placeholder="Name" aria-label="Name" />
+            <input class="field" type="email" placeholder="Email" aria-label="Email" />
+            <button class="btn btn-primary" type="submit">Create account</button>
+          </form>
+          <div class="card">
+            <div class="rows">
+              <a class="row row-link" href="admin-tutor.html">
+                <div class="row-gap"><span class="avatar">N</span><div><p class="t-subtitle">Nadia Petrov</p><p class="t-small t-muted">nadia@example.com · Bright Minds Tutoring</p></div></div>
+                <span class="t-small t-muted">5 students</span>
+              </a>
+              <a class="row row-link" href="admin-tutor.html">
+                <div class="row-gap"><span class="avatar">D</span><div><p class="t-subtitle">Dmitri Sokolov</p><p class="t-small t-muted">dmitri@example.com · Bright Minds Tutoring</p></div></div>
+                <span class="t-small t-muted">8 students</span>
+              </a>
+              <a class="row row-link" href="admin-tutor.html">
+                <div class="row-gap"><span class="avatar">P</span><div><p class="t-subtitle">Pavel Novak</p><p class="t-small t-muted">pavel@example.com · Bright Minds Tutoring</p></div></div>
+                <div class="row-gap"><span class="tag tag-warn">Password not changed yet</span><span class="t-small t-muted">0 students</span></div>
+              </a>
+              <a class="row row-link" href="admin-tutor.html">
+                <div class="row-gap"><span class="avatar">S</span><div><p class="t-subtitle">Sam Whitfield</p><p class="t-small t-muted">sam@example.com · Northside English</p></div></div>
+                <span class="t-small t-muted">7 students</span>
+              </a>
+              <a class="row row-link" href="admin-tutor.html">
+                <div class="row-gap"><span class="avatar">I</span><div><p class="t-subtitle">Ida Larsen</p><p class="t-small t-muted">ida@example.com · no agency</p></div></div>
+                <div class="row-gap"><span class="tag tag-quiet">Suspended</span><span class="t-small t-muted">2 students</span></div>
+              </a>
+            </div>
+          </div>
+          <a class="t-small" href="#">Show all 8</a>
         </section>
 
-        <div class="grid-3">
-          <div class="card card-pad">
-            <p class="t-eyebrow">Agencies</p>
-            <p class="t-display" style="margin-top: var(--space-2)">3</p>
-            <p class="t-small t-muted" style="margin-top: var(--space-1)">One at capacity, one growing</p>
-          </div>
-          <div class="card card-pad">
-            <p class="t-eyebrow">Tutors</p>
-            <p class="t-display" style="margin-top: var(--space-2)">8</p>
-            <p class="t-small t-muted" style="margin-top: var(--space-1)">Seven taught this week</p>
-          </div>
-          <div class="card card-pad">
-            <p class="t-eyebrow">Students</p>
-            <p class="t-display" style="margin-top: var(--space-2)">47</p>
-            <p class="t-small t-muted" style="margin-top: var(--space-1)">47 of 58 seats taken</p>
-          </div>
-        </div>
-
-        <section>
+        <section class="stack">
           <div class="section-head">
             <h2 class="t-title">Agencies</h2>
-            <span class="t-small t-muted">Seat usage this week</span>
+            <span class="t-small t-muted">2 open · 1 archived</span>
           </div>
-          <div class="card" style="margin-top: var(--space-4)">
+          <form class="card card-pad add-line" onsubmit="return false">
+            <input class="field" placeholder="Agency name" aria-label="Agency name" />
+            <button class="btn btn-primary" type="submit">Add an agency</button>
+          </form>
+          <div class="card">
             <div class="rows">
               <a class="row row-link" href="admin-agency.html">
-                <div class="row-gap">
-                  <span class="avatar">B</span>
-                  <div><p class="t-subtitle">Bright Lane</p><p class="t-small t-muted">3 tutors · Manchester</p></div>
-                </div>
-                <div class="row-gap"><span class="t-small t-muted t-num">21 / 24 seats</span><span class="tag tag-done">Healthy</span></div>
+                <div class="row-gap"><span class="avatar">B</span><div><p class="t-subtitle">Bright Minds Tutoring</p><p class="t-small t-muted">5 tutors · admin Nadia Petrov</p></div></div>
+                <span class="t-small t-muted">22 learners</span>
               </a>
               <a class="row row-link" href="admin-agency.html">
-                <div class="row-gap">
-                  <span class="avatar">N</span>
-                  <div><p class="t-subtitle">Northside English</p><p class="t-small t-muted">3 tutors · Leeds</p></div>
-                </div>
-                <div class="row-gap"><span class="t-small t-muted t-num">18 / 18 seats</span><span class="tag tag-warn">At capacity</span></div>
+                <div class="row-gap"><span class="avatar">N</span><div><p class="t-subtitle">Northside English</p><p class="t-small t-muted">2 tutors · admin Sam Whitfield</p></div></div>
+                <span class="t-small t-muted">11 learners</span>
               </a>
               <a class="row row-link" href="admin-agency.html">
-                <div class="row-gap">
-                  <span class="avatar">K</span>
-                  <div><p class="t-subtitle">Kite &amp; Co</p><p class="t-small t-muted">2 tutors · Bristol</p></div>
-                </div>
-                <div class="row-gap"><span class="t-small t-muted t-num">8 / 16 seats</span><span class="tag tag-info">Growing</span></div>
+                <div class="row-gap"><span class="avatar">K</span><div><p class="t-subtitle">Kite &amp; Co</p><p class="t-small t-muted">No tutors</p></div></div>
+                <span class="tag tag-quiet">Archived</span>
               </a>
             </div>
           </div>
         </section>
-
-        <div class="row-between">
-          <p class="t-small t-muted">Sample data — nothing here is live.</p>
-          
-        </div>
       </div>
     </main>
   </body>

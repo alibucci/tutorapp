@@ -3,13 +3,13 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Usage and spend — aloudli prototype</title>
+    <title>Usage — aloudli prototype</title>
     <link rel="stylesheet" href="../assets/proto.css" />
   </head>
   <body>
     <div class="proto-bar">
       <div class="page page-wide">
-        <span><strong>Prototype</strong> &nbsp;30 Usage and spend</span>
+        <span><strong>Prototype</strong> &nbsp;30 Usage</span>
         <a href="../index.html">All screens</a>
       </div>
     </div>
@@ -18,14 +18,14 @@
       <div class="page page-wide header-inner">
         <a class="brand" href="admin.html">
           <img class="brand-logo" src="../assets/logo.png" alt="Aloudli" />
-          <span class="tag tag-quiet">Admin</span>
+          <span class="tag tag-quiet">Administration</span>
         </a>
-        <nav class="nav">
-          <a class="btn btn-ghost btn-sm" href="admin.html">Overview</a>
-          <a class="btn btn-ghost btn-sm" href="admin-learning.html">Learning</a>
-          <a class="btn btn-ghost btn-sm is-active" href="admin-usage.html">Usage</a>
-          <a class="btn btn-ghost btn-sm" href="../index.html">Sign out</a>
+        <nav class="admin-nav">
+          <a href="admin.html">Tutors and agencies</a>
+          <a href="admin-learning.html">Learning</a>
+          <a class="is-active" href="admin-usage.html">Usage</a>
         </nav>
+        <a class="btn btn-ghost btn-sm" href="../index.html">Sign out</a>
       </div>
     </header>
 
@@ -33,75 +33,78 @@
       <div class="stack-lg">
         <div class="section-head">
           <div>
-            <p class="t-eyebrow">December to date · week of 8 December</p>
-            <h1 class="t-display" style="margin-top: var(--space-2)">Usage and spend</h1>
+            <p class="t-eyebrow">What AI cost in a month</p>
+            <h1 class="t-display" style="margin-top: var(--space-2)">Usage</h1>
           </div>
-          <div class="row-gap">
-            <span class="pill">3 agencies</span>
-            
-          </div>
-        </div>
-
-        <section class="card card-focus card-pad">
-          <p class="t-eyebrow">Minutes in the last four weeks</p>
-          <p class="stat" style="margin-top: var(--space-2)">4,148</p>
-          <p class="t-small t-muted" style="margin-top: var(--space-2)">Across 115 lessons and 47 students. Speech is about two thirds of it.</p>
-        </section>
-
-        <div class="grid-3">
-          <div class="card card-pad">
-            <p class="t-eyebrow">Lessons</p>
-            <p class="t-display" style="margin-top: var(--space-2)">115</p>
-            <p class="t-small t-muted" style="margin-top: var(--space-1)">36 minutes on average</p>
-          </div>
-          <div class="card card-pad">
-            <p class="t-eyebrow">Spend</p>
-            <p class="t-display" style="margin-top: var(--space-2)">$216.60</p>
-            <p class="t-small t-muted" style="margin-top: var(--space-1)">Speech and debriefs</p>
-          </div>
-          <div class="card card-pad">
-            <p class="t-eyebrow">Per lesson</p>
-            <p class="t-display" style="margin-top: var(--space-2)">$1.88</p>
-            <p class="t-small t-muted" style="margin-top: var(--space-1)">Down from $2.05 in November</p>
+          <div class="month">
+            <a class="btn btn-ghost btn-sm" href="#" aria-label="November">←</a>
+            <span class="t-subtitle">December 2026</span>
+            <span class="btn btn-ghost btn-sm is-off" aria-hidden="true">→</span>
           </div>
         </div>
 
-        <section>
-          <div class="section-head">
-            <h2 class="t-title">By week</h2>
-            <span class="t-small t-muted">Minutes and cost</span>
+        <div class="stat-row stat-row-3">
+          <div class="stat-box"><span class="t-caption t-muted">Estimated cost</span><b>$41.80</b><span class="t-caption t-muted">to 10 December</span></div>
+          <div class="stat-box"><span class="t-caption t-muted">Calls</span><b>2,318</b><span class="t-caption t-muted">7 failed, $0.12</span></div>
+          <div class="stat-box"><span class="t-caption t-muted">Smart Review, average</span><b>$0.06</b><span class="t-caption t-muted">over 27 lessons</span></div>
+        </div>
+
+        <section class="stack">
+          <h2 class="t-title">By purpose</h2>
+          <div class="card tbl-wrap">
+            <table class="tbl">
+              <thead><tr><th>Purpose</th><th>Calls</th><th>Failed</th><th>Tokens in / out</th><th>Units</th><th>Cost</th></tr></thead>
+              <tbody>
+                <tr><td>Speech to text</td><td>412</td><td>2</td><td>—</td><td>148,200</td><td>$11.40</td></tr>
+                <tr><td>Pictures</td><td>286</td><td>3</td><td>—</td><td>286</td><td>$8.60</td></tr>
+                <tr><td>Lesson summary</td><td>118</td><td>0</td><td>2.9M / 410K</td><td>—</td><td>$4.90</td></tr>
+                <tr><td>Lesson homework</td><td>118</td><td>1</td><td>2.1M / 640K</td><td>—</td><td>$4.30</td></tr>
+                <tr><td>Pronunciation checks</td><td>904</td><td>0</td><td>—</td><td>904</td><td>$3.60</td></tr>
+                <tr><td>Copilot</td><td>196</td><td>1</td><td>3.4M / 280K</td><td>—</td><td>$3.10</td></tr>
+                <tr><td>Built again by the tutor</td><td>105</td><td>0</td><td>780K / 210K</td><td>—</td><td>$2.20</td></tr>
+                <tr><td>Smart Review</td><td>27</td><td>0</td><td>1.1M / 190K</td><td>—</td><td>$1.70</td></tr>
+                <tr><td>Parent message</td><td>118</td><td>0</td><td>640K / 90K</td><td>—</td><td>$1.20</td></tr>
+                <tr><td>Weekly brief</td><td>34</td><td>0</td><td>520K / 60K</td><td>—</td><td>$0.80</td></tr>
+              </tbody>
+            </table>
           </div>
-          <div class="card" style="margin-top: var(--space-4)">
-            <div class="rows">
-              <div class="row">
-                <div><p class="t-small">Week of 17 November</p><p class="t-caption t-muted">31 lessons</p></div>
-                <div class="row-gap"><span class="t-small t-num">1,104 min</span><span class="t-small t-num">$58.30</span></div>
-              </div>
-              <div class="row">
-                <div><p class="t-small">Week of 24 November</p><p class="t-caption t-muted">34 lessons</p></div>
-                <div class="row-gap"><span class="t-small t-num">1,238 min</span><span class="t-small t-num">$64.10</span></div>
-              </div>
-              <div class="row">
-                <div><p class="t-small">Week of 1 December</p><p class="t-caption t-muted">33 lessons</p></div>
-                <div class="row-gap"><span class="t-small t-num">1,182 min</span><span class="t-small t-num">$61.80</span></div>
-              </div>
-              <div class="row">
-                <div><p class="t-small">Week of 8 December</p><p class="t-caption t-muted">17 lessons · to Wednesday</p></div>
-                <div class="row-gap"><span class="t-small t-num">624 min</span><span class="t-small t-num">$32.40</span><span class="tag tag-info">In progress</span></div>
-              </div>
-            </div>
-          </div>
+          <p class="t-caption t-muted">Units are pictures drawn, seconds of audio heard, or pronunciation scores.</p>
         </section>
 
-        <section class="card card-quiet card-pad">
-          <div class="row-between">
-            <div class="measure">
-              <h2 class="t-subtitle">What a lesson costs</h2>
-              <p class="t-small t-muted" style="margin-top: var(--space-2)">About $1.90 per lesson, and speech minutes are most of it — live captions plus the spoken debrief. A lesson with no debrief costs roughly $1.40. Nothing here is billed; the numbers are sample data.</p>
+        <div class="grid-2">
+          <section class="stack">
+            <h2 class="t-title">Students by cost</h2>
+            <div class="card tbl-wrap">
+              <table class="tbl">
+                <thead><tr><th>Student</th><th>Tutor</th><th>Calls</th><th>Cost</th></tr></thead>
+                <tbody>
+                  <tr><td>Leo Fischer</td><td>Nadia Petrov</td><td>164</td><td>$2.90</td></tr>
+                  <tr><td>Noah Baker</td><td>Dmitri Sokolov</td><td>151</td><td>$2.70</td></tr>
+                  <tr><td>Mia Chen</td><td>Nadia Petrov</td><td>139</td><td>$2.40</td></tr>
+                  <tr><td>Yusuf Kaya</td><td>Aisha Rahman</td><td>122</td><td>$2.10</td></tr>
+                  <tr><td>Tom Reed</td><td>Nadia Petrov</td><td>117</td><td>$2.00</td></tr>
+                </tbody>
+              </table>
             </div>
-            
-          </div>
-        </section>
+          </section>
+          <section class="stack">
+            <h2 class="t-title">By model</h2>
+            <div class="card tbl-wrap">
+              <table class="tbl">
+                <thead><tr><th>Model</th><th>Calls</th><th>Cost</th></tr></thead>
+                <tbody>
+                  <tr><td>deepgram/nova-3</td><td>412</td><td>$11.40</td></tr>
+                  <tr><td>deepseek/deepseek-v4-pro</td><td>472</td><td>$9.80</td></tr>
+                  <tr><td>dashscope/wan2.6-t2i</td><td>286</td><td>$8.60</td></tr>
+                  <tr><td>deepseek/deepseek-flash</td><td>244</td><td>$8.40</td></tr>
+                  <tr><td>speechsuper/pronunciation</td><td>904</td><td>$3.60</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+
+        <p class="t-small t-muted">Estimates from the price list, not the providers' bills.</p>
       </div>
     </main>
   </body>

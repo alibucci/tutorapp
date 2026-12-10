@@ -39,81 +39,47 @@
 
     <main class="main page page-wide">
       <div class="stack-lg">
-        <div class="section-head">
-          <div>
-            <p class="t-eyebrow">Agency · Almaty</p>
-            <h1 class="t-display" style="margin-top: var(--space-2)">Bright Minds Tutoring</h1>
-            <p class="t-body t-muted" style="margin-top: var(--space-2)">Five tutors, four of them teaching this week.</p>
-          </div>
-          <div class="row-gap">
-            <a class="btn btn-ghost btn-sm" href="account.html">Agency settings</a>
-            <button class="btn btn-primary" type="button">Invite tutor</button>
-          </div>
+        <div>
+          <p class="t-eyebrow">Your agency</p>
+          <h1 class="t-display" style="margin-top: var(--space-2)">Bright Minds Tutoring</h1>
+          <p class="t-body t-muted" style="margin-top: var(--space-2)">Counts and statuses for your tutors. No child is named and no tutor is ranked.</p>
         </div>
 
-        <section class="grid-2">
-          <div class="card card-pad">
-            <p class="t-eyebrow">Seats</p>
-            <p class="stat" style="margin-top: var(--space-2)">5 <span class="t-small t-muted">of 8 used</span></p>
-            <div class="row-gap" style="margin-top: var(--space-3)">
-              <span class="pill pill-done">3 open</span>
-              <span class="t-small t-muted">Renews 1 January</span>
-            </div>
+        <div class="stat-row">
+          <div class="stat-box"><span class="t-caption t-muted">Tutors</span><b>5</b></div>
+          <div class="stat-box"><span class="t-caption t-muted">Active learners</span><b>22</b><span class="t-caption t-muted">5 archived</span></div>
+          <div class="stat-box"><span class="t-caption t-muted">Groups</span><b>3</b></div>
+          <div class="stat-box"><span class="t-caption t-muted">Upcoming lessons</span><b>18</b><span class="t-caption t-muted">next 7 days</span></div>
+        </div>
+
+        <section class="stack">
+          <div class="filters">
+            <input class="field" type="search" placeholder="Find a tutor" aria-label="Find a tutor" />
+            <nav class="seg seg-fit" aria-label="Status">
+              <a class="on" href="#">All <small>5</small></a>
+              <a href="#">Recent activity <small>3</small></a>
+              <a href="#">Quiet <small>1</small></a>
+              <a href="#">No records <small>1</small></a>
+            </nav>
           </div>
-          <div class="card card-pad">
-            <p class="t-eyebrow">This week</p>
-            <p class="stat" style="margin-top: var(--space-2)">22 <span class="t-small t-muted">lessons</span></p>
-            <p class="t-small t-muted" style="margin-top: var(--space-3)">22 students across four active tutors, up 3 on last week.</p>
+          <div class="card tbl-wrap">
+            <table class="tbl">
+              <thead>
+                <tr><th>Tutor</th><th>Learners</th><th>Groups</th><th>Upcoming</th><th>Handed in</th><th>Active plans</th><th>Objectives met</th><th>Lesson records</th><th>Status</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>Aisha Rahman</td><td>6 <small class="t-muted">+1</small></td><td>1</td><td>5</td><td>17</td><td>5</td><td>11 of 19</td><td>46</td><td><span class="tag tag-done">Recent activity</span></td></tr>
+                <tr><td>Dmitri Sokolov</td><td>8 <small class="t-muted">+2</small></td><td>1</td><td>7</td><td>21</td><td>6</td><td>14 of 24</td><td>63</td><td><span class="tag tag-done">Recent activity</span></td></tr>
+                <tr><td>Elena Kim</td><td>3 <small class="t-muted">+1</small></td><td>0</td><td>1</td><td>4</td><td>2</td><td>3 of 7</td><td>19</td><td><span class="tag tag-quiet">Quiet</span></td></tr>
+                <tr><td>Nadia Petrov</td><td>5 <small class="t-muted">+1</small></td><td>1</td><td>5</td><td>14</td><td>4</td><td>9 of 16</td><td>38</td><td><span class="tag tag-done">Recent activity</span></td></tr>
+                <tr><td>Pavel Novak</td><td>0</td><td>0</td><td>0</td><td>—</td><td>0</td><td>—</td><td>0</td><td><span class="tag tag-info">No records</span></td></tr>
+              </tbody>
+            </table>
           </div>
+          <p class="t-caption t-muted">Learners: active, plus archived. Handed in: homework already done. Quiet: no lesson records in the last 14 days. Nothing here comes from attendance.</p>
         </section>
 
-        <section>
-          <div class="section-head">
-            <h2 class="t-title">Tutors</h2>
-            <span class="t-small t-muted">1 invitation pending</span>
-          </div>
-          <div class="card" style="margin-top: var(--space-4)">
-            <div class="rows">
-              <a class="row row-link" href="admin-tutor.html">
-                <div class="row-gap">
-                  <span class="avatar">N</span>
-                  <div><p class="t-subtitle">Nadia Petrov</p><p class="t-small t-muted">Owner · 5 students</p></div>
-                </div>
-                <span class="tag tag-done">Active</span>
-              </a>
-              <a class="row row-link" href="admin-tutor.html">
-                <div class="row-gap">
-                  <span class="avatar">D</span>
-                  <div><p class="t-subtitle">Dmitri Sokolov</p><p class="t-small t-muted">Tutor · 8 students</p></div>
-                </div>
-                <span class="tag tag-done">Active</span>
-              </a>
-              <a class="row row-link" href="admin-tutor.html">
-                <div class="row-gap">
-                  <span class="avatar">A</span>
-                  <div><p class="t-subtitle">Aisha Rahman</p><p class="t-small t-muted">Tutor · 6 students</p></div>
-                </div>
-                <span class="tag tag-done">Active</span>
-              </a>
-              <a class="row row-link" href="admin-tutor.html">
-                <div class="row-gap">
-                  <span class="avatar">E</span>
-                  <div><p class="t-subtitle">Elena Kim</p><p class="t-small t-muted">Tutor · 3 students</p></div>
-                </div>
-                <span class="tag tag-quiet">Paused</span>
-              </a>
-              <a class="row row-link" href="admin-tutor.html">
-                <div class="row-gap">
-                  <span class="avatar">P</span>
-                  <div><p class="t-subtitle">Pavel Novak</p><p class="t-small t-muted">Invitation sent Mon 8 Dec</p></div>
-                </div>
-                <span class="tag tag-warn">Invited</span>
-              </a>
-            </div>
-          </div>
-        </section>
-
-        <p class="t-small t-muted">Seats are billed monthly; a tutor added mid-month is prorated.</p>
+        <p class="t-small t-muted">A new tutor or a change of role goes through aloudli. Write to support.</p>
       </div>
     </main>
       </div>
