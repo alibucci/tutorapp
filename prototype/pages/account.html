@@ -38,82 +38,67 @@
         </div>
 
     <main class="main page page-wide">
-      <div class="stack-lg">
-        <div>
-          <p class="t-eyebrow">Account</p>
-          <div class="row-gap" style="margin-top: var(--space-3)">
-            <span class="avatar avatar-lg" aria-hidden="true">N</span>
-            <div>
-              <h1 class="t-display">Nadia Petrov</h1>
-              <p class="t-body t-muted">nadia.petrov@aloudli.com · Almaty (UTC+5) · 5 students</p>
-            </div>
+          <div class="stack" style="max-width: 46rem">
+            <header class="row-gap">
+              <span class="me" style="height: 3.5rem; width: 3.5rem; font-size: 1.25rem">N</span>
+              <div>
+                <p class="t-eyebrow">Your account</p>
+                <h1 class="t-display">Nadia Petrov</h1>
+              </div>
+            </header>
+
+            <!-- The one focal surface: how you teach — it shapes every lesson and homework. -->
+            <section class="card card-focus card-pad">
+              <h2 class="t-title">How you teach</h2>
+              <p class="t-small t-muted" style="margin-top: var(--space-1)">Your defaults for every new lesson. A student’s own settings win.</p>
+              <label class="label" for="appr" style="margin-top: var(--space-4)">Teaching approach</label>
+              <textarea class="field" id="appr" rows="2">Story first. The child talks more than I do. Correct by repeating it right, not by explaining.</textarea>
+              <label class="label" for="struct" style="margin-top: var(--space-4)">Lesson structure</label>
+              <input class="field" id="struct" value="Warm-up · story · one grammar point · a game · goodbye" />
+              <div class="form-row" style="margin-top: var(--space-4)">
+                <div>
+                  <label class="label" for="lang">Language of your notes</label>
+                  <input class="field" id="lang" value="English" />
+                </div>
+                <div>
+                  <p class="label">Homework size</p>
+                  <div class="choices"><a href="account.html">Light</a><a class="on" href="account.html">Normal</a><a href="account.html">More</a></div>
+                </div>
+              </div>
+              <details style="margin-top: var(--space-4)">
+                <summary class="t-small" style="cursor: pointer; font-weight: 600; color: var(--accent)">More: activities, visual style, anything else</summary>
+                <textarea class="field" rows="2" style="margin-top: var(--space-3)" placeholder="Anything else the app should know"></textarea>
+              </details>
+              <a class="btn btn-primary btn-pill" href="account.html" style="margin-top: var(--space-4)">Save</a>
+            </section>
+
+            <section class="card card-pad">
+              <h2 class="t-subtitle">Notices</h2>
+              <p class="t-small t-muted" style="margin-top: var(--space-1)">When a student finishes homework, or something needs you.</p>
+              <div class="rows" style="margin-top: var(--space-3)">
+                <div class="row" style="padding-inline: 0">
+                  <div><p class="t-small" style="font-weight: 600">Email</p><p class="t-caption t-muted">nadia@example.com · confirmed</p></div>
+                  <a class="btn btn-ghost btn-sm" href="account.html">Change</a>
+                </div>
+                <div class="row" style="padding-inline: 0">
+                  <div><p class="t-small" style="font-weight: 600">Telegram</p><p class="t-caption t-muted">Connected to @nadia_teaches</p></div>
+                  <a class="btn btn-ghost btn-sm" href="account.html">Disconnect</a>
+                </div>
+              </div>
+            </section>
+
+            <section class="card card-pad">
+              <h2 class="t-subtitle">Password</h2>
+              <div class="form-row" style="grid-template-columns: 1fr 1fr; margin-top: var(--space-3)">
+                <input class="field" type="password" placeholder="Current password" />
+                <input class="field" type="password" placeholder="New password" />
+              </div>
+              <a class="btn btn-quiet btn-sm btn-pill" href="account.html" style="margin-top: var(--space-3)">Change password</a>
+            </section>
+
+            <a class="btn btn-quiet btn-pill" href="../index.html" style="align-self: flex-start; width: fit-content">Sign out</a>
           </div>
-        </div>
-
-        <div class="grid-3">
-          <section class="stack-sm">
-            <h2 class="t-title">Voice</h2>
-            <p class="t-small t-muted">What children hear in games and homework.</p>
-            <div class="choice choice-on">
-              <p class="t-subtitle">Warm and slow<br />
-                <span class="t-small t-muted">Best for A1 and A2</span></p>
-            </div>
-            <div class="choice">
-              <p class="t-subtitle">Clear and steady<br />
-                <span class="t-small t-muted">Best for B1 and up</span></p>
-            </div>
-            <div class="choice">
-              <p class="t-subtitle">Bright and playful<br />
-                <span class="t-small t-muted">Best for younger children</span></p>
-            </div>
-          </section>
-
-          <section class="stack-sm">
-            <h2 class="t-title">Microphone</h2>
-            <p class="t-small t-muted">What you speak into during lessons.</p>
-            <div class="choice choice-on">
-              <p class="t-subtitle">MacBook microphone<br />
-                <span class="t-small t-muted">Built in · tested today</span></p>
-            </div>
-            <div class="choice">
-              <p class="t-subtitle">AirPods Pro<br />
-                <span class="t-small t-muted">Bluetooth · last used 4 Dec</span></p>
-            </div>
-            <div class="choice">
-              <p class="t-subtitle">Rode NT-USB<br />
-                <span class="t-small t-muted">Not connected</span></p>
-            </div>
-          </section>
-
-          <section class="stack-sm">
-            <h2 class="t-title">Notices</h2>
-            <p class="t-small t-muted">Email only. Change it whenever you like.</p>
-            <div class="choice choice-on">
-              <p class="t-subtitle">Only when something needs me<br />
-                <span class="t-small t-muted">A parent reply or a missed payment</span></p>
-            </div>
-            <div class="choice">
-              <p class="t-subtitle">After every lesson<br />
-                <span class="t-small t-muted">The debrief, once it is saved</span></p>
-            </div>
-            <div class="choice">
-              <p class="t-subtitle">A weekly summary<br />
-                <span class="t-small t-muted">Sundays, 18:00</span></p>
-            </div>
-          </section>
-        </div>
-
-        <section class="card card-pad">
-          <div class="row-between">
-            <div>
-              <p class="t-subtitle">Sign out on this device</p>
-              <p class="t-small t-muted">Your lessons and notes stay on your account.</p>
-            </div>
-            <a class="btn btn-quiet" href="../index.html">Sign out</a>
-          </div>
-        </section>
-      </div>
-    </main>
+        </main>
       </div>
     </div>
   </body>
