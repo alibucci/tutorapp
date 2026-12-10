@@ -1801,3 +1801,45 @@ details.topic-row summary::-webkit-details-marker { display: none; }
   aspect-ratio: 5 / 2;
   font-size: var(--text-body);
 }
+
+/* v2 — groups ----------------------------------------------------------- */
+
+.faces {
+  display: flex;
+}
+.faces .avatar {
+  border-radius: var(--radius-pill);
+  box-shadow: 0 0 0 3px var(--surface);
+}
+.faces .avatar + .avatar {
+  margin-left: -0.625rem;
+}
+.group-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--space-4);
+  align-items: center;
+}
+.pick {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0.3125rem 0.75rem 0.3125rem 0.3125rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font-size: var(--text-small);
+  font-weight: 600;
+  color: var(--muted);
+}
+.pick .avatar {
+  height: 1.5rem;
+  width: 1.5rem;
+  border-radius: var(--radius-pill);
+  font-size: var(--text-caption);
+}
+.pick.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}

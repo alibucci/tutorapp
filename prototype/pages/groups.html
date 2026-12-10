@@ -38,73 +38,86 @@
         </div>
 
     <main class="main page page-wide">
-      <div class="stack-lg">
-        <div class="section-head">
-          <div>
-            <p class="t-eyebrow">Week of 8 December</p>
-            <h1 class="t-display" style="margin-top: var(--space-2)">Groups</h1>
-            <p class="t-body t-muted" style="margin-top: var(--space-2)">Saved groups for lessons with more than one child.</p>
-          </div>
-          <div class="row-gap">
-            <a class="btn btn-ghost btn-sm" href="copilot.html">Ask Copilot</a>
-            <a class="btn btn-primary" href="lesson-group.html">New group</a>
-          </div>
-        </div>
+          <div class="stack">
+            <header>
+              <h1 class="t-display">Groups</h1>
+              <p class="t-body t-muted" style="margin-top: var(--space-2)">A name and the children in it. Pick it in one tap for a lesson or a plan.</p>
+            </header>
 
-        <section>
-          <div class="section-head">
-            <h2 class="t-title">Saved groups</h2>
-            <span class="t-small t-muted">4 groups · 10 memberships</span>
-          </div>
-          <div class="card" style="margin-top: var(--space-4)">
-            <div class="rows">
-              <a class="row row-link" href="lesson-group.html">
-                <div class="row-gap">
-                  <span class="avatar">M</span><span class="avatar">N</span><span class="avatar">A</span>
-                  <div><p class="t-subtitle">Friday reading circle</p><p class="t-small t-muted">3 students · A2–B2 · Fridays 15:00</p></div>
+            <div class="home-grid">
+              <div class="stack">
+                <!-- The one focal surface: the group with a lesson today. -->
+                <section class="card card-focus card-pad">
+                  <div class="group-card">
+                    <div class="faces"><span class="avatar avatar-lg">M</span><span class="avatar avatar-lg">T</span><span class="avatar avatar-lg">L</span></div>
+                    <div>
+                      <p class="t-subtitle">Story club</p>
+                      <p class="t-small t-muted">Mia, Tom and Leo · Wednesdays 17:15 · in the room</p>
+                      <p class="t-caption t-muted" style="margin-top: var(--space-1)">Shared: tell a story together in the past tense</p>
+                    </div>
+                    <a class="btn btn-primary btn-pill" href="lesson-group.html">Start · today 17:15</a>
+                  </div>
+                  <div class="row-between" style="margin-top: var(--space-4); padding-top: var(--space-3); border-top: 1px solid var(--border)">
+                    <span class="t-small"><span class="tag tag-done">Recording on</span>&nbsp; all 3 families agreed</span>
+                    <span class="row-gap" style="gap: var(--space-1)"><a class="btn btn-ghost btn-sm" href="plan.html">Plan</a><a class="btn btn-ghost btn-sm" href="groups.html">Change</a></span>
+                  </div>
+                </section>
+
+                <section class="card card-pad">
+                  <div class="group-card">
+                    <div class="faces"><span class="avatar avatar-lg">M</span><span class="avatar avatar-lg">N</span><span class="avatar avatar-lg">A</span></div>
+                    <div>
+                      <p class="t-subtitle">Friday reading circle</p>
+                      <p class="t-small t-muted">Mia, Noah and Amara · Fridays 15:00 · in the room</p>
+                      <p class="t-caption t-muted" style="margin-top: var(--space-1)">Shared: read a page aloud, then talk about it</p>
+                    </div>
+                    <span class="t-small t-muted">Fri 11 Dec</span>
+                  </div>
+                  <div class="row-between" style="margin-top: var(--space-4); padding-top: var(--space-3); border-top: 1px solid var(--border)">
+                    <span class="t-small"><span class="tag tag-warn">Your voice only</span>&nbsp; 2 of 3 families agreed — no transcript</span>
+                    <span class="row-gap" style="gap: var(--space-1)"><a class="btn btn-ghost btn-sm" href="plan.html">Plan</a><a class="btn btn-ghost btn-sm" href="groups.html">Change</a></span>
+                  </div>
+                </section>
+
+                <section class="card card-pad">
+                  <div class="group-card">
+                    <div class="faces"><span class="avatar avatar-lg">L</span><span class="avatar avatar-lg">T</span></div>
+                    <div>
+                      <p class="t-subtitle">Saturday beginners</p>
+                      <p class="t-small t-muted">Leo and Tom · Saturdays 10:00 · in the room</p>
+                      <p class="t-caption t-muted" style="margin-top: var(--space-1)">No shared objectives</p>
+                    </div>
+                    <span class="t-small t-muted">Sat 12 Dec</span>
+                  </div>
+                  <div class="row-between" style="margin-top: var(--space-4); padding-top: var(--space-3); border-top: 1px solid var(--border)">
+                    <span class="t-small"><span class="tag tag-done">Recording on</span>&nbsp; both families agreed</span>
+                    <span class="row-gap" style="gap: var(--space-1)"><a class="btn btn-soft btn-sm btn-pill" href="plans.html">Make a plan</a><a class="btn btn-ghost btn-sm" href="groups.html">Change</a></span>
+                  </div>
+                </section>
+
+                <p class="t-small t-muted">Archived groups (1)</p>
+              </div>
+
+              <section class="card card-pad">
+                <h2 class="t-subtitle">Make a group</h2>
+                <label class="label" for="gname" style="margin-top: var(--space-4)">Name</label>
+                <input class="field" id="gname" placeholder="Tuesday, little ones" />
+                <p class="label" style="margin-top: var(--space-4)">Children <span class="t-muted" style="font-weight: 500">· 2 to 6</span></p>
+                <div class="topics">
+                  <a class="pick on" href="groups.html"><span class="avatar">M</span>Mia</a>
+                  <a class="pick" href="groups.html"><span class="avatar">N</span>Noah</a>
+                  <a class="pick on" href="groups.html"><span class="avatar">L</span>Leo</a>
+                  <a class="pick" href="groups.html"><span class="avatar">A</span>Amara</a>
+                  <a class="pick" href="groups.html"><span class="avatar">T</span>Tom</a>
                 </div>
-                <div class="row-gap">
-                  <span class="t-small t-muted">Next 11 Dec, 15:00</span>
-                  <span class="tag tag-info">Ready</span>
-                </div>
-              </a>
-              <a class="row row-link" href="lesson-group.html">
-                <div class="row-gap">
-                  <span class="avatar">L</span><span class="avatar">T</span>
-                  <div><p class="t-subtitle">Thursday beginners</p><p class="t-small t-muted">2 students · A1 · Thursdays 17:15</p></div>
-                </div>
-                <div class="row-gap">
-                  <span class="t-small t-muted">Next 10 Dec, 17:15</span>
-                  <span class="tag tag-warn">Needs a plan</span>
-                </div>
-              </a>
-              <a class="row row-link" href="lesson-group.html">
-                <div class="row-gap">
-                  <span class="avatar">M</span><span class="avatar">N</span>
-                  <div><p class="t-subtitle">Tuesday story club</p><p class="t-small t-muted">2 students · A2–B1 · Tuesdays 16:30</p></div>
-                </div>
-                <div class="row-gap">
-                  <span class="t-small t-muted">Next 15 Dec, 16:30</span>
-                  <span class="tag tag-done">Planned</span>
-                </div>
-              </a>
-              <a class="row row-link" href="lesson-group.html">
-                <div class="row-gap">
-                  <span class="avatar">L</span><span class="avatar">T</span><span class="avatar">M</span>
-                  <div><p class="t-subtitle">Saturday games</p><p class="t-small t-muted">3 students · A1–A2 · Saturdays 10:00</p></div>
-                </div>
-                <div class="row-gap">
-                  <span class="t-small t-muted">Next 12 Dec, 10:00</span>
-                  <span class="tag tag-info">Ready</span>
-                </div>
-              </a>
+                <label class="label" for="gobj" style="margin-top: var(--space-4)">Shared objectives <span class="t-muted" style="font-weight: 500">· optional</span></label>
+                <textarea class="field" id="gobj" rows="2" placeholder="Talk about their week in full sentences"></textarea>
+                <a class="btn btn-primary btn-pill btn-block" href="groups.html" style="margin-top: var(--space-4)">Make the group</a>
+                <p class="hint">A group lesson keeps the children’s words only if every family agreed. Otherwise it keeps your voice and your debrief.</p>
+              </section>
             </div>
           </div>
-        </section>
-
-        <p class="t-small t-muted">Groups are copied into a lesson — editing one here never moves a student's own plans.</p>
-      </div>
-    </main>
+        </main>
       </div>
     </div>
   </body>
