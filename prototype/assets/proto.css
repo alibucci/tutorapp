@@ -1597,3 +1597,82 @@ details.topic-row summary::-webkit-details-marker { display: none; }
 @media (max-width: 900px) {
   .stat-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* v2 — plans: per child or group, lessons in order, one lesson's slides --- */
+
+.choices {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+.choices a {
+  padding: 0.5rem 1rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font-size: var(--text-small);
+  font-weight: 600;
+  color: var(--muted);
+}
+.choices a.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.lesson-item {
+  display: grid;
+  grid-template-columns: 1.25rem 2rem minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-3) var(--space-5);
+}
+.lesson-item + .lesson-item { border-top: 1px solid var(--border); }
+.lesson-item.is-next { background: color-mix(in oklab, var(--accent-soft) 60%, var(--surface)); }
+.lesson-item.is-done { color: var(--muted); }
+.handle {
+  color: var(--border-strong);
+  font-size: 1.125rem;
+  line-height: 1;
+  cursor: grab;
+  letter-spacing: -2px;
+}
+.num {
+  display: grid;
+  place-items: center;
+  height: 2rem;
+  width: 2rem;
+  border-radius: var(--radius-pill);
+  background: var(--sunken);
+  font-size: var(--text-small);
+  font-weight: 700;
+}
+.is-next .num { background: var(--accent); color: #fff; }
+.is-done .num { background: var(--live-soft); color: var(--live); }
+.thumbs {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.thumb-s {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+  padding: var(--space-2);
+  border-radius: var(--radius);
+  background: var(--kid-cream);
+  border: 1px solid #f0ebe3;
+  font-family: var(--font-kid);
+  font-size: var(--text-caption);
+  font-weight: 800;
+  text-align: center;
+  line-height: 1.2;
+}
+.thumb-s.on { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.plan-tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+@media (max-width: 900px) {
+  .thumbs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
