@@ -545,8 +545,11 @@ test("learner offline: the queue holds the next one back, and absence is never s
   const id = await learner({ schedule: schedule({ reviewDays: [MON, WED], mode: "auto" }) });
   assert.equal((await runSchedule(id, NOW))?.outcome, "sent");
   const student = await store.getStudent(id);
-  const [lesson] = await reviews(id);
-  assert.equal(typeof lesson.homework.sentAt, "string");
+  const [sentLesson] = await reviews(id);
+  assert.equal(typeof sentLesson.homework.sentAt, "string");
+  // The app stamps sentAt with the real clock; pin it to the test's NOW so the
+  // weekly-note window below does not depend on the day the suite runs.
+  const lesson = { ...sentLesson, homework: { ...sentLesson.homework, sentAt: iso(NOW) } };
 
   // The child never opens it; Wednesday's tick arrives.
   const wed = await runSchedule(id, NOW + 2 * DAY);
