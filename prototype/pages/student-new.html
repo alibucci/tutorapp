@@ -37,85 +37,73 @@
         </div>
 
     <main class="main page page-wide">
-      <div class="stack">
-        <header class="section-head">
-          <div>
-            <h1 class="t-display">Add a student</h1>
-            <p class="t-small t-muted" style="margin-top: var(--space-2)">Only a name and a level to start; the rest can wait for the first call.</p>
-          </div>
-          <a class="btn btn-ghost btn-sm" href="home.html">Cancel</a>
-        </header>
-        <form class="card card-pad">
-          <div class="field-group">
-            <div class="grid-2">
-              <div>
-                <label class="label" for="student-name">Student name</label>
-                <input class="field" id="student-name" name="name" type="text" value="Jonas Weber" />
-              </div>
-              <div>
-                <label class="label" for="student-age">Age</label>
-                <input class="field" id="student-age" name="age" type="number" value="8" />
-              </div>
-            </div>
+          <div class="stack form-card">
+            <header>
+              <h1 class="t-display">Add a student</h1>
+              <p class="t-body t-muted" style="margin-top: var(--space-2)">Only the name is needed. Everything else can wait — fill it in on their page when you know it.</p>
+            </header>
 
-            <div>
-              <span class="label">Level</span>
-              <div class="grid-2">
-                <div class="choice">
-                  <span class="badge badge-lg">A1</span>
-                  <div><p class="t-subtitle">Beginner</p><p class="t-caption t-muted">First words, one sound at a time</p></div>
-                </div>
-                <div class="choice choice-on">
-                  <span class="badge badge-lg">A2</span>
-                  <div><p class="t-subtitle">Elementary</p><p class="t-caption t-muted">Short stories, past tense, 300 words</p></div>
-                </div>
-                <div class="choice">
-                  <span class="badge badge-lg">B1</span>
-                  <div><p class="t-subtitle">Intermediate</p><p class="t-caption t-muted">Opinions, retelling, longer reading</p></div>
-                </div>
-                <div class="choice">
-                  <span class="badge badge-lg">B2</span>
-                  <div><p class="t-subtitle">Upper intermediate</p><p class="t-caption t-muted">Fluency, precision, debate</p></div>
-                </div>
-              </div>
-            </div>
+            <!-- The one focal surface: the name, then what helps the homework fit. -->
+            <section class="card card-focus card-pad">
+              <label class="label" for="sname">Name</label>
+              <input class="field field-xl" id="sname" value="Ana Silva" />
 
-            <div class="grid-2">
-              <div>
-                <label class="label" for="student-slot">Weekly slot</label>
-                <select class="field" id="student-slot" name="slot">
-                  <option>Wednesdays 16:30</option>
-                  <option>Tuesdays 16:30</option>
-                  <option>Thursdays 17:15</option>
-                  <option>Fridays 15:00</option>
-                </select>
+              <div class="form-row" style="margin-top: var(--space-5)">
+                <div>
+                  <label class="label" for="age">Age</label>
+                  <input class="field" id="age" value="8" />
+                </div>
+                <div>
+                  <p class="label">English level</p>
+                  <div class="choices"><a class="on" href="student-new.html">Not sure</a><a href="student-new.html">A1</a><a href="student-new.html">A2</a><a href="student-new.html">B1</a><a href="student-new.html">B2</a></div>
+                </div>
               </div>
-              <div>
-                <label class="label" for="parent-email">Parent email</label>
-                <input class="field" id="parent-email" name="email" type="email" value="s.weber@example.com" />
-                <span class="hint">The weekly note and homework go here. One email per child.</span>
-              </div>
-            </div>
-          </div>
 
-          <div class="row-between" style="margin-top: var(--space-6)">
-            <span class="t-caption t-muted">Jonas can be moved to the pilot week later from his page.</span>
-            <div class="row-gap">
-              <a class="btn btn-quiet" href="student-new.html">Save as draft</a>
-              <a class="btn btn-primary" href="student.html">Add student</a>
+              <label class="label" for="about" style="margin-top: var(--space-5)">About them</label>
+              <textarea class="field" id="about" rows="2">Shy at first, loves drawing. Moved from Lisbon this summer; English at school since September.</textarea>
+              <span class="hint">The homework theme is made from this. Leave it empty and a ready-made one is used.</span>
+
+              <label class="label" for="interests" style="margin-top: var(--space-5)">Interests</label>
+              <input class="field" id="interests" value="Drawing dragons, horses, football" />
+
+              <div class="form-row" style="margin-top: var(--space-5)">
+                <div>
+                  <p class="label">Goal</p>
+                  <a class="btn btn-quiet btn-sm btn-pill" href="student-new.html">School English ▾</a>
+                </div>
+                <div>
+                  <p class="label">Homework looks like</p>
+                  <div class="choices"><a class="on" href="student-new.html">Automatic — a game at 8</a><a href="student-new.html">A game</a><a href="student-new.html">Plain</a></div>
+                </div>
+              </div>
+
+              <div class="toggle" style="margin-top: var(--space-5)">
+                <span class="switch on"></span>
+                <span><span class="t-small" style="font-weight: 600; display: block">Short tasks</span><span class="hint" style="margin-top: 0">Fewer, shorter tasks, and a change of activity more often.</span></span>
+              </div>
+
+              <details style="margin-top: var(--space-5)">
+                <summary class="t-small" style="cursor: pointer; font-weight: 600; color: var(--accent)">More: first language, school</summary>
+                <div class="form-row" style="margin-top: var(--space-3)">
+                  <input class="field" placeholder="Portuguese" />
+                  <input class="field" placeholder="Year 4, English twice a week" />
+                </div>
+              </details>
+            </section>
+
+            <section class="card card-pad">
+              <h2 class="t-subtitle">Recording</h2>
+              <label class="label" for="consent" style="margin-top: var(--space-3)">Who agreed in writing <span class="t-muted" style="font-weight: 500">· optional</span></label>
+              <input class="field" id="consent" placeholder="Their name — e.g. Marta Silva (mother)" />
+              <span class="hint">Leave it empty without written consent: then only your voice is used, never Ana’s.</span>
+            </section>
+
+            <div class="row-between">
+              <a class="btn btn-ghost" href="home.html">Cancel</a>
+              <a class="btn btn-primary btn-lg btn-pill" href="student.html">Add student</a>
             </div>
           </div>
-        </form>
-        <section class="card card-quiet card-pad">
-          <h2 class="t-subtitle">After this</h2>
-          <div class="grid-3" style="margin-top: var(--space-3)">
-            <p class="t-small t-muted"><strong class="t-small">1.</strong> A call link — one big button, no login.</p>
-            <p class="t-small t-muted"><strong class="t-small">2.</strong> A programme, or a pilot week first.</p>
-            <p class="t-small t-muted"><strong class="t-small">3.</strong> First debrief the same evening.</p>
-          </div>
-        </section>
-      </div>
-    </main>
+        </main>
       </div>
     </div>
   </body>

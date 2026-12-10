@@ -3,13 +3,13 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Pilot week — aloudli prototype</title>
+    <title>Pilot — aloudli prototype</title>
     <link rel="stylesheet" href="../assets/proto.css" />
   </head>
   <body>
     <div class="proto-bar">
       <div class="page page-wide">
-        <span><strong>Prototype</strong> &nbsp;04 Pilot week</span>
+        <span><strong>Prototype</strong> &nbsp;04 Pilot — practice between lessons</span>
         <a href="../index.html">All screens</a>
       </div>
     </div>
@@ -37,89 +37,75 @@
         </div>
 
     <main class="main page page-wide">
-      <div class="stack">
-        <header class="row-between">
-          <div class="row-gap">
-            <span class="avatar avatar-lg">T</span>
-            <div>
-              <h1 class="t-display">Tom Reed</h1>
-              <p class="t-small t-muted">Age 7 · A1 · trial started Mon 7 Dec · 30 min lessons</p>
+          <div class="stack">
+            <header class="row-between">
+              <div class="row-gap">
+                <span class="avatar avatar-lg">L</span>
+                <div>
+                  <h1 class="t-display">Leo Fischer</h1>
+                  <p class="t-small t-muted">Age 7 · A1 · Wednesdays 16:30 · with Nadia since September · mum Sofia</p>
+                </div>
+              </div>
+              <div class="row-gap">
+                <a class="btn btn-quiet btn-sm btn-pill" href="student.html">Game style: Story swap ▾</a>
+                <a class="btn btn-primary btn-sm btn-pill" href="lesson-new.html">Lesson with Leo</a>
+              </div>
+            </header>
+            <nav class="tabline">
+              <a href="student.html">Overview</a>
+              <a href="student-progress.html">Progress</a>
+              <a class="on" href="student-pilot.html">Pilot</a>
+            </nav>
+
+            <div class="row-between">
+              <div>
+                <h2 class="t-title">Pilot: practice between lessons</h2>
+                <p class="t-small t-muted" style="margin-top: var(--space-1)">Started Mon 16 Nov · 4 weeks · this is week 4. Only what the app recorded — what Sofia says goes in the notes.</p>
+              </div>
+              <span class="row-gap" style="gap: var(--space-1)"><a class="btn btn-ghost btn-sm" href="student-pilot.html">Change</a><a class="btn btn-ghost btn-sm" href="student-pilot.html">End the pilot</a></span>
             </div>
-          </div>
-          <div class="row-gap">
-            <a class="btn btn-quiet btn-sm" href="home.html">Back to students</a>
-            
-          </div>
-        </header>
 
-        <section class="card card-focus card-pad">
-          <div class="section-head">
-            <div>
-              <p class="t-eyebrow">Pilot week</p>
-              <h2 class="t-title" style="margin-top: var(--space-2)">Two good lessons, one to go</h2>
-            </div>
-            <span class="pill">Lesson 2 of 3</span>
-          </div>
-          <p class="t-small t-muted" style="margin-top: var(--space-3)">
-            Tom came back on his own for lesson two and asked for the same story. The third lesson
-            on Thursday is the one that decides it.
-          </p>
-          <div class="row-gap" style="margin-top: var(--space-4)">
-            <span class="t-small"><strong>68</strong> <span class="t-muted">minutes on call</span></span>
-            <span class="t-small"><strong>24</strong> <span class="t-muted">words in use</span></span>
-            <span class="t-small"><strong>1</strong> <span class="t-muted">homework returned</span></span>
-          </div>
-        </section>
+            <!-- The one focal surface: the weeks side by side. -->
+            <section class="card" style="overflow-x: auto">
+              <table class="tbl">
+                <thead><tr><th></th><th>16 Nov</th><th>23 Nov</th><th>30 Nov</th><th class="now">7 Dec</th><th>All</th></tr></thead>
+                <tbody>
+                  <tr><td>Finished<small>of homework and reviews sent</small></td><td>4 of 5</td><td>5 of 5</td><td>4 of 6</td><td class="now">3 of 5</td><td class="all">16 of 21</td></tr>
+                  <tr><td>Time to finish<small>middle value, sent to last game</small></td><td>31 h</td><td>22 h</td><td>26 h</td><td class="now">19 h</td><td class="all">24 h</td></tr>
+                  <tr><td>Right first time<small>marked answers only</small></td><td>64%</td><td>71%</td><td>69%</td><td class="now">78%</td><td class="all">71%</td></tr>
+                  <tr><td>Retention<small>earlier material, in reviews</small></td><td>—</td><td>60%</td><td>67%</td><td class="now">75%</td><td class="all">68%</td></tr>
+                  <tr><td>Mistakes<small>and how many came back</small></td><td>9 (—)</td><td>7 (3 again)</td><td>8 (2 again)</td><td class="now">5 (1 again)</td><td class="all">29 (6 again)</td></tr>
+                  <tr><td>Active days<small>a game was finished</small></td><td>3</td><td>4</td><td>3</td><td class="now">3</td><td class="all">13</td></tr>
+                  <tr><td>Replays<small>played again by choice</small></td><td>1</td><td>3</td><td>2</td><td class="now">4</td><td class="all">10</td></tr>
+                  <tr><td>Your work<small>approved · rebuilt · briefs</small></td><td>1 · 0 · 1</td><td>1 · 1 · 0</td><td>1 · 0 · 0</td><td class="now">1 · 0 · 1</td><td class="all">4 · 1 · 2</td></tr>
+                  <tr><td>AI cost<small>all (practice)</small></td><td>$0.21 ($0.12)</td><td>$0.19 ($0.11)</td><td>$0.24 ($0.14)</td><td class="now">$0.18 ($0.10)</td><td class="all">$0.82 ($0.47)</td></tr>
+                </tbody>
+              </table>
+            </section>
 
-        <section>
-          <div class="section-head">
-            <h2 class="t-title">What the trial covered</h2>
-            <span class="t-small t-muted">Nadia's checklist</span>
+            <section>
+              <h2 class="t-title">Notes, week by week</h2>
+              <div class="card card-pad" style="margin-top: var(--space-3)">
+                <p class="t-eyebrow">This week · 7 Dec</p>
+                <div class="grid-2" style="margin-top: var(--space-3)">
+                  <div>
+                    <label class="label" for="psaid">Sofia said</label>
+                    <textarea class="field" id="psaid" rows="2">He does the games in the car before school. Asked for “the kite one” again.</textarea>
+                  </div>
+                  <div>
+                    <label class="label" for="tsaw">You saw</label>
+                    <textarea class="field" id="tsaw" rows="2" placeholder="Enjoyed it? Too long? Easier in the lesson?"></textarea>
+                  </div>
+                </div>
+                <a class="btn btn-soft btn-sm btn-pill" href="student-pilot.html" style="margin-top: var(--space-3)">Save notes</a>
+              </div>
+              <details class="card card-pad" style="margin-top: var(--space-3)">
+                <summary class="t-body" style="cursor: pointer; font-weight: 600">30 Nov</summary>
+                <p class="t-small" style="margin-top: var(--space-3)"><strong>Sofia:</strong> One evening he cried at the sound game — too long. <strong>You:</strong> Cut it to four words.</p>
+              </details>
+            </section>
           </div>
-          <div class="card" style="margin-top: var(--space-3)">
-            <div class="rows">
-              <div class="row"><span class="t-small">Hello, hello — colours, animals, “my name is”</span><span class="tag tag-done">Covered</span></div>
-              <div class="row"><span class="t-small">The call itself — one big button, no reading needed</span><span class="tag tag-done">Covered</span></div>
-              <div class="row"><span class="t-small">Story — “The cat and the box”, four questions after</span><span class="tag tag-done">Covered</span></div>
-              <div class="row"><span class="t-small">Sound — /s/ and /ʃ/ in “sun” and “ship”</span><span class="tag tag-info">Partly</span></div>
-              <div class="row"><span class="t-small">First homework — draw and name three animals</span><span class="tag tag-quiet">Not yet</span></div>
-            </div>
-          </div>
-        </section>
-
-        <div class="grid-2">
-          <section class="card card-pad">
-            <h2 class="t-subtitle">What Tom did well</h2>
-            <p class="t-small t-muted" style="margin-top: var(--space-3)">
-              Answered in single words without being asked twice, and copied “I have a dog” after one
-              model. Shy with the microphone at first, fine by minute ten.
-            </p>
-          </section>
-          <section class="card card-pad">
-            <h2 class="t-subtitle">Parent check-in</h2>
-            <p class="t-small t-muted" style="margin-top: var(--space-3)">
-              “He asked when the next one is — that has never happened with a lesson before.”
-            </p>
-            <p class="t-caption t-muted" style="margin-top: var(--space-2)">— Priya Reed, Mon 7 Dec</p>
-          </section>
-        </div>
-
-        <section class="card card-accent card-pad">
-          <div class="section-head">
-            <h2 class="t-title">Keep going?</h2>
-            <span class="tag tag-info">Decide by Fri 11 Dec</span>
-          </div>
-          <p class="t-small measure" style="margin-top: var(--space-3)">
-            If Thursday goes like the first two, “First words — A1” fits Tom: two short lessons a
-            week, story first, one sound at a time.
-          </p>
-          <div class="row-gap" style="margin-top: var(--space-4)">
-            <a class="btn btn-primary" href="plan.html">Keep going — set up programme</a>
-            <a class="btn btn-quiet" href="home.html">Not a fit — close politely</a>
-          </div>
-        </section>
-      </div>
-    </main>
+        </main>
       </div>
     </div>
   </body>
