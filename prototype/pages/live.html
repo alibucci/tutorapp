@@ -6,7 +6,7 @@
     <title>Live lesson — aloudli prototype</title>
     <link rel="stylesheet" href="../assets/proto.css" />
   </head>
-  <body>
+  <body class="kid">
     <div class="proto-bar">
       <div class="page page-wide">
         <span><strong>Prototype</strong> &nbsp;23 Live session</span>
@@ -18,7 +18,7 @@
       <div class="phone">
         <header class="row-between">
           <span class="brand">
-            <span class="brand-mark">a</span>
+            <img class="brand-mark" src="../assets/mark.png" alt="" />
             <span class="brand-name">Live lesson</span>
           </span>
           <span class="tag tag-info">Today</span>
@@ -39,7 +39,7 @@
               </div>
             </div>
             <p class="t-body t-muted">The room is open. Join when you're ready.</p>
-            <a class="btn btn-primary btn-lg btn-block" href="live.html">I'm ready</a>
+            <a class="btn btn-primary btn-kid btn-block" href="live.html">I'm ready</a>
             <p class="t-caption t-muted">You can leave any time. If the call drops, come back to this page.</p>
           </section>
 
@@ -64,13 +64,17 @@
 
           <div class="row-between">
             <p class="t-small t-muted">Your quest · 3 of 5 done</p>
-            <a class="btn btn-ghost btn-sm" href="quest.html">Open quest</a>
+            <a class="btn btn-ghost btn-sm" href="quest.html">Back to my quest</a>
           </div>
 
-          <div class="row-between">
-            <p class="t-caption t-muted">Sound not working?</p>
-            <a class="btn btn-ghost btn-sm" href="help-topic.html">Fix it</a>
-          </div>
+          <details class="card card-pad">
+            <summary class="t-small" style="cursor: pointer; font-weight: 700">Can't hear Nadia?</summary>
+            <ol class="t-small t-muted" style="margin: var(--space-3) 0 0; padding-left: 1.25rem">
+              <li>Turn the volume up on this device.</li>
+              <li>Take headphones out and put them back in.</li>
+              <li>Still nothing? Leave and open this page again.</li>
+            </ol>
+          </details>
         </div>
       </div>
     </main>
