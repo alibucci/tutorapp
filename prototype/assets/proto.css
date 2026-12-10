@@ -1103,3 +1103,173 @@ img.brand-mark {
     height: 6rem;
   }
 }
+
+/* v2 — lesson cycle: lesson → debrief → after the lesson ------------------ */
+
+.rec {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0.3125rem var(--space-3);
+  border-radius: var(--radius-pill);
+  background: #fdecec;
+  color: #c4352f;
+  font-size: var(--text-small);
+  font-weight: 700;
+}
+.rec::before {
+  content: "";
+  height: 0.5rem;
+  width: 0.5rem;
+  border-radius: var(--radius-pill);
+  background: currentColor;
+  animation: rec-pulse 1.6s ease-in-out infinite;
+}
+@keyframes rec-pulse {
+  50% { opacity: 0.3; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rec::before { animation: none; }
+}
+.timer {
+  font-size: 3.5rem;
+  line-height: 1;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.slide {
+  display: grid;
+  place-items: center;
+  gap: var(--space-5);
+  min-height: 15rem;
+  padding: var(--space-8);
+  border-radius: var(--radius-lg);
+  background: var(--kid-cream);
+  border: 1px solid #f0ebe3;
+  text-align: center;
+  font-family: var(--font-kid);
+}
+.slide-line {
+  font-size: 1.875rem;
+  font-weight: 800;
+  line-height: 1.25;
+}
+.blank {
+  display: inline-block;
+  min-width: 4ch;
+  border-bottom: 3px solid var(--accent);
+}
+.word {
+  display: inline-flex;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  box-shadow: var(--shadow-clay);
+  font-weight: 800;
+  font-size: 1.125rem;
+}
+
+/* A row of numbered steps: done, now, still to do. */
+.flow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  flex-wrap: wrap;
+}
+.flow li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-small);
+  font-weight: 600;
+  color: var(--muted);
+}
+.flow li + li::before {
+  content: "";
+  width: 1.5rem;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--border-strong);
+  margin-right: var(--space-1);
+}
+.flow b {
+  display: grid;
+  place-items: center;
+  height: 1.75rem;
+  width: 1.75rem;
+  border-radius: var(--radius-pill);
+  background: var(--sunken);
+  font-size: var(--text-caption);
+}
+.flow .done { color: var(--foreground); }
+.flow .done b { background: var(--accent); color: #fff; }
+.flow .now { color: var(--accent); }
+.flow .now b { background: var(--surface); color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }
+
+.mic {
+  display: grid;
+  place-items: center;
+  height: 5rem;
+  width: 5rem;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: #fff;
+  box-shadow: 0 0 0 0.5rem var(--accent-soft), 0 12px 24px -10px var(--accent);
+  transition: transform var(--dur-press) var(--ease-out);
+}
+.mic:active { transform: scale(0.95); }
+.mic svg { width: 2rem; height: 2rem; }
+
+.answered {
+  display: grid;
+  grid-template-columns: 1.75rem minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  align-items: start;
+  padding: var(--space-3) 0;
+}
+.answered + .answered { border-top: 1px solid var(--border); }
+.answered b {
+  display: grid;
+  place-items: center;
+  height: 1.75rem;
+  width: 1.75rem;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: #fff;
+  font-size: var(--text-caption);
+}
+.answered.todo b { background: var(--sunken); color: var(--muted); }
+.answered.todo { color: var(--muted); }
+
+.msg {
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-lg) var(--radius-lg) var(--radius-lg) var(--radius-sm);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  line-height: var(--leading-normal);
+}
+.done-banner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius);
+  background: var(--live-soft);
+  color: var(--live);
+  font-weight: 600;
+  font-size: var(--text-small);
+}
+.lesson-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: var(--space-5);
+  align-items: start;
+}
+@media (max-width: 900px) {
+  .lesson-grid { grid-template-columns: minmax(0, 1fr); }
+  .timer { font-size: 2.5rem; }
+}
