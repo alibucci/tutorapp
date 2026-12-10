@@ -38,86 +38,87 @@
         </div>
 
     <main class="main page page-wide">
-      <div class="stack-lg">
-        <div class="section-head">
-          <div>
-            <p class="t-eyebrow">Copilot · Nadia's workspace</p>
-            <h1 class="t-display" style="margin-top: var(--space-2)">Plan the next lesson</h1>
-            <p class="t-body t-muted" style="margin-top: var(--space-2)">Ask in plain words. Copilot drafts from your plans and saved games.</p>
+          <div class="stack">
+            <header class="row-between" style="align-items: flex-end">
+              <div>
+                <h1 class="t-display">Copilot</h1>
+                <p class="t-small t-muted" style="margin-top: var(--space-1)">Ask about a child, draft a lesson or change one. You see every change first; it never sends or publishes anything.</p>
+              </div>
+              <div class="ctx">
+                <a href="copilot.html"><small>Talking about</small>Leo Fischer ▾</a>
+                <a href="copilot.html"><small>Working on</small>Saw and made ▾</a>
+              </div>
+            </header>
+
+            <div class="home-grid">
+              <!-- The one focal surface: the conversation and the change it proposes. -->
+              <section class="card card-pad">
+                <div class="chat">
+                  <p class="bubble bubble-me">Slide 3 is too easy for him now. Can you add a second gap with “made”?</p>
+                  <p class="bubble bubble-ai">Yes — one slide, two gaps, both from his own story. “Seed” stays as the wrong choice, since he still reaches for it.</p>
+
+                  <div class="card card-pad proposal">
+                    <div class="section-head">
+                      <p class="t-eyebrow">Proposed change · Saw and made, slide 3</p>
+                      <span class="tag tag-quiet">Not applied</span>
+                    </div>
+                    <dl class="change" style="margin-top: var(--space-3)">
+                      <dt>Was</dt><dd class="was">At the zoo I ___ a big lion.</dd>
+                      <dt>Becomes</dt><dd>At the zoo I ___ a big lion. Then I ___ a lion cake!</dd>
+                      <dt>Choices</dt><dd>saw · made · seed</dd>
+                    </dl>
+                    <div class="slide" style="margin-top: var(--space-4); min-height: 9rem; padding: var(--space-5)">
+                      <p class="slide-line" style="font-size: 1.25rem">At the zoo I <span class="blank">&nbsp;</span> a big lion.<br />Then I <span class="blank">&nbsp;</span> a lion cake!</p>
+                    </div>
+                    <div class="row-gap" style="margin-top: var(--space-4)">
+                      <a class="btn btn-primary btn-sm btn-pill" href="plan-card.html">Apply this change</a>
+                      <a class="btn btn-quiet btn-sm btn-pill" href="copilot.html">Discard</a>
+                      <a class="btn btn-ghost btn-sm" href="copilot.html">Preview again</a>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="topics" style="margin-top: var(--space-6)">
+                  <a class="chip" href="copilot.html">Make it easier</a>
+                  <a class="chip" href="copilot.html">Add a listening slide</a>
+                  <a class="chip" href="copilot.html">Draft the next lesson</a>
+                  <a class="chip" href="copilot.html">How is Leo doing with /θ/?</a>
+                </div>
+                <div class="composer" style="margin-top: var(--space-3)">
+                  <span>Ask about Leo or this lesson…</span>
+                  <a class="go" href="copilot.html" aria-label="Send">→</a>
+                </div>
+              </section>
+
+              <div class="stack">
+                <section class="card card-pad">
+                  <h2 class="t-subtitle">What the evidence says</h2>
+                  <div class="ev" style="margin-top: var(--space-3)">
+                    <span class="tag tag-done">Observed</span>
+                    <p class="t-small" style="margin-top: var(--space-2)">“Went” right in lessons 13 and 14. /θ/ missed in both.</p>
+                  </div>
+                  <div class="ev">
+                    <span class="tag tag-quiet">Your observation</span>
+                    <p class="t-small" style="margin-top: var(--space-2)">“Wants to change the kite ending.”</p>
+                  </div>
+                  <div class="ev">
+                    <span class="tag tag-info">AI interpretation · not a fact</span>
+                    <p class="t-small" style="margin-top: var(--space-2)">He may be ready for two past verbs in one sentence.</p>
+                  </div>
+                </section>
+
+                <section class="card card-pad">
+                  <h2 class="t-subtitle">Earlier</h2>
+                  <div class="rows" style="margin-top: var(--space-2)">
+                    <a class="row row-link" href="copilot.html" style="padding-inline: 0"><span class="t-small">Leo · a lesson for the zoo trip</span><span class="t-caption t-muted">Mon</span></a>
+                    <a class="row row-link" href="copilot.html" style="padding-inline: 0"><span class="t-small">Mia · describing people</span><span class="t-caption t-muted">Sun</span></a>
+                    <a class="row row-link" href="copilot.html" style="padding-inline: 0"><span class="t-small">Story club · fixed order</span><span class="t-caption t-muted">2 Dec</span></a>
+                  </div>
+                </section>
+              </div>
+            </div>
           </div>
-          <a class="btn btn-ghost btn-sm" href="plans.html">All plans</a>
-        </div>
-
-        <div class="grid-2">
-          <section class="card">
-            <div class="card-pad" style="padding-bottom: var(--space-2)">
-              <div class="section-head">
-                <h2 class="t-title">This conversation</h2>
-                <span class="pill">Mia Chen · A2</span>
-              </div>
-            </div>
-            <div class="rows" style="padding: var(--space-2) var(--space-4) var(--space-3)">
-              <div class="minor">
-                <span class="badge badge-sm">N</span>
-                <div>
-                  <p class="t-small"><strong>You</strong> — Mia has her A2 check-in on Tuesday. Past tense, and nothing that needs a printer.</p>
-                  <p class="t-caption t-muted">09:02</p>
-                </div>
-              </div>
-              <div class="minor">
-                <span class="badge badge-sm">C</span>
-                <div>
-                  <p class="t-small"><strong>Copilot</strong> — Start from your story-swap card. It already covers the past simple and she knows the format.</p>
-                  <p class="t-caption t-muted">09:02</p>
-                </div>
-              </div>
-              <div class="minor">
-                <span class="badge badge-sm">N</span>
-                <div>
-                  <p class="t-small"><strong>You</strong> — Shorter. She fades after 30 minutes, and she is tired of worksheets.</p>
-                  <p class="t-caption t-muted">09:03</p>
-                </div>
-              </div>
-              <div class="minor">
-                <span class="badge badge-sm">C</span>
-                <div>
-                  <p class="t-small"><strong>Copilot</strong> — Here is a 30-minute version: five cards, one listening, nothing to print.</p>
-                  <p class="t-caption t-muted">09:03</p>
-                </div>
-              </div>
-            </div>
-            <div class="card-pad" style="padding-top: var(--space-2)">
-              <div class="row-gap">
-                <a class="pill" href="copilot.html">Add a listening card</a>
-                <a class="pill" href="copilot.html">Make it easier</a>
-                <a class="pill" href="copilot.html">Use Leo's A1 words</a>
-              </div>
-            </div>
-          </section>
-
-          <section class="card card-focus card-pad">
-            <div class="row-between">
-              <p class="t-eyebrow">Draft plan</p>
-              <span class="pill pill-done">30 min</span>
-            </div>
-            <h2 class="t-title" style="margin-top: var(--space-3)">Everyday stories, short version</h2>
-            <p class="t-small t-muted" style="margin-top: var(--space-2)">For Mia Chen · A2 · five cards, no printing</p>
-            <div class="stack-xs" style="margin-top: var(--space-3)">
-              <p class="t-small"><span class="t-num t-muted">1</span> Two truths and a lie — 5 min</p>
-              <p class="t-small"><span class="t-num t-muted">2</span> Last weekend, in three sentences — 5 min</p>
-              <p class="t-small"><span class="t-num t-muted">3</span> Past simple: spot the mistake — 5 min</p>
-              <p class="t-small"><span class="t-num t-muted">4</span> Past tense story swap — 10 min</p>
-              <p class="t-small"><span class="t-num t-muted">5</span> Wrap-up: one thing I'll reuse — 5 min</p>
-            </div>
-            <div class="row-gap" style="margin-top: var(--space-4)">
-              <a class="btn btn-primary" href="plan.html">Use this draft</a>
-              <a class="btn btn-quiet" href="copilot.html">Ask again</a>
-            </div>
-            <p class="t-caption t-muted" style="margin-top: var(--space-3)">Saving creates a new plan. Mia sees nothing until you send it.</p>
-          </section>
-        </div>
-      </div>
-    </main>
+        </main>
       </div>
     </div>
   </body>
