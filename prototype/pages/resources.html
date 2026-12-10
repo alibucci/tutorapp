@@ -38,89 +38,87 @@
         </div>
 
     <main class="main page page-wide">
-      <div class="stack-lg">
-        <div class="section-head">
-          <div>
-            <p class="t-eyebrow">Material library</p>
-            <h1 class="t-display" style="margin-top: var(--space-2)">Resources</h1>
-            <p class="t-body t-muted" style="margin-top: var(--space-2)">Warm-ups, games and homework, filtered by who you teach.</p>
-          </div>
-          <div class="row-gap">
-            <a class="btn btn-ghost btn-sm" href="library.html">Your library</a>
-            <button class="btn btn-primary" type="button">New resource</button>
-          </div>
-        </div>
+          <div class="stack">
+            <header>
+              <h1 class="t-display">Resources</h1>
+              <p class="t-body t-muted" style="margin-top: var(--space-2)">Your textbooks and worksheets. Attach one to a lesson and it is built from them.</p>
+            </header>
+            <nav class="tabline">
+              <a class="on" href="resources.html">Your resources</a>
+              <a href="library.html">Library — lessons you’ve had written</a>
+            </nav>
 
-        <div class="stack-sm">
-          <div class="row-gap">
-            <span class="t-eyebrow" style="margin-right: var(--space-2)">Age</span>
-            <span class="pill pill-done">All</span>
-            <a class="pill" href="resources.html">5–7</a>
-            <a class="pill" href="resources.html">8–10</a>
-            <a class="pill" href="resources.html">11–13</a>
-          </div>
-          <div class="row-gap">
-            <span class="t-eyebrow" style="margin-right: var(--space-2)">Level</span>
-            <span class="pill pill-done">All</span>
-            <a class="pill" href="resources.html">A1</a>
-            <a class="pill" href="resources.html">A2</a>
-            <a class="pill" href="resources.html">B1</a>
-            <a class="pill" href="resources.html">B2</a>
-          </div>
-        </div>
+            <!-- The one focal surface: adding material of your own. -->
+            <section class="card card-focus card-pad">
+              <div class="section-head">
+                <h2 class="t-title">Add a resource</h2>
+                <div class="choices">
+                  <a class="on" href="resources.html">Upload a file</a>
+                  <a href="resources.html">Add a book</a>
+                  <a href="resources.html">Add a video</a>
+                </div>
+              </div>
+              <div class="drop" style="margin-top: var(--space-4)">
+                <span style="font-size: 2rem">📄</span>
+                <p class="t-subtitle">Drop a PDF, or a photo of a page</p>
+                <p class="t-small t-muted">The text is read so lessons can use it. Pictures stay pictures.</p>
+              </div>
+              <div class="row-gap" style="margin-top: var(--space-4)">
+                <span class="t-small" style="font-weight: 600">Who it is for</span>
+                <div class="choices">
+                  <a class="on" href="resources.html">All my lessons</a>
+                  <a href="resources.html">One group</a>
+                  <a href="resources.html">One child</a>
+                </div>
+              </div>
+            </section>
 
-        <section class="grid-3" aria-label="Resources">
-          <a class="card card-pad card-press" href="plan-card.html">
-            <div class="row-between">
-              <span class="t-eyebrow">Speaking cards</span>
-              <span class="t-caption t-num t-muted">10 min</span>
-            </div>
-            <p class="t-subtitle" style="margin-top: var(--space-3)">Market picture prompts</p>
-            <span class="tag tag-quiet" style="margin-top: var(--space-2)">A1 · ages 5–7</span>
-          </a>
-          <a class="card card-pad card-press" href="plan-card.html">
-            <div class="row-between">
-              <span class="t-eyebrow">Audio</span>
-              <span class="t-caption t-num t-muted">8 min</span>
-            </div>
-            <p class="t-subtitle" style="margin-top: var(--space-3)">Train station listening</p>
-            <span class="tag tag-quiet" style="margin-top: var(--space-2)">A2 · ages 8–10</span>
-          </a>
-          <a class="card card-pad card-press" href="plan-card.html">
-            <div class="row-between">
-              <span class="t-eyebrow">Game</span>
-              <span class="t-caption t-num t-muted">15 min</span>
-            </div>
-            <p class="t-subtitle" style="margin-top: var(--space-3)">Story swap deck</p>
-            <span class="tag tag-quiet" style="margin-top: var(--space-2)">A2 · ages 8–10</span>
-          </a>
-          <a class="card card-pad card-press" href="plan-card.html">
-            <div class="row-between">
-              <span class="t-eyebrow">Printable</span>
-              <span class="t-caption t-num t-muted">12 min</span>
-            </div>
-            <p class="t-subtitle" style="margin-top: var(--space-3)">Word family tiles</p>
-            <span class="tag tag-quiet" style="margin-top: var(--space-2)">A1 · ages 5–7</span>
-          </a>
-          <a class="card card-pad card-press" href="plan-card.html">
-            <div class="row-between">
-              <span class="t-eyebrow">Role-play</span>
-              <span class="t-caption t-num t-muted">20 min</span>
-            </div>
-            <p class="t-subtitle" style="margin-top: var(--space-3)">Restaurant menu</p>
-            <span class="tag tag-quiet" style="margin-top: var(--space-2)">B1 · ages 11–13</span>
-          </a>
-          <a class="card card-pad card-press" href="plan-card.html">
-            <div class="row-between">
-              <span class="t-eyebrow">Warm-up</span>
-              <span class="t-caption t-num t-muted">5 min</span>
-            </div>
-            <p class="t-subtitle" style="margin-top: var(--space-3)">Odd one out: food</p>
-            <span class="tag tag-quiet" style="margin-top: var(--space-2)">A1–A2 · ages 8–10</span>
-          </a>
-        </section>
-      </div>
-    </main>
+            <section class="card" style="overflow: hidden">
+              <div class="res-row">
+                <span class="res-icon">📘</span>
+                <div>
+                  <p class="t-subtitle">Farm Friends, Book 2</p>
+                  <p class="t-caption t-muted">Textbook · units 3–4 · all my lessons · 3 lessons built from it · earlier version (1)</p>
+                </div>
+                <span class="tag tag-done">Text read</span>
+              </div>
+              <div class="res-row">
+                <span class="res-icon">📝</span>
+                <div>
+                  <p class="t-subtitle">Past tense worksheets</p>
+                  <p class="t-caption t-muted">Worksheet · Story club only</p>
+                </div>
+                <span class="tag tag-warn">Some pages unread</span>
+              </div>
+              <div class="res-row">
+                <span class="res-icon">📗</span>
+                <div>
+                  <p class="t-subtitle">Kid’s Box 1 — pupil’s book</p>
+                  <p class="t-caption t-muted">Book, details only · pp. 30–52 · Leo only</p>
+                </div>
+                <span class="tag tag-quiet">Book</span>
+              </div>
+              <div class="res-row">
+                <span class="res-icon">▶️</span>
+                <div>
+                  <p class="t-subtitle">“Th” sound song</p>
+                  <p class="t-caption t-muted">Video link, details only · all my lessons</p>
+                </div>
+                <span class="tag tag-quiet">Video</span>
+              </div>
+              <div class="res-row">
+                <span class="res-icon">🏫</span>
+                <div>
+                  <p class="t-subtitle">Movers — year plan</p>
+                  <p class="t-caption t-muted">Curriculum · shared by Bright Lane, as a supplement only</p>
+                </div>
+                <span class="tag tag-info">From your agency</span>
+              </div>
+            </section>
+
+            <p class="t-small t-muted">Archived resources (2) · Only you see your resources, unless you share one with your agency.</p>
+          </div>
+        </main>
       </div>
     </div>
   </body>

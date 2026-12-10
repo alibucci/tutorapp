@@ -38,78 +38,93 @@
         </div>
 
     <main class="main page page-wide">
-      <div class="stack-lg">
-        <div class="section-head">
-          <div>
-            <p class="t-eyebrow">Saved · 18 items</p>
-            <h1 class="t-display" style="margin-top: var(--space-2)">Library</h1>
-            <p class="t-body t-muted" style="margin-top: var(--space-2)">Games and homework you keep coming back to.</p>
+          <div class="stack">
+            <header>
+              <h1 class="t-display">Resources</h1>
+              <p class="t-body t-muted" style="margin-top: var(--space-2)">Every lesson you have had written. Use one again instead of starting over.</p>
+            </header>
+            <nav class="tabline">
+              <a href="resources.html">Your resources</a>
+              <a class="on" href="library.html">Library — lessons you’ve had written</a>
+            </nav>
+
+            <div class="row-gap">
+              <input class="field" placeholder="Search a topic or a word" style="max-width: 22rem" />
+              <div class="choices"><a class="on" href="library.html">Any level</a><a href="library.html">A1</a><a href="library.html">A2</a><a href="library.html">B1</a></div>
+              <div class="choices"><a class="on" href="library.html">Any note</a><a href="library.html">Worked</a><a href="library.html">Did not suit</a></div>
+            </div>
+
+            <div class="grid-3">
+                <div class="card card-pad lib-card">
+                  <span class="thumb-s">At the zoo I ___ a big lion.</span>
+                  <div>
+                    <p class="t-subtitle">Saw and made</p>
+                    <p class="t-caption t-muted">A1 · 30 min · 6 slides</p>
+                  </div>
+                  <div class="row-between">
+                    <span class="tag tag-quiet">Not taught yet</span>
+                    <span class="row-gap" style="gap: var(--space-1)"><a class="btn btn-ghost btn-sm" href="plan-card.html">Open</a><a class="btn btn-soft btn-sm btn-pill" href="plan.html">Use in a plan</a></span>
+                  </div>
+                </div>
+                <div class="card card-pad lib-card">
+                  <span class="thumb-s">The lost kite 🪁</span>
+                  <div>
+                    <p class="t-subtitle">The lost kite</p>
+                    <p class="t-caption t-muted">A1 · 45 min · 7 slides · taught twice</p>
+                  </div>
+                  <div class="row-between">
+                    <span class="tag tag-done">Worked</span>
+                    <span class="row-gap" style="gap: var(--space-1)"><a class="btn btn-ghost btn-sm" href="plan-card.html">Open</a><a class="btn btn-soft btn-sm btn-pill" href="plan.html">Use in a plan</a></span>
+                  </div>
+                </div>
+                <div class="card card-pad lib-card">
+                  <span class="thumb-s">Sound hunt: th</span>
+                  <div>
+                    <p class="t-subtitle">Sound hunt: /θ/</p>
+                    <p class="t-caption t-muted">A1 · 30 min · 5 slides</p>
+                  </div>
+                  <div class="row-between">
+                    <span class="tag tag-done">Worked</span>
+                    <span class="row-gap" style="gap: var(--space-1)"><a class="btn btn-ghost btn-sm" href="plan-card.html">Open</a><a class="btn btn-soft btn-sm btn-pill" href="plan.html">Use in a plan</a></span>
+                  </div>
+                </div>
+                <div class="card card-pad lib-card">
+                  <span class="thumb-s">Did or made?</span>
+                  <div>
+                    <p class="t-subtitle">Did or made?</p>
+                    <p class="t-caption t-muted">B1 · 45 min · 8 slides</p>
+                  </div>
+                  <div class="row-between">
+                    <span class="tag tag-quiet">No note</span>
+                    <span class="row-gap" style="gap: var(--space-1)"><a class="btn btn-ghost btn-sm" href="plan-card.html">Open</a><a class="btn btn-soft btn-sm btn-pill" href="plan.html">Use in a plan</a></span>
+                  </div>
+                </div>
+                <div class="card card-pad lib-card">
+                  <span class="thumb-s">Tall, kind, curly…</span>
+                  <div>
+                    <p class="t-subtitle">Describing people</p>
+                    <p class="t-caption t-muted">A2 · 45 min · 6 slides</p>
+                  </div>
+                  <div class="row-between">
+                    <span class="tag tag-warn">Did not suit</span>
+                    <span class="row-gap" style="gap: var(--space-1)"><a class="btn btn-ghost btn-sm" href="plan-card.html">Open</a><a class="btn btn-soft btn-sm btn-pill" href="plan.html">Use in a plan</a></span>
+                  </div>
+                </div>
+                <div class="card card-pad lib-card">
+                  <span class="thumb-s">A day at the park 🌳</span>
+                  <div>
+                    <p class="t-subtitle">A day at the park</p>
+                    <p class="t-caption t-muted">A1 · 30 min · 6 slides</p>
+                  </div>
+                  <div class="row-between">
+                    <span class="tag tag-done">Worked</span>
+                    <span class="row-gap" style="gap: var(--space-1)"><a class="btn btn-ghost btn-sm" href="plan-card.html">Open</a><a class="btn btn-soft btn-sm btn-pill" href="plan.html">Use in a plan</a></span>
+                  </div>
+                </div>
+            </div>
+            <p class="t-small t-muted">Nothing in a lesson here names a child.</p>
           </div>
-          <div class="row-gap">
-            <a class="btn btn-ghost btn-sm" href="plans.html">Plans</a>
-            <a class="btn btn-primary" href="resources.html">Browse resources</a>
-          </div>
-        </div>
-
-        <section class="grid-3" aria-label="Saved games and homework">
-          <a class="card card-pad card-press" href="plan-card.html">
-            <div class="row-between">
-              <span class="t-eyebrow">Game</span>
-              <span class="t-caption t-num t-muted">15 min</span>
-            </div>
-            <p class="t-subtitle" style="margin-top: var(--space-3)">Past tense story swap</p>
-            <span class="tag tag-done" style="margin-top: var(--space-2)">Sent to Noah</span>
-          </a>
-
-          <a class="card card-pad card-press" href="plan-card.html">
-            <div class="row-between">
-              <span class="t-eyebrow">Homework</span>
-              <span class="t-caption t-num t-muted">10 min</span>
-            </div>
-            <p class="t-subtitle" style="margin-top: var(--space-3)">Kitchen vocabulary bingo</p>
-            <span class="tag tag-quiet" style="margin-top: var(--space-2)">Not sent</span>
-          </a>
-
-          <a class="card card-pad card-press" href="plan-card.html">
-            <div class="row-between">
-              <span class="t-eyebrow">Warm-up</span>
-              <span class="t-caption t-num t-muted">5 min</span>
-            </div>
-            <p class="t-subtitle" style="margin-top: var(--space-3)">Two truths and a lie</p>
-            <span class="tag tag-done" style="margin-top: var(--space-2)">Sent to Mia</span>
-          </a>
-
-          <a class="card card-pad card-press" href="plan-card.html">
-            <div class="row-between">
-              <span class="t-eyebrow">Homework</span>
-              <span class="t-caption t-num t-muted">12 min</span>
-            </div>
-            <p class="t-subtitle" style="margin-top: var(--space-3)">Picture description: market</p>
-            <span class="tag tag-warn" style="margin-top: var(--space-2)">Draft</span>
-          </a>
-
-          <a class="card card-pad card-press" href="plan-card.html">
-            <div class="row-between">
-              <span class="t-eyebrow">Game</span>
-              <span class="t-caption t-num t-muted">10 min</span>
-            </div>
-            <p class="t-subtitle" style="margin-top: var(--space-3)">Train announcements</p>
-            <span class="tag tag-done" style="margin-top: var(--space-2)">Sent to Amara</span>
-          </a>
-
-          <a class="card card-pad card-press" href="plan-card.html">
-            <div class="row-between">
-              <span class="t-eyebrow">Homework</span>
-              <span class="t-caption t-num t-muted">8 min</span>
-            </div>
-            <p class="t-subtitle" style="margin-top: var(--space-3)">Word families sort</p>
-            <span class="tag tag-quiet" style="margin-top: var(--space-2)">Not sent</span>
-          </a>
-        </section>
-
-        <p class="t-small t-muted">Sent items stay editable until the child opens them.</p>
-      </div>
-    </main>
+        </main>
       </div>
     </div>
   </body>
