@@ -1,5 +1,6 @@
 import { AgencyAdmin } from "@/components/AgencyAdmin";
 import { TutorAdmin } from "@/components/TutorAdmin";
+import { accountStatus } from "@/lib/accountEmail";
 import { agencyTenantsEnabled } from "@/lib/agency";
 import { requireAdmin } from "@/lib/auth";
 import { listAgencies, listStudents, listTutors } from "@/lib/store";
@@ -63,7 +64,7 @@ export default async function AdminPage() {
           email: t.email,
           name: t.name,
           active: t.active,
-          mustChangePassword: t.mustChangePassword,
+          status: accountStatus(t),
           students: counts.get(t.id) ?? 0,
         }))}
       />

@@ -154,6 +154,22 @@ export const TENANT_DOORS: readonly TenantDoor[] = [
     "noticeEmail?.token",
   ),
   route(
+    `${APP}/api/auth/password/route.ts`,
+    ["POST"],
+    ["public"],
+    "public",
+    "a password chosen from an invitation or reset link; the link's token is the credential",
+    "tutorByPasswordToken",
+  ),
+  route(
+    `${APP}/api/auth/forgot/route.ts`,
+    ["POST"],
+    ["public"],
+    "public",
+    "forgot password: mails a link to the account's confirmed address, same answer for every name",
+    "confirmedEmail",
+  ),
+  route(
     `${APP}/(guest)/p/[key]/app.webmanifest/route.ts`,
     ["GET"],
     ["public"],
@@ -174,11 +190,19 @@ export const TENANT_DOORS: readonly TenantDoor[] = [
   route(`${APP}/api/account/route.ts`, ["PATCH"], ["tutor-own"], "tutor-record", "the tutor's own account details", "getSession"),
   route(
     `${APP}/api/account/email/route.ts`,
-    ["PUT", "DELETE", "POST"],
+    ["PUT", "PATCH", "DELETE", "POST"],
     ["tutor-own"],
     "tutor-record",
-    "the tutor's own notice address",
-    "getSession",
+    "the tutor's own email: PUT also from /welcome, through the setup session (own record only)",
+    "getSetupSession",
+  ),
+  route(
+    `${APP}/api/account/setup/route.ts`,
+    ["POST"],
+    ["tutor-own"],
+    "tutor-record",
+    "/welcome's first step: the tutor's own new password, setup session only",
+    "getSetupSession",
   ),
   route(
     `${APP}/api/account/teaching/route.ts`,
@@ -798,6 +822,9 @@ export const TENANT_DOORS: readonly TenantDoor[] = [
 
   // --- pages: public ---------------------------------------------------------
   page(`${APP}/login/page.tsx`, "public", "public", "sign-in", "getSession"),
+  page(`${APP}/forgot/page.tsx`, "public", "public", "forgot password form", "ForgotForm"),
+  page(`${APP}/password/page.tsx`, "public", "public", "choose a password from a link; the token is the credential", "tutorByPasswordToken"),
+  page(`${APP}/welcome/page.tsx`, "tutor-own", "tutor-record", "the signed-in tutor's own setup: getSetupSession", "getSetupSession"),
   page(`${APP}/check/page.tsx`, "public", "public", "device check, deliberately before any login", "MicCheck"),
   page(`${APP}/(guest)/p/[key]/page.tsx`, "public", "public", "the parent's private link: getStudentByKey", "getStudentByKey"),
   page(`${APP}/(guest)/s/[key]/page.tsx`, "public", "public", "the child's private link: getStudentByKey", "getStudentByKey"),

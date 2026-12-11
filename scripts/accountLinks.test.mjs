@@ -1,0 +1,386 @@
+/**
+ * Tutor accounts by link: the administrator's invitation, the tutor's own
+ * password and confirmed email, the setup gate, sign-in by either name,
+ * "forgot password", an email change, and the administrator's reset.
+ *
+ * The real routes and the real session code (auth.ts) run here. The only
+ * fake is the browser: next/headers' cookie jar, which exists only inside a
+ * request, is a Map the test swaps per "browser". Mail goes to the console in
+ * development (accountEmail.ts deliver), so the test reads links from there.
+ * Fictional people and addresses only (*.test never receives mail).
+ *
+ * Run with `npm test`.
+ */
+import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { registerHooks } from "node:module";
+import { test } from "node:test";
+
+const ROOT = mkdtempSync(path.join(tmpdir(), "aloudli-account-links-"));
+process.chdir(ROOT);
+process.env.SESSION_SECRET = "x".repeat(48);
+process.env.SUPERADMIN_EMAIL = "admin@example.test";
+process.env.SUPERADMIN_PASSWORD = "admin-password-for-tests";
+delete process.env.RESEND_API_KEY;
+
+const HEADERS = `data:text/javascript,${encodeURIComponent(`
+export async function cookies() { return globalThis.__jar; }
+export async function headers() { return new Headers(); }
+`)}`;
+const NAVIGATION = `data:text/javascript,${encodeURIComponent(`
+export function redirect(url) { const e = new Error("NEXT_REDIRECT " + url); e.redirectTo = url; throw e; }
+export function notFound() { throw new Error("NEXT_NOT_FOUND"); }
+`)}`;
+registerHooks({
+  resolve(specifier, context, next) {
+    if (specifier === "next/headers") return { url: HEADERS, shortCircuit: true };
+    if (specifier === "next/navigation") return { url: NAVIGATION, shortCircuit: true };
+    return next(specifier, context);
+  },
+});
+
+/** One browser's cookies. */
+function browser() {
+  const map = new Map();
+  return {
+    get: (name) => (map.has(name) ? { name, value: map.get(name) } : undefined),
+    set: (name, value) => void map.set(name, value),
+    delete: (name) => void map.delete(name),
+    size: () => map.size,
+  };
+}
+const actAs = (jar) => {
+  globalThis.__jar = jar;
+};
+
+// Mail printed by deliver() in development: keep it, and keep the test quiet.
+const mail = [];
+const log = console.log;
+console.log = (...args) => {
+  const text = args.join(" ");
+  if (text.startsWith("[email:dev]")) mail.push(text);
+  else log(...args);
+};
+const lastLink = (pattern) => {
+  for (let i = mail.length - 1; i >= 0; i--) {
+    const m = mail[i].match(pattern);
+    if (m) return m[0];
+  }
+  return null;
+};
+
+const store = await import("../src/lib/store.ts");
+const auth = await import("../src/lib/auth.ts");
+const { POST: signIn } = await import("../src/app/api/auth/route.ts");
+const { POST: createTutorRoute } = await import("../src/app/api/tutors/route.ts");
+const { PATCH: tutorRoute } = await import("../src/app/api/tutors/[id]/route.ts");
+const { POST: passwordRoute } = await import("../src/app/api/auth/password/route.ts");
+const { POST: forgotRoute } = await import("../src/app/api/auth/forgot/route.ts");
+const emailRoute = await import("../src/app/api/account/email/route.ts");
+const { GET: confirmRoute } = await import("../src/app/api/account/email/confirm/route.ts");
+const { POST: setupRoute } = await import("../src/app/api/account/setup/route.ts");
+
+let ip = 0;
+const json = (url, method, body) =>
+  new Request(`http://localhost${url}`, {
+    method,
+    headers: { "content-type": "application/json", "x-forwarded-for": `10.0.0.${++ip % 250}` },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+async function read(res) {
+  const text = await res.text();
+  return { status: res.status, body: text ? JSON.parse(text) : null, location: res.headers.get("location") };
+}
+const route = async (handler, request, params) =>
+  read(await handler(request, ...(params ? [{ params: Promise.resolve(params) }] : [])));
+
+const tokenOf = (link) => new URL(link).searchParams.get("token");
+const record = (id) => JSON.parse(readFileSync(path.join(ROOT, "data", "tutors", `${id}.json`), "utf8"));
+
+async function adminBrowser() {
+  const jar = browser();
+  actAs(jar);
+  const r = await route(signIn, json("/api/auth", "POST", { email: "admin@example.test", password: "admin-password-for-tests" }));
+  assert.equal(r.body.role, "admin");
+  return jar;
+}
+
+async function invite(admin, name, login) {
+  actAs(admin);
+  const r = await route(createTutorRoute, json("/api/tutors", "POST", { name, email: login }));
+  assert.equal(r.status, 201, JSON.stringify(r.body));
+  return r.body;
+}
+
+/** Invitation to a finished account: password from the link, email confirmed. */
+async function onboard(admin, name, login, own, password = "a-good-long-password") {
+  const created = await invite(admin, name, login);
+  const jar = browser();
+  actAs(jar);
+  const set = await route(passwordRoute, json("/api/auth/password", "POST", { token: tokenOf(created.link), password }));
+  assert.equal(set.body.next, "/welcome");
+  const put = await route(emailRoute.PUT, json("/api/account/email", "PUT", { address: own }));
+  assert.equal(put.status, 200, JSON.stringify(put.body));
+  const token = record(created.id).noticeEmail.token;
+  await route(confirmRoute, new Request(`http://localhost/api/account/email/confirm?token=${token}`));
+  return { ...created, jar, password };
+}
+
+test("an invitation link: no password is ever shown, and the account cannot sign in until it is used", async () => {
+  const admin = await adminBrowser();
+  const created = await invite(admin, "Ada Invite", "ada.login@example.test");
+  assert.equal(created.password, undefined);
+  assert.match(created.link, /\/password\?token=[\w-]{40,}$/);
+  // Only a hash of the link is on disk.
+  const stored = record(created.id);
+  assert.equal(stored.passwordLink.kind, "invite");
+  assert.ok(!JSON.stringify(stored).includes(tokenOf(created.link)));
+  // Nothing the administrator knows signs in.
+  actAs(browser());
+  const r = await route(signIn, json("/api/auth", "POST", { email: "ada.login@example.test", password: "anything-at-all" }));
+  assert.equal(r.status, 401);
+});
+
+test("logins need an @ and must not name anyone else", async () => {
+  const admin = await adminBrowser();
+  actAs(admin);
+  const noAt = await route(createTutorRoute, json("/api/tutors", "POST", { name: "No At", email: "plainname" }));
+  assert.equal(noAt.status, 400);
+  await invite(admin, "Once", "once@example.test");
+  actAs(admin);
+  const twice = await route(createTutorRoute, json("/api/tutors", "POST", { name: "Twice", email: "ONCE@example.test" }));
+  assert.equal(twice.status, 409);
+  const adminName = await route(createTutorRoute, json("/api/tutors", "POST", { name: "Admin", email: "admin@example.test" }));
+  assert.equal(adminName.status, 409);
+});
+
+test("the setup gate: the app stays shut until the password is set and the email confirmed", async () => {
+  const admin = await adminBrowser();
+  const created = await invite(admin, "Gate Keeper", "gate@example.test");
+  const jar = browser();
+  actAs(jar);
+
+  const short = await route(passwordRoute, json("/api/auth/password", "POST", { token: tokenOf(created.link), password: "short" }));
+  assert.equal(short.status, 400);
+
+  const set = await route(passwordRoute, json("/api/auth/password", "POST", { token: tokenOf(created.link), password: "gate-keeper-pass" }));
+  assert.equal(set.status, 200);
+  assert.equal(set.body.next, "/welcome");
+
+  // Signed in, but not through any door but /welcome's.
+  assert.equal(await auth.getSession(), null);
+  assert.ok(await auth.getSetupSession());
+  await assert.rejects(auth.requireSession(), (e) => e.redirectTo === "/welcome");
+  const test = await route(emailRoute.POST, json("/api/account/email", "POST"));
+  assert.equal(test.status, 404); // no mail key here: the notice test is off, not open
+
+  // The link works once.
+  actAs(browser());
+  const again = await route(passwordRoute, json("/api/auth/password", "POST", { token: tokenOf(created.link), password: "another-long-one" }));
+  assert.equal(again.status, 410);
+
+  actAs(jar);
+  const bad = await route(emailRoute.PUT, json("/api/account/email", "PUT", { address: "not an email" }));
+  assert.equal(bad.status, 400);
+  const put = await route(emailRoute.PUT, json("/api/account/email", "PUT", { address: "Gate.Own@Example.test" }));
+  assert.equal(put.status, 200);
+  assert.equal(put.body.address, "gate.own@example.test");
+  assert.ok(lastLink(/http\S+\/api\/account\/email\/confirm\?token=\S+/));
+  assert.equal(await auth.getSession(), null);
+
+  // Opened on a phone, with no session at all.
+  const token = record(created.id).noticeEmail.token;
+  actAs(browser());
+  const confirmed = await route(confirmRoute, new Request(`http://localhost/api/account/email/confirm?token=${token}`));
+  assert.equal(confirmed.status, 303);
+  assert.match(confirmed.location, /\/welcome\?email=confirmed$/);
+
+  actAs(jar);
+  const session = await auth.getSession();
+  assert.equal(session?.role, "tutor");
+  assert.equal(session?.id, created.id);
+});
+
+test("signing in by login or by the confirmed email; an unconfirmed address signs nobody in", async () => {
+  const admin = await adminBrowser();
+  const t = await onboard(admin, "Both Names", "both.login@example.test", "both.own@example.test");
+
+  actAs(browser());
+  const byLogin = await route(signIn, json("/api/auth", "POST", { email: "both.login@example.test", password: t.password }));
+  assert.equal(byLogin.body.next, "/");
+  actAs(browser());
+  const byEmail = await route(signIn, json("/api/auth", "POST", { email: "Both.Own@example.test ", password: t.password }));
+  assert.equal(byEmail.body.next, "/");
+
+  // A second tutor who typed an address but never opened the link.
+  const half = await invite(admin, "Half Way", "half@example.test");
+  actAs(browser());
+  await route(passwordRoute, json("/api/auth/password", "POST", { token: tokenOf(half.link), password: "half-way-there" }));
+  await route(emailRoute.PUT, json("/api/account/email", "PUT", { address: "half.own@example.test" }));
+  actAs(browser());
+  const unconfirmed = await route(signIn, json("/api/auth", "POST", { email: "half.own@example.test", password: "half-way-there" }));
+  assert.equal(unconfirmed.status, 401);
+  // And the login still lands on /welcome, not in the app.
+  const login = await route(signIn, json("/api/auth", "POST", { email: "half@example.test", password: "half-way-there" }));
+  assert.equal(login.body.next, "/welcome");
+});
+
+test("an address already confirmed by someone else cannot be taken", async () => {
+  const admin = await adminBrowser();
+  await onboard(admin, "First Owner", "first.owner@example.test", "shared@example.test");
+  const second = await invite(admin, "Second Comer", "second@example.test");
+  actAs(browser());
+  await route(passwordRoute, json("/api/auth/password", "POST", { token: tokenOf(second.link), password: "second-comer-pw" }));
+  const taken = await route(emailRoute.PUT, json("/api/account/email", "PUT", { address: "shared@example.test" }));
+  assert.equal(taken.status, 409);
+  const login = await route(emailRoute.PUT, json("/api/account/email", "PUT", { address: "first.owner@example.test" }));
+  assert.equal(login.status, 409);
+});
+
+test("forgot password: a link to the confirmed email only, the same answer for everyone, the old password kept until used", async () => {
+  const admin = await adminBrowser();
+  const t = await onboard(admin, "Forgetful", "forget.login@example.test", "forget.own@example.test");
+
+  actAs(browser());
+  const before = mail.length;
+  const unknown = await route(forgotRoute, json("/api/auth/forgot", "POST", { email: "nobody@example.test" }));
+  const known = await route(forgotRoute, json("/api/auth/forgot", "POST", { email: "forget.login@example.test" }));
+  assert.equal(unknown.status, 200);
+  assert.deepEqual(unknown.body, known.body);
+  await new Promise((r) => setTimeout(r, 20)); // the send is not awaited
+  const sent = mail.slice(before);
+  assert.equal(sent.length, 1);
+  assert.match(sent[0], /to forget\.own@example\.test/);
+  assert.ok(!sent[0].includes("forget.login@example.test"));
+
+  // Asking did not lock anyone out. This browser stays signed in until the link is used.
+  const other = browser();
+  actAs(other);
+  const still = await route(signIn, json("/api/auth", "POST", { email: "forget.own@example.test", password: t.password }));
+  assert.equal(still.status, 200);
+  assert.ok(await auth.getSession());
+
+  const link = lastLink(/http\S+\/password\?token=\S+/);
+  actAs(browser());
+  const reset = await route(passwordRoute, json("/api/auth/password", "POST", { token: tokenOf(link), password: "remembered-now-123" }));
+  assert.equal(reset.body.next, "/");
+  // Everywhere else is signed out; the old password no longer works.
+  actAs(other);
+  assert.equal(await auth.getSession(), null);
+  actAs(browser());
+  const old = await route(signIn, json("/api/auth", "POST", { email: "forget.own@example.test", password: t.password }));
+  assert.equal(old.status, 401);
+});
+
+test("forgot password is capped per account, and refused for an account with no confirmed email", async () => {
+  const admin = await adminBrowser();
+  await invite(admin, "No Mail Yet", "nomail@example.test");
+  actAs(browser());
+  const before = mail.length;
+  await route(forgotRoute, json("/api/auth/forgot", "POST", { email: "nomail@example.test" }));
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(mail.length, before);
+
+  let last;
+  for (let i = 0; i < 6; i++) {
+    last = await route(forgotRoute, json("/api/auth/forgot", "POST", { email: "capped@example.test" }));
+  }
+  assert.equal(last.status, 429);
+});
+
+test("changing a confirmed email asks for the password, keeps the old one until the new is confirmed, and tells the old address", async () => {
+  const admin = await adminBrowser();
+  const t = await onboard(admin, "Mover", "mover.login@example.test", "mover.old@example.test");
+  actAs(t.jar);
+
+  const noPassword = await route(emailRoute.PUT, json("/api/account/email", "PUT", { address: "mover.new@example.test" }));
+  assert.equal(noPassword.status, 401);
+  const put = await route(
+    emailRoute.PUT,
+    json("/api/account/email", "PUT", { address: "mover.new@example.test", password: t.password }),
+  );
+  assert.equal(put.status, 200);
+  assert.ok(await auth.getSession(), "a change waiting for its link does not close the app");
+  const waiting = record(t.id);
+  assert.equal(waiting.noticeEmail.address, "mover.old@example.test");
+  assert.equal(waiting.emailChange.address, "mover.new@example.test");
+
+  actAs(browser());
+  const before = mail.length;
+  const confirmed = await route(
+    confirmRoute,
+    new Request(`http://localhost/api/account/email/confirm?token=${waiting.emailChange.token}`),
+  );
+  assert.match(confirmed.location, /\/account\?email=confirmed$/);
+  await new Promise((r) => setTimeout(r, 20));
+  assert.ok(mail.slice(before).some((m) => m.includes("to mover.old@example.test") && m.includes("mover.new@example.test")));
+  const after = record(t.id);
+  assert.equal(after.noticeEmail.address, "mover.new@example.test");
+  assert.equal(after.emailChange, undefined);
+});
+
+test("homework notices by email switch off without losing the address", async () => {
+  const { noticeAddress } = await import("../src/lib/notices.ts");
+  const confirmed = { noticeEmail: { address: "n@example.test", confirmedAt: "2026-12-01T00:00:00.000Z" } };
+  assert.equal(noticeAddress(confirmed), "n@example.test");
+  assert.equal(noticeAddress({ ...confirmed, emailNotices: false }), null);
+  assert.equal(noticeAddress({ noticeEmail: { address: "n@example.test" } }), null);
+});
+
+test("the administrator's new link: old password and sessions stop at once, a status shows until it is used", async () => {
+  const { accountStatus } = await import("../src/lib/accountEmail.ts");
+  const admin = await adminBrowser();
+  const t = await onboard(admin, "Reset Me", "reset.login@example.test", "reset.own@example.test");
+  assert.equal(accountStatus(record(t.id)), null);
+
+  actAs(admin);
+  const r = await route(tutorRoute, json(`/api/tutors/${t.id}`, "PATCH", { resetPassword: true }), { id: t.id });
+  assert.equal(r.status, 200);
+  assert.equal(r.body.password, undefined);
+  assert.equal(accountStatus(record(t.id)), "sign-in link not used yet");
+
+  actAs(t.jar);
+  assert.equal(await auth.getSetupSession(), null, "the old session ends");
+  actAs(browser());
+  const old = await route(signIn, json("/api/auth", "POST", { email: "reset.login@example.test", password: t.password }));
+  assert.equal(old.status, 401);
+
+  const set = await route(passwordRoute, json("/api/auth/password", "POST", { token: tokenOf(r.body.link), password: "fresh-start-pass" }));
+  // The confirmed email survives a reset: straight in.
+  assert.equal(set.body.next, "/");
+  assert.equal(accountStatus(record(t.id)), null);
+});
+
+test("a suspended tutor's link does nothing", async () => {
+  const admin = await adminBrowser();
+  const created = await invite(admin, "Suspended", "suspended@example.test");
+  actAs(admin);
+  await route(tutorRoute, json(`/api/tutors/${created.id}`, "PATCH", { active: false }), { id: created.id });
+  actAs(browser());
+  const r = await route(passwordRoute, json("/api/auth/password", "POST", { token: tokenOf(created.link), password: "should-not-work" }));
+  assert.equal(r.status, 410);
+});
+
+test("an account from before links: the handed-over password reaches only /welcome, then a password of their own", async () => {
+  const legacy = await store.createTutor({
+    email: "legacy@example.test",
+    name: "Legacy Tutor",
+    passwordHash: auth.hashPassword("k7mp-q2xr-h9td"),
+  });
+  const jar = browser();
+  actAs(jar);
+  const login = await route(signIn, json("/api/auth", "POST", { email: "legacy@example.test", password: "k7mp-q2xr-h9td" }));
+  assert.equal(login.body.next, "/welcome");
+  assert.equal(await auth.getSession(), null);
+
+  const set = await route(setupRoute, json("/api/account/setup", "POST", { password: "my-own-password" }));
+  assert.equal(set.status, 200);
+  assert.equal(set.body.next, "/welcome"); // the email is still to come
+  assert.equal(record(legacy.id).mustChangePassword, false);
+
+  // Once is enough: the route is for a must-change account only.
+  const again = await route(setupRoute, json("/api/account/setup", "POST", { password: "and-another-one" }));
+  assert.equal(again.status, 403);
+});
