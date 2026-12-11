@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { accountStatus, confirmedEmail } from "@/lib/accountEmail";
 import { requireAdmin } from "@/lib/auth";
 import { styleFor } from "@/lib/gameStyles";
 import { getTutor, listLessons, listStudents } from "@/lib/store";
@@ -32,7 +33,8 @@ export default async function TutorPage({
         <p className="t-body t-muted mt-2">
           {tutor.email}
           {!tutor.active && " · suspended"}
-          {tutor.mustChangePassword && " · password not changed yet"}
+          {confirmedEmail(tutor) && confirmedEmail(tutor) !== tutor.email && ` · ${confirmedEmail(tutor)}`}
+          {accountStatus(tutor) && ` · ${accountStatus(tutor)}`}
         </p>
       </header>
 

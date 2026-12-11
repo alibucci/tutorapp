@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { MIN_PASSWORD_LENGTH } from "@/lib/auth-constants";
 
-export function PasswordForm({ first }: { first: boolean }) {
+export function PasswordForm() {
   const router = useRouter();
   const [currentPassword, setCurrent] = useState("");
   const [newPassword, setNext] = useState("");
@@ -40,13 +40,6 @@ export function PasswordForm({ first }: { first: boolean }) {
   return (
     <form onSubmit={submit} className="card card-pad stack-sm">
       <h2 className="t-title">Change your password</h2>
-
-      {first && (
-        <p className="note note-warn">
-          You are still on the password you were given. Whoever set up your
-          account knows it, so it is worth changing to your own.
-        </p>
-      )}
 
       <div className="field-group">
         <label className="block">

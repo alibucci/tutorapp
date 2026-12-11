@@ -106,18 +106,44 @@ const mk = async (name) =>
 
 const t1 = await mk("Smokeone");
 const t2 = await mk("Smoketwo");
-check("superadmin creates tutors", Boolean(t1?.password && t2?.password));
-check("temporary passwords are easy to type on a phone",
-  /^[a-z2-9]{4}-[a-z2-9]{4}-[a-z2-9]{4}$/.test(t1.password) && !/[01ilo]/.test(t1.password),
-  t1.password);
+check("superadmin creates tutors with a sign-in link, never a password",
+  Boolean(t1?.link && t2?.link) && t1.password === undefined);
 check("password hashes never leave the server",
   !JSON.stringify((await admin("/api/tutors")).json).includes("passwordHash"));
+
+/**
+ * What a new tutor does: open the link, choose a password, add an email and
+ * open the link sent to it. In development that link is printed in the dev
+ * server's console, not mailed; the token is read from the record here, the
+ * way the dev server's own data folder has it.
+ */
+async function onboard(t, client, own) {
+  t.password = `smoke-${t.name ?? "tutor"}-password`;
+  const token = new URL(t.link).searchParams.get("token");
+  const set = await client("/api/auth/password", post({ token, password: t.password }));
+  check(`${t.name}: the link sets a password and goes on to /welcome`, set.json?.next === "/welcome", set.text);
+  const gated = await client("/api/students");
+  check(`${t.name}: no email yet, nothing but /welcome opens`,
+    gated.status === 403 && ((await client("/")).location ?? "").endsWith("/welcome"));
+  check(`${t.name}: the link works once`,
+    (await actor()("/api/auth/password", post({ token, password: "another-password" }))).status === 410);
+  const sent = await client("/api/account/email", put({ address: own }));
+  check(`${t.name}: the email step sends a link`, sent.status === 200, sent.text);
+  const rec = JSON.parse(readFileSync(join("data/tutors", `${t.id}.json`), "utf8"));
+  const confirmed = await anon(`/api/account/email/confirm?token=${rec.noticeEmail?.token}`);
+  check(`${t.name}: opening the email link finishes the account`,
+    (confirmed.location ?? "").includes("email=confirmed") && (await client("/api/students")).status === 200);
+}
 
 // --- two tutors -----------------------------------------------------------
 const a = actor();
 const b = actor();
-await a("/api/auth", post({ email: t1.email, password: t1.password }));
-await b("/api/auth", post({ email: t2.email, password: t2.password }));
+await onboard(t1, a, `own-one-${stamp}@smoke.test`);
+await onboard(t2, b, `own-two-${stamp}@smoke.test`);
+{
+  const byEmail = await actor()("/api/auth", post({ email: `own-one-${stamp}@smoke.test`, password: t1.password }));
+  check("a tutor signs in with their confirmed email too", byEmail.json?.next === "/", byEmail.text);
+}
 
 const sA = (await a("/api/students", post({ name: "Smoke Student A", consentFrom: "Parent A" }))).json;
 const sB = (await b("/api/students", post({ name: "Smoke Student B" }))).json;
@@ -351,25 +377,22 @@ check("parent sees the note after approval", !parentAfter.includes("No weekly no
     (await anon("/api/account/telegram", { method: "POST" })).status === 403
       || !configured);
 
-  // Email notices go only to an address the tutor confirmed from a link -
-  // logins are often made up. Test addresses end in .test, so nothing is
-  // ever actually sent from here.
+  // The tutor's own email: changing it asks for the password, and a made-up
+  // link confirms nothing. Test addresses end in .test, so nothing is ever
+  // actually mailed from here (the dev server prints the links instead).
+  check("changing the email asks for the password",
+    (await a("/api/account/email", put({ address: `moved-${stamp}@smoke.test` }))).status === 401);
+  check("nonsense is not an email address",
+    (await a("/api/account/email", put({ address: "not an address", password: NEW }))).status === 400);
+  check("a made-up confirmation link confirms nothing",
+    ((await anon("/api/account/email/confirm?token=made-up-token-that-is-long")).location ?? "").includes("email=expired"));
   const mail = Boolean(env.RESEND_API_KEY);
-  const setAddr = await a("/api/account/email", put({ address: "notices@smoke.test" }));
-  check("email notices are hidden without a key; a .test address is refused with one",
-    mail ? setAddr.status === 400 : setAddr.status === 404);
-  if (mail) {
-    check("nonsense is not an email address",
-      (await a("/api/account/email", put({ address: "not an address" }))).status === 400);
-    check("a test email needs a confirmed address first",
-      (await a("/api/account/email", { method: "POST" })).status === 400);
-    check("a made-up confirmation link confirms nothing",
-      ((await anon("/api/account/email/confirm?token=made-up-token-that-is-long")).location ?? "").includes("email=expired"));
-    check("email notices switch off",
-      (await a("/api/account/email", { method: "DELETE" })).status === 200);
-  }
-  check("a signed-out visitor cannot set a notice address",
-    (await anon("/api/account/email", put({ address: "x@smoke.test" }))).status === (mail ? 403 : 404));
+  check("email notices switch off (when the server sends mail)",
+    (await a("/api/account/email", patch({ notices: false }))).status === (mail ? 200 : 404));
+  check("a signed-out visitor cannot set an email",
+    (await anon("/api/account/email", put({ address: "x@smoke.test" }))).status === 403);
+  check("forgot password answers the same for a stranger",
+    (await anon("/api/auth/forgot", post({ email: `nobody-${stamp}@smoke.test` }))).status === 200);
 }
 
 {

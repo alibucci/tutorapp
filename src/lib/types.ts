@@ -588,12 +588,30 @@ export const AGENCY_NAME_MAX = 120;
 
 export type Tutor = {
   id: string;
-  /** Login. Created by the superadmin - nobody signs themselves up. */
+  /**
+   * Login. Created by the superadmin - nobody signs themselves up. It never
+   * changes: the release lists in the environment name tutors by it. The
+   * tutor's own confirmed address (`noticeEmail`) signs them in as well.
+   */
   email: string;
   name: string;
+  /**
+   * A new account, or one the administrator reset, holds a hash of a random
+   * password nobody knows until the tutor opens `passwordLink`.
+   */
   passwordHash: string;
-  /** Set until the tutor picks their own password. */
+  /**
+   * Set until the tutor picks their own password. Accounts made before the
+   * links existed were handed a temporary password; it still signs them in,
+   * but only as far as the page that asks for a new one.
+   */
   mustChangePassword: boolean;
+  /**
+   * The one live link that sets a password: the invitation from the
+   * administrator, their reset, or the tutor's own "forgot password". Only
+   * a hash is kept, so the data folder alone cannot open the account.
+   */
+  passwordLink?: { tokenHash: string; expiresAt: string; kind: "invite" | "reset" };
   /**
    * Bumped whenever every existing session should stop working: a suspension,
    * an admin password reset, or the tutor changing their own password. Sessions
@@ -618,9 +636,12 @@ export type Tutor = {
   /** A connection in progress: the code the tutor is about to send the bot. */
   telegramLink?: { code: string; expiresAt: string };
   /**
-   * Where homework notices go by email. Not the login: a login is often made
-   * up and no mailbox. Mail goes only once the tutor has opened the link sent
-   * to this address.
+   * The tutor's own email: where a forgotten password is reset and homework
+   * notices go, and a second name to sign in with. Not the login, which is
+   * often made up and no mailbox. It counts only once the tutor has opened the
+   * link sent to it, and a tutor cannot use the app until one has been (when
+   * the server can send mail). The field keeps its first name, from when it
+   * was for notices only, so no record needs rewriting.
    */
   noticeEmail?: {
     address: string;
@@ -629,6 +650,14 @@ export type Tutor = {
     token?: string;
     sentAt?: string;
   };
+  /**
+   * A new address waiting for its link, while the confirmed one above keeps
+   * working. Without it, a typo while changing would cost the tutor their
+   * only way back in.
+   */
+  emailChange?: { address: string; token: string; sentAt: string };
+  /** False: no homework notices by email. The address itself stays. */
+  emailNotices?: boolean;
   /** Pictures drawn for lesson plans this month: a paid service, so capped. */
   planImages?: { month: string; count: number };
   /**

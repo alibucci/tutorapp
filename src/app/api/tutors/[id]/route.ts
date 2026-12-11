@@ -1,6 +1,8 @@
 import { LIMIT, readJson } from "@/lib/http";
 import { NextResponse } from "next/server";
-import { getSession, hashPassword, notAdminMessage, temporaryPassword } from "@/lib/auth";
+import { randomBytes } from "crypto";
+import { INVITE_HOURS, newPasswordLink, passwordLinkUrl } from "@/lib/accountEmail";
+import { getSession, hashPassword, notAdminMessage } from "@/lib/auth";
 import { getTutor, updateTutor } from "@/lib/store";
 
 type Params = { params: Promise<{ id: string }> };
@@ -25,17 +27,23 @@ export async function PATCH(request: Request, { params }: Params) {
   }
 
   if (body.resetPassword) {
-    const password = temporaryPassword();
-    // Whoever was signed in with the old password is signed out now.
+    // The old password stops working and every session ends now; the link
+    // is the only way back in. A link that was not used yet is replaced, so
+    // this is also how to send an invitation again.
+    const { token, record } = newPasswordLink(
+      current.passwordLink?.kind === "invite" ? "invite" : "reset",
+      INVITE_HOURS * 3600_000,
+    );
     const tutor = await updateTutor(id, {
-      passwordHash: hashPassword(password),
+      passwordHash: hashPassword(randomBytes(24).toString("hex")),
+      passwordLink: record,
       mustChangePassword: true,
       tokenVersion: current.tokenVersion + 1,
     });
     if (!tutor) {
       return NextResponse.json({ error: "No such tutor." }, { status: 404 });
     }
-    return NextResponse.json({ password });
+    return NextResponse.json({ link: passwordLinkUrl(token), expiresAt: record.expiresAt });
   }
 
   if (typeof body.active === "boolean") {
