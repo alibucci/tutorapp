@@ -155,17 +155,56 @@ test("an invitation link: no password is ever shown, and the account cannot sign
   assert.equal(r.status, 401);
 });
 
-test("logins need an @ and must not name anyone else", async () => {
+test("a login is a short name or an address, and must not name anyone else", async () => {
   const admin = await adminBrowser();
   actAs(admin);
-  const noAt = await route(createTutorRoute, json("/api/tutors", "POST", { name: "No At", email: "plainname" }));
-  assert.equal(noAt.status, 400);
+  for (const bad of ["ab", "Has Space", "-dash.first", "x".repeat(33), "two words@example.test"]) {
+    const r = await route(createTutorRoute, json("/api/tutors", "POST", { name: "Bad", email: bad }));
+    assert.equal(r.status, 400, bad);
+  }
+  const plain = await invite(admin, "Plain Name", "Plain.Name");
+  assert.equal(plain.email, "plain.name");
   await invite(admin, "Once", "once@example.test");
   actAs(admin);
   const twice = await route(createTutorRoute, json("/api/tutors", "POST", { name: "Twice", email: "ONCE@example.test" }));
   assert.equal(twice.status, 409);
+  const plainTwice = await route(createTutorRoute, json("/api/tutors", "POST", { name: "Again", email: "plain.name" }));
+  assert.equal(plainTwice.status, 409);
   const adminName = await route(createTutorRoute, json("/api/tutors", "POST", { name: "Admin", email: "admin@example.test" }));
   assert.equal(adminName.status, 409);
+});
+
+test("a short login signs a tutor in, and never clashes with a family username", async () => {
+  const { POST: familyLogin } = await import("../src/app/api/students/[id]/logins/route.ts");
+  const admin = await adminBrowser();
+  const t = await onboard(admin, "Short Login", "short.login", "short.own@example.test");
+
+  actAs(browser());
+  const byLogin = await route(signIn, json("/api/auth", "POST", { email: "Short.Login ", password: t.password }));
+  assert.equal(byLogin.body.role, "tutor");
+  assert.equal(byLogin.body.next, "/");
+
+  // The tutor's family: a username that is a tutor's login is refused, and
+  // the suggestion from the child's name steps around it.
+  actAs(t.jar);
+  const child = await store.createStudent("Short", t.id);
+  const clash = await route(familyLogin, json(`/api/students/${child.id}/logins`, "POST", { username: "short.login" }), { id: child.id });
+  assert.equal(clash.status, 409);
+  await invite(admin, "Short Tutor", "short");
+  actAs(t.jar);
+  const issued = await route(familyLogin, json(`/api/students/${child.id}/logins`, "POST", {}), { id: child.id });
+  assert.equal(issued.status, 200, JSON.stringify(issued.body));
+  assert.equal(issued.body.username, "short2");
+
+  // The other way round: a family username cannot become a tutor's login.
+  actAs(admin);
+  const taken = await route(createTutorRoute, json("/api/tutors", "POST", { name: "Late", email: "short2" }));
+  assert.equal(taken.status, 409);
+
+  // And the family still signs in with theirs.
+  actAs(browser());
+  const family = await route(signIn, json("/api/auth", "POST", { email: "short2", password: issued.body.password }));
+  assert.equal(family.body.role, "family");
 });
 
 test("the setup gate: the app stays shut until the password is set and the email confirmed", async () => {

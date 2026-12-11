@@ -3,8 +3,9 @@ import { NextResponse } from "next/server";
 import {
   INVITE_HOURS,
   accountStatus,
-  addressTaken,
   confirmedEmail,
+  loginProblem,
+  loginTaken,
   newPasswordLink,
   passwordLinkUrl,
 } from "@/lib/accountEmail";
@@ -58,14 +59,11 @@ export async function POST(request: Request) {
       { status: 400 },
     );
   }
-  // Without an @ the sign-in form takes it for a family's username.
-  if (!login.includes("@") || /\s/.test(login) || login.length > 254) {
-    return NextResponse.json(
-      { error: "A tutor's login has an @ in it, like an email address." },
-      { status: 400 },
-    );
+  const problem = loginProblem(login);
+  if (problem) {
+    return NextResponse.json({ error: problem }, { status: 400 });
   }
-  if (await addressTaken(login)) {
+  if (await loginTaken(login)) {
     return NextResponse.json(
       { error: "That login already belongs to an account." },
       { status: 409 },

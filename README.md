@@ -98,7 +98,8 @@ call, appended by `src/lib/usage.ts`.
   both are done the session opens only `/welcome` (`getSession` returns null).
   The confirmed email resets a forgotten password (a one-hour link) and signs
   in alongside the login, which never changes because the release lists name
-  tutors by it. Links are kept only as hashes.
+  tutors by it. A login is a short name (`anna.k`) or an address; a short one
+  never matches a family username, since both go in the same sign-in box. Links are kept only as hashes.
 - **Family passwords are generated readable** (`k7mp-q2xr-h9td`), because they
   get typed on phones.
 - **Private links show only what the family may see,** and can be replaced.

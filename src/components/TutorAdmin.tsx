@@ -117,7 +117,6 @@ export function TutorAdmin({ tutors }: { tutors: Row[] }) {
           <label className="block">
             <span className="label">Login</span>
             <input
-              type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               autoCapitalize="none"
@@ -127,7 +126,7 @@ export function TutorAdmin({ tutors }: { tutors: Row[] }) {
               className="field"
             />
             <span className="hint">
-              Usually their email. It never changes.
+              A short name like anna.k, or an email. It never changes; they add their own email after signing in.
             </span>
           </label>
         </div>

@@ -589,7 +589,8 @@ export const AGENCY_NAME_MAX = 120;
 export type Tutor = {
   id: string;
   /**
-   * Login. Created by the superadmin - nobody signs themselves up. It never
+   * Login: a short name ("anna.k") or an address. Created by the superadmin -
+   * nobody signs themselves up. Not where mail goes. It never
    * changes: the release lists in the environment name tutors by it. The
    * tutor's own confirmed address (`noticeEmail`) signs them in as well.
    */
