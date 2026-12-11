@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Student settings — aloudli prototype</title>
+    <link rel="stylesheet" href="../assets/proto.css" />
+  </head>
+  <body>
+    <div class="proto-bar">
+      <div class="page page-wide">
+        <span><strong>Prototype</strong> &nbsp;02d Student · Settings</span>
+        <a href="../index.html">All screens</a>
+      </div>
+    </div>
+    <div class="shell">
+      <aside class="side">
+        <a href="home.html" aria-label="aloudli home"><img class="brand-logo" src="../assets/logo.png" alt="Aloudli" /></a>
+        <a class="btn btn-primary btn-pill btn-block" href="lesson-new.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> New lesson</a>
+        <nav class="side-nav">
+          <a class="is-active" href="home.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></a>
+          <a href="plans.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5z"/><path d="m3 13 9 5 9-5"/></svg><span>Plans</span></a>
+          <a href="groups.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c1.9.7 3.1 2.6 3.5 5.2"/></svg><span>Groups</span></a>
+          <a href="resources.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/></svg><span>Resources</span></a>
+          <div class="side-sep"></div>
+          <a href="copilot.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c.6 4.6 2.4 6.4 7 7-4.6.6-6.4 2.4-7 7-.6-4.6-2.4-6.4-7-7 4.6-.6 6.4-2.4 7-7z"/></svg><span>Copilot</span></a>
+        </nav>
+        <nav class="side-nav side-foot">
+          <a href="agency.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="1.5"/><path d="M9 7h1M14 7h1M9 11h1M14 11h1M10 21v-4h4v4"/></svg><span>Agency</span></a>
+          <a href="help.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5V14M12 17.2v.1"/></svg><span>Help</span></a>
+        </nav>
+      </aside>
+      <div>
+        <div class="topbar">
+          <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Find a student…</span><kbd>⌘K</kbd></div>
+          <a class="me" href="account.html" title="Account">N</a>
+        </div>
+
+    <main class="main page page-wide">
+          <div class="stack">
+            <header class="stu-head">
+              <span class="avatar avatar-xl">L</span>
+              <div>
+                <h1 class="t-display">Leo Fischer</h1>
+                <div class="stu-meta"><span class="chip">A1</span><span>Age 7 · Wednesdays 16:30 · mum Sofia · since September</span></div>
+              </div>
+              <div class="stu-actions">
+                <a class="btn btn-quiet btn-pill" href="student.html">Game style:&nbsp;<strong>Minecraft</strong>&nbsp;▾</a>
+                <a class="btn btn-primary btn-lg btn-pill" href="lesson-new.html">Start a lesson with Leo</a>
+                <a class="btn btn-ghost btn-pill icon-btn" href="student-settings.html" title="Leo’s settings" aria-label="Leo’s settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></a>
+              </div>
+            </header>
+            <div class="stack form-card" style="margin-inline: 0">
+              <div class="section-head">
+                <h2 class="t-title">Leo’s settings</h2>
+                <a class="btn btn-ghost btn-sm" href="student.html">← Back to Leo</a>
+              </div>
+
+              <section class="card card-pad">
+                <h3 class="t-subtitle">About Leo</h3>
+                <div class="form-row" style="margin-top: var(--space-3)">
+                  <div><label class="label" for="age">Age</label><input class="field" id="age" value="7" /></div>
+                  <div><p class="label">English level</p><div class="choices"><a href="student-settings.html">Not sure</a><a class="on" href="student-settings.html">A1</a><a href="student-settings.html">A2</a><a href="student-settings.html">B1</a><a href="student-settings.html">B2</a></div></div>
+                </div>
+                <label class="label" for="about" style="margin-top: var(--space-4)">About him</label>
+                <textarea class="field" id="about" rows="2">Loves Minecraft and building things. Talks a lot once he warms up.</textarea>
+                <div class="toggle" style="margin-top: var(--space-4)">
+                  <span class="switch"></span>
+                  <span><span class="t-small" style="font-weight: 600; display: block">Short tasks</span><span class="hint" style="margin-top: 0">Fewer, shorter tasks, and a change of activity more often.</span></span>
+                </div>
+              </section>
+
+              <section class="card card-pad">
+                <h3 class="t-subtitle">Lessons</h3>
+                <div style="margin-top: var(--space-3)">
+                  <p class="label">Days</p><div class="choices"><a href="student-settings.html">Mon</a><a href="student-settings.html">Tue</a><a class="on" href="student-settings.html">Wed</a><a href="student-settings.html">Thu</a><a href="student-settings.html">Fri</a><a href="student-settings.html">Sat</a><a href="student-settings.html">Sun</a></div>
+                  <label class="label" for="ltime" style="margin-top: var(--space-4)">Time</label><input class="field" id="ltime" value="16:30 · 45 min" style="max-width: 14rem" />
+                </div>
+                <span class="hint">Home shows today and this week from this. Smart Reviews keep their own days.</span>
+              </section>
+
+              <section class="card card-pad">
+                <h3 class="t-subtitle">Family</h3>
+                <div class="rows" style="margin-top: var(--space-2)">
+                  <div class="row" style="padding-inline: 0"><span><span class="t-small" style="font-weight: 600; display: block">Sofia Fischer · mum</span><span class="t-caption t-muted">Weekly notes by email · has a sign-in</span></span><a class="btn btn-ghost btn-sm" href="student-settings.html">Change</a></div>
+                  <div class="row" style="padding-inline: 0"><span><span class="t-small" style="font-weight: 600; display: block">Leo’s private link</span><span class="t-caption t-muted">Opens his homework without a password</span></span><a class="btn btn-ghost btn-sm" href="student-settings.html">Copy</a></div>
+                  <div class="row" style="padding-inline: 0"><span><span class="t-small" style="font-weight: 600; display: block">Recording</span><span class="t-caption t-muted">Both voices · Sofia Fischer agreed in writing</span></span><a class="btn btn-ghost btn-sm" href="student-settings.html">Change</a></div>
+                </div>
+              </section>
+
+              <div class="row-between">
+                <a class="btn btn-ghost" href="student-settings.html" style="color: var(--warn)">Archive Leo</a>
+                <a class="btn btn-primary btn-pill" href="student.html">Save</a>
+              </div>
+            </div>
+          </div>
+        </main>
+      </div>
+    </div>
+  </body>
+</html>

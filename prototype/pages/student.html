@@ -32,29 +32,28 @@
       </aside>
       <div>
         <div class="topbar">
-          <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Search students, plans, resources…</span><kbd>⌘K</kbd></div>
+          <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Find a student…</span><kbd>⌘K</kbd></div>
           <a class="me" href="account.html" title="Account">N</a>
         </div>
 
     <main class="main page page-wide">
           <div class="stack">
-            <header class="row-between">
-              <div class="row-gap">
-                <span class="avatar avatar-lg">L</span>
-                <div>
-                  <h1 class="t-display">Leo Fischer</h1>
-                  <p class="t-small t-muted">Age 7 · A1 · Wednesdays 16:30 · with Nadia since September · mum Sofia</p>
-                </div>
+            <header class="stu-head">
+              <span class="avatar avatar-xl">L</span>
+              <div>
+                <h1 class="t-display">Leo Fischer</h1>
+                <div class="stu-meta"><span class="chip">A1</span><span>Age 7 · Wednesdays 16:30 · mum Sofia · since September</span></div>
               </div>
-              <div class="row-gap">
-                <a class="btn btn-quiet btn-sm btn-pill" href="student.html">Game style: Minecraft ▾</a>
-                <a class="btn btn-primary btn-sm btn-pill" href="lesson-new.html">Lesson with Leo</a>
+              <div class="stu-actions">
+                <a class="btn btn-quiet btn-pill" href="student.html">Game style:&nbsp;<strong>Minecraft</strong>&nbsp;▾</a>
+                <a class="btn btn-primary btn-lg btn-pill" href="lesson-new.html">Start a lesson with Leo</a>
+                <a class="btn btn-ghost btn-pill icon-btn" href="student-settings.html" title="Leo’s settings" aria-label="Leo’s settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></a>
               </div>
             </header>
             <nav class="tabline">
               <a class="on" href="student.html">Overview</a>
-              <a  href="student-progress.html">Progress</a>
-              <a href="student-pilot.html">Pilot</a>
+              <a href="student-progress.html">Progress</a>
+              <a href="student-materials.html">Materials</a>
             </nav>
             <div class="home-grid">
               <div class="stack">
@@ -62,7 +61,7 @@
                 <section class="card card-pad suggest">
                   <div class="section-head">
                     <h2 class="t-title">For the next lesson</h2>
-                    <span class="chip">Suggested · you decide</span>
+                    <span class="chip">Suggested</span>
                   </div>
                   <div class="rows" style="margin-top: var(--space-2)">
                     <div class="row" style="padding-inline: 0">
@@ -86,20 +85,30 @@
                 <section class="card card-pad">
                   <div class="section-head">
                     <h2 class="t-title">What the lessons show</h2>
-                    <a class="btn btn-ghost btn-sm" href="student-progress.html">Why →</a>
+                    <a class="btn btn-ghost btn-sm" href="student-progress.html">All topics →</a>
                   </div>
-                  <p class="t-eyebrow" style="margin-top: var(--space-4)">Strengths</p>
-                  <div class="topics" style="margin-top: var(--space-2)">
-                    <a class="topic topic-solid" href="student-progress.html">Telling a story</a>
-                    <a class="topic topic-solid" href="student-progress.html">Past simple: went</a>
-                    <a class="topic topic-solid" href="student-progress.html">I like / I have</a>
+                  <div class="shows">
+                    <a class="shows-row row-link" href="student-progress.html">
+                      <span class="k k-solid">Strength</span>
+                      <span><span class="t-small" style="font-weight: 600">Telling a story</span> <span class="reason">· told the first half of “The lost kite” alone</span></span>
+                      <span class="reason">today</span>
+                    </a>
+                    <a class="shows-row row-link" href="student-progress.html">
+                      <span class="k k-solid">Moved up</span>
+                      <span><span class="t-small" style="font-weight: 600">Past simple: went</span> <span class="reason">· right in 3 lessons running</span></span>
+                      <span class="reason">this month</span>
+                    </a>
+                    <a class="shows-row row-link" href="student-progress.html">
+                      <span class="k k-dev">Practising</span>
+                      <span><span class="t-small" style="font-weight: 600">Past simple: saw, made</span> <span class="reason">· “seed”, “maked” today</span></span>
+                      <span class="reason">2 lessons</span>
+                    </a>
+                    <a class="shows-row row-link" href="student-progress.html">
+                      <span class="k k-need">Needs practice</span>
+                      <span><span class="t-small" style="font-weight: 600">/θ/ — think, three</span> <span class="reason">· “fink”, “free”</span></span>
+                      <span class="reason">2 lessons</span>
+                    </a>
                   </div>
-                  <p class="t-eyebrow" style="margin-top: var(--space-4)">Needs practice</p>
-                  <div class="topics" style="margin-top: var(--space-2)">
-                    <a class="topic topic-need" href="student-progress.html">/θ/ — think, three</a>
-                    <a class="topic topic-dev" href="student-progress.html">Past simple: saw, made</a>
-                  </div>
-                  <p class="t-small t-muted" style="margin-top: var(--space-4)"><strong style="color: var(--foreground)">Moved up this month:</strong> past simple “went”.</p>
                 </section>
 
                 <section class="card card-pad">
@@ -122,32 +131,38 @@
               </div>
 
               <div class="stack">
+                <section class="card card-pad hw-card">
+                  <div class="section-head">
+                    <h2 class="t-subtitle">Latest homework</h2>
+                    <span class="tag tag-done">Sent · 3 of 5 done</span>
+                  </div>
+                  <a class="hw-thumb" href="quest.html">“The lost kite”<small>5 games · Minecraft</small></a>
+                  <p class="t-caption t-muted">Sent by itself today at 17:18, from lesson 14.</p>
+                  <a class="btn btn-primary btn-pill btn-block" href="quest.html">Preview homework</a>
+                </section>
+
                 <section class="card card-pad" id="note">
                   <div class="section-head">
-                    <h2 class="t-subtitle">Weekly note to Sofia</h2>
-                    <span class="tag tag-info">Ready</span>
+                    <h2 class="t-subtitle">Note to Sofia</h2>
+                    <span class="tag tag-info">Ready to approve</span>
                   </div>
-                  <p class="msg t-small" style="margin-top: var(--space-3)">Leo is telling stories on his own now — and this week he started catching his own mistakes. A big step at A1.</p>
-                  <p class="t-caption t-muted" style="margin-top: var(--space-2)">1 – 7 Dec · plus three things to try at home</p>
+                  <div class="note-src"><span class="chip">Week of 1 – 7 Dec</span><span class="t-caption t-muted">from Wed 2 Dec: lesson 13 and the Story club</span></div>
+                  <p class="msg t-small" style="margin-top: var(--space-3)">Hi Sofia! Leo told half of a story on his own this week — and twice he caught his own “goed” and fixed it. That’s a big step at his level. Three small things to try at home are below.</p>
                   <div class="row-gap" style="margin-top: var(--space-3)">
-                    <a class="btn btn-primary btn-sm btn-pill" href="parent.html">Approve</a>
+                    <a class="btn btn-primary btn-sm btn-pill" href="parent.html">Approve and send</a>
                     <a class="btn btn-ghost btn-sm" href="student.html">Edit</a>
                   </div>
                 </section>
 
                 <section class="card card-pad">
-                  <div class="section-head">
-                    <h2 class="t-subtitle">Homework</h2>
-                    <span class="tag tag-done">Sent by itself</span>
+                  <h2 class="t-subtitle">Current learning goal</h2>
+                  <p class="t-small" style="margin-top: var(--space-2); font-weight: 600">Tell a short story in the past tense.</p>
+                  <div class="row-between" style="margin-top: var(--space-3)">
+                    <span class="t-caption t-muted">Plan <a href="plan.html" style="color: var(--accent); font-weight: 600">Everyday stories</a></span>
+                    <span class="t-caption" style="font-weight: 600">3 of 6 lessons taught</span>
                   </div>
-                  <p class="t-small t-muted" style="margin-top: var(--space-2)">Five games from today’s lesson. Leo has finished 3.</p>
-                  <a class="btn btn-quiet btn-sm btn-pill" href="quest.html" style="margin-top: var(--space-3)">See what Leo sees</a>
-                </section>
-
-                <section class="card card-pad">
-                  <h2 class="t-subtitle">Working towards</h2>
-                  <p class="t-small" style="margin-top: var(--space-2)">Tell a short story in the past tense by February.</p>
-                  <p class="t-caption t-muted" style="margin-top: var(--space-2)">Plan: <a href="plan.html" style="color: var(--accent); font-weight: 600">Everyday stories</a> · 3 of 6 lessons taught</p>
+                  <div class="meter" style="margin-top: var(--space-2)"><span style="width: 50%"></span></div>
+                  <p class="t-caption t-muted" style="margin-top: var(--space-2)">Counts lessons taught, not what Leo has mastered — that is in <a href="student-progress.html" style="color: var(--accent); font-weight: 600">Progress</a>.</p>
                 </section>
               </div>
             </div>
