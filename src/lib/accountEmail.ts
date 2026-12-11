@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "crypto";
 import { canEmail, deliverable, escapeHtml, sendEmail, siteUrl } from "./email";
-import { listTutors } from "./store";
+import { getStudentByUsername, listTutors } from "./store";
+import { USERNAME_PATTERN } from "./usernames";
 import type { Tutor } from "./types";
 
 /**
@@ -144,6 +145,31 @@ export async function addressTaken(address: string, exceptTutorId?: string): Pro
       t.id !== exceptTutorId &&
       (t.email === wanted || confirmedEmail(t)?.toLowerCase() === wanted),
   );
+}
+
+/**
+ * Whether a tutor login is free: no tutor or administrator answers to it, and,
+ * for a login without an @, no family username either. Logins and family
+ * usernames share the one sign-in form, so they must never be the same name.
+ */
+export async function loginTaken(login: string, exceptTutorId?: string): Promise<boolean> {
+  const wanted = login.trim().toLowerCase();
+  if (await addressTaken(wanted, exceptTutorId)) return true;
+  return !wanted.includes("@") && Boolean(await getStudentByUsername(wanted));
+}
+
+/**
+ * What is wrong with a login the administrator typed, or null. Either a short
+ * name like a family username ("alibucci") or an address; the tutor's real
+ * email is added and confirmed later, by the tutor.
+ */
+export function loginProblem(login: string): string | null {
+  if (login.includes("@")) {
+    return /\s/.test(login) || login.length > 254 ? "A login cannot have spaces in it." : null;
+  }
+  return USERNAME_PATTERN.test(login)
+    ? null
+    : "A login is 3-32 characters: lowercase letters, numbers, dot, dash or underscore.";
 }
 
 /** Loose on purpose: the confirmation link is the real check. */

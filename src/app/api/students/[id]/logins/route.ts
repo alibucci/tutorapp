@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { studentFor } from "@/lib/access";
 import { hashPassword, temporaryPassword } from "@/lib/auth";
 import { LIMIT, readJson } from "@/lib/http";
-import { getStudentByUsername, updateStudent } from "@/lib/store";
+import { getStudentByUsername, getTutorByEmail, updateStudent } from "@/lib/store";
 import { USERNAME_PATTERN, normaliseUsername, suggestUsername } from "@/lib/usernames";
 import type { FamilyLogin, Student } from "@/lib/types";
 
@@ -26,6 +26,7 @@ async function freeUsername(student: Student): Promise<string | null> {
   if (!base) return null;
   for (let n = 1; n < 1000; n++) {
     const candidate = n === 1 ? base : `${base}${n}`;
+    if (await getTutorByEmail(candidate)) continue;
     const taken = await getStudentByUsername(candidate);
     if (!taken || taken.id === student.id) return candidate;
   }
@@ -59,8 +60,9 @@ export async function POST(request: Request, { params }: Params) {
           { status: 400 },
         );
       }
+      // A tutor's login without an @ is a name on the same sign-in form.
       const taken = await getStudentByUsername(wanted);
-      if (taken && taken.id !== student.id) {
+      if ((taken && taken.id !== student.id) || (await getTutorByEmail(wanted))) {
         return NextResponse.json({ error: "That username is taken." }, { status: 409 });
       }
       fresh = wanted;

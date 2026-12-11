@@ -56,8 +56,13 @@ export async function POST(request: Request) {
     return NextResponse.json({ role: admin.role, next: "/admin" });
   }
 
-  // No @ means a username, and usernames belong to families.
-  if (!email.includes("@")) {
+  // The login the administrator gave, or the tutor's own confirmed address.
+  // A login without an @ looks like a family username; the two never share a
+  // name (loginTaken, and the family logins route), so the order is safe.
+  const tutor = await tutorBySignIn(email);
+
+  // No tutor and no @: a family's username.
+  if (!tutor && !email.includes("@")) {
     const found = await getStudentByUsername(email);
     // An archived child keeps their username, so nobody else takes it, but it
     // no longer signs anyone in.
@@ -76,8 +81,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ role: "family", next: "/me" });
   }
 
-  // The login the administrator gave, or the tutor's own confirmed address.
-  const tutor = await tutorBySignIn(email);
   if (!tutor || !tutor.active) burnPasswordCheck(password);
   // Same message either way: do not reveal which accounts exist.
   if (!tutor || !tutor.active || !verifyPassword(password, tutor.passwordHash)) {

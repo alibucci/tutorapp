@@ -86,8 +86,8 @@ function PasswordStep({ onDone }: { onDone: () => void }) {
 function EmailStep({ login, pending, note }: { login: string; pending: string | null; note?: string }) {
   const router = useRouter();
   const [editing, setEditing] = useState(!pending);
-  // The login is often a real address: offer it, but let them change it.
-  const [address, setAddress] = useState(pending ?? login);
+  // A login that is an address may well be theirs: offer it, but let them change it.
+  const [address, setAddress] = useState(pending ?? (login.includes("@") ? login : ""));
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(
     note ? { ok: false, text: note } : null,
