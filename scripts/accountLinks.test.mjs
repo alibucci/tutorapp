@@ -444,3 +444,16 @@ test("an account from before links: the handed-over password reaches only /welco
   const again = await route(setupRoute, json("/api/account/setup", "POST", { password: pw("and") }));
   assert.equal(again.status, 403);
 });
+
+test("each link email stands alone: its own Gmail thread, and the link written out", async () => {
+  const { linkMessage } = await import("../src/lib/accountEmail.ts");
+  const make = (link) => linkMessage({ to: "same@example.test", subject: "Same", lead: "Lead", link, button: "Press", footer: "Foot" });
+  const a = make("https://aloudli.test/confirm-email?token=first-token-aaaaaaaaaaaa");
+  const b = make("https://aloudli.test/confirm-email?token=second-token-bbbbbbbbbbb");
+  assert.ok(a.headers["X-Entity-Ref-ID"]);
+  assert.notEqual(a.headers["X-Entity-Ref-ID"], b.headers["X-Entity-Ref-ID"]);
+  // The visible text differs between two sends, so nothing is folded away.
+  const visible = (m) => m.html.replace(/<[^>]+>/g, " ");
+  assert.ok(visible(a).includes("first-token-aaaaaaaaaaaa"));
+  assert.notEqual(visible(a), visible(b));
+});
