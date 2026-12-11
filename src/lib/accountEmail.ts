@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "crypto";
+import { createHash, randomBytes, randomUUID } from "crypto";
 import { CONFIRM_HOURS, canEmail, deliverable, escapeHtml, sendEmail, siteUrl } from "./email";
 import { getStudentByUsername, listTutors } from "./store";
 import { USERNAME_PATTERN } from "./usernames";
@@ -28,7 +28,7 @@ export function mailReady(): boolean {
   return canEmail() || process.env.NODE_ENV !== "production";
 }
 
-type Message = { to: string; subject: string; text: string; html: string };
+type Message = { to: string; subject: string; text: string; html: string; headers?: Record<string, string> };
 
 /**
  * Send it, or in development, print it. Test accounts live on addresses that
@@ -54,13 +54,20 @@ export function linkMessage(input: {
   button: string;
   footer: string;
 }): Message {
+  const link = escapeHtml(input.link);
   return {
     to: input.to,
     subject: input.subject,
     text: `${input.lead}\n\n${input.link}\n\n${input.footer}`,
+    // The link is also written out: each one is different, so a second
+    // message never repeats the first word for word. Gmail folds repeated
+    // text away under "...", and with it the only button in the message.
     html: wrapHtml(
-      `<p style="margin:0 0 16px">${escapeHtml(input.lead)}</p><p style="margin:0 0 16px"><a href="${escapeHtml(input.link)}" style="color:#1f6f5c;font-weight:600">${escapeHtml(input.button)}</a></p><p style="margin:0;font-size:13px;color:#78716c">${escapeHtml(input.footer)}</p>`,
+      `<p style="margin:0 0 16px">${escapeHtml(input.lead)}</p><p style="margin:0 0 16px"><a href="${link}" style="color:#1f6f5c;font-weight:600">${escapeHtml(input.button)}</a></p><p style="margin:0 0 16px;font-size:13px;color:#78716c">Or open this link: <a href="${link}" style="color:#78716c;word-break:break-all">${link}</a></p><p style="margin:0;font-size:13px;color:#78716c">${escapeHtml(input.footer)}</p>`,
     ),
+    // A new reference each time keeps Gmail from adding the message to an
+    // older one with the same subject.
+    headers: { "X-Entity-Ref-ID": randomUUID() },
   };
 }
 
