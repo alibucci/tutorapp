@@ -11,7 +11,7 @@ where `<sha-you-read>` is the branch tip SHA you last read. Success means
 no one else moved the branch between your read and your write — that is
 the whole exclusivity guarantee, the same primitive already tested for
 atomic task claiming (see AGENTS.md). Release is another lease-protected
-push back to STATE: UNLOCKED
+push back to STATE: LOCKED
 delete branches anyway, per the task-claim protocol's known limitation).
 
 Do not auto-clear a LOCKED state because it looks old. Age is not evidence
@@ -20,7 +20,7 @@ run has actually died (checked logs / Handoff Log / the run itself) and
 then manually push a release.
 
 STATE: UNLOCKED
-HOLDER: none
-SINCE: none
+HOLDER: cloud-session-01BsT6XyeW8bFMgiBgnnMaFQ
+SINCE: 2026-12-11T01:48:41.240188Z
 LAST_RELEASE_ELAPSED_SECONDS: 14
 LAST_RELEASE_BY: 01BsT6Y23hhusw3f6BLSbuwh
