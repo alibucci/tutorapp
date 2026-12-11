@@ -32,7 +32,7 @@
       </aside>
       <div>
         <div class="topbar">
-          <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Search students, plans, resources…</span><kbd>⌘K</kbd></div>
+          <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Find a student…</span><kbd>⌘K</kbd></div>
           <a class="me" href="account.html" title="Account">N</a>
         </div>
 
@@ -81,6 +81,12 @@
                 <span class="switch on"></span>
                 <span><span class="t-small" style="font-weight: 600; display: block">Short tasks</span><span class="hint" style="margin-top: 0">Fewer, shorter tasks, and a change of activity more often.</span></span>
               </div>
+
+              <div style="margin-top: var(--space-5)">
+                <p class="label">Lesson days <span class="t-muted" style="font-weight: 500">· optional</span></p><div class="choices"><a href="student-new.html">Mon</a><a class="on" href="student-new.html">Tue</a><a href="student-new.html">Wed</a><a class="on" href="student-new.html">Thu</a><a href="student-new.html">Fri</a><a href="student-new.html">Sat</a><a href="student-new.html">Sun</a></div>
+                <label class="label" for="ltime" style="margin-top: var(--space-4)">Time</label><input class="field" id="ltime" value="17:00 · 45 min" style="max-width: 14rem" />
+              </div>
+              <span class="hint">Shown on your home screen under Today and This week.</span>
 
               <details style="margin-top: var(--space-5)">
                 <summary class="t-small" style="cursor: pointer; font-weight: 600; color: var(--accent)">More: first language, school</summary>

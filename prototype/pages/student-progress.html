@@ -32,29 +32,28 @@
       </aside>
       <div>
         <div class="topbar">
-          <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Search students, plans, resources…</span><kbd>⌘K</kbd></div>
+          <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Find a student…</span><kbd>⌘K</kbd></div>
           <a class="me" href="account.html" title="Account">N</a>
         </div>
 
     <main class="main page page-wide">
           <div class="stack">
-            <header class="row-between">
-              <div class="row-gap">
-                <span class="avatar avatar-lg">L</span>
-                <div>
-                  <h1 class="t-display">Leo Fischer</h1>
-                  <p class="t-small t-muted">Age 7 · A1 · Wednesdays 16:30 · with Nadia since September · mum Sofia</p>
-                </div>
+            <header class="stu-head">
+              <span class="avatar avatar-xl">L</span>
+              <div>
+                <h1 class="t-display">Leo Fischer</h1>
+                <div class="stu-meta"><span class="chip">A1</span><span>Age 7 · Wednesdays 16:30 · mum Sofia · since September</span></div>
               </div>
-              <div class="row-gap">
-                <a class="btn btn-quiet btn-sm btn-pill" href="student.html">Game style: Minecraft ▾</a>
-                <a class="btn btn-primary btn-sm btn-pill" href="lesson-new.html">Lesson with Leo</a>
+              <div class="stu-actions">
+                <a class="btn btn-quiet btn-pill" href="student.html">Game style:&nbsp;<strong>Minecraft</strong>&nbsp;▾</a>
+                <a class="btn btn-primary btn-lg btn-pill" href="lesson-new.html">Start a lesson with Leo</a>
+                <a class="btn btn-ghost btn-pill icon-btn" href="student-settings.html" title="Leo’s settings" aria-label="Leo’s settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></a>
               </div>
             </header>
             <nav class="tabline">
-              <a  href="student.html">Overview</a>
+              <a href="student.html">Overview</a>
               <a class="on" href="student-progress.html">Progress</a>
-              <a href="student-pilot.html">Pilot</a>
+              <a href="student-materials.html">Materials</a>
             </nav>
             <div class="stat-row">
               <div class="stat-box"><span class="t-small t-muted">Lessons</span><b>14</b></div>
@@ -62,6 +61,7 @@
               <div class="stat-box"><span class="t-small t-muted">Topics solid</span><b>3</b></div>
               <div class="stat-box"><span class="t-small t-muted">Topics in progress</span><b>2</b></div>
             </div>
+            <p class="t-small t-muted">Pilot: practice between lessons is running for Leo. <a href="student-pilot.html" style="color: var(--accent); font-weight: 600">Open the pilot →</a> <span class="tag tag-quiet" style="margin-left: var(--space-1)">Only for pilot tutors</span></p>
 
             <!-- The one focal surface: topic by topic, with the reason one tap away. -->
             <section class="card" style="overflow: hidden">

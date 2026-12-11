@@ -33,7 +33,7 @@
       </aside>
       <div>
         <div class="topbar">
-          <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Search students, plans, resources…</span><kbd>⌘K</kbd></div>
+          <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Find a student…</span><kbd>⌘K</kbd></div>
           <a class="me" href="account.html" title="Account">N</a>
         </div>
 
@@ -53,12 +53,12 @@
               <section class="card card-focus card-pad">
                 <div class="section-head">
                   <h2 class="t-title">Today</h2>
-                  <span class="chip">Next in 2 h 20 min</span>
+                  <div class="seg seg-fit"><a class="on" href="home.html">Today</a><a href="home.html#week">This week</a></div>
                 </div>
                 <div class="next" style="margin-top: var(--space-4)">
                   <span class="avatar avatar-lg">L</span>
                   <div>
-                    <p class="t-subtitle">Leo Fischer</p>
+                    <p class="t-subtitle">Leo Fischer <span class="chip" style="margin-left: var(--space-2)">Next · in 2 h 20 min</span></p>
                     <p class="t-small t-muted">16:30 · 45 min · A1 · Story swap, “The lost kite”</p>
                     <div class="row-gap" style="margin-top: var(--space-2); gap: var(--space-2)">
                       <span class="chip">Speaking</span><span class="chip">Past tense</span><span class="chip">Reading</span>
@@ -76,6 +76,16 @@
                     <span class="tag tag-done">Plan ready</span>
                   </a>
                 </div>
+                <nav class="week" id="week" aria-label="This week">
+                  <a class="past" href="home.html"><span>Mon 7</span><b>2</b></a>
+                  <a class="past" href="home.html"><span>Tue 8</span><b>1</b></a>
+                  <a class="on" href="home.html"><span>Wed 9</span><b>2</b></a>
+                  <a href="home.html"><span>Thu 10</span><b>2</b></a>
+                  <a href="home.html"><span>Fri 11</span><b>1</b></a>
+                  <a href="home.html"><span>Sat 12</span><b>1</b></a>
+                  <a href="home.html"><span>Sun 13</span><b>–</b></a>
+                </nav>
+                <p class="t-caption t-muted" style="margin-top: var(--space-2)">From each student’s lesson days and time, and each group’s.</p>
               </section>
 
               <div class="grid-2">
@@ -166,7 +176,8 @@
               </section>
             </div>
 
-            <aside class="card card-pad copilot">
+            <div class="home-side">
+            <aside class="card card-pad copilot copilot-strong">
               <div class="row-gap">
                 <span style="color: var(--accent); font-size: 1.5rem; line-height: 1">✦</span>
                 <div>
@@ -185,6 +196,16 @@
                 <a class="quick" href="student.html#note">Draft a note to a parent <span>›</span></a>
               </div>
             </aside>
+
+            <section class="card card-pad">
+              <p class="t-subtitle">Need help?</p>
+              <div class="help-links">
+                <a href="help.html">Watch the 3-minute tour <span>▶</span></a>
+                <a href="help.html#write">Contact support <span>›</span></a>
+                <a href="help.html#write">Share a suggestion <span>›</span></a>
+              </div>
+            </section>
+            </div>
           </div>
         </main>
       </div>
