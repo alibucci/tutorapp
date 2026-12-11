@@ -130,9 +130,12 @@ async function onboard(t, client, own) {
   const sent = await client("/api/account/email", put({ address: own }));
   check(`${t.name}: the email step sends a link`, sent.status === 200, sent.text);
   const rec = JSON.parse(readFileSync(join("data/tutors", `${t.id}.json`), "utf8"));
-  const confirmed = await anon(`/api/account/email/confirm?token=${rec.noticeEmail?.token}`);
-  check(`${t.name}: opening the email link finishes the account`,
-    (confirmed.location ?? "").includes("email=confirmed") && (await client("/api/students")).status === 200);
+  const opened = await anon(`/api/account/email/confirm?token=${rec.noticeEmail?.token}`);
+  check(`${t.name}: opening the email link alone confirms nothing`,
+    (opened.location ?? "").includes("/confirm-email?token=") && (await client("/api/students")).status !== 200);
+  const confirmed = await anon("/api/account/email/confirm", post({ token: rec.noticeEmail?.token }));
+  check(`${t.name}: the button on the link's page finishes the account`,
+    (confirmed.json?.next ?? "").includes("email=confirmed") && (await client("/api/students")).status === 200);
 }
 
 // --- two tutors -----------------------------------------------------------
@@ -385,7 +388,7 @@ check("parent sees the note after approval", !parentAfter.includes("No weekly no
   check("nonsense is not an email address",
     (await a("/api/account/email", put({ address: "not an address", password: NEW }))).status === 400);
   check("a made-up confirmation link confirms nothing",
-    ((await anon("/api/account/email/confirm?token=made-up-token-that-is-long")).location ?? "").includes("email=expired"));
+    (await anon("/api/account/email/confirm", post({ token: "made-up-token-that-is-long" }))).status === 410);
   const mail = Boolean(env.RESEND_API_KEY);
   check("email notices switch off (when the server sends mail)",
     (await a("/api/account/email", patch({ notices: false }))).status === (mail ? 200 : 404));

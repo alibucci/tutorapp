@@ -147,11 +147,11 @@ export const TENANT_DOORS: readonly TenantDoor[] = [
   ),
   route(
     `${APP}/api/account/email/confirm/route.ts`,
-    ["GET"],
+    ["GET", "POST"],
     ["public"],
     "public",
-    "email confirmation token; no session, the token is the credential",
-    "noticeEmail?.token",
+    "email confirmation token; no session, the token is the credential (GET only forwards to the page)",
+    "emailByConfirmToken",
   ),
   route(
     `${APP}/api/auth/password/route.ts`,
@@ -823,6 +823,7 @@ export const TENANT_DOORS: readonly TenantDoor[] = [
   // --- pages: public ---------------------------------------------------------
   page(`${APP}/login/page.tsx`, "public", "public", "sign-in", "getSession"),
   page(`${APP}/forgot/page.tsx`, "public", "public", "forgot password form", "ForgotForm"),
+  page(`${APP}/confirm-email/page.tsx`, "public", "public", "confirm an email from a link; the token is the credential, the button confirms", "emailByConfirmToken"),
   page(`${APP}/password/page.tsx`, "public", "public", "choose a password from a link; the token is the credential", "tutorByPasswordToken"),
   page(`${APP}/welcome/page.tsx`, "tutor-own", "tutor-record", "the signed-in tutor's own setup: getSetupSession", "getSetupSession"),
   page(`${APP}/check/page.tsx`, "public", "public", "device check, deliberately before any login", "MicCheck"),
