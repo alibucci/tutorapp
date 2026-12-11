@@ -91,7 +91,8 @@ const { PATCH: tutorRoute } = await import("../src/app/api/tutors/[id]/route.ts"
 const { POST: passwordRoute } = await import("../src/app/api/auth/password/route.ts");
 const { POST: forgotRoute } = await import("../src/app/api/auth/forgot/route.ts");
 const emailRoute = await import("../src/app/api/account/email/route.ts");
-const { GET: confirmRoute } = await import("../src/app/api/account/email/confirm/route.ts");
+const { GET: confirmLink, POST: confirmRoute } = await import("../src/app/api/account/email/confirm/route.ts");
+const confirm = (token) => route(confirmRoute, json("/api/account/email/confirm", "POST", { token }));
 const { POST: setupRoute } = await import("../src/app/api/account/setup/route.ts");
 
 let ip = 0;
@@ -136,7 +137,8 @@ async function onboard(admin, name, login, own, password = pw("good")) {
   const put = await route(emailRoute.PUT, json("/api/account/email", "PUT", { address: own }));
   assert.equal(put.status, 200, JSON.stringify(put.body));
   const token = record(created.id).noticeEmail.token;
-  await route(confirmRoute, new Request(`http://localhost/api/account/email/confirm?token=${token}`));
+  const done = await confirm(token);
+  assert.equal(done.status, 200, JSON.stringify(done.body));
   return { ...created, jar, password };
 }
 
@@ -238,15 +240,25 @@ test("the setup gate: the app stays shut until the password is set and the email
   const put = await route(emailRoute.PUT, json("/api/account/email", "PUT", { address: "Gate.Own@Example.test" }));
   assert.equal(put.status, 200);
   assert.equal(put.body.address, "gate.own@example.test");
-  assert.ok(lastLink(/http\S+\/api\/account\/email\/confirm\?token=\S+/));
+  assert.ok(lastLink(/http\S+\/confirm-email\?token=\S+/));
   assert.equal(await auth.getSession(), null);
 
   // Opened on a phone, with no session at all.
   const token = record(created.id).noticeEmail.token;
   actAs(browser());
-  const confirmed = await route(confirmRoute, new Request(`http://localhost/api/account/email/confirm?token=${token}`));
-  assert.equal(confirmed.status, 303);
-  assert.match(confirmed.location, /\/welcome\?email=confirmed$/);
+  // A mail service opening the link to scan it confirms nothing.
+  const scanned = await route(confirmLink, new Request(`http://localhost/api/account/email/confirm?token=${token}`));
+  assert.equal(scanned.status, 303);
+  assert.match(scanned.location, /\/confirm-email\?token=/);
+  assert.equal(record(created.id).noticeEmail.confirmedAt, undefined);
+  // The page the link opens only looks the address up.
+  const { emailByConfirmToken } = await import("../src/lib/accountEmail.ts");
+  assert.equal((await emailByConfirmToken(token))?.kind, "first");
+  assert.equal(record(created.id).noticeEmail.confirmedAt, undefined);
+  // Only the button does.
+  const confirmed = await confirm(token);
+  assert.equal(confirmed.body.next, "/welcome?email=confirmed");
+  assert.equal((await confirm(token)).status, 410);
 
   actAs(jar);
   const session = await auth.getSession();
@@ -360,11 +372,8 @@ test("changing a confirmed email asks for the password, keeps the old one until 
 
   actAs(browser());
   const before = mail.length;
-  const confirmed = await route(
-    confirmRoute,
-    new Request(`http://localhost/api/account/email/confirm?token=${waiting.emailChange.token}`),
-  );
-  assert.match(confirmed.location, /\/account\?email=confirmed$/);
+  const confirmed = await confirm(waiting.emailChange.token);
+  assert.equal(confirmed.body.next, "/account?email=confirmed");
   await new Promise((r) => setTimeout(r, 20));
   assert.ok(mail.slice(before).some((m) => m.includes("to mover.old@example.test") && m.includes("mover.new@example.test")));
   const after = record(t.id);

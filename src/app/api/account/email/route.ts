@@ -80,7 +80,7 @@ export async function PUT(request: Request) {
       lead: current
         ? "Open this link to make this your aloudli email, in place of the one you have now:"
         : "Open this link to confirm your email for aloudli. You will use it if you forget your password, and get homework notices on it:",
-      link: `${siteUrl()}/api/account/email/confirm?token=${token}`,
+      link: `${siteUrl()}/confirm-email?token=${token}`,
       button: "Confirm this address",
       footer: `It works for ${CONFIRM_HOURS} hours. If you did not ask for this, ignore this email.`,
     }),

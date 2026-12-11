@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "crypto";
-import { canEmail, deliverable, escapeHtml, sendEmail, siteUrl } from "./email";
+import { CONFIRM_HOURS, canEmail, deliverable, escapeHtml, sendEmail, siteUrl } from "./email";
 import { getStudentByUsername, listTutors } from "./store";
 import { USERNAME_PATTERN } from "./usernames";
 import type { Tutor } from "./types";
@@ -170,6 +170,30 @@ export function loginProblem(login: string): string | null {
   return USERNAME_PATTERN.test(login)
     ? null
     : "A login is 3-32 characters: lowercase letters, numbers, dot, dash or underscore.";
+}
+
+/**
+ * What an email confirmation link would confirm, without confirming it: the
+ * tutor, which address, and whether it is their first or a change. Null for a
+ * link that is unknown, used, replaced or older than CONFIRM_HOURS.
+ */
+export async function emailByConfirmToken(
+  token: string,
+): Promise<{ tutor: Tutor; address: string; kind: "first" | "change" } | null> {
+  if (token.length < 20) return null;
+  const fresh = (sentAt: string | undefined) =>
+    Boolean(sentAt) && Date.now() - Date.parse(sentAt!) < CONFIRM_HOURS * 3600_000;
+  for (const tutor of await listTutors()) {
+    const first = tutor.noticeEmail;
+    if (first?.token === token && !first.confirmedAt) {
+      return fresh(first.sentAt) ? { tutor, address: first.address, kind: "first" } : null;
+    }
+    const change = tutor.emailChange;
+    if (change?.token === token) {
+      return fresh(change.sentAt) ? { tutor, address: change.address, kind: "change" } : null;
+    }
+  }
+  return null;
 }
 
 /** Loose on purpose: the confirmation link is the real check. */
