@@ -12,6 +12,7 @@ import {
   DEBRIEF_PROMPTS,
   INTRO_PROMPTS,
   type DebriefAnswer,
+  type DebriefSource,
   type Lesson,
   type TranscriptSegment,
 } from "@/lib/types";
@@ -46,7 +47,20 @@ type Draft = {
   typed?: Record<string, string>;
   /** The tutor's private note (F10-T03). */
   note?: string;
+  /** Quick debrief: the text kept from earlier takes, and where the newest take's words start. */
+  carried?: Record<string, { text: string; source?: DebriefSource }>;
+  since?: number;
 };
+
+/** Where an answer's words came from when an earlier take and a newer one both hold some. */
+function joinSource(a: DebriefSource | undefined, b: DebriefSource | undefined): DebriefSource | undefined {
+  if (!a) return b;
+  if (!b) return a;
+  return a === b ? a : "both";
+}
+
+const QUICK_PLACEHOLDER =
+  "Describe what you covered, what the student struggled with, what improved, and what they should practise next...";
 
 function draftKey(id: string) {
   return `tutor-signal:debrief:${id}`;
@@ -64,10 +78,19 @@ function readDraft(id: string): Draft | null {
 export function DebriefRecorder({
   lesson,
   prompts,
+  quick = false,
+  onBegun,
 }: {
   lesson: Lesson;
   /** Questions of its own: a group lesson asks about each child by name. */
   prompts?: readonly Prompt[];
+  /**
+   * Quick debrief (UI/UX V2): one question, the text box always under the
+   * microphone, and another take adds to the text instead of replacing it.
+   */
+  quick?: boolean;
+  /** Told once something has been said or typed, so the page can stop offering the other mode. */
+  onBegun?: () => void;
 }) {
   // An intro note asks about the child; a debrief asks about the lesson.
   const PROMPTS: readonly Prompt[] =
@@ -104,6 +127,15 @@ export function DebriefRecorder({
   const [confirmRestart, setConfirmRestart] = useState(false);
   const [confirmSkip, setConfirmSkip] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Quick debrief: the text from earlier takes, kept as it was when "Record more" was pressed. */
+  const [carried, setCarried] = useState<Record<string, { text: string; source?: DebriefSource }>>({});
+  /** Quick debrief: the transcript segments before this index belong to earlier takes. */
+  const [since, setSince] = useState(0);
+
+  const begun = phase !== "ready" || Object.values(typed).some((t) => t.trim()) || Object.keys(carried).length > 0;
+  useEffect(() => {
+    if (begun) onBegun?.();
+  }, [begun, onBegun]);
 
   /** Start ms (relative to the debrief) of each prompt, so a tutor can advance early. */
   const boundariesRef = useRef<number[]>([]);
@@ -135,6 +167,8 @@ export function DebriefRecorder({
       if (local?.edits) setEdits(local.edits);
       if (local?.typed) setTyped(local.typed);
       if (local?.note) setNote(local.note);
+      if (local?.carried) setCarried(local.carried);
+      if (local?.since) setSince(local.since);
       if (local && local.segments.length) {
         setSpoke(true);
         setPhase("review");
@@ -260,12 +294,12 @@ export function DebriefRecorder({
     try {
       window.localStorage.setItem(
         draftKey(lesson.id),
-        JSON.stringify({ segments: speech.segments, edits, typed, note }),
+        JSON.stringify({ segments: speech.segments, edits, typed, note, carried, since }),
       );
     } catch {
       // Private mode or full storage: the server copy still runs.
     }
-  }, [phase, speech.segments, edits, typed, note, lesson.id]);
+  }, [phase, speech.segments, edits, typed, note, carried, since, lesson.id]);
 
   /**
    * What the tutor typed over the top, keyed by prompt. Everything else is
@@ -274,10 +308,13 @@ export function DebriefRecorder({
    * while the review screen is already up - a snapshot would miss it.
    */
   const answers: DebriefAnswer[] = PROMPTS.map((prompt) => {
+    // Only this take's words: an earlier take's are in `carried`, as the tutor left them.
     const said = speech.segments
+      .slice(since)
       .filter((s) => s.tag === prompt.id)
       .map((s) => s.text)
       .join(" ");
+    const kept = carried[prompt.id];
     const typedHere = typed[prompt.id]?.trim() ?? "";
     // Where the words came from is kept with them (F10-T03). A saved answer
     // being corrected keeps its own: changed, a said one becomes corrected.
@@ -290,12 +327,13 @@ export function DebriefRecorder({
           : before.source && before.source !== "typed"
             ? "corrected"
             : "typed"
-        : debriefSource(said, typedHere, now);
+        : joinSource(kept?.text.trim() ? kept.source : undefined, debriefSource(said, typedHere, now));
     return {
       promptId: prompt.id,
       // Said and typed both count: a tutor may speak one answer and paste
-      // another, or start by voice and add a line by hand.
-      text: edits[prompt.id] ?? [said, typedHere].filter(Boolean).join("\n"),
+      // another, or start by voice and add a line by hand. A Quick debrief's
+      // earlier takes come first, never overwritten by a newer one.
+      text: edits[prompt.id] ?? [kept?.text.trim(), said, typedHere].filter(Boolean).join("\n"),
       ...(source && { source }),
     };
   });
@@ -311,13 +349,17 @@ export function DebriefRecorder({
       return;
     }
     setError(null);
-    speech.reset();
+    // Another take of a Quick debrief keeps what was said before; a first take starts clean.
+    const more = quick && since > 0;
+    if (!more) speech.reset();
     boundariesRef.current = [];
     // A group starts with whichever child's bar is selected.
     const first = Math.max(0, PROMPTS.findIndex((p) => p.child === activeChild));
     indexRef.current = first;
-    clipStartRef.current = 0;
-    startedAtRef.current = performance.now();
+    // A new take carries on the old one's clock, so its words sort after the earlier ones.
+    const offset = more ? Math.max(0, ...speech.segments.map((seg) => seg.t)) + 1_000 : 0;
+    clipStartRef.current = offset;
+    startedAtRef.current = performance.now() - offset;
     setIndex(first);
     setSpoke(true);
     setPhase("running");
@@ -330,6 +372,8 @@ export function DebriefRecorder({
     speech.reset();
     setEdits({});
     setTyped({});
+    setCarried({});
+    setSince(0);
     // The private note is not part of the recording; it stays.
     setError(null);
     setSpoke(false);
@@ -346,6 +390,23 @@ export function DebriefRecorder({
     }).catch(() => {});
     setPhase("ready");
     // The microphone was let go at the end of the last take.
+    void rec.arm();
+  }
+
+  /**
+   * Quick debrief: say more. What is in the box now - said, typed or
+   * corrected - is kept as it is, and the next take is added under it.
+   */
+  function recordMore() {
+    const now = Object.fromEntries(
+      PROMPTS.map((p, i) => [p.id, { text: answers[i]?.text ?? "", ...(answers[i]?.source && { source: answers[i].source }) }]),
+    );
+    setCarried(now);
+    setEdits({});
+    setTyped({});
+    setSince(speech.segments.length);
+    setError(null);
+    setPhase("ready");
     void rec.arm();
   }
 
@@ -429,6 +490,66 @@ export function DebriefRecorder({
     />
   );
 
+  if (phase === "ready" && quick) {
+    const prompt = PROMPTS[0];
+    const kept = carried[prompt.id]?.text.trim();
+    return (
+      <div className="stack">
+        <div className="card card-pad stack-sm">
+          <p className="t-title">{prompt.label}</p>
+          {kept && (
+            <p className="t-small t-muted whitespace-pre-line">
+              <span className="font-semibold">So far:</span> {kept}
+            </p>
+          )}
+          <LevelMeter level={rec.level} gateOpen />
+          <div className="flex flex-wrap gap-2">
+            <button onClick={() => begin()} disabled={rec.state === "idle"} className="btn btn-primary">
+              {kept ? "Record more" : "Start recording"}
+            </button>
+          </div>
+          {(rec.error || error) && <p className="note note-warn">{rec.error ?? error} Or type it below.</p>}
+          <label className="block">
+            <span className="sr-only">{prompt.label}</span>
+            <textarea
+              value={typed[prompt.id] ?? ""}
+              onChange={(e) => setTyped((prev) => ({ ...prev, [prompt.id]: e.target.value }))}
+              rows={5}
+              className="field"
+              placeholder={QUICK_PLACEHOLDER}
+            />
+          </label>
+          <p className="t-caption t-muted">
+            Say it, type it, or both. Only your voice is recorded, and only the words are kept.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button onClick={() => setPhase("review")} className="btn btn-primary btn-lg">
+            Review and finish
+          </button>
+          {canSkipDebrief(lesson) && !kept && (
+            <button onClick={() => setConfirmSkip(true)} disabled={saving} className="btn btn-ghost btn-lg">
+              Go on without a debrief
+            </button>
+          )}
+        </div>
+        <ConfirmDialog
+          open={confirmSkip}
+          title="Go on without a debrief?"
+          body={
+            lesson.transcript.length > 0
+              ? "The summary and the homework are written from the lesson recording alone, and the summary says so. You can still record the debrief later."
+              : "There is no recording of this lesson either, so nothing can be written: no summary and no homework until you record the debrief."
+          }
+          confirmLabel="Go on without it"
+          cancelLabel="Record it"
+          onConfirm={() => void skip()}
+          onCancel={() => setConfirmSkip(false)}
+        />
+      </div>
+    );
+  }
+
   if (phase === "ready") {
     return (
       <div className="space-y-6">
@@ -504,9 +625,11 @@ export function DebriefRecorder({
       <div className="stack-lg">
         {childBars}
         <div className="card p-8 text-center">
-          <p className="t-eyebrow">
-            {theirs.indexOf(prompt) + 1} of {theirs.length}
-          </p>
+          {!quick && (
+            <p className="t-eyebrow">
+              {theirs.indexOf(prompt) + 1} of {theirs.length}
+            </p>
+          )}
           <p className="mt-3 t-title">
             {prompt.label}
           </p>
@@ -533,9 +656,9 @@ export function DebriefRecorder({
           <textarea
             value={typed[prompt.id] ?? ""}
             onChange={(e) => setTyped((prev) => ({ ...prev, [prompt.id]: e.target.value }))}
-            rows={3}
+            rows={quick ? 5 : 3}
             className="field"
-            placeholder="Type or paste - it goes in with what you say."
+            placeholder={quick ? QUICK_PLACEHOLDER : "Type your answer here..."}
           />
         </label>
 
@@ -591,7 +714,9 @@ export function DebriefRecorder({
         {reopened && !spoke
           ? "Your saved debrief. Change anything that is wrong, then save. The summary will show it was written before the change, and you can rewrite it."
           : !spoke
-          ? "Type your answers - they go into the summary the same way as spoken ones."
+          ? quick
+            ? "Check it, then save - typed words go into the summary the same way as spoken ones."
+            : "Type your answers - they go into the summary the same way as spoken ones."
           : unfinished && Object.keys(edits).length === 0
           ? "This debrief was interrupted. Here is what was saved - check it, fill any gaps, then save."
           : "Transcribed from what you said. Fix anything the recogniser got wrong - it goes straight into the summary."}
@@ -607,10 +732,14 @@ export function DebriefRecorder({
             onChange={(e) =>
               setEdits((prev) => ({ ...prev, [prompt.id]: e.target.value }))
             }
-            rows={3}
+            rows={quick ? 6 : 3}
             className="field"
             placeholder={
-              transcribing && speech.pending.includes(prompt.id) ? "Transcribing…" : undefined
+              transcribing && speech.pending.includes(prompt.id)
+                ? "Transcribing…"
+                : quick
+                  ? QUICK_PLACEHOLDER
+                  : undefined
             }
           />
         </label>
@@ -662,12 +791,17 @@ export function DebriefRecorder({
                   ? "Save note"
                   : "Save debrief"}
         </button>
+        {quick && (
+          <button onClick={recordMore} disabled={saving || transcribing} className="btn btn-quiet btn-lg">
+            Record more
+          </button>
+        )}
         <button
           onClick={() => setConfirmRestart(true)}
           disabled={saving || transcribing}
-          className="btn btn-quiet btn-lg"
+          className={quick ? "btn btn-ghost btn-lg" : "btn btn-quiet btn-lg"}
         >
-          Record again
+          {quick ? "Start over" : "Record again"}
         </button>
       </div>
 

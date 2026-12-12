@@ -2722,6 +2722,13 @@ export const DEBRIEF_PROMPTS = [
 ] as const;
 
 /**
+ * Quick debrief (UI/UX V2, prototype 08): one reflection in the tutor's own
+ * words, said or typed, instead of the five questions. Saved as one answer;
+ * the summary reads it like any other.
+ */
+export const QUICK_PROMPT = { id: "reflection", label: "How did the lesson go?" } as const;
+
+/**
  * The five questions for a child you have not taught yet.
  *
  * "What did you cover?" is meaningless before the first lesson, but everything
@@ -2775,7 +2782,7 @@ export function childPromptIds(studentId: string) {
 
 /** Every prompt the app asks, whichever set it came from. */
 export function promptLabel(id: string): string {
-  const all = [...DEBRIEF_PROMPTS, ...INTRO_PROMPTS, GROUP_PROMPT] as { id: string; label: string }[];
+  const all = [...DEBRIEF_PROMPTS, ...INTRO_PROMPTS, GROUP_PROMPT, QUICK_PROMPT] as { id: string; label: string }[];
   return all.find((p) => p.id === id)?.label ?? id;
 }
 
