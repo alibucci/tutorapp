@@ -52,6 +52,9 @@ export default async function LessonPage({
     .filter((s): s is Student => Boolean(s))
     .map((s) => ({ name: s.name, studentId: s.id, linkKey: s.studentKey }));
 
+  // The slides are the main thing while a plan's lesson runs (prototype 07).
+  const slides = lesson.planCard && !lesson.endedAt && card?.materials?.slides.length ? lesson.planCard : null;
+
   return (
     <div className="stack-lg">
       {lesson.kind !== "group" && <LessonCycle stages={lessonCycle(lesson, "teach")} />}
@@ -67,15 +70,15 @@ export default async function LessonPage({
         </div>
       </header>
 
-      {!lesson.endedAt && liveChecks.length > 0 && (
-        <LiveSessionPanel lessonId={lesson.id} checks={liveChecks} people={livePeople} />
-      )}
-
-      {lesson.planCard && !lesson.endedAt && (
-        <LessonMaterials planId={lesson.planCard.planId} cardId={lesson.planCard.cardId} />
-      )}
-
-      <LessonRecorder lesson={lesson} autoStart={autoStart} />
+      <div className={`v2-live${slides ? " v2-live-split" : ""}`}>
+        {slides && <LessonMaterials planId={slides.planId} cardId={slides.cardId} />}
+        <div className="v2-live-side">
+          <LessonRecorder lesson={lesson} autoStart={autoStart} />
+          {!lesson.endedAt && liveChecks.length > 0 && (
+            <LiveSessionPanel lessonId={lesson.id} checks={liveChecks} people={livePeople} />
+          )}
+        </div>
+      </div>
     </div>
   );
 }

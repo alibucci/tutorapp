@@ -3,7 +3,6 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
-import { hiddenStopsCapture } from "@/lib/capture";
 import {
   ACTIVITY_LABEL,
   BLOCKING_CODES,
@@ -1097,14 +1096,12 @@ function StartLesson({ planId, card, start }: { planId: string; card: PlanCard; 
   });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const deck = `/api/plans/${planId}/cards/${card.id}/deck`;
 
   async function go() {
     setBusy(true);
     setError(null);
-    // On a phone or tablet the slides open over the recording instead: a tab
-    // of their own would take the microphone away from it.
-    const slides = hiddenStopsCapture() ? null : window.open("", "aloudli-slides");
+    // The slides open on the lesson page, beside the recording: one copy of
+    // the deck, so slides shown are reported once.
     try {
       let lessonId = start.openLessonId;
       if (!lessonId) {
@@ -1119,10 +1116,8 @@ function StartLesson({ planId, card, start }: { planId: string; card: PlanCard; 
         if (!made.ok) throw new Error(made.error);
         lessonId = made.data.id;
       }
-      if (slides) slides.location.href = deck;
       router.push(`/lesson/${lessonId}?start=1`);
     } catch (e) {
-      slides?.close();
       setError(e instanceof Error ? e.message : "The lesson could not be started.");
       setBusy(false);
     }
