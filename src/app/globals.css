@@ -2720,3 +2720,22 @@ textarea.field { line-height: var(--leading-normal); }
 
 /* UI/UX V2 - New lesson: the plan's next lesson as a path (prototype 06) */
 .v2-path-card { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); padding: var(--space-4); border: 1px solid var(--accent); border-radius: var(--radius); background: var(--accent-soft); }
+
+/* UI/UX V2 - Live lesson (prototype 07): slides take the page, the recording one compact card */
+.v2-live { display: grid; gap: var(--space-5); align-items: start; }
+@media (min-width: 1024px) { .v2-live-split { grid-template-columns: minmax(0, 1fr) 20rem; } }
+.v2-live-side { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.v2-slides { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); overflow: hidden; }
+.v2-slides-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--border); }
+.v2-slides-frame { display: block; width: 100%; height: min(80vh, 52rem); min-height: 30rem; border: 0; }
+.v2-slides-away { padding: var(--space-6) var(--space-4); text-align: center; }
+.v2-slides-full { position: fixed; inset: 0; z-index: 50; border: 0; border-radius: 0; }
+.v2-slides-full .v2-slides-frame { flex: 1; height: auto; min-height: 0; }
+.v2-rec { display: flex; flex-direction: column; gap: var(--space-3); }
+.v2-rec-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.v2-rec-line > .t-num { margin-left: auto; }
+.v2-rec-dot { width: 0.625rem; height: 0.625rem; border-radius: 50%; background: var(--border-strong, #c9c6d6); flex: none; }
+.v2-rec-on { background: #e5484d; animation: v2-rec-pulse 1.6s ease-in-out infinite; }
+@keyframes v2-rec-pulse { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .v2-rec-on { animation: none; } }
+.v2-live:not(.v2-live-split) { max-width: 48rem; }

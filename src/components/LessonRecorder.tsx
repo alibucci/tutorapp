@@ -40,42 +40,83 @@ function readDraft(id: string): TranscriptSegment[] {
 }
 
 /**
- * The plan's slides beside the recording: opened in their own window by
- * "Start lesson", and here to open again if that window was closed or blocked.
+ * The plan's slides, the main thing on the lesson page.
+ *
+ * There is only ever one copy of the deck: it reports which slides were on
+ * screen (F10-T02), so two copies would report a slide nobody looked at. It
+ * sits on the page; "Fill the page" only restyles its box (the frame is not
+ * reloaded), and "Open in a window" moves it into a window of its own - for a
+ * second screen or a screen share - and takes it off the page.
  *
  * On a phone or tablet another tab would take the microphone away from the
- * recording, so the slides open over this page instead and the recording
- * runs on underneath them.
+ * recording, so there is no own window there.
  */
 export function LessonMaterials({ planId, cardId }: { planId: string; cardId: string }) {
   const deck = `/api/plans/${planId}/cards/${cardId}/deck`;
-  const [overlay, setOverlay] = useState(false);
+  const [full, setFull] = useState(false);
+  const [away, setAway] = useState(false);
+  const [phone, setPhone] = useState(true);
+  const win = useRef<Window | null>(null);
+  useEffect(() => {
+    // Read once on the client: the server cannot know the device.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setPhone(hiddenStopsCapture());
+  }, []);
+  // The window was closed by hand: the slides come back to the page.
+  useEffect(() => {
+    if (!away) return;
+    const t = window.setInterval(() => {
+      if (!win.current || win.current.closed) setAway(false);
+    }, 1000);
+    return () => window.clearInterval(t);
+  }, [away]);
+
+  function popOut() {
+    const w = window.open(deck, "aloudli-slides");
+    if (!w) return;
+    win.current = w;
+    setFull(false);
+    setAway(true);
+  }
+
+  function bringBack() {
+    win.current?.close();
+    win.current = null;
+    setAway(false);
+  }
+
   return (
-    <section className="card card-pad flex flex-wrap items-center gap-3">
-      <span className="t-small font-medium mr-auto">Slides and your notes</span>
-      <button
-        className="btn btn-primary btn-sm"
-        onClick={() => (hiddenStopsCapture() ? setOverlay(true) : window.open(deck, "aloudli-slides"))}
-      >
-        Open the slides
-      </button>
-      {overlay && (
-        <div className="fixed inset-0 z-50 flex flex-col bg-[var(--surface)]" role="dialog" aria-label="Slides">
-          <div className="flex items-center gap-3 px-3 py-2 border-b border-[var(--border)]">
-            <span className="t-caption t-muted mr-auto">The recording carries on while the slides are open.</span>
-            <button className="btn btn-primary btn-sm" onClick={() => setOverlay(false)}>
-              Back to the recording
-            </button>
-          </div>
-          <iframe src={deck} title="Slides" className="flex-1 w-full border-0" allow="fullscreen" />
-        </div>
+    <section className={`v2-slides${full ? " v2-slides-full" : ""}`} aria-label="Slides">
+      <div className="v2-slides-bar">
+        <span className="t-small font-medium mr-auto">{full ? "The recording carries on underneath." : "Slides and your notes"}</span>
+        {!away && (
+          <button className="btn btn-quiet btn-sm" onClick={() => setFull(!full)}>
+            {full ? "Back to the lesson" : "Fill the page"}
+          </button>
+        )}
+        {!phone && !full && (
+          away ? (
+            <button className="btn btn-quiet btn-sm" onClick={bringBack}>Show them here</button>
+          ) : (
+            <button className="btn btn-quiet btn-sm" onClick={popOut}>Open in a window</button>
+          )
+        )}
+        {!full && (
+          <>
+            <a href={`${deck}?print=1`} target="_blank" rel="noopener" className="btn btn-quiet btn-sm">
+              Print sheets
+            </a>
+            <a href={`/plans/${planId}/${cardId}`} className="btn btn-quiet btn-sm">
+              The lesson plan
+            </a>
+          </>
+        )}
+      </div>
+      {away ? (
+        <p className="v2-slides-away t-small t-muted">The slides are open in their own window.</p>
+      ) : (
+        <iframe src={deck} title="Slides" className="v2-slides-frame" allow="fullscreen" />
       )}
-      <a href={`${deck}?print=1`} target="_blank" rel="noopener" className="btn btn-quiet btn-sm">
-        Print sheets
-      </a>
-      <a href={`/plans/${planId}/${cardId}`} className="btn btn-quiet btn-sm">
-        The lesson plan
-      </a>
     </section>
   );
 }
@@ -465,17 +506,7 @@ export function LessonRecorder({ lesson, autoStart = false }: { lesson: Lesson; 
   }
 
   return (
-    <div className="stack-lg">
-      <p className={`note ${capturesStudent ? "note-accent" : "note-quiet"}`}>
-        {isGroup
-          ? capturesStudent
-            ? "Everyone's voices, with a live transcript. All the parents have consented. Call each child by name when you ask them something - that is how the app tells who answered."
-            : "No live transcript: not every parent has consented, and the transcript would hold every child's words. Your debrief straight after the lesson, with three questions on each child, is what their summaries are built from."
-          : capturesStudent
-            ? "Both voices, with a live transcript. The parent has consented."
-            : "Your voice only, and no live transcript - without the parent's consent the transcript could pick up the student. Your debrief straight after the lesson is what the summary is built from."}
-      </p>
-
+    <div className="stack">
       {interrupted && (
         <section className="card card-pad space-y-3 border-warn">
           <p className="t-subtitle">This lesson was interrupted</p>
@@ -508,7 +539,116 @@ export function LessonRecorder({ lesson, autoStart = false }: { lesson: Lesson; 
         </section>
       )}
 
-      <section className="space-y-4 card p-5">
+      <section className="card card-pad v2-rec">
+        <div className="v2-rec-line">
+          <span className={`v2-rec-dot${recording ? " v2-rec-on" : ""}`} aria-hidden />
+          <span className="t-small font-medium">
+            {unsaved
+              ? "Not saved yet"
+              : finishing
+                ? "Finishing"
+                : interrupted
+                  ? "Interrupted"
+                : rec.state === "stopped"
+                  ? "Ended"
+                  : recording
+                    ? "Recording"
+                    : paused
+                      ? "Paused"
+                      : rec.state === "idle"
+                        ? "Getting the microphone ready"
+                        : "Ready to start"}
+          </span>
+          <span className="font-mono t-num t-small t-muted">
+            {formatMs(rec.elapsedMs)}
+            {gate && ` (${formatMs(rec.openMs)} captured)`}
+          </span>
+        </div>
+        {live && (
+          <p className="t-caption t-muted">
+            {wakeLock.active
+              ? "The screen is kept awake."
+              : wakeLock.supported
+                ? "The screen is NOT kept awake. If it turns off, recording pauses."
+                : "This browser cannot keep the screen awake. If it turns off, recording pauses."}
+          </p>
+        )}
+        <div className="flex flex-wrap items-center gap-2">
+        {unsaved ? (
+          <>
+            <button
+              onClick={() => void finishSave(speech.segmentsRef.current)}
+              disabled={saving}
+              className="btn btn-primary btn-sm"
+            >
+              {saving ? "Saving…" : "Try saving again"}
+            </button>
+            {keptEnd && (
+              <Link href="/" className="btn btn-quiet btn-sm">
+                Done for now
+              </Link>
+            )}
+          </>
+        ) : interrupted || finishing || rec.state === "stopped" ? (
+          // Stopped: this take is over. Starting again here would record a
+          // second lesson over the end of the first.
+          null
+        ) : !live ? (
+          <button
+            onClick={() => void begin()}
+            disabled={rec.state === "idle" || saving}
+            className="btn btn-primary"
+          >
+            {saving ? "Saving…" : "Start lesson"}
+          </button>
+        ) : (
+          <>
+            {recording ? (
+              <button
+                onClick={pause}
+                className="btn btn-quiet btn-sm"
+              >
+                Pause
+              </button>
+            ) : (
+              <button
+                onClick={() => void resume()}
+                className="btn btn-primary btn-sm"
+              >
+                Continue
+              </button>
+            )}
+            <button
+              onClick={() => setConfirmingEnd(true)}
+              className="btn btn-quiet btn-sm"
+            >
+              Finish &amp; review
+            </button>
+            <button
+              onClick={() => setConfirmingRestart(true)}
+              className="btn btn-quiet btn-sm"
+            >
+              Start over
+            </button>
+          </>
+        )}
+
+        </div>
+      </section>
+
+      <p className="t-caption t-muted">
+        {isGroup
+          ? capturesStudent
+            ? "Everyone's voices, with a live transcript. All the parents have consented. Call each child by name when you ask them something - that is how the app tells who answered."
+            : "No live transcript: not every parent has consented, and the transcript would hold every child's words. Your debrief straight after the lesson, with three questions on each child, is what their summaries are built from."
+          : capturesStudent
+            ? "Both voices, with a live transcript. The parent has consented."
+            : "Your voice only, and no live transcript - without the parent's consent the transcript could pick up the student. Your debrief straight after the lesson is what the summary is built from."}
+      </p>
+
+      <details className="v2-more v2-rec-mic" open={!live}>
+        <summary>Microphone and level</summary>
+        <div className="space-y-4 mt-3">
         <MicPicker
           devices={rec.devices}
           value={rec.deviceId}
@@ -556,20 +696,10 @@ export function LessonRecorder({ lesson, autoStart = false }: { lesson: Lesson; 
           </label>
         )}
 
-        {rec.error && <p className="note note-warn">{rec.error}</p>}
-      </section>
+        </div>
+      </details>
 
-      {live && (
-        <p
-          className={`enter note ${wakeLock.active ? "note-accent" : "note-warn"}`}
-        >
-          {wakeLock.active
-            ? "Screen is being held awake for this lesson."
-            : wakeLock.supported
-              ? "The screen is NOT being held awake. If it turns off, recording pauses."
-              : "This browser cannot hold the screen awake. If the screen turns off, recording pauses."}
-        </p>
-      )}
+      {rec.error && <p className="note note-warn">{rec.error}</p>}
 
       {rec.autoPaused === "screen-off" && (
         <div className="enter card card-accent card-pad">
@@ -605,73 +735,6 @@ export function LessonRecorder({ lesson, autoStart = false }: { lesson: Lesson; 
           </p>
         </div>
       )}
-
-      <section className="flex flex-wrap items-center gap-3">
-        {unsaved ? (
-          <>
-            <button
-              onClick={() => void finishSave(speech.segmentsRef.current)}
-              disabled={saving}
-              className="btn btn-primary btn-lg"
-            >
-              {saving ? "Saving…" : "Try saving again"}
-            </button>
-            {keptEnd && (
-              <Link href="/" className="btn btn-quiet btn-lg">
-                Done for now
-              </Link>
-            )}
-          </>
-        ) : interrupted || finishing || rec.state === "stopped" ? (
-          // Stopped: this take is over. Starting again here would record a
-          // second lesson over the end of the first.
-          null
-        ) : !live ? (
-          <button
-            onClick={() => void begin()}
-            disabled={rec.state === "idle" || saving}
-            className="btn btn-primary btn-lg"
-          >
-            {saving ? "Saving…" : "Start lesson"}
-          </button>
-        ) : (
-          <>
-            {recording ? (
-              <button
-                onClick={pause}
-                className="btn btn-quiet btn-lg"
-              >
-                Pause
-              </button>
-            ) : (
-              <button
-                onClick={() => void resume()}
-                className="btn btn-primary btn-lg"
-              >
-                Continue
-              </button>
-            )}
-            <button
-              onClick={() => setConfirmingEnd(true)}
-              className="btn btn-quiet btn-lg"
-            >
-              Finish &amp; review
-            </button>
-            <button
-              onClick={() => setConfirmingRestart(true)}
-              className="btn btn-quiet btn-lg"
-            >
-              Start over
-            </button>
-          </>
-        )}
-
-        <span className="font-mono t-num t-small t-muted">
-          {formatMs(rec.elapsedMs)}
-          {gate && ` (${formatMs(rec.openMs)} captured)`}
-          {paused && " · paused"}
-        </span>
-      </section>
 
       <ConfirmDialog
         open={confirmingEnd}
@@ -748,17 +811,16 @@ export function LessonRecorder({ lesson, autoStart = false }: { lesson: Lesson; 
 
       {transcribes && (
       <section className="space-y-3">
-        <div className="flex items-baseline justify-between">
-          <h2 className="t-subtitle">Live transcript</h2>
-          <span className="t-caption t-muted">
-            {speech.pending.length > 0
-              ? "transcribing…"
-              : recording
-                ? "listening"
-                : "idle"}
-          </span>
-        </div>
-        <div className="max-h-80 space-y-2 overflow-y-auto card p-4 t-small">
+        <details className="v2-more">
+          <summary>
+            Transcript &middot; {speech.segments.length} {speech.segments.length === 1 ? "line" : "lines"}
+            <span className="t-caption t-muted font-normal">
+              {" "}
+              &middot;{" "}
+              {speech.pending.length > 0 ? "transcribing…" : recording ? "listening" : "idle"}
+            </span>
+          </summary>
+        <div className="max-h-80 space-y-2 overflow-y-auto card p-4 t-small mt-3">
           {speech.segments.length === 0 && (
             <p className="text-muted">
               {isGroup ? "Everyone's words land" : "Both voices land"} here a few
@@ -774,6 +836,7 @@ export function LessonRecorder({ lesson, autoStart = false }: { lesson: Lesson; 
             </p>
           ))}
         </div>
+        </details>
         {live && speech.failed.length > 0 && (
           <p className="t-caption">
             {speech.failed.length} {speech.failed.length === 1 ? "part" : "parts"} could not be
