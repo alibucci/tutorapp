@@ -23,6 +23,7 @@ export function NewLessonForm({
   fromPlan,
   studentId: firstStudent,
   groupId,
+  plans,
 }: {
   students: Student[];
   /** Saved groups; undefined where the feature is not open to this tutor. */
@@ -33,6 +34,8 @@ export function NewLessonForm({
   studentId?: string;
   /** Opened from a group: that group picked already. */
   groupId?: string;
+  /** Open plans by student or group id, with their next lesson; undefined where plans are not open. */
+  plans?: Record<string, { planId: string; next?: { id: string; topic: string; ready: string; materials: boolean } }>;
 }) {
   const router = useRouter();
   const startGroup = fromPlan ? undefined : groups?.find((g) => g.id === groupId);
@@ -70,6 +73,9 @@ export function NewLessonForm({
       g.studentIds.length === groupIds.length &&
       g.studentIds.every((id) => groupIds.includes(id)),
   );
+
+  // The plan of whoever is picked: a saved group's, or the one child's.
+  const planNow = plans ? (pickedGroup ? plans[pickedGroup.id] : !isGroup && studentId ? plans[studentId] : undefined) : undefined;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -272,6 +278,41 @@ export function NewLessonForm({
         <h2 id="what-title" className="t-title">
           What
         </h2>
+        {!fromPlan && planNow?.next && (
+          <div className="v2-path-card">
+            <span className="min-w-0">
+              <span className="block t-caption t-muted">Continue the plan</span>
+              <span className="block font-semibold">{planNow.next.topic}</span>
+              <span className="block t-caption t-muted">{planNow.next.ready}</span>
+            </span>
+            <Link href={`/plans/${planNow.planId}/${planNow.next.id}`} className="btn btn-primary btn-sm">
+              {planNow.next.materials ? "Open and teach" : "Open and prepare"}
+            </Link>
+          </div>
+        )}
+        {!fromPlan && plans && (
+          <p className="t-small t-muted">
+            {planNow ? (
+              <>
+                <Link href={`/plans/${planNow.planId}`} className="underline">
+                  Make a new lesson with AI
+                </Link>{" "}
+                in the plan, or{" "}
+              </>
+            ) : (
+              <>
+                <Link href="/plans" className="underline">
+                  Make a plan
+                </Link>{" "}
+                to have lessons made with AI, or{" "}
+              </>
+            )}
+            <Link href="/library" className="underline">
+              use a lesson from the library
+            </Link>
+            . Or teach from your own materials: give it a title below.
+          </p>
+        )}
         <label className="block">
           <span className="sr-only">Lesson title</span>
           <input
@@ -286,7 +327,7 @@ export function NewLessonForm({
           <p className="hint">
             From the plan: &ldquo;{fromPlan.title}&rdquo;. After the lesson the summary shows what of it you reached.
           </p>
-        ) : (
+        ) : plans ? null : (
           <p className="hint">
             Teaching from your own materials? Just give it a title.
             {groups && (
