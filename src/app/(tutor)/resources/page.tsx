@@ -1,13 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ResourceLibrary } from "@/components/resources/ResourceLibrary";
-import { ChevronLeft } from "@/components/ui";
 import { agencyTenantsEnabled } from "@/lib/agency";
 import { requireSession } from "@/lib/auth";
 import { viewsOf } from "@/lib/resourceAccess";
 import { visibleLibraryOf, SHARED_RESOURCE_NOTE } from "@/lib/resources";
 import { getAgency, getTutor, listGroups, listStudents } from "@/lib/store";
-import { resourcesOpenTo } from "@/lib/tutorList";
+import { plansOpenTo, resourcesOpenTo } from "@/lib/tutorList";
 
 export const dynamic = "force-dynamic";
 
@@ -23,10 +22,11 @@ export default async function ResourcesPage() {
   if (session.role !== "tutor" || !(await resourcesOpenTo(session.id))) notFound();
   const me = await getTutor(session.id);
   const agency = agencyTenantsEnabled() && me?.agencyId ? await getAgency(me.agencyId) : null;
-  const [resources, groups, students] = await Promise.all([
+  const [resources, groups, students, library] = await Promise.all([
     visibleLibraryOf(session.id),
     listGroups(session.id),
     listStudents(session.id),
+    plansOpenTo(session.id),
   ]);
   const share =
     agency && !agency.archivedAt
@@ -39,19 +39,22 @@ export default async function ResourcesPage() {
       : undefined;
 
   return (
-    <div className="stack-lg max-w-3xl">
-      <header className="flex items-center gap-2 -ml-3">
-        <Link href="/plans" aria-label="Back to plans" className="grid h-11 w-11 shrink-0 place-items-center rounded-[var(--radius)]">
-          <ChevronLeft />
-        </Link>
-        <span>
-          <h1 className="t-title">Resources</h1>
-          <p className="t-small t-muted">
-            Your textbooks and worksheets. Attach one to a lesson and it is built from them.
-            {share ? ` Resources you share with ${share.agencyName} appear for its tutors as a supplement only.` : ""}
-          </p>
-        </span>
+    <div className="stack-lg max-w-4xl">
+      <header>
+        <h1 className="t-display">Resources</h1>
+        <p className="t-body t-muted mt-2">
+          Your textbooks and worksheets. Attach one to a lesson and it is built from them.
+          {share ? ` Resources you share with ${share.agencyName} appear for its tutors as a supplement only.` : ""}
+        </p>
       </header>
+      {library && (
+        <nav className="v2-tabs" aria-label="Your materials">
+          <Link href="/resources" aria-current="page">
+            Teaching resources
+          </Link>
+          <Link href="/library">Lesson library</Link>
+        </nav>
+      )}
       <ResourceLibrary
         resources={await viewsOf(resources, session.id)}
         groups={groups.filter((g) => !g.archivedAt).map((g) => ({ id: g.id, name: g.name }))}
