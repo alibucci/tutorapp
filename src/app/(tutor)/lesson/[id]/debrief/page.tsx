@@ -1,5 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { ChangeStudent } from "@/components/ChangeStudent";
+import { DebriefModes } from "@/components/DebriefModes";
 import { DebriefRecorder } from "@/components/DebriefRecorder";
 import { LessonCycle } from "@/components/LessonCycle";
 import { lessonFor } from "@/lib/access";
@@ -7,7 +8,7 @@ import { hasDebrief } from "@/lib/debrief";
 import { lessonCycle } from "@/lib/lessonCycle";
 import { moveOptions } from "@/lib/moveLesson";
 import { getStudent } from "@/lib/store";
-import { groupPrompts, type Student } from "@/lib/types";
+import { QUICK_PROMPT, groupPrompts, type Student } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +27,8 @@ export default async function DebriefPage({
   // would reach none of them.
   if (isGroup && lesson.groupLessonIds) redirect(`/lesson/${id}/group`);
   const reopened = hasDebrief(lesson);
+  // Quick or Guided is for one child's lesson; a group's and an intro's questions stay as they are.
+  const single = !isGroup && lesson.kind !== "intro";
   const students = isGroup
     ? (await Promise.all((lesson.groupStudentIds ?? []).map((id) => getStudent(id)))).filter(
         (s): s is Student => Boolean(s),
@@ -52,11 +55,26 @@ export default async function DebriefPage({
             ? "Five short questions. Everything else is built from this."
             : isGroup
               ? `${lesson.title} · three short questions on each child and one on the group, then you're done.`
-              : `${lesson.title} · five short prompts, then you're done.`}
+              : `${lesson.title} · say or type how it went, or answer five short questions.`}
         </p>
       </header>
 
-      <DebriefRecorder lesson={lesson} prompts={isGroup ? groupPrompts(students) : undefined} />
+      {single ? (
+        <DebriefModes
+          lesson={lesson}
+          // A saved or begun debrief opens the way it was given; a new one opens Quick.
+          initial={
+            lesson.debrief.some((a) => a.promptId === QUICK_PROMPT.id) ||
+            lesson.debriefTranscript.some((seg) => seg.tag === QUICK_PROMPT.id) ||
+            (!reopened && lesson.debriefTranscript.length === 0)
+              ? "quick"
+              : "guided"
+          }
+          switchable={!reopened && lesson.debriefTranscript.length === 0}
+        />
+      ) : (
+        <DebriefRecorder lesson={lesson} prompts={isGroup ? groupPrompts(students) : undefined} />
+      )}
 
       {/* UI/UX V2: a secondary action at the foot, with the same confirmation. */}
       {!isGroup && (
