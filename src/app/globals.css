@@ -2521,3 +2521,36 @@ textarea.field { line-height: var(--leading-normal); }
   .v2-settings-nav { position: static; display: flex; gap: var(--space-1); overflow-x: auto; }
   .v2-settings-nav a { white-space: nowrap; background: var(--surface); border: 1px solid var(--border); border-radius: 999px; }
 }
+
+/* A state as a coloured dot and its word, not a pill (UI/UX V2, Progress). */
+.v2-state { display: inline-flex; align-items: center; gap: 0.4rem; font-size: var(--text-small); font-weight: 600; white-space: nowrap; color: var(--muted); }
+.v2-state::before { content: ""; width: 0.5rem; height: 0.5rem; border-radius: 999px; background: currentColor; flex: none; }
+.v2-state-done { color: var(--live); }
+.v2-state-warn { color: var(--warn); }
+.v2-state-info { color: var(--info); }
+.v2-state-quiet { color: var(--muted); }
+
+/* A topic that opens on a tap: name and state closed, the rest beneath. */
+.v2-topic > summary { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); cursor: pointer; list-style: none; }
+.v2-topic > summary::-webkit-details-marker { display: none; }
+.v2-topic > summary:focus-visible { outline: none; box-shadow: var(--ring); border-radius: var(--radius); }
+.v2-topic > summary:hover { background: color-mix(in oklab, var(--accent-soft) 45%, transparent); }
+.v2-chevron { flex: none; color: var(--muted); transition: transform 0.15s ease; }
+.v2-topic[open] .v2-chevron { transform: rotate(180deg); }
+.v2-topic-body { padding: 0 var(--space-4) var(--space-4); }
+@media (prefers-reduced-motion: reduce) { .v2-chevron { transition: none; } }
+
+/* Label and value rows: what the lessons show, without boxes round each word. */
+.v2-rows > div { display: grid; grid-template-columns: 10rem minmax(0, 1fr); gap: var(--space-3); padding: var(--space-3) 0; }
+.v2-rows > div + div { border-top: 1px solid var(--border); }
+.v2-rows dt { font-size: var(--text-small); }
+@media (max-width: 640px) { .v2-rows > div { grid-template-columns: minmax(0, 1fr); gap: var(--space-1); } }
+
+/* A plan's objectives on Progress: the objective, its evidence beneath, the state at the side. */
+.v2-objectives > li { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-4); padding: var(--space-3) 0; }
+.v2-objectives > li + li { border-top: 1px solid var(--border); }
+@media (max-width: 640px) { .v2-objectives > li { flex-direction: column; gap: var(--space-1); } }
+
+/* The Overview's side cards. */
+.v2-clamp-3 { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.v2-hw-thumb { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--radius); background: var(--sunken); border: 1px solid var(--border); }

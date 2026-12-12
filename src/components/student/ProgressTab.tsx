@@ -8,13 +8,14 @@ import { SKILL_STATUS_LABEL, type Lesson, type SkillStatus, type Student } from 
 import { LearningTab } from "./LearningTab";
 
 const DATE = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
-const TAG: Record<SkillStatus, string> = { struggling: "tag-warn", improving: "tag-info", solid: "tag-done" };
+/** States as a coloured dot and a word (UI/UX V2): the app-wide colours, without pills. */
+const TAG: Record<SkillStatus, string> = { struggling: "v2-state-warn", improving: "v2-state-info", solid: "v2-state-done" };
 const OBJECTIVE_TAG: Record<ObjectiveStatus, string> = {
-  met: "tag-done",
-  partly: "tag-info",
-  not_yet: "tag-quiet",
-  nothing_recorded: "tag-quiet",
-  history: "tag-quiet",
+  met: "v2-state-done",
+  partly: "v2-state-info",
+  not_yet: "v2-state-warn",
+  nothing_recorded: "v2-state-quiet",
+  history: "v2-state-quiet",
 };
 
 /**
@@ -76,17 +77,17 @@ export async function ProgressTab({
                       {g.text}
                       {g.text && line ? ` · ${line}` : line ?? ""}
                     </span>
-                    {state && <span className={`tag ${OBJECTIVE_TAG[state.status]}`}>{OBJECTIVE_STATUS_LABEL[state.status]}</span>}
+                    {state && <span className={`v2-state ${OBJECTIVE_TAG[state.status]}`}>{OBJECTIVE_STATUS_LABEL[state.status]}</span>}
                   </p>
                 )}
-                <ul className="stack-sm">
+                <ul className="v2-objectives">
                   {g.rows.map((o) => (
-                    <li key={o.id} className="stack-sm">
-                      <span className="flex flex-wrap items-center gap-2">
-                        <span>{o.text}</span>
-                        <span className={`tag ${OBJECTIVE_TAG[o.status]}`}>{OBJECTIVE_STATUS_LABEL[o.status]}</span>
+                    <li key={o.id}>
+                      <span className="min-w-0">
+                        <span className="block font-semibold">{o.text}</span>
+                        <span className="block t-small t-muted mt-0.5">{o.why}</span>
                       </span>
-                      <span className="block t-small t-muted">{o.why}</span>
+                      <span className={`v2-state ${OBJECTIVE_TAG[o.status]}`}>{OBJECTIVE_STATUS_LABEL[o.status]}</span>
                     </li>
                   ))}
                 </ul>
@@ -136,16 +137,16 @@ export async function ProgressTab({
                   </p>
                 )}
                 {it.line && <p className="t-small t-muted">{it.line}</p>}
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                   {it.score ? (
-                    <span className="tag tag-done">
+                    <span className="v2-state v2-state-done">
                       Homework {it.score.right}/{it.score.total} right
                     </span>
                   ) : it.homeworkOpen ? (
-                    <span className="tag tag-quiet">Homework sent, not done yet</span>
+                    <span className="v2-state v2-state-quiet">Homework sent, not done yet</span>
                   ) : null}
                   {it.topics.map((s) => (
-                    <span key={s.topic} className={`tag ${TAG[s.status]}`} title={SKILL_STATUS_LABEL[s.status]}>
+                    <span key={s.topic} className={`v2-state ${TAG[s.status]}`} title={SKILL_STATUS_LABEL[s.status]}>
                       {s.topic} · {SKILL_STATUS_LABEL[s.status].toLowerCase()}
                     </span>
                   ))}

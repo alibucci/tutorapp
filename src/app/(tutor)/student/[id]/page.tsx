@@ -54,6 +54,17 @@ export default async function StudentPage({
   const copilotOpen = learning && (await copilotOpenTo(session.id));
   const plan = plansOpen ? await activePlan(student.tutorId, { studentId: student.id }) : null;
   const planUrl = planHref(plan);
+  // For the Overview's goal card: the plan's goal, and its lessons taught -
+  // lessons given, not mastery. A card moved to another plan is not counted.
+  const planSummary =
+    plan && planUrl
+      ? {
+          href: planUrl,
+          goal: plan.goals?.find((g) => !g.retiredAt)?.text,
+          taught: plan.cards.filter((c) => c.status === "done").length,
+          total: plan.cards.filter((c) => c.status !== "moved").length,
+        }
+      : null;
 
   const since = lessons.at(-1)?.createdAt ?? student.createdAt;
   // Extra homework sits in the list, but it is not a lesson.
@@ -139,7 +150,7 @@ export default async function StudentPage({
       <Suspense key={`${tab}:${page}:${skill ?? ""}`} fallback={<TabSkeleton />}>
         {tab === "overview" &&
           (learning ? (
-            <OverviewTab student={student} lessons={lessons} copilotOpen={copilotOpen} />
+            <OverviewTab student={student} lessons={lessons} copilotOpen={copilotOpen} plan={planSummary} />
           ) : (
             <ClassicOverview student={student} lessons={lessons} />
           ))}
