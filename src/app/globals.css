@@ -2695,3 +2695,19 @@ textarea.field { line-height: var(--leading-normal); }
   .v2-group-card { grid-template-columns: auto minmax(0, 1fr); }
   .v2-group-go { grid-column: 1 / -1; justify-content: flex-start; }
 }
+
+/* UI/UX V2 - Account (prototype 19) */
+.v2-avatar-lg { width: 3.5rem; height: 3.5rem; font-size: 1.375rem; }
+.v2-settings { display: grid; gap: var(--space-6); align-items: start; }
+.v2-settings-menu { display: flex; gap: var(--space-1); overflow-x: auto; }
+.v2-settings-menu a { padding: var(--space-2) var(--space-3); border-radius: var(--radius); font-weight: 600; color: var(--muted); white-space: nowrap; }
+.v2-settings-menu a:hover { color: var(--foreground); background: var(--sunken); }
+.v2-settings-menu a[aria-current="page"] { color: var(--accent); background: var(--accent-soft); }
+.v2-settings-menu a:focus-visible { outline: none; box-shadow: var(--ring); }
+@media (min-width: 900px) {
+  .v2-settings { grid-template-columns: 13rem minmax(0, 1fr); }
+  .v2-settings-menu { flex-direction: column; position: sticky; top: var(--space-6); }
+}
+.v2-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-2) var(--space-6); margin-inline: 0; margin-bottom: 0; }
+.v2-facts dt { color: var(--muted); }
+.v2-facts dd { margin: 0; overflow-wrap: anywhere; }
