@@ -38,7 +38,7 @@ function when(iso: string | null): string {
 
 const STATUS: Record<OversightStatus, { label: string; className: string }> = {
   recent: { label: "Recent activity", className: "tag tag-done" },
-  quiet: { label: "Quiet", className: "tag tag-quiet" },
+  quiet: { label: "No recent lesson records", className: "tag tag-quiet" },
   no_records: { label: "No records", className: "tag tag-quiet" },
 };
 
@@ -123,6 +123,7 @@ export function AgencyOversight({ overview }: { overview: AgencyOverview }) {
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<OversightStatusFilter>("all");
   const [page, setPage] = useState(1);
+  const [tab, setTab] = useState<"overview" | "tutors">("overview");
 
   const shown = useMemo(
     () => pageTutorRows(overview.tutors, { query, status, page, pageSize: OVERSIGHT_PAGE_SIZE }),
@@ -135,141 +136,167 @@ export function AgencyOversight({ overview }: { overview: AgencyOverview }) {
 
   return (
     <div className="stack-lg">
-      <p className="t-caption t-muted">
-        Counts read at {when(overview.generatedAt)}. Last recorded activity across the agency:{" "}
-        {when(totals.lastActivityAt)}. Every number is counted from the records that already exist;
-        nothing is inferred from attendance, and no child is named.
-      </p>
+      <div className="v2-tabs" role="tablist" aria-label="Agency">
+        <button type="button" role="tab" aria-selected={tab === "overview"} onClick={() => setTab("overview")}>
+          Overview
+        </button>
+        <button type="button" role="tab" aria-selected={tab === "tutors"} onClick={() => setTab("tutors")}>
+          Tutors ({overview.tutors.length})
+        </button>
+      </div>
 
-      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="Agency totals">
-        <Stat label="Tutors" value={totals.tutors} />
-        <Stat label="Active learners" value={totals.activeLearners} />
-        <Stat label="Archived learners" value={totals.archivedLearners} />
-        <Stat
-          label="Groups"
-          value={totals.groups}
-          note={totals.archivedGroups ? `${totals.archivedGroups} archived` : undefined}
-        />
-        <Stat
-          label={`Upcoming lessons (${overview.upcomingWindowDays} days)`}
-          value={totals.upcomingLessons.value ?? "not available"}
-          note={
-            totals.upcomingLessons.undatedPlanned
-              ? `${totals.upcomingLessons.undatedPlanned} planned ${
-                  totals.upcomingLessons.undatedPlanned === 1 ? "card has" : "cards have"
-                } no date and are not counted`
-              : undefined
-          }
-        />
-        <Stat label="Assignments handed in" value={totals.assignments.handedIn} />
-        <Stat label="Active plans" value={totals.plans.active} />
-        <Stat
-          label="Objectives met"
-          value={`${totals.plans.objectivesMet} of ${totals.plans.objectivesTotal}`}
-          note="read from recorded plan checks, never from attendance"
-        />
-        <Stat
-          label="Lesson records"
-          value={`${totals.lessonRecords.individual} individual · ${totals.lessonRecords.group} group`}
-          note="not added together: a group lesson is also split per child"
-        />
-      </section>
-
-      <section className="card card-pad stack-sm" aria-label="Not available from the records">
-        <h2 className="t-title">Not available from the records</h2>
-        <ul className="stack-sm t-small">
-          {overview.unavailable.map((metric) => (
-            <li key={metric.key}>
-              <span className="font-medium">{metric.label}:</span> {metric.reason}
-            </li>
-          ))}
-        </ul>
-        <p className="t-caption t-muted">
-          An assignment has no due date and no tutor-review marker in the stored records yet, so
-          nothing is called due, overdue or reviewed. A finished lesson is not counted as mastery.
-        </p>
-      </section>
-
-      <section className="stack" aria-label="Tutors">
-        <div className="flex flex-wrap items-end gap-3">
-          <label className="block min-w-[12rem] flex-1">
-            <span className="label">Find a tutor</span>
-            <input
-              type="search"
-              className="field w-full sm:max-w-xs"
-              value={query}
-              onChange={(event) => {
-                setQuery(event.target.value);
-                setPage(1);
-              }}
-              placeholder="Tutor name or id"
-              aria-label="Find a tutor by name or id"
+      {tab === "overview" && (
+        <>
+          <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="Agency totals">
+            <Stat label="Tutors" value={totals.tutors} />
+            <Stat label="Active learners" value={totals.activeLearners} />
+            <Stat
+              label="Groups"
+              value={totals.groups}
+              note={totals.archivedGroups ? `${totals.archivedGroups} archived` : undefined}
             />
-          </label>
-          <label className="block">
-            <span className="label">Status</span>
-            <select
-              className="field"
-              value={status}
-              onChange={(event) => {
-                setStatus(event.target.value as OversightStatusFilter);
-                setPage(1);
-              }}
-              aria-label="Filter tutors by freshness status"
-            >
-              <option value="all">All tutors</option>
-              <option value="recent">Recent activity</option>
-              <option value="quiet">Quiet</option>
-              <option value="no_records">No records</option>
-            </select>
-          </label>
-        </div>
+            <Stat
+              label={`Upcoming lessons (${overview.upcomingWindowDays} days)`}
+              value={totals.upcomingLessons.value ?? "not available"}
+              note={
+                totals.upcomingLessons.undatedPlanned
+                  ? `${totals.upcomingLessons.undatedPlanned} planned ${
+                      totals.upcomingLessons.undatedPlanned === 1 ? "card has" : "cards have"
+                    } no date and are not counted`
+                  : undefined
+              }
+            />
+          </section>
 
-        <p className="t-caption t-muted">
-          Listed by tutor name, never ranked. A freshness status says when a record was last
-          touched, not how well anyone is doing.
-        </p>
+          <section className="card card-pad stack-sm" aria-labelledby="teaching-title">
+            <h2 id="teaching-title" className="t-subtitle">
+              Teaching records
+            </h2>
+            <dl className="v2-facts">
+              <dt>Active plans</dt>
+              <dd>{totals.plans.active}</dd>
+              <dt>Objectives met</dt>
+              <dd>
+                {totals.plans.objectivesMet} of {totals.plans.objectivesTotal}{" "}
+                <span className="t-caption t-muted">read from recorded plan checks, never from attendance</span>
+              </dd>
+              <dt>Assignments handed in</dt>
+              <dd>{totals.assignments.handedIn}</dd>
+              <dt>Lesson records</dt>
+              <dd>
+                {totals.lessonRecords.individual} individual · {totals.lessonRecords.group} group{" "}
+                <span className="t-caption t-muted">not added together: a group lesson is also split per child</span>
+              </dd>
+              <dt>Archived learners</dt>
+              <dd>{totals.archivedLearners}</dd>
+            </dl>
+          </section>
 
-        {shown.total === 0 ? (
-          <p className="card border-dashed p-8 text-center t-small t-muted">
-            No tutor matches. Clear the search or choose All tutors.
+          <details className="v2-more">
+            <summary>Not available from the records ({overview.unavailable.length})</summary>
+            <ul className="stack-sm t-small mt-2">
+              {overview.unavailable.map((metric) => (
+                <li key={metric.key}>
+                  <span className="font-medium">{metric.label}:</span> {metric.reason}
+                </li>
+              ))}
+            </ul>
+            <p className="t-caption t-muted mt-2">
+              An assignment has no due date and no tutor-review marker in the stored records yet, so
+              nothing is called due, overdue or reviewed. A finished lesson is not counted as mastery.
+            </p>
+          </details>
+
+          <p className="t-caption t-muted">
+            Counts read at {when(overview.generatedAt)}. Last recorded activity across the agency:{" "}
+            {when(totals.lastActivityAt)}. Every number is counted from the records that already exist;
+            nothing is inferred from attendance, and no child is named.
           </p>
-        ) : (
-          <ul className="card rows">
-            {shown.rows.map((row) => (
-              <TutorRow key={row.tutorId} row={row} windowDays={overview.upcomingWindowDays} />
-            ))}
-          </ul>
-        )}
+        </>
+      )}
 
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="t-small t-muted" role="status" aria-live="polite">
-            {shown.total === 0
-              ? "No tutors shown."
-              : `Showing ${from}–${to} of ${shown.total} ${
-                  shown.total === 1 ? "tutor" : "tutors"
-                } · page ${shown.page} of ${shown.pages}`}
-          </p>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              className="btn btn-quiet btn-sm"
-              disabled={shown.page <= 1}
-              onClick={() => setPage(shown.page - 1)}
-            >
-              Previous
-            </button>
-            <button
-              type="button"
-              className="btn btn-quiet btn-sm"
-              disabled={shown.page >= shown.pages}
-              onClick={() => setPage(shown.page + 1)}
-            >
-              Next
-            </button>
+      {tab === "tutors" && (
+        <section className="stack" aria-label="Tutors">
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="block min-w-[12rem] flex-1">
+              <span className="label">Find a tutor</span>
+              <input
+                type="search"
+                className="field w-full sm:max-w-xs"
+                value={query}
+                onChange={(event) => {
+                  setQuery(event.target.value);
+                  setPage(1);
+                }}
+                placeholder="Tutor name or id"
+                aria-label="Find a tutor by name or id"
+              />
+            </label>
+            <label className="block">
+              <span className="label">Status</span>
+              <select
+                className="field"
+                value={status}
+                onChange={(event) => {
+                  setStatus(event.target.value as OversightStatusFilter);
+                  setPage(1);
+                }}
+                aria-label="Filter tutors by freshness status"
+              >
+                <option value="all">All tutors</option>
+                <option value="recent">Recent activity</option>
+                <option value="quiet">No recent lesson records</option>
+                <option value="no_records">No records</option>
+              </select>
+            </label>
           </div>
-        </div>
-      </section>
+
+          <p className="t-caption t-muted">
+            Listed by tutor name, never ranked. A freshness status says when a record was last
+            touched, not how well anyone is doing.
+          </p>
+
+          {shown.total === 0 ? (
+            <p className="card border-dashed p-8 text-center t-small t-muted">
+              No tutor matches. Clear the search or choose All tutors.
+            </p>
+          ) : (
+            <ul className="card rows">
+              {shown.rows.map((row) => (
+                <TutorRow key={row.tutorId} row={row} windowDays={overview.upcomingWindowDays} />
+              ))}
+            </ul>
+          )}
+
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="t-small t-muted" role="status" aria-live="polite">
+              {shown.total === 0
+                ? "No tutors shown."
+                : `Showing ${from}–${to} of ${shown.total} ${
+                    shown.total === 1 ? "tutor" : "tutors"
+                  } · page ${shown.page} of ${shown.pages}`}
+            </p>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                className="btn btn-quiet btn-sm"
+                disabled={shown.page <= 1}
+                onClick={() => setPage(shown.page - 1)}
+              >
+                Previous
+              </button>
+              <button
+                type="button"
+                className="btn btn-quiet btn-sm"
+                disabled={shown.page >= shown.pages}
+                onClick={() => setPage(shown.page + 1)}
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
     </div>
   );
 }
