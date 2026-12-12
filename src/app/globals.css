@@ -2681,3 +2681,17 @@ textarea.field { line-height: var(--leading-normal); }
 .v2-lib-marks button { min-height: 2rem; padding: 0 var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-pill); font-size: var(--text-small); font-weight: 600; color: var(--muted); background: var(--surface); }
 .v2-lib-marks button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
 .v2-lib-marks button:focus-visible { outline: none; box-shadow: var(--ring); }
+
+/* UI/UX V2 - Groups (prototype 16) */
+.v2-group-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--space-4); align-items: center; }
+.v2-faces { display: flex; }
+.v2-faces .v2-who-avatar { width: 2.75rem; height: 2.75rem; border: 2px solid var(--surface, #fff); }
+.v2-faces .v2-who-avatar + .v2-who-avatar { margin-left: -0.625rem; }
+.v2-group-go { display: flex; justify-content: flex-end; }
+.v2-group-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); margin-top: var(--space-4); padding-top: var(--space-3); border-top: 1px solid var(--border); }
+.v2-group-plan { display: grid; gap: var(--space-2); flex: 1 1 16rem; min-width: 0; }
+.v2-group-plan .v2-progress { max-width: 16rem; }
+@media (max-width: 640px) {
+  .v2-group-card { grid-template-columns: auto minmax(0, 1fr); }
+  .v2-group-go { grid-column: 1 / -1; justify-content: flex-start; }
+}
