@@ -120,11 +120,11 @@ export function CardEditor({
   const materials = card.materials;
   const edited = materials?.slides.filter((s) => s.editedAt).length ?? 0;
 
-  return (
-    <div className="stack-lg">
-      {measure && !building && measure.measured !== measure.version && (
-        <MeasureSlides key={measure.version} base={base} version={measure.version} onDone={() => router.refresh()} />
-      )}
+  // The lesson's own settings: first while there are no slides yet, and
+  // below the slides once there are, so teaching and the slides lead the page
+  // (UI/UX V2, plan card).
+  const setup = (
+    <>
       <Basics card={card} onSave={(json) => call("basics", base, { method: "PATCH", json })} busy={busy === "basics"} />
       {!card.story && !card.character && (card.review?.length || card.reviewOff) ? (
         <ReviewWorkedIn
@@ -135,12 +135,6 @@ export function CardEditor({
         />
       ) : null}
 
-      {building && (
-        <p className="note note-accent">
-          {card.building?.step ?? "Writing the lesson"}… This takes a minute or two. You can leave this page.
-          {materials ? " The slides below already work; pictures appear as they are drawn." : ""}
-        </p>
-      )}
       {!card.story && !card.character && (
         <BriefSection
           card={card}
@@ -149,6 +143,21 @@ export function CardEditor({
           onSave={(brief) => call("brief", base, { method: "PATCH", json: { brief } })}
         />
       )}
+    </>
+  );
+
+  return (
+    <div className="stack-lg">
+      {measure && !building && measure.measured !== measure.version && (
+        <MeasureSlides key={measure.version} base={base} version={measure.version} onDone={() => router.refresh()} />
+      )}
+      {building && (
+        <p className="note note-accent">
+          {card.building?.step ?? "Writing the lesson"}… This takes a minute or two. You can leave this page.
+          {materials ? " The slides below already work; pictures appear as they are drawn." : ""}
+        </p>
+      )}
+      {!materials && setup}
       {building && !materials ? null : !materials ? (
         card.blueprint && !card.story && !card.character ? (
           // Outline review: the plan is here, the slides wait for the tutor's approval.
@@ -199,6 +208,32 @@ export function CardEditor({
           {card.buildError && <p className="note note-warn">The last rebuild failed: {card.buildError}</p>}
           {card.buildNote && <p className="note note-warn">{card.buildNote}</p>}
           <Teach planId={planId} card={card} start={start} />
+          <SlidesEditor
+            // A new build starts the workspace afresh; anything else - a
+            // rewrite, a save, the app's shortening - is taken in while editing.
+            key={materials.builtAt}
+            base={base}
+            slides={materials.slides}
+            stamp={card.updatedAt}
+            group={group && !card.story && !card.character}
+            story={Boolean(card.story) || Boolean(card.character)}
+            busy={building ? "building" : busy}
+            writing={building && card.building?.step !== FIT_STEP}
+            teaching={Boolean(start?.started)}
+            onSaved={() => router.refresh()}
+            onAsk={async (slideIds, wish) => {
+              const r = await call<Proposal>("slide:" + slideIds.join(","), `${base}/build`, { method: "POST", json: { slideIds, wish } });
+              if (r.ok) setProposal({ ...r.data, builtAt: materials.builtAt });
+              return r.ok;
+            }}
+            proposal={proposal?.builtAt === materials.builtAt ? proposal : null}
+            onDiscard={() => setProposal(null)}
+            onRedraw={
+              canDraw
+                ? (slideId) => call("draw:" + slideId, `${base}/build`, { method: "POST", json: { slideId, redraw: true } })
+                : undefined
+            }
+          />
           {card.story || card.character ? (
             <section className="card card-pad stack-sm">
               <h2 className="font-semibold">{card.story ? "Bible story" : "Character development"}</h2>
@@ -262,32 +297,7 @@ export function CardEditor({
               onCheck={() => call("language", `${base}/build`, { method: "POST", json: { review: true } })}
             />
           )}
-          <SlidesEditor
-            // A new build starts the workspace afresh; anything else - a
-            // rewrite, a save, the app's shortening - is taken in while editing.
-            key={materials.builtAt}
-            base={base}
-            slides={materials.slides}
-            stamp={card.updatedAt}
-            group={group && !card.story && !card.character}
-            story={Boolean(card.story) || Boolean(card.character)}
-            busy={building ? "building" : busy}
-            writing={building && card.building?.step !== FIT_STEP}
-            teaching={Boolean(start?.started)}
-            onSaved={() => router.refresh()}
-            onAsk={async (slideIds, wish) => {
-              const r = await call<Proposal>("slide:" + slideIds.join(","), `${base}/build`, { method: "POST", json: { slideIds, wish } });
-              if (r.ok) setProposal({ ...r.data, builtAt: materials.builtAt });
-              return r.ok;
-            }}
-            proposal={proposal?.builtAt === materials.builtAt ? proposal : null}
-            onDiscard={() => setProposal(null)}
-            onRedraw={
-              canDraw
-                ? (slideId) => call("draw:" + slideId, `${base}/build`, { method: "POST", json: { slideId, redraw: true } })
-                : undefined
-            }
-          />
+          {setup}
           {materials.sheets.length > 0 && (
             <SheetPicker
               card={card}

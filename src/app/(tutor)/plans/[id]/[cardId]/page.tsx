@@ -3,7 +3,6 @@ import { notFound } from "next/navigation";
 import { CardEditor } from "@/components/plans/CardEditor";
 import { ResourcePicker } from "@/components/resources/ResourcePicker";
 import { resourcesOpenTo } from "@/lib/tutorList";
-import { ChevronLeft } from "@/components/ui";
 import { picturesOn } from "@/lib/planImages";
 import { checkLesson, programmeOf } from "@/lib/lessonCheck";
 import { deckVersion } from "@/lib/deckQuality";
@@ -47,17 +46,19 @@ export default async function PlanCardPage({ params }: { params: Promise<{ id: s
       : undefined;
 
   return (
-    <div className="stack-lg max-w-3xl">
-      <header className="flex items-center gap-2 -ml-3">
-        <Link href={`/plans/${id}`} aria-label="Back to the plan" className="grid h-11 w-11 shrink-0 place-items-center rounded-[var(--radius)]">
-          <ChevronLeft />
-        </Link>
-        <span className="min-w-0">
-          <p className="t-small t-muted">
-            {group?.name ?? students[0]?.name} · lesson {index + 1} · {minutes} min
+    <div className="stack-lg max-w-5xl">
+      <header className="v2-plans-head">
+        <div className="min-w-0">
+          <p className="t-eyebrow">
+            {group?.name ?? students[0]?.name} · lesson {index + 1} of {found.plan.cards.filter((c) => c.status !== "moved").length} ·{" "}
+            {minutes} min
           </p>
-          <h1 className="t-title truncate">{card.topic || "Untitled lesson"}</h1>
-        </span>
+          <h1 className="t-display mt-1">{card.topic || "Untitled lesson"}</h1>
+          {card.goal && <p className="t-small t-muted mt-1">For: {card.goal}</p>}
+        </div>
+        <Link href={`/plans/${id}`} className="btn btn-quiet">
+          Back to the plan
+        </Link>
       </header>
       <CardEditor
         planId={id}
