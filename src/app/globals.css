@@ -2415,9 +2415,11 @@ textarea.field { line-height: var(--leading-normal); }
 .v2-seg button { min-height: 2rem; padding-inline: var(--space-4); border-radius: var(--radius-pill); font-size: var(--text-small); font-weight: 600; color: var(--muted); }
 .v2-seg button[aria-pressed="true"] { background: var(--accent); color: #fff; }
 .v2-seg button:focus-visible { outline: none; box-shadow: var(--ring); }
-.v2-day-row { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr) auto; gap: var(--space-3); align-items: center; padding: var(--space-3) 0; }
+.v2-day-row { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr) auto; gap: var(--space-3); align-items: center; padding: var(--space-3) 0; }
 .v2-day-row + .v2-day-row { border-top: 1px solid var(--border); }
-.v2-day-row .v2-when { font-weight: 600; font-variant-numeric: tabular-nums; }
+.v2-day-row .v2-when { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.v2-day-row[data-past="true"] { opacity: 0.55; }
+.v2-when-sm { display: none; font-variant-numeric: tabular-nums; }
 .v2-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--space-2); margin-top: var(--space-4); }
 .v2-week button {
   display: grid;
@@ -2482,5 +2484,9 @@ textarea.field { line-height: var(--leading-normal); }
   .v2-hello img { height: 4rem; }
   .v2-day-row { grid-template-columns: minmax(0, 1fr) auto; }
   .v2-day-row .v2-when { display: none; }
+  .v2-when-sm { display: inline; }
   .v2-week { gap: var(--space-1); }
 }
+
+/* Usual lesson days and times (LessonTimesFields): day, start time, end. */
+.lesson-time-row { display: grid; grid-template-columns: 5.75rem minmax(0, 9.5rem) auto; gap: var(--space-2) var(--space-3); align-items: center; }

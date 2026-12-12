@@ -1,6 +1,7 @@
 import { ArchiveStudent } from "@/components/ArchiveStudent";
 import { FamilyLogin } from "@/components/FamilyLogin";
 import { LearningPanel } from "@/components/LearningPanel";
+import { LessonTimesPanel } from "@/components/LessonTimesFields";
 import { ProfilePanel } from "@/components/ProfilePanel";
 import { SuggestionsPanel } from "@/components/SuggestionsPanel";
 import type { Session } from "@/lib/auth";
@@ -72,6 +73,15 @@ export async function ProfileTab({ student, session, lessons }: { student: Stude
       </div>
 
       <div className="stack-lg min-w-0">
+        {!archived && (
+          <LessonTimesPanel
+            key={`times:${JSON.stringify(student.lessonTimes ?? null)}`}
+            studentId={student.id}
+            studentName={student.name}
+            times={student.lessonTimes}
+          />
+        )}
+
         <FamilyLogin studentId={student.id} studentName={student.name} username={student.login?.username} parent={hasParent(student)} />
 
         <PrivateLinks student={student} />

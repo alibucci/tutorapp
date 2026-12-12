@@ -805,11 +805,15 @@ function flatProfile(p: StudentProfile | undefined): Record<string, unknown> {
   return out;
 }
 
+/** The usual lessons without their date stamp: a save that moved nothing is not a change. */
+const timetable = (t: Student["lessonTimes"]) => (t ? { slots: t.slots, minutes: t.minutes } : null);
+
 function profileChange(student: Student, patch: Partial<Student>): Step {
   const before: Record<string, unknown> = {};
   const after: Record<string, unknown> = {};
   const text: string[] = [];
   if (patch.name !== undefined && patch.name !== student.name) text.push("name");
+  if ("lessonTimes" in patch && !same(timetable(student.lessonTimes), timetable(patch.lessonTimes))) text.push("lesson times");
   if ("profile" in patch) {
     const a = flatProfile(student.profile);
     const b = flatProfile(patch.profile);

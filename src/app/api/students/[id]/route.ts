@@ -5,6 +5,7 @@ import { studentFor } from "@/lib/access";
 import { deleteStudentForever } from "@/lib/deleteRun";
 import { isGameStyle } from "@/lib/gameStyles";
 import { leaveGroups } from "@/lib/groups";
+import { readLessonTimes } from "@/lib/lessonTimes";
 import { applyMemoryWrite, tutorActor } from "@/lib/memoryPolicy";
 import { LEARNING_MAX, cleanLearning, mergeProfileForm, readParentWish, readProfile, stampProfile } from "@/lib/profile";
 import { themeFor } from "@/lib/themeFor";
@@ -68,6 +69,8 @@ export async function PATCH(request: Request, { params }: Params) {
     parentWish?: unknown;
     /** Make the learner's own theme again from the description. */
     remakeTheme?: boolean;
+    /** Usual lesson days and times; null clears them. */
+    lessonTimes?: unknown;
   }>(request, LIMIT.small);
   if (parsed instanceof Response) return parsed;
   const body = parsed;
@@ -142,6 +145,14 @@ export async function PATCH(request: Request, { params }: Params) {
       delete next.parentWish;
       return wish ? { ...next, parentWish: wish } : next;
     };
+  }
+
+  const times = readLessonTimes(body.lessonTimes);
+  if (times === null) {
+    return NextResponse.json({ error: "Check the lesson days and times." }, { status: 400 });
+  }
+  if (times !== undefined) {
+    patch.lessonTimes = times ? { ...times, updatedAt: new Date().toISOString() } : undefined;
   }
 
   // Archiving keeps everything; restoring is the same call with false.
