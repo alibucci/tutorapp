@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { homeworkDone } from "@/lib/homework";
+import { noteState, weekRange } from "@/lib/materials";
 import { GOALS, hasParent } from "@/lib/profile";
 import { tabHref } from "@/lib/studentPage";
 import type { Lesson, ParentReport, Student } from "@/lib/types";
@@ -16,35 +17,20 @@ import { DATE } from "./shared";
 /** What the side column needs to know about the learner's open plan. */
 export type PlanSummary = { href: string; goal?: string; taught: number; total: number };
 
-const DAY_MONTH = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
-
-/** "1 – 7 Dec", or "29 Nov – 5 Dec" across a month. */
-function weekRange(start: string, end: string): string {
-  const a = new Date(start);
-  const b = new Date(end);
-  return a.getMonth() === b.getMonth() ? `${a.getDate()} – ${DAY_MONTH.format(b)}` : `${DAY_MONTH.format(a)} – ${DAY_MONTH.format(b)}`;
-}
-
-/** Where a note stands, in the app's colours: approval is visibility in the app, never a send (D42). */
-function noteState(r: ParentReport): { text: string; tone: string } {
-  if (r.rejectedAt) return { text: "Turned down", tone: "v2-state-quiet" };
-  if (r.approvedAt) return { text: "Approved", tone: "v2-state-done" };
-  return { text: "Waiting for you", tone: "v2-state-warn" };
-}
-
 /** The newest weekly note for the parents: its week, where it stands, its first line. */
 export function WeeklyNoteCard({ student, reports }: { student: Student; reports: ParentReport[] }) {
   if (!hasParent(student)) return null;
   // Newest week first (store.ts listReports).
   const note = reports[0];
   const state = note && noteState(note);
+  const tone = state && `v2-state-${state.tone}`;
   return (
     <section className="card card-pad stack-sm" aria-labelledby="weekly-note">
       <div className="flex items-baseline justify-between gap-3">
         <h2 id="weekly-note" className="font-semibold">
           Weekly note
         </h2>
-        {state && <span className={`v2-state ${state.tone}`}>{state.text}</span>}
+        {state && <span className={`v2-state ${tone}`}>{state.text}</span>}
       </div>
       {note ? (
         <>

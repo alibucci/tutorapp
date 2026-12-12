@@ -43,5 +43,5 @@ test("the sections reach the profile and the evidence and history behind it", ()
 
 test("a stale or unknown section link still lands on the page, not an error", () => {
   assert.equal(tabHref("stu-1", "overview"), "/student/stu-1");
-  assert.equal(tabHref("stu-1", "materials", { page: 1 }), "/student/stu-1?tab=materials");
+  assert.equal(tabHref("stu-1", "materials"), "/student/stu-1?tab=materials");
 });

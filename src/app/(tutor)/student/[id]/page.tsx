@@ -16,7 +16,7 @@ import { lessonTimesText } from "@/lib/lessonTimes";
 import { activePlan } from "@/lib/plans";
 import { canScoreVoice } from "@/lib/pronounce";
 import { listLessons } from "@/lib/store";
-import { planHref, readPage, readTab, tabHref } from "@/lib/studentPage";
+import { planHref, readTab, tabHref } from "@/lib/studentPage";
 import { learningOpenTo, plansOpenTo, copilotOpenTo } from "@/lib/tutorList";
 import { hasVoiceConsent, mayScoreVoice } from "@/lib/voice";
 
@@ -80,7 +80,6 @@ export default async function StudentPage({
   ].filter(Boolean);
 
   const tab = readTab(query.tab);
-  const page = readPage(query.page);
   const skill = typeof query.skill === "string" ? query.skill : undefined;
 
   return (
@@ -147,7 +146,7 @@ export default async function StudentPage({
       </div>
       {/* Keyed on what is shown, so moving between sections shows the
           skeleton at once instead of the old section lingering. */}
-      <Suspense key={`${tab}:${page}:${skill ?? ""}`} fallback={<TabSkeleton />}>
+      <Suspense key={`${tab}:${skill ?? ""}`} fallback={<TabSkeleton />}>
         {tab === "overview" &&
           (learning ? (
             <OverviewTab student={student} lessons={lessons} copilotOpen={copilotOpen} plan={planSummary} />
@@ -155,7 +154,7 @@ export default async function StudentPage({
             <ClassicOverview student={student} lessons={lessons} />
           ))}
         {tab === "progress" && <ProgressTab student={student} lessons={lessons} learning={learning} open={skill} />}
-        {tab === "materials" && <MaterialsTab student={student} session={session} lessons={lessons} page={page} learning={learning} />}
+        {tab === "materials" && <MaterialsTab student={student} session={session} lessons={lessons} learning={learning} />}
         {tab === "settings" && <SettingsTab student={student} session={session} lessons={lessons} learning={learning} />}
       </Suspense>
     </div>
