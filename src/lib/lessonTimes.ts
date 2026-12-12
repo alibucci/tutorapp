@@ -93,3 +93,10 @@ export function minuteOfDay(time: string | undefined): number {
   const [h, m] = time.split(":").map(Number);
   return h * 60 + m;
 }
+
+const SHORT_DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+/** "Tue 16:30–17:15, Thu 16:30–17:15", for a line under a name. */
+export function lessonTimesText(t: LessonTimes): string {
+  return t.slots.map((s) => `${SHORT_DAYS[s.day]} ${s.time}–${endOf(s.time, t.minutes)}`).join(", ");
+}

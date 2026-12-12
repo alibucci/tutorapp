@@ -5,17 +5,12 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { LessonTimesFields, timesComplete, timesDraftOf, timesOf } from "@/components/LessonTimesFields";
 import { api } from "@/lib/api";
-import { endOf } from "@/lib/lessonTimes";
+import { lessonTimesText } from "@/lib/lessonTimes";
 import { GROUP_MAX, GROUP_MIN, GROUP_NAME_MAX, GROUP_OBJECTIVES_MAX } from "@/lib/groupRules";
 import { groupMembers } from "@/lib/roster";
 import type { StudentGroup } from "@/lib/types";
 
 type Kid = { id: string; name: string };
-
-const SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-/** "Tue 16:30–17:15, Thu 16:30–17:15". */
-const whenText = (t: NonNullable<StudentGroup["lessonTimes"]>) =>
-  t.slots.map((s) => `${SHORT[s.day]} ${s.time}–${endOf(s.time, t.minutes)}`).join(", ");
 
 /** Make, rename, change and archive saved groups. */
 export function GroupsManager({ groups, students }: { groups: StudentGroup[]; students: Kid[] }) {
@@ -65,7 +60,7 @@ export function GroupsManager({ groups, students }: { groups: StudentGroup[]; st
                       </span>
                     ))}
                   </span>
-                  {g.lessonTimes && <span className="block t-caption t-muted mt-1">{whenText(g.lessonTimes)}</span>}
+                  {g.lessonTimes && <span className="block t-caption t-muted mt-1">{lessonTimesText(g.lessonTimes)}</span>}
                   {g.objectives && <span className="block t-caption t-muted mt-1">Together: {g.objectives}</span>}
                   {g.studentIds.length < GROUP_MIN && (
                     <span className="tag tag-warn mt-1">

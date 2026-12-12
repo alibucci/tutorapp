@@ -133,7 +133,7 @@ export function ScheduleCard({ entries }: { entries: ScheduleEntry[] }) {
             <p className="t-small t-muted py-3">&nbsp;</p>
           ) : !anyLessons ? (
             <p className="t-small t-muted py-3">
-              No lessons set yet. Add each student&rsquo;s lesson days and times on their Profile tab, and
+              No lessons set yet. Add each student&rsquo;s lesson days and times in their Settings, and
               they show up here.
             </p>
           ) : rows.length === 0 ? (

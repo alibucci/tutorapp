@@ -23,7 +23,7 @@ const STEP_LABEL: Record<"lesson" | "review" | "practice", string> = {
  * from and what is not known; none shows a score.
  *
  * Accept never changes anything by itself: for a profile change it calls the
- * same suggestions API the Profile tab uses, and for a next step it opens the
+ * same suggestions API the settings use, and for a next step it opens the
  * lesson or the topic. Edit changes the text the profile would get; dismiss
  * keeps the tutor's reason and takes the suggestion off this list.
  */
