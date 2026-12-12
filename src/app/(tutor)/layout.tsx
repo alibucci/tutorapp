@@ -1,13 +1,14 @@
 import { redirect } from "next/navigation";
-import { AppHeader } from "@/components/AppHeader";
 import { OfflineSync } from "@/components/OfflineSync";
+import { TutorShell } from "@/components/TutorShell";
 import { agencyTenantsEnabled } from "@/lib/agency";
 import { requireSession } from "@/lib/auth";
-import { getTutor } from "@/lib/store";
+import { getTutor, listStudents } from "@/lib/store";
 import { plansOpenTo, resourcesOpenTo, copilotOpenTo } from "@/lib/tutorList";
 
 /**
- * The tutor's workspace. Default (compact) density: this is a tool someone is
+ * The tutor's workspace, in the V2 design: a sidebar of the places this tutor
+ * may open, and the page. Default (compact) density: this is a tool someone is
  * in all day, and seeing more at once beats generous spacing.
  */
 export default async function TutorLayout({
@@ -24,24 +25,21 @@ export default async function TutorLayout({
   const me = tenants ? await getTutor(session.id) : null;
   const agencyAdmin = Boolean(tenants && me?.agencyRole === "admin" && me.agencyId);
 
+  const [plans, resources, copilot, students] = await Promise.all([
+    plansOpenTo(session.id),
+    resourcesOpenTo(session.id),
+    copilotOpenTo(session.id),
+    listStudents(session.id),
+  ]);
+
   return (
-    <>
-      <AppHeader
-        name={session.name}
-        action={{ href: "/lesson/new", label: "New lesson" }}
-        accountHref="/account"
-        helpHref="/help"
-        links={[
-          ...(agencyAdmin ? [{ href: "/agency", label: "Agency" }] : []),
-          ...((await plansOpenTo(session.id)) ? [{ href: "/plans", label: "Plans" }] : []),
-          ...((await resourcesOpenTo(session.id)) ? [{ href: "/resources", label: "Resources" }] : []),
-          ...((await copilotOpenTo(session.id)) ? [{ href: "/copilot", label: "Copilot" }] : []),
-        ]}
-      />
-      <div className="page page-wide flex-1 py-8">
-        <OfflineSync />
-        {children}
-      </div>
-    </>
+    <TutorShell
+      name={session.name}
+      open={{ plans, resources, copilot, agency: agencyAdmin }}
+      students={students.map((s) => ({ id: s.id, name: s.name }))}
+    >
+      <OfflineSync />
+      {children}
+    </TutorShell>
   );
 }
