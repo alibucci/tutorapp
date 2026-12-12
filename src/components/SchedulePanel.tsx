@@ -123,20 +123,6 @@ export function SchedulePanel({
             </button>
           ))}
         </div>
-        <span className="label">Lesson days</span>
-        <div className="flex flex-wrap gap-1.5">
-          {ORDER.map((d) => (
-            <button
-              key={d}
-              type="button"
-              aria-pressed={(s.lessonDays ?? []).includes(d)}
-              onClick={() => setS({ ...s, lessonDays: toggle(s.lessonDays ?? [], d) })}
-              className={`btn btn-sm ${(s.lessonDays ?? []).includes(d) ? "btn-primary" : "btn-quiet"}`}
-            >
-              {DAYS[d]}
-            </button>
-          ))}
-        </div>
       </div>
 
       <div className="grid grid-cols-2 gap-3">

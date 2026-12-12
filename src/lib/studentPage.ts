@@ -3,8 +3,8 @@ import type { SkillMemory } from "./learningMemory";
 import type { LearningState, Lesson } from "./types";
 
 /**
- * The tutor's student page as one interface (F01-T10): Overview, Learning,
- * History and Profile. Only arranging lives here - which tab, which page of
+ * The tutor's student page as one interface (F01-T10, UI/UX V2): Overview,
+ * Progress and Materials, and the settings. Only arranging lives here - which tab, which page of
  * history, what waits for the tutor. Every state and reason comes from the
  * shared rules (evidence.ts, learningOutputs.ts, learningMemory.ts); nothing
  * here scores a learner.
@@ -14,38 +14,51 @@ import type { LearningState, Lesson } from "./types";
 
 export const STUDENT_TABS = [
   { id: "overview", label: "Overview" },
-  { id: "learning", label: "Learning" },
-  { id: "history", label: "History" },
-  { id: "profile", label: "Profile" },
+  { id: "progress", label: "Progress" },
+  { id: "materials", label: "Materials" },
 ] as const;
 
-export type StudentTab = (typeof STUDENT_TABS)[number]["id"];
+/**
+ * The student page's sections: the three tabs, and the settings, opened from
+ * the header rather than as a fourth tab (UI/UX V2, Student Settings).
+ */
+export type StudentTab = (typeof STUDENT_TABS)[number]["id"] | "settings";
 
 /**
- * The tab a URL asks for. Anything else - no tab, an old link, a typo - is
- * the overview, so every link to the student page made before the tabs
- * still lands somewhere sensible.
+ * Where the sections lived before V2, so a link made then still lands in the
+ * same content: Learning is now Progress, History is Materials, Profile is
+ * the settings.
+ */
+const OLD_TABS: Record<string, StudentTab> = { learning: "progress", history: "materials", profile: "settings" };
+
+/**
+ * The tab a URL asks for. Anything else - no tab, a typo - is the overview,
+ * so every link to the student page made before the tabs still lands
+ * somewhere sensible.
  */
 export function readTab(value: string | string[] | undefined): StudentTab {
   const v = Array.isArray(value) ? value[0] : value;
+  if (v === "settings") return "settings";
+  if (v && v in OLD_TABS) return OLD_TABS[v];
   return STUDENT_TABS.find((t) => t.id === v)?.id ?? "overview";
 }
 
 /**
- * A link to one tab. The overview is the bare student URL, as it always was,
- * so the address people already have stays the canonical one. `skill` opens
- * that topic's evidence on the Learning tab and scrolls to it.
+ * A link to one section. The overview is the bare student URL, as it always
+ * was, so the address people already have stays the canonical one. `skill`
+ * opens that topic's evidence on the Progress tab and scrolls to it; `page`
+ * is a page of Materials.
  */
 export function tabHref(studentId: string, tab: StudentTab, opts: { page?: number; skill?: string } = {}): string {
   const q = new URLSearchParams();
   if (tab !== "overview") q.set("tab", tab);
-  if (tab === "history" && opts.page && opts.page > 1) q.set("page", String(opts.page));
-  if (tab === "learning" && opts.skill) q.set("skill", opts.skill);
+  if (tab === "materials" && opts.page && opts.page > 1) q.set("page", String(opts.page));
+  if (tab === "progress" && opts.skill) q.set("skill", opts.skill);
   const query = q.toString();
-  return `/student/${studentId}${query ? `?${query}` : ""}${tab === "learning" && opts.skill ? `#${skillAnchor(opts.skill)}` : ""}`;
+  return `/student/${encodeURIComponent(studentId)}${query ? `?${query}` : ""}${tab === "progress" && opts.skill ? `#${skillAnchor(opts.skill)}` : ""}`;
 }
 
-/** The element id a skill's row carries on the Learning tab. */
+/** The element id a skill's row carries on the Progress tab. */
 export const skillAnchor = (skillId: string) => `skill-${skillId}`;
 
 /**
@@ -206,7 +219,7 @@ export function suggestedNext(input: {
         kind: "practice",
         text: `Go over ${p.topic}`,
         why: `Smart Review's pick: ${p.why}`,
-        href: tabHref(input.studentId, "learning", { skill: p.skillId }),
+        href: tabHref(input.studentId, "progress", { skill: p.skillId }),
         skillId: p.skillId,
       });
     }

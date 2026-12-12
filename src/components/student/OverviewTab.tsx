@@ -18,7 +18,7 @@ import { DATE, Unavailable, safely } from "./shared";
  * The student at a glance (F01 UX "Overview"): what to do next, what the
  * learner is working towards, what the evidence shows, the latest
  * observations and the last month's practice. Concise; every topic links to
- * its evidence on the Learning tab, so a reason is always one tap away.
+ * its evidence on the Progress tab, so a reason is always one tap away.
  *
  * Three kinds of line, kept visibly apart:
  * - suggestions (tinted card, "Suggested"): the app's idea, the tutor decides;
@@ -37,7 +37,7 @@ export async function OverviewTab({ student, lessons, copilotOpen = false }: { s
   const steps = suggestedNext({ studentId: student.id, archived, lessons, waiting: overview?.waiting ?? [], picks: picks ?? [] });
   // F14-T03 / D44: the same queues as before, ranked by urgency and evidence
   // strength, each with its reason, source and uncertainty. Stale and dismissed
-  // ones stay on the Profile tab, counted here, never repeated as new.
+  // ones stay in the settings, counted here, never repeated as new.
   const ranked = rankSuggestions({
     studentId: student.id,
     queue: archived ? { pending: [], dismissed: [] } : suggestionsForTutor(student),
@@ -125,7 +125,7 @@ function SuggestedCard({
         <div className="card card-accent card-pad stack-sm">
           <RankedSuggestionList studentId={studentId} items={ranked.items} lessons={lessons} />
           {ranked.items.length === 0 && onlyWaitingElsewhere && (
-            <p className="t-small t-muted">Nothing you can act on here; the rest waits on the Profile tab.</p>
+            <p className="t-small t-muted">Nothing you can act on here; the rest waits in Settings.</p>
           )}
           {nextLesson.length > 0 && (
             <div>
@@ -140,8 +140,8 @@ function SuggestedCard({
           )}
           {ranked.stale > 0 || ranked.dismissed > 0 || ranked.more > 0 ? (
             <p className="t-small">
-              <Link href={`${tabHref(studentId, "profile")}#suggestions`} className="font-semibold underline underline-offset-2">
-                {ranked.more > 0 ? `${ranked.more} more on the Profile tab` : "Open the Profile tab suggestions"}
+              <Link href={`${tabHref(studentId, "settings")}#suggestions`} className="font-semibold underline underline-offset-2">
+                {ranked.more > 0 ? `${ranked.more} more in Settings` : "Open the suggestions in Settings"}
               </Link>
               <span className="t-muted">
                 {ranked.stale > 0 && ` · ${ranked.stale} no longer actionable`}
@@ -169,8 +169,8 @@ function Focus({ student, covered, coveredIn }: { student: Student; covered: str
       {empty ? (
         <p className="note note-quiet">
           No goal or objectives yet.{" "}
-          <Link href={tabHref(student.id, "profile")} className="underline">
-            Add them on the Profile tab
+          <Link href={tabHref(student.id, "settings")} className="underline">
+            Add them in Settings
           </Link>{" "}
           when you know them; everything works without.
         </p>
@@ -213,7 +213,7 @@ function Focus({ student, covered, coveredIn }: { student: Student; covered: str
 function Evidence({ studentId, name, a }: { studentId: string; name: string; a: LearnerAnalytics }) {
   const level = insightLevel(a.skills.map((s) => s.state));
   const topic = (c: { skillId: string; topic: string }) => (
-    <Link href={tabHref(studentId, "learning", { skill: c.skillId })} className="underline underline-offset-2">
+    <Link href={tabHref(studentId, "progress", { skill: c.skillId })} className="underline underline-offset-2">
       {c.topic}
     </Link>
   );
@@ -225,7 +225,7 @@ function Evidence({ studentId, name, a }: { studentId: string; name: string; a: 
         <h2 id="evidence" className="t-title">
           What the evidence shows
         </h2>
-        <Link href={tabHref(studentId, "learning")} className="t-small underline">
+        <Link href={tabHref(studentId, "progress")} className="t-small underline">
           All topics
         </Link>
       </div>
@@ -313,7 +313,7 @@ function Observations({ studentId, items }: { studentId: string; items: ReturnTy
               <span className="t-muted">
                 {DATE.format(new Date(o.at))} · {o.label} ·{" "}
               </span>
-              <Link href={tabHref(studentId, "learning", { skill: o.skillId })} className="font-semibold underline underline-offset-2">
+              <Link href={tabHref(studentId, "progress", { skill: o.skillId })} className="font-semibold underline underline-offset-2">
                 {o.topic}
               </Link>
               <span>: {o.result}</span>

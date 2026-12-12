@@ -77,7 +77,7 @@ export function SkillList({
         return (
           <li
             key={skill.id ?? skill.topic}
-            // An anchor only where links point at it: the Learning tab.
+            // An anchor only where links point at it: the Progress tab.
             id={memory && skill.id ? skillAnchor(skill.id) : undefined}
             className="px-4 py-3.5 scroll-mt-20"
           >

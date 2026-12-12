@@ -17,16 +17,19 @@ export function NewLessonForm({
   students,
   groups,
   fromPlan,
+  studentId: firstStudent,
 }: {
   students: Student[];
   /** Saved groups; undefined where the feature is not open to this tutor. */
   groups?: SavedGroup[];
   /** Taught from a plan card: its children and title, filled in. */
   fromPlan?: { planId: string; cardId: string; title: string; studentIds: string[] };
+  /** Opened from a student's page: that child picked already. */
+  studentId?: string;
 }) {
   const router = useRouter();
   const [title, setTitle] = useState(fromPlan?.title ?? "");
-  const [studentId, setStudentId] = useState(fromPlan?.studentIds[0] ?? students[0]?.id ?? "");
+  const [studentId, setStudentId] = useState(fromPlan?.studentIds[0] ?? firstStudent ?? students[0]?.id ?? "");
   /** The other children, when it is a group lesson. */
   const [others, setOthers] = useState<string[]>(fromPlan?.studentIds.slice(1) ?? []);
   const [isGroup, setIsGroup] = useState((fromPlan?.studentIds.length ?? 0) > 1);

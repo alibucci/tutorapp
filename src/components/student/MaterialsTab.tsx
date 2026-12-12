@@ -2,7 +2,6 @@ import Link from "next/link";
 import { ChristianityPanel } from "@/components/ChristianityPanel";
 import { ExtraHomework } from "@/components/ExtraHomework";
 import { ReportsPanel } from "@/components/ReportsPanel";
-import { SchedulePanel } from "@/components/SchedulePanel";
 import { SmartReviewPanel } from "@/components/SmartReviewPanel";
 import type { Session } from "@/lib/auth";
 import { PROGRAMME, christianityOpenTo, moduleOf } from "@/lib/christianity";
@@ -13,31 +12,43 @@ import { reportEvidence, reportIsStale } from "@/lib/reportApproval";
 import { storyStatus } from "@/lib/programmes";
 import { reviewState } from "@/lib/review";
 import { scheduleView } from "@/lib/schedule";
-import { nextPracticeInZone, whyNow } from "@/lib/scheduleControls";
+import { whyNow } from "@/lib/scheduleControls";
 import { getLearningPolicy, listReports } from "@/lib/store";
 import { pageOf, tabHref } from "@/lib/studentPage";
 import type { Lesson, Student } from "@/lib/types";
 import { queuedReview } from "@/lib/week";
-import { LessonRows, savedGroupsOf } from "./shared";
+import { LessonRows } from "./shared";
 
 /**
- * Lessons, homework and Smart Reviews, newest first, a page at a time
- * (F01 UX "History"), with the ways to add to it beside: extra homework, a
- * Smart Review, the schedule, the programme, the weekly note.
+ * Materials (UI/UX V2, the former History): lessons, homework and Smart
+ * Reviews, newest first, a page at a time, with the ways to add to it beside:
+ * extra homework, a Smart Review (where continuous learning is open), the
+ * programme, the weekly notes. The Smart Review schedule moved to the
+ * settings, beside the lesson times.
  */
-export async function HistoryTab({ student, session, lessons, page }: { student: Student; session: Session; lessons: Lesson[]; page: number }) {
+export async function MaterialsTab({
+  student,
+  session,
+  lessons,
+  page,
+  learning,
+}: {
+  student: Student;
+  session: Session;
+  lessons: Lesson[];
+  page: number;
+  learning: boolean;
+}) {
   const archived = Boolean(student.archivedAt);
-  const [policy, reports, groups, christianityOpen] = await Promise.all([
+  const [policy, reports, christianityOpen] = await Promise.all([
     getLearningPolicy(),
     listReports(student.id),
-    savedGroupsOf(student),
     christianityOpenTo(session),
   ]);
   const story = christianityOpen && !archived ? await storyStatus(student) : null;
   const christianity = moduleOf(student);
   const reviews = lessons.filter((l) => l.review).map(queuedReview);
-  const { schedule, reasons } = scheduleView(student.schedule, undefined, policy, reviews, student.profile?.learning?.approval);
-  const nextView = nextPracticeInZone(schedule, lessons);
+  const { schedule } = scheduleView(student.schedule, undefined, policy, reviews, student.profile?.learning?.approval);
   const why = whyNow(schedule, lessons);
   const skills = withIds(student.skills);
   const shown = pageOf(lessons, page);
@@ -68,7 +79,7 @@ export async function HistoryTab({ student, session, lessons, page }: { student:
         {shown.pages > 1 && (
           <nav aria-label="History pages" className="flex items-center justify-between gap-3">
             {shown.page > 1 ? (
-              <Link href={tabHref(student.id, "history", { page: shown.page - 1 })} className="btn btn-quiet btn-sm">
+              <Link href={tabHref(student.id, "materials", { page: shown.page - 1 })} className="btn btn-quiet btn-sm">
                 Newer
               </Link>
             ) : (
@@ -78,7 +89,7 @@ export async function HistoryTab({ student, session, lessons, page }: { student:
               Page {shown.page} of {shown.pages}
             </span>
             {shown.page < shown.pages ? (
-              <Link href={tabHref(student.id, "history", { page: shown.page + 1 })} className="btn btn-quiet btn-sm">
+              <Link href={tabHref(student.id, "materials", { page: shown.page + 1 })} className="btn btn-quiet btn-sm">
                 Older
               </Link>
             ) : (
@@ -91,7 +102,7 @@ export async function HistoryTab({ student, session, lessons, page }: { student:
       <div className="stack-lg min-w-0">
         {!archived && <ExtraHomework studentId={student.id} studentName={student.name} />}
 
-        {!archived && (
+        {learning && !archived && (
           <SmartReviewPanel
             studentId={student.id}
             studentName={student.name}
@@ -101,23 +112,6 @@ export async function HistoryTab({ student, session, lessons, page }: { student:
               .slice(0, 4)
               .map((l) => ({ id: l.id, title: l.title, ...reviewState(l) }))}
             whyNow={why}
-          />
-        )}
-
-        {!archived && (
-          <SchedulePanel
-            studentId={student.id}
-            studentName={student.name}
-            // The learner's own number, not the agency's clamp: saving an
-            // unrelated field must never write the limit into their record.
-            // The cap is shown as a note, and everything else is the schedule
-            // in force (mode, days, time).
-            schedule={{ ...schedule, maxPerWeek: student.schedule?.maxPerWeek ?? schedule.maxPerWeek }}
-            next={nextView?.text ?? null}
-            nextZone={nextView?.timezone}
-            nextNote={nextView ? null : why.text}
-            limitNote={reasons.find((r) => r.code === "cap")?.text ?? null}
-            groups={groups}
           />
         )}
 

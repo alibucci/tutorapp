@@ -179,7 +179,7 @@ test("a waiting note opens where it is read, never an inline approve; homework k
   assert.equal(waiting.bucket, "approval");
   // D35: read-then-approve. The dashboard row goes to the note, not to publish.
   assert.equal(waiting.action, "open");
-  assert.equal(waiting.href, "/student/s1?tab=history#report-r1");
+  assert.equal(waiting.href, "/student/s1?tab=materials#report-r1");
   assert.match(waiting.title, /Review and approve Mia's weekly note/);
 
   // The inline action stays where it belongs: ordinary homework waiting to go out.

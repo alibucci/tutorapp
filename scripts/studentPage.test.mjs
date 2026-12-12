@@ -41,18 +41,25 @@ test("an unknown or missing tab is the overview, so old links still work", () =>
   assert.equal(readTab(undefined), "overview");
   assert.equal(readTab(""), "overview");
   assert.equal(readTab("memory"), "overview");
-  assert.equal(readTab("learning"), "learning");
-  assert.equal(readTab(["history", "profile"]), "history");
+  assert.equal(readTab("progress"), "progress");
+  assert.equal(readTab("settings"), "settings");
+  assert.equal(readTab(["materials", "settings"]), "materials");
+});
+
+test("a link made before V2 lands in the same content", () => {
+  assert.equal(readTab("learning"), "progress");
+  assert.equal(readTab("history"), "materials");
+  assert.equal(readTab("profile"), "settings");
 });
 
 test("the overview keeps the bare student address; other tabs add ?tab=", () => {
   assert.equal(tabHref("stu-pip", "overview"), "/student/stu-pip");
-  assert.equal(tabHref("stu-pip", "profile"), "/student/stu-pip?tab=profile");
-  assert.equal(tabHref("stu-pip", "history", { page: 1 }), "/student/stu-pip?tab=history");
-  assert.equal(tabHref("stu-pip", "history", { page: 3 }), "/student/stu-pip?tab=history&page=3");
-  assert.equal(tabHref("stu-pip", "learning", { skill: "sk-1" }), "/student/stu-pip?tab=learning&skill=sk-1#skill-sk-1");
+  assert.equal(tabHref("stu-pip", "settings"), "/student/stu-pip?tab=settings");
+  assert.equal(tabHref("stu-pip", "materials", { page: 1 }), "/student/stu-pip?tab=materials");
+  assert.equal(tabHref("stu-pip", "materials", { page: 3 }), "/student/stu-pip?tab=materials&page=3");
+  assert.equal(tabHref("stu-pip", "progress", { skill: "sk-1" }), "/student/stu-pip?tab=progress&skill=sk-1#skill-sk-1");
   // A page or skill on the wrong tab is not carried along.
-  assert.equal(tabHref("stu-pip", "profile", { page: 2, skill: "sk-1" }), "/student/stu-pip?tab=profile");
+  assert.equal(tabHref("stu-pip", "settings", { page: 2, skill: "sk-1" }), "/student/stu-pip?tab=settings");
 });
 
 // --- history pages -------------------------------------------------------------
@@ -146,7 +153,7 @@ test("with nothing waiting, Smart Review's picks are offered, linking to the top
     ],
   });
   assert.deepEqual(steps.map((s) => s.kind), ["practice", "practice"]);
-  assert.equal(steps[0].href, "/student/stu-pip?tab=learning&skill=sk-1#skill-sk-1");
+  assert.equal(steps[0].href, "/student/stu-pip?tab=progress&skill=sk-1#skill-sk-1");
   assert.match(steps[0].why, /^Smart Review's pick: /);
 });
 

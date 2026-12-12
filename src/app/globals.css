@@ -2490,3 +2490,34 @@ textarea.field { line-height: var(--leading-normal); }
 
 /* Usual lesson days and times (LessonTimesFields): day, start time, end. */
 .lesson-time-row { display: grid; grid-template-columns: 5.75rem minmax(0, 9.5rem) auto; gap: var(--space-2) var(--space-3); align-items: center; }
+
+/* ---- UI/UX V2: the student page ---------------------------------------- */
+.v2-student-head { display: grid; gap: var(--space-3); }
+.v2-student-id { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); }
+.v2-student-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.v2-student-actions .btn { gap: var(--space-2); }
+.v2-student-actions .btn[aria-current="page"] { border-color: var(--accent); color: var(--accent); }
+.v2-tabs { display: flex; gap: var(--space-6); border-bottom: 1px solid var(--border); overflow-x: auto; }
+.v2-tabs a {
+  padding: var(--space-3) 2px;
+  margin-bottom: -1px;
+  border-bottom: 2px solid transparent;
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.v2-tabs a:hover { color: var(--foreground); }
+.v2-tabs a[aria-current="page"] { color: var(--accent); border-bottom-color: var(--accent); }
+.v2-tabs a:focus-visible { outline: none; box-shadow: var(--ring); border-radius: var(--radius-sm, 6px); }
+
+/* Settings: a short list of sections beside the panels, sticky on a wide screen. */
+.v2-settings { display: grid; grid-template-columns: 13rem minmax(0, 1fr); gap: var(--space-8); align-items: start; }
+.v2-settings-nav { position: sticky; top: var(--space-6); display: grid; gap: 2px; }
+.v2-settings-nav a { padding: var(--space-2) var(--space-3); border-radius: var(--radius); font-size: var(--text-small); font-weight: 600; color: var(--muted); }
+.v2-settings-nav a:hover { background: var(--accent-soft); color: var(--accent); }
+.v2-settings-section { scroll-margin-top: var(--space-6); max-width: 46rem; }
+@media (max-width: 900px) {
+  .v2-settings { grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+  .v2-settings-nav { position: static; display: flex; gap: var(--space-1); overflow-x: auto; }
+  .v2-settings-nav a { white-space: nowrap; background: var(--surface); border: 1px solid var(--border); border-radius: 999px; }
+}

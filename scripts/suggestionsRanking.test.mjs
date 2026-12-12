@@ -88,8 +88,8 @@ test("within the same urgency, the stronger evidence comes first", () => {
 });
 
 test("ties keep the order the app raised them in, and the same records give the same list", () => {
-  const p1 = step("practice", { text: "Go over past simple", href: tabHref("s1", "learning", { skill: "sk-1" }), skillId: "sk-1" });
-  const p2 = step("practice", { text: "Go over animals", href: tabHref("s1", "learning", { skill: "sk-2" }), skillId: "sk-2" });
+  const p1 = step("practice", { text: "Go over past simple", href: tabHref("s1", "progress", { skill: "sk-1" }), skillId: "sk-1" });
+  const p2 = step("practice", { text: "Go over animals", href: tabHref("s1", "progress", { skill: "sk-2" }), skillId: "sk-2" });
   const first = rank({ steps: [p1, p2] });
   const again = rank({ steps: [p1, p2] });
   assert.deepEqual(
@@ -187,11 +187,11 @@ test("deep links point at the pages the app already has", () => {
   const byKind = Object.fromEntries(r.items.map((i) => [i.kind, i]));
   assert.equal(byKind.lesson.href, "/lesson/l1/review");
   assert.equal(byKind.review.href, "/lesson/r1/review#homework");
-  assert.equal(byKind.level.href, "/student/s1?tab=profile#suggestions");
+  assert.equal(byKind.level.href, "/student/s1?tab=settings#suggestions");
   for (const item of r.items) assert.match(item.href, /^\/(student|lesson|plans|copilot)\b/);
 });
 
-test("a practice pick links to the topic's evidence on the Learning tab", () => {
+test("a practice pick links to the topic's evidence on the Progress tab", () => {
   const steps = suggestedNext({
     studentId: "s1",
     archived: false,
@@ -201,9 +201,9 @@ test("a practice pick links to the topic's evidence on the Learning tab", () => 
   });
   assert.equal(steps[0].kind, "practice");
   const item = rank({ steps }).items[0];
-  assert.equal(item.href, tabHref("s1", "learning", { skill: "sk-1" }));
+  assert.equal(item.href, tabHref("s1", "progress", { skill: "sk-1" }));
   assert.equal(item.step.skillId, "sk-1");
-  assert.match(item.href, /^\/student\/s1\?tab=learning&skill=sk-1#skill-sk-1$/);
+  assert.match(item.href, /^\/student\/s1\?tab=progress&skill=sk-1#skill-sk-1$/);
 });
 
 test("every item keeps its own words and records, says its source and uncertainty, and shows no score", () => {
