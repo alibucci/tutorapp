@@ -20,7 +20,14 @@ export function ChangeStudent({
   hasTranscript,
   hasWritten,
   messageCopied,
-}: MoveOptions) {
+  quiet = false,
+}: MoveOptions & {
+  /**
+   * UI/UX V2: a small secondary action at the foot of the page, not a note at
+   * the top. The confirmation and its warnings are the same either way.
+   */
+  quiet?: boolean;
+}) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [target, setTarget] = useState("");
@@ -73,14 +80,20 @@ export function ChangeStudent({
 
   return (
     <>
-      <div className="note note-quiet flex flex-wrap items-center justify-between gap-2">
-        <span>
-          This {thing} is for <strong className="text-foreground">{current.name}</strong>
-        </span>
+      {quiet ? (
         <button onClick={() => setOpen(true)} className="btn btn-ghost btn-sm">
-          Wrong student?
+          Wrong student? Move this {thing}
         </button>
-      </div>
+      ) : (
+        <div className="note note-quiet flex flex-wrap items-center justify-between gap-2">
+          <span>
+            This {thing} is for <strong className="text-foreground">{current.name}</strong>
+          </span>
+          <button onClick={() => setOpen(true)} className="btn btn-ghost btn-sm">
+            Wrong student?
+          </button>
+        </div>
+      )}
 
       {open && (
         <div

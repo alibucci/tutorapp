@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FirstSteps } from "./FirstSteps";
 import { IntroNoteButton } from "@/components/IntroNoteButton";
 import { lessonTimesText } from "@/lib/lessonTimes";
 import { listReports } from "@/lib/store";
@@ -27,6 +28,7 @@ export async function ClassicOverview({ student, lessons }: { student: Student; 
       <div className="stack-lg min-w-0">
         {/* A child with no lessons yet has nothing to build from. This is how
             they get a starting point without waiting for the first lesson. */}
+        {lessons.length === 0 && !archived && <FirstSteps student={student} plans={false} />}
         {lessons.length === 0 && !archived && <IntroNoteButton studentId={student.id} studentName={student.name} />}
 
         <section aria-labelledby="recent-lessons" className="space-y-3">

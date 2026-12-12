@@ -1,8 +1,10 @@
 import { notFound, redirect } from "next/navigation";
 import { ChangeStudent } from "@/components/ChangeStudent";
 import { DebriefRecorder } from "@/components/DebriefRecorder";
+import { LessonCycle } from "@/components/LessonCycle";
 import { lessonFor } from "@/lib/access";
 import { hasDebrief } from "@/lib/debrief";
+import { lessonCycle } from "@/lib/lessonCycle";
 import { moveOptions } from "@/lib/moveLesson";
 import { getStudent } from "@/lib/store";
 import { groupPrompts, type Student } from "@/lib/types";
@@ -32,7 +34,14 @@ export default async function DebriefPage({
 
   return (
     <div className="stack-lg">
+      {lesson.kind !== "intro" && !isGroup && <LessonCycle stages={lessonCycle(lesson, "debrief")} />}
       <header>
+        {lesson.kind !== "intro" && (
+          <p className="t-small t-muted">
+            {isGroup ? "Group lesson" : student.name}
+            {lesson.recordedMs ? ` · ${Math.max(1, Math.round(lesson.recordedMs / 60000))} minutes` : ""}
+          </p>
+        )}
         <h1 className="t-display">
           {lesson.kind === "intro" ? "About this child" : reopened ? "Correct the debrief" : "Debrief"}
         </h1>
@@ -47,10 +56,14 @@ export default async function DebriefPage({
         </p>
       </header>
 
-      {/* The moment a tutor notices: the recording has just ended. */}
-      {!isGroup && <ChangeStudent {...await moveOptions(lesson, student)} />}
-
       <DebriefRecorder lesson={lesson} prompts={isGroup ? groupPrompts(students) : undefined} />
+
+      {/* UI/UX V2: a secondary action at the foot, with the same confirmation. */}
+      {!isGroup && (
+        <div className="flex justify-end">
+          <ChangeStudent {...await moveOptions(lesson, student)} quiet />
+        </div>
+      )}
     </div>
   );
 }

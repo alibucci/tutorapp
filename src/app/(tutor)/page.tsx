@@ -203,8 +203,11 @@ export default async function Home() {
               <Link href="/help">
                 Watch the tutorial <span aria-hidden>▶</span>
               </Link>
-              <Link href="/help">
-                Help centre <span aria-hidden>›</span>
+              <Link href="/help?write=problem#write-to-us">
+                Contact support <span aria-hidden>›</span>
+              </Link>
+              <Link href="/help?write=idea#write-to-us">
+                Share a suggestion <span aria-hidden>›</span>
               </Link>
             </div>
           </section>

@@ -3,7 +3,10 @@ import { TutorAdmin } from "@/components/TutorAdmin";
 import { accountStatus } from "@/lib/accountEmail";
 import { agencyTenantsEnabled } from "@/lib/agency";
 import { requireAdmin } from "@/lib/auth";
-import { listAgencies, listStudents, listTutors } from "@/lib/store";
+import { listAgencies, listStudents, listSupportMessages, listTutors } from "@/lib/store";
+import { SUPPORT_KINDS } from "@/lib/support";
+
+const WHEN = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
 
 export const dynamic = "force-dynamic";
 
@@ -16,11 +19,13 @@ export default async function AdminPage() {
   // Hidden and inert until Alibi opens AGENCY_TENANTS: the page reads exactly
   // as it always has, and no agency file is touched.
   const tenants = agencyTenantsEnabled();
-  const [tutors, students, agencies] = await Promise.all([
+  const [tutors, students, agencies, messages] = await Promise.all([
     listTutors(),
     listStudents(),
     tenants ? listAgencies() : Promise.resolve([]),
+    listSupportMessages(),
   ]);
+  const tutorById = new Map(tutors.map((t) => [t.id, t]));
 
   const counts = new Map<string, number>();
   for (const student of students) {
@@ -68,6 +73,33 @@ export default async function AdminPage() {
           students: counts.get(t.id) ?? 0,
         }))}
       />
+
+      {/* "Write to us" (support.ts): the inbox. Answer at the tutor's confirmed email. */}
+      <section className="stack-sm" aria-labelledby="support-title">
+        <h2 id="support-title" className="t-title">
+          Written to us {messages.length > 0 && <span className="t-muted">({messages.length})</span>}
+        </h2>
+        {messages.length === 0 ? (
+          <p className="empty">No messages from tutors yet.</p>
+        ) : (
+          <ul className="card rows">
+            {messages.slice(0, 50).map((m) => {
+              const tutor = tutorById.get(m.tutorId);
+              const reply = tutor?.noticeEmail?.confirmedAt ? tutor.noticeEmail.address : undefined;
+              return (
+                <li key={m.id} className="row block py-3">
+                  <p className="t-small t-muted">
+                    {SUPPORT_KINDS.find((k) => k.id === m.kind)?.label} · {tutor?.name ?? "unknown tutor"} ·{" "}
+                    {reply ? <a href={`mailto:${reply}`} className="underline">{reply}</a> : "no confirmed email"} ·{" "}
+                    {WHEN.format(new Date(m.createdAt))} UTC{m.page ? ` · from ${m.page}` : ""}
+                  </p>
+                  <p className="mt-1 whitespace-pre-wrap">{m.text}</p>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
 
       {tenants && (
         <section className="stack-lg">

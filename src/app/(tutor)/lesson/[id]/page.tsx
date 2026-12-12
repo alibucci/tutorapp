@@ -1,8 +1,10 @@
 import { notFound, redirect } from "next/navigation";
 import { LessonMaterials, LessonRecorder } from "@/components/LessonRecorder";
+import { LessonCycle } from "@/components/LessonCycle";
 import { LiveSessionPanel } from "@/components/LiveSessionPanel";
 import { lessonFor } from "@/lib/access";
 import { checksOf } from "@/lib/deckLive";
+import { lessonCycle } from "@/lib/lessonCycle";
 import { getPlan, getStudent } from "@/lib/store";
 import { LIVE_KINDS, type Student } from "@/lib/types";
 
@@ -52,12 +54,17 @@ export default async function LessonPage({
 
   return (
     <div className="stack-lg">
-      <header>
-        <h1 className="t-display">{lesson.title}</h1>
-        <p className="t-body t-muted mt-2">
-          {who ?? "unknown student"} &middot;{" "}
-          {lesson.mode === "classroom" ? "physical classroom" : "online lesson"}
-        </p>
+      {lesson.kind !== "group" && <LessonCycle stages={lessonCycle(lesson, "teach")} />}
+      <header className="v2-lesson-head">
+        <span className="v2-who-avatar v2-lesson-avatar" aria-hidden>
+          {(who ?? "?").charAt(0).toUpperCase()}
+        </span>
+        <div className="min-w-0">
+          <h1 className="t-display">{who ?? "Unknown student"}</h1>
+          <p className="t-body t-muted mt-1">
+            {lesson.title} &middot; {lesson.kind === "group" || lesson.mode === "classroom" ? "in the room" : "online"}
+          </p>
+        </div>
       </header>
 
       {!lesson.endedAt && liveChecks.length > 0 && (
