@@ -205,6 +205,14 @@ export const TENANT_DOORS: readonly TenantDoor[] = [
     "getSetupSession",
   ),
   route(
+    `${APP}/api/support/route.ts`,
+    ["POST"],
+    ["tutor-own"],
+    "tutor-record",
+    "Write to us: the signed-in tutor's own message to the team, saved under their own id",
+    "getSession",
+  ),
+  route(
     `${APP}/api/account/teaching/route.ts`,
     ["PUT", "DELETE"],
     ["tutor-own"],

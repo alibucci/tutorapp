@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ChipChoice, SwitchField } from "@/components/ChipChoice";
 import { ABOUT_MAX, GOALS, LEVELS, PLAIN_FROM_AGE, PROFILE_MAX } from "@/lib/profile";
 import type { StudentProfile } from "@/lib/types";
 
@@ -54,24 +55,38 @@ export function profileOf(draft: ProfileDraft) {
   };
 }
 
+/** "Beginner (A1)" -> "A1": the chip shows the short name, the tooltip the long one. */
+const shortLevel = (label: string) => label.match(/\(([^)]+)\)/)?.[1] ?? label;
+
+/** What "Automatic" means for this learner, once their age is known. */
+function automaticLook(age: string): string {
+  const n = Number(age);
+  if (!age.trim() || !Number.isFinite(n) || n <= 0) return "Automatic";
+  return n < PLAIN_FROM_AGE ? `Automatic - a game at ${n}` : `Automatic - plain at ${n}`;
+}
+
 /**
  * Age, level, goal, a line about the learner and their interests; the rest
  * folded away. Shared by add and edit, so adding a student stays a name and
- * whatever the tutor already knows.
+ * whatever the tutor already knows. Level and look are chips (UI/UX V2): a
+ * handful of answers the tutor sees at once.
  */
 export function ProfileFields({
   draft,
   onChange,
+  aboutHint,
 }: {
   draft: ProfileDraft;
   onChange: (next: ProfileDraft) => void;
+  /** What "About them" is used for, where the form knows better than the default. */
+  aboutHint?: string;
 }) {
   const set = (patch: Partial<ProfileDraft>) => onChange({ ...draft, ...patch });
   // Open from the start when something in it is filled in, so it is not missed.
   const [moreOpen] = useState(() => Boolean(draft.nativeLanguage || draft.background || draft.tutorNotes));
   return (
-    <div className="space-y-4">
-      <div className="grid gap-4 sm:grid-cols-3">
+    <div className="space-y-5">
+      <div className="v2-profile-row">
         <label className="block">
           <span className="label">Age</span>
           <input
@@ -81,31 +96,19 @@ export function ProfileFields({
             max={99}
             value={draft.age}
             onChange={(e) => set({ age: e.target.value })}
-            className="field"
+            className="field v2-age"
           />
         </label>
-        <label className="block">
-          <span className="label">English level</span>
-          <select value={draft.level} onChange={(e) => set({ level: e.target.value })} className="field">
-            <option value="">Not sure</option>
-            {LEVELS.map((l) => (
-              <option key={l.id} value={l.id}>
-                {l.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="block">
-          <span className="label">Goal</span>
-          <select value={draft.goal} onChange={(e) => set({ goal: e.target.value })} className="field">
-            <option value="">School English</option>
-            {GOALS.filter((g) => g.id !== "school").map((g) => (
-              <option key={g.id} value={g.id}>
-                {g.label}
-              </option>
-            ))}
-          </select>
-        </label>
+        <ChipChoice
+          label="English level"
+          name="level"
+          value={draft.level}
+          onChange={(level) => set({ level })}
+          options={[
+            { value: "", label: "Not sure" },
+            ...LEVELS.map((l) => ({ value: l.id as string, label: shortLevel(l.label), title: l.label })),
+          ]}
+        />
       </div>
 
       <label className="block">
@@ -115,12 +118,12 @@ export function ProfileFields({
           onChange={(e) => set({ about: e.target.value })}
           maxLength={ABOUT_MAX}
           rows={3}
-          placeholder="e.g. A couple, 25, run their own restaurant in Shanghai."
+          placeholder="e.g. Shy at first, loves drawing. Moved here this summer."
           className="field"
         />
         <span className="hint">
-          Who they are and their world - the homework is set there. No health
-          details or diagnoses: use the switch below instead.
+          {aboutHint ?? "Who they are and their world - the homework is set there."} No health
+          details or diagnoses: use Short tasks instead.
         </span>
       </label>
 
@@ -139,30 +142,40 @@ export function ProfileFields({
         </span>
       </label>
 
-      <label className="flex items-start gap-3">
-        <input
-          type="checkbox"
-          checked={draft.shortTasks}
-          onChange={(e) => set({ shortTasks: e.target.checked })}
-          className="mt-1 h-5 w-5 shrink-0"
+      <div className="v2-profile-row">
+        <label className="block">
+          <span className="label">Goal</span>
+          <select value={draft.goal} onChange={(e) => set({ goal: e.target.value })} className="field v2-goal">
+            <option value="">School English</option>
+            {GOALS.filter((g) => g.id !== "school").map((g) => (
+              <option key={g.id} value={g.id}>
+                {g.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <ChipChoice
+          label="Homework looks like"
+          name="look"
+          value={draft.look}
+          onChange={(look) => set({ look })}
+          options={[
+            { value: "", label: automaticLook(draft.age), title: `A game under ${PLAIN_FROM_AGE}, plain from ${PLAIN_FROM_AGE}` },
+            { value: "game", label: "A game" },
+            { value: "plain", label: "Plain" },
+          ]}
         />
-        <span>
-          <span className="block font-medium">Short tasks</span>
-          <span className="hint">Fewer, shorter tasks, and a change of activity more often.</span>
-        </span>
-      </label>
+      </div>
 
-      <label className="block">
-        <span className="label">Look</span>
-        <select value={draft.look} onChange={(e) => set({ look: e.target.value })} className="field">
-          <option value="">Automatic: a game under {PLAIN_FROM_AGE}, plain from {PLAIN_FROM_AGE}</option>
-          <option value="game">A game, with points</option>
-          <option value="plain">Plain, no game</option>
-        </select>
-      </label>
+      <SwitchField
+        label="Short tasks"
+        hint="Fewer, shorter tasks, and a change of activity more often."
+        checked={draft.shortTasks}
+        onChange={(shortTasks) => set({ shortTasks })}
+      />
 
-      <details open={moreOpen} className="t-small">
-        <summary className="cursor-pointer font-semibold">First language, background and private notes</summary>
+      <details open={moreOpen} className="t-small v2-more">
+        <summary>More: first language, school, private notes</summary>
         <div className="mt-4 space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block">

@@ -1,5 +1,6 @@
 import { ArchiveStudent } from "@/components/ArchiveStudent";
 import { FamilyLogin } from "@/components/FamilyLogin";
+import { RecordingConsent } from "@/components/student/RecordingConsent";
 import { LearningPanel } from "@/components/LearningPanel";
 import { LessonTimesPanel } from "@/components/LessonTimesFields";
 import { ProfilePanel } from "@/components/ProfilePanel";
@@ -149,7 +150,15 @@ export async function SettingsTab({
           <PrivateLinks student={student} />
         </section>
 
-        <section id="settings-lifecycle" aria-label="Privacy and lifecycle" className="v2-settings-section">
+        <section id="settings-lifecycle" aria-label="Privacy and lifecycle" className="v2-settings-section stack-lg">
+          {!archived && (
+            <RecordingConsent
+              studentId={student.id}
+              studentName={student.name}
+              grantedBy={student.recordingConsent?.grantedBy}
+              grantedAt={student.recordingConsent?.grantedAt}
+            />
+          )}
           {archived ? (
             <p className="note note-quiet">Archived. Bring {student.name} back with Restore at the top of the page.</p>
           ) : (

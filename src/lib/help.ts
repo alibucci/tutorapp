@@ -163,7 +163,7 @@ export const HELP_FILMS: HelpFilm[] = [
     id: "A2", title: "Wrong student?", ...film(2), seconds: 19,
     why: "Fix a lesson or note that was started under the wrong child.",
     steps: [
-      "On the lesson or note click \"Wrong student?\".",
+      "At the bottom of the lesson or note click \"Wrong student? Move this lesson\".",
       "Under \"It was really with\" choose the right student and click \"Move\".",
       "The summary, games and parent message are written again for that student.",
     ],

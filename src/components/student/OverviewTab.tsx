@@ -11,6 +11,7 @@ import { insightLevel, recentObservations, suggestedNext, tabHref } from "@/lib/
 import { rankSuggestions, type RankedSuggestions } from "@/lib/suggestionRanking";
 import { suggestionsForTutor } from "@/lib/suggestions";
 import type { Lesson, Student } from "@/lib/types";
+import { FirstSteps } from "./FirstSteps";
 import { GoalCard, HomeworkCard, WeeklyNoteCard, type PlanSummary } from "./OverviewCards";
 import { DATE, LessonRows, Unavailable, safely } from "./shared";
 
@@ -34,12 +35,15 @@ export async function OverviewTab({
   lessons,
   copilotOpen = false,
   plan,
+  plansOpen = false,
 }: {
   student: Student;
   lessons: Lesson[];
   copilotOpen?: boolean;
   /** The learner's own open plan, where plans are open to the tutor. */
   plan?: PlanSummary | null;
+  /** Learning plans are open to this tutor: a new student is offered one. */
+  plansOpen?: boolean;
 }) {
   const [policy, reports] = await Promise.all([getLearningPolicy(), listReports(student.id)]);
   const archived = Boolean(student.archivedAt);
@@ -71,6 +75,7 @@ export async function OverviewTab({
   return (
     <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start">
       <div className="stack-lg min-w-0">
+        {lessons.length === 0 && !archived && <FirstSteps student={student} plans={plansOpen && !plan} />}
         <SuggestedCard
           studentId={student.id}
           studentName={student.name}

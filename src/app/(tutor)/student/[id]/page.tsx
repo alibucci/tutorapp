@@ -149,7 +149,7 @@ export default async function StudentPage({
       <Suspense key={`${tab}:${skill ?? ""}`} fallback={<TabSkeleton />}>
         {tab === "overview" &&
           (learning ? (
-            <OverviewTab student={student} lessons={lessons} copilotOpen={copilotOpen} plan={planSummary} />
+            <OverviewTab student={student} lessons={lessons} copilotOpen={copilotOpen} plan={planSummary} plansOpen={Boolean(plansOpen)} />
           ) : (
             <ClassicOverview student={student} lessons={lessons} />
           ))}

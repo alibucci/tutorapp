@@ -1,21 +1,23 @@
 import { AddStudentForm } from "@/components/AddStudentForm";
 import { requireSession } from "@/lib/auth";
+import { listStudents } from "@/lib/store";
 
 export const metadata = { title: "Add student" };
 
 /** F17-T05: its own session door, not only the tutor layout's. */
 export default async function NewStudentPage() {
-  await requireSession();
+  const session = await requireSession();
+  // Names only, for the same-name warning.
+  const existingNames = (await listStudents(session.id)).map((s) => s.name);
   return (
-    <div className="stack-lg max-w-xl">
+    <div className="stack-lg v2-narrow">
       <header>
         <h1 className="t-display">Add a student</h1>
         <p className="t-body t-muted mt-2">
-          On the next screen you can create the family&rsquo;s sign-in - one
-          for the student and their parent together.
+          Only the name is needed. Everything else can wait - fill it in on their page when you know it.
         </p>
       </header>
-      <AddStudentForm />
+      <AddStudentForm existingNames={existingNames} />
     </div>
   );
 }
