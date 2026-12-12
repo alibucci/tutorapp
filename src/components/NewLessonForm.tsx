@@ -22,6 +22,7 @@ export function NewLessonForm({
   groups,
   fromPlan,
   studentId: firstStudent,
+  groupId,
 }: {
   students: Student[];
   /** Saved groups; undefined where the feature is not open to this tutor. */
@@ -30,13 +31,17 @@ export function NewLessonForm({
   fromPlan?: { planId: string; cardId: string; title: string; studentIds: string[] };
   /** Opened from a student's page: that child picked already. */
   studentId?: string;
+  /** Opened from a group: that group picked already. */
+  groupId?: string;
 }) {
   const router = useRouter();
-  const [title, setTitle] = useState(fromPlan?.title ?? "");
-  const [studentId, setStudentId] = useState(fromPlan?.studentIds[0] ?? firstStudent ?? students[0]?.id ?? "");
+  const startGroup = fromPlan ? undefined : groups?.find((g) => g.id === groupId);
+  const firstIds = fromPlan?.studentIds ?? startGroup?.studentIds;
+  const [title, setTitle] = useState(fromPlan?.title ?? startGroup?.name ?? "");
+  const [studentId, setStudentId] = useState(firstIds?.[0] ?? firstStudent ?? students[0]?.id ?? "");
   /** The other children, when it is a group lesson. */
-  const [others, setOthers] = useState<string[]>(fromPlan?.studentIds.slice(1) ?? []);
-  const [isGroup, setIsGroup] = useState((fromPlan?.studentIds.length ?? 0) > 1);
+  const [others, setOthers] = useState<string[]>(firstIds?.slice(1) ?? []);
+  const [isGroup, setIsGroup] = useState((firstIds?.length ?? 0) > 1);
   const [newName, setNewName] = useState("");
   const [query, setQuery] = useState("");
   const [mode, setMode] = useState<LessonMode>("online");
