@@ -32,8 +32,11 @@ import { PrivateNote } from "@/components/PrivateNote";
 import { HomeworkReadingPanel } from "@/components/resources/HomeworkReadingPanel";
 import { offeredFor } from "@/lib/resources";
 import { kindOf, stepViewsFor } from "@/lib/sourceSteps";
-import { getPlan } from "@/lib/store";
-import { resourcesOpenTo } from "@/lib/tutorList";
+import { getPlan, listPlans } from "@/lib/store";
+import { plansOpenTo, resourcesOpenTo } from "@/lib/tutorList";
+import { isOpenPlan, todayCard } from "@/lib/plans";
+import { NextLessonCard } from "@/components/review/NextLessonCard";
+import { WhyHomework } from "@/components/review/WhyHomework";
 
 export const dynamic = "force-dynamic";
 
@@ -85,6 +88,13 @@ export default async function ReviewPage({
           ready: (await listReports(student.id)).some((r) => r.approvedAt),
         }
       : undefined;
+
+  // The plan the next lesson comes from: this child's open plan, where plans are open to the tutor.
+  const nextPlan =
+    !practice && !story && (await plansOpenTo(student.tutorId))
+      ? (await listPlans(student.tutorId)).find((p) => p.studentId === student.id && isOpenPlan(p))
+      : undefined;
+  const skillTopics = Object.fromEntries(student.skills.filter((k) => k.id).map((k) => [k.id!, k.topic]));
 
   return (
     <div className="stack-lg">
@@ -238,7 +248,6 @@ export default async function ReviewPage({
         />
       )}
 
-      <SkillReview key={student.id} lesson={lesson} studentName={student?.name} />
       </div>
       )}
 
@@ -252,7 +261,7 @@ export default async function ReviewPage({
           styleName={styleFor(student).name}
           canDraw={canDrawPictures()}
           redo={redoState(student, lesson.id)}
-          skillTopics={Object.fromEntries(student.skills.filter((k) => k.id).map((k) => [k.id!, k.topic]))}
+          skillTopics={skillTopics}
           sendOn={
             copyBlocked(lesson)
               ? []
@@ -261,6 +270,10 @@ export default async function ReviewPage({
                   .map((s) => ({ id: s.id, name: s.name }))
           }
         />
+      )}
+
+      {lesson.homework && !story && (
+        <WhyHomework homework={lesson.homework} summaryFocus={lesson.summary?.homeworkFocus} skillTopics={skillTopics} />
       )}
 
       {/* Reading or watching with the homework (D34, F09-T06): for tutors with teaching resources open. */}
@@ -287,13 +300,27 @@ export default async function ReviewPage({
         <StoryNext studentId={student.id} studentName={student.name} studentKey={student.studentKey} status={bible} />
       )}
 
+      </div>
+      </div>
+
+      {/* Below the pair: the parent update, then learning progress beside the next lesson. */}
       {parent && (!practice || story) && (
         <div id="parent" className="scroll-mt-20">
           <ParentMessagePanel key={student.id} lesson={lesson} parentLink={parentLink} />
         </div>
       )}
-      </div>
-      </div>
+
+      {!practice && !story && (
+        <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_26rem] lg:items-start">
+          <div className="min-w-0">
+            <SkillReview key={student.id} lesson={lesson} studentName={student?.name} />
+          </div>
+          <NextLessonCard
+            studentId={student.id}
+            plan={nextPlan && { id: nextPlan.id, next: todayCard(nextPlan) }}
+          />
+        </div>
+      )}
 
       {!practice && <PrivateNote lessonId={lesson.id} note={lesson.privateNote} />}
 
