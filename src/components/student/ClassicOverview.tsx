@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { IntroNoteButton } from "@/components/IntroNoteButton";
 import { lessonTimesText } from "@/lib/lessonTimes";
+import { listReports } from "@/lib/store";
 import { tabHref } from "@/lib/studentPage";
 import type { Lesson, Student } from "@/lib/types";
+import { GoalCard, HomeworkCard, WeeklyNoteCard } from "./OverviewCards";
 import { LessonRows } from "./shared";
 
 /** Lessons shown here; the rest are a tap away in Materials. */
@@ -10,13 +12,16 @@ const RECENT = 5;
 
 /**
  * The Overview for the tutors continuous learning is not open to
- * (LEARNING_TUTORS): the newest lessons with what each waits for, and when
- * the learner usually comes. None of the memory features - evidence,
+ * (LEARNING_TUTORS): the newest lessons with what each waits for; beside
+ * them the weekly note, the latest homework, the learning goal and when the
+ * learner usually comes. None of the memory features - evidence,
  * corrections, suggestions, Smart Review - is shown; they stay behind the
  * same switch as before.
  */
-export function ClassicOverview({ student, lessons }: { student: Student; lessons: Lesson[] }) {
+export async function ClassicOverview({ student, lessons }: { student: Student; lessons: Lesson[] }) {
   const archived = Boolean(student.archivedAt);
+  const reports = await listReports(student.id);
+  const lastSummary = lessons.find((l) => l.summary && l.kind !== "practice");
   return (
     <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start">
       <div className="stack-lg min-w-0">
@@ -44,6 +49,9 @@ export function ClassicOverview({ student, lessons }: { student: Student; lesson
       </div>
 
       <aside className="stack-lg min-w-0">
+        <WeeklyNoteCard student={student} reports={reports} />
+        <HomeworkCard student={student} lessons={lessons} />
+        <GoalCard student={student} lastSummary={lastSummary} />
         <section className="card card-pad stack-sm" aria-labelledby="usual-lessons">
           <div className="flex items-baseline justify-between gap-3">
             <h2 id="usual-lessons" className="font-semibold">
