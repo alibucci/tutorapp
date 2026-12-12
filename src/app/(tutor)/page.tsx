@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { Avatar, ChevronRight, MicIcon, PlusIcon, StyleTag } from "@/components/ui";
 import { Greeting } from "@/components/home/Greeting";
-import { ScheduleCard } from "@/components/home/ScheduleCard";
+import { ScheduleCard, type ScheduleEntry } from "@/components/home/ScheduleCard";
 import { OperationsList } from "@/components/OperationsList";
 import { StudentRoster } from "@/components/StudentRoster";
 import { requireSession } from "@/lib/auth";
-import { copilotOpenTo } from "@/lib/tutorList";
+import { copilotOpenTo, plansOpenTo } from "@/lib/tutorList";
 import { styleFor } from "@/lib/gameStyles";
 import { recentActivity, timeAgo } from "@/lib/feed";
 import { homeworkDone } from "@/lib/homework";
@@ -18,6 +18,7 @@ import {
   scheduleOperation,
   type OperationRow,
 } from "@/lib/operations";
+import { usualLessons } from "@/lib/lessonTimes";
 import { hasParent } from "@/lib/profile";
 import { groupLabel } from "@/lib/roster";
 import { listGroupLessons, listGroups, listLessons, listReports, listStudents } from "@/lib/store";
@@ -80,14 +81,27 @@ export default async function Home() {
     if (!latest.has(lesson.studentId)) latest.set(lesson.studentId, lesson);
   }
 
-  const copilot = await copilotOpenTo(session.id);
-  const schedule = students.map((student) => ({
-    id: student.id,
-    name: student.name,
-    days: student.schedule?.lessonDays ?? [],
-    meta: [student.profile?.level, styleFor(student).name].filter(Boolean).join(" · "),
-    status: statusFor(latest.get(student.id)),
-  }));
+  const [copilot, plans] = await Promise.all([copilotOpenTo(session.id), plansOpenTo(session.id)]);
+  const schedule: ScheduleEntry[] = [
+    ...students.map((student) => ({
+      id: student.id,
+      name: student.name,
+      href: `/student/${student.id}`,
+      lessons: usualLessons(student),
+      meta: [student.profile?.level, styleFor(student).name].filter(Boolean).join(" · "),
+      status: statusFor(latest.get(student.id)),
+    })),
+    // Saved groups are part of plans: only where that is open to the tutor.
+    ...(plans ? savedGroups : [])
+      .filter((g) => !g.archivedAt && g.lessonTimes?.slots.length)
+      .map((g) => ({
+        id: g.id,
+        name: g.name,
+        href: "/groups",
+        lessons: usualLessons(g),
+        meta: `Group · ${g.studentIds.filter((id) => names.has(id)).length} children`,
+      })),
+  ];
   // The one student Copilot's quick asks are about: the first with a lesson day soonest is
   // decided in the browser, so here simply the first on the roster.
   const firstStudent = students[0];
@@ -109,7 +123,7 @@ export default async function Home() {
 
       <div className="v2-home">
         <div className="v2-home-main">
-          <ScheduleCard students={schedule} />
+          <ScheduleCard entries={schedule} />
 
           <div className="v2-grid-2">
             <section className="card card-pad" aria-labelledby="tasks-title">

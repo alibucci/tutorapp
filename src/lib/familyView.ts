@@ -49,6 +49,7 @@ export const STUDENT_FIELDS = {
   teaching: "tutor", // the tutor's own instructions
   memoryLog: "tutor", // who changed the learner's memory and why
   suggestions: "tutor", // the tutor's queue: unconfirmed, with quotes from lessons
+  lessonTimes: "tutor", // the tutor's own timetable
 } as const satisfies Record<keyof Student, Visibility>;
 
 export const LESSON_FIELDS = {

@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { LessonTimesFields, timesComplete, timesDraftOf, timesOf } from "@/components/LessonTimesFields";
 import { ProfileFields, draftOf, profileOf } from "@/components/ProfileFields";
 import { GAME_STYLES } from "@/lib/gameStyles";
 import type { Student } from "@/lib/types";
@@ -12,6 +13,7 @@ export function AddStudentForm() {
   /** Empty: their own theme from the description, or the default without one. */
   const [style, setStyle] = useState("");
   const [profile, setProfile] = useState(() => draftOf(undefined));
+  const [times, setTimes] = useState(() => timesDraftOf(undefined));
   const [consentFrom, setConsentFrom] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -28,6 +30,7 @@ export function AddStudentForm() {
         consentFrom,
         profile: profileOf(profile),
         ...(style && { gameStyle: style }),
+        ...(timesOf(times) && { lessonTimes: timesOf(times) }),
       }),
     });
     if (!res.ok) {
@@ -78,6 +81,8 @@ export function AddStudentForm() {
         </span>
       </label>
 
+      <LessonTimesFields draft={times} onChange={setTimes} legend="Lesson days and times (optional)" />
+
       <label className="block">
         <span className="label">Who agreed to recording (optional)</span>
         <input
@@ -94,7 +99,7 @@ export function AddStudentForm() {
       </label>
 
       {error && <p className="note note-warn">{error}</p>}
-      <button disabled={busy} className="btn btn-primary">
+      <button disabled={busy || !timesComplete(times)} className="btn btn-primary">
         {busy ? (style || !profile.about.trim() ? "Adding…" : "Adding and making a theme…") : "Add student"}
       </button>
     </form>

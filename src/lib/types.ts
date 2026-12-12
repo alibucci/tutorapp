@@ -759,6 +759,23 @@ export type Student = {
    * the learner reads this field. Absent on older records.
    */
   suggestions?: MemorySuggestion[];
+  /**
+   * When this learner usually has their lesson: days, start times and length,
+   * on the tutor's clock (lessonTimes.ts). Absent: none set.
+   */
+  lessonTimes?: LessonTimes;
+};
+
+/** One usual lesson: 0 Sunday to 6 Saturday, and "HH:MM" on the tutor's clock. */
+export type LessonSlot = { day: number; time: string };
+
+/** A learner's or a group's usual lessons (lessonTimes.ts). */
+export type LessonTimes = {
+  /** Sorted Monday first, then by time; one day may hold more than one. */
+  slots: LessonSlot[];
+  /** How long a lesson lasts, in minutes. */
+  minutes: number;
+  updatedAt: string;
 };
 
 /** What a suggestion would change on the profile. */
@@ -1452,6 +1469,8 @@ export type StudentGroup = {
    * there from the group's start.
    */
   membership?: { studentId: string; from: string; to?: string }[];
+  /** When the group usually meets (lessonTimes.ts). Absent: none set. */
+  lessonTimes?: LessonTimes;
   createdAt: string;
   archivedAt?: string;
 };

@@ -3,16 +3,19 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useClientNow } from "@/lib/useClientNow";
+import { minuteOfDay, type UsualLesson } from "@/lib/lessonTimes";
 import { Avatar } from "@/components/ui";
 
-export type ScheduleStudent = {
+/** A student or a saved group, with their usual lessons. */
+export type ScheduleEntry = {
   id: string;
   name: string;
-  /** Their usual lesson days, 0 = Sunday, from the student's schedule. */
-  days: number[];
-  /** Level and game style, already worded. */
+  href: string;
+  /** From lessonTimes.ts usualLessons: a day, and a time when one is set. */
+  lessons: UsualLesson[];
+  /** Level and game style, or how many children; already worded. */
   meta: string;
-  status: { text: string; tone: string };
+  status?: { text: string; tone: string };
 };
 
 const SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -29,42 +32,61 @@ function weekOf(today: Date): Date[] {
   });
 }
 
-/** Days from today to a student's next usual lesson day, today counting as 0. */
-function daysUntil(days: number[], weekday: number): number | null {
-  if (!days.length) return null;
-  return Math.min(...days.map((d) => (d - weekday + 7) % 7));
-}
+type Row = { entry: ScheduleEntry; lesson: UsualLesson };
 
-function whenWord(offset: number, weekday: number): string {
-  if (offset === 0) return "Today";
-  if (offset === 1) return "Tomorrow";
-  return LONG[(weekday + offset) % 7];
+/** One day's lessons, earliest first; a day with no time set comes last. */
+function rowsOn(entries: ScheduleEntry[], day: number): Row[] {
+  return entries
+    .flatMap((entry) => entry.lessons.filter((l) => l.day === day).map((lesson) => ({ entry, lesson })))
+    .sort((a, b) => minuteOfDay(a.lesson.time) - minuteOfDay(b.lesson.time) || a.entry.name.localeCompare(b.entry.name));
 }
 
 /**
- * Today / This week, and the next lesson, from each student's usual lesson
- * days. Worked out in the browser, so "today" is the tutor's own day, not
- * the server's. Lesson times are not stored yet, so none are shown: nothing
- * here is made up.
+ * The next lesson from now: later today (one under way counts), then the
+ * days after. A lesson with no time set counts for its whole day.
  */
-export function ScheduleCard({ students }: { students: ScheduleStudent[] }) {
+function nextLesson(entries: ScheduleEntry[], now: Date): (Row & { offset: number }) | undefined {
+  const minute = now.getHours() * 60 + now.getMinutes();
+  for (let offset = 0; offset < 8; offset++) {
+    const rows = rowsOn(entries, (now.getDay() + offset) % 7).filter(
+      ({ lesson }) => offset > 0 || !lesson.end || minuteOfDay(lesson.end) > minute || minuteOfDay(lesson.end) < minuteOfDay(lesson.time),
+    );
+    if (rows.length) return { ...rows[0], offset };
+  }
+  return undefined;
+}
+
+/** "In 2 h 20 min", "Now", "Tomorrow 16:30", "Thursday". */
+function whenWords(offset: number, lesson: UsualLesson, now: Date): string {
+  if (offset === 0 && lesson.time) {
+    const left = minuteOfDay(lesson.time) - (now.getHours() * 60 + now.getMinutes());
+    if (left <= 0) return "Now";
+    const h = Math.floor(left / 60);
+    const m = left % 60;
+    return `In ${h ? `${h} h ` : ""}${h && !m ? "" : `${m} min`}`.trim();
+  }
+  const day = offset === 0 ? "Today" : offset === 1 ? "Tomorrow" : LONG[(now.getDay() + offset) % 7];
+  return lesson.time ? `${day} ${lesson.time}` : day;
+}
+
+/**
+ * Today / This week, and the next lesson, from each student's and group's
+ * usual lessons. Worked out in the browser, so "today" and "now" are the
+ * tutor's own, not the server's. A learner with days but no time shows the
+ * day alone: nothing here is made up.
+ */
+export function ScheduleCard({ entries }: { entries: ScheduleEntry[] }) {
   // The server cannot know the tutor's day; render nothing date-bound until mounted.
-  const today = useClientNow();
+  const now = useClientNow();
   const [view, setView] = useState<"today" | "week">("today");
   const [picked, setPicked] = useState<number | null>(null);
 
-  const anyDays = students.some((s) => s.days.length > 0);
-  const weekday = today?.getDay() ?? 0;
+  const anyLessons = entries.some((e) => e.lessons.length > 0);
+  const weekday = now?.getDay() ?? 0;
   const shownDay = view === "today" ? weekday : (picked ?? weekday);
-  const onDay = (day: number) => students.filter((s) => s.days.includes(day));
-  const rows = today ? onDay(shownDay) : [];
-
-  const next = today
-    ? students
-        .map((s) => ({ s, offset: daysUntil(s.days, weekday) }))
-        .filter((x): x is { s: ScheduleStudent; offset: number } => x.offset !== null)
-        .sort((a, b) => a.offset - b.offset || a.s.name.localeCompare(b.s.name))[0]
-    : undefined;
+  const rows = now ? rowsOn(entries, shownDay) : [];
+  const minute = now ? now.getHours() * 60 + now.getMinutes() : 0;
+  const next = now ? nextLesson(entries, now) : undefined;
 
   return (
     <>
@@ -81,12 +103,12 @@ export function ScheduleCard({ students }: { students: ScheduleStudent[] }) {
           </div>
         </div>
 
-        {view === "week" && today && (
+        {view === "week" && now && (
           <div className="v2-week" role="group" aria-label="Pick a day">
-            {weekOf(today).map((date) => {
+            {weekOf(now).map((date) => {
               const day = date.getDay();
-              const past = date < new Date(today.getFullYear(), today.getMonth(), today.getDate());
-              const count = onDay(day).length;
+              const past = date < new Date(now.getFullYear(), now.getMonth(), now.getDate());
+              const count = rowsOn(entries, day).length;
               return (
                 <button
                   key={day}
@@ -107,54 +129,58 @@ export function ScheduleCard({ students }: { students: ScheduleStudent[] }) {
         )}
 
         <div className="mt-2">
-          {!today ? (
+          {!now ? (
             <p className="t-small t-muted py-3">&nbsp;</p>
-          ) : !anyDays ? (
+          ) : !anyLessons ? (
             <p className="t-small t-muted py-3">
-              No lesson days yet. Set each student&rsquo;s usual days in their learning schedule,
-              and they show up here.
+              No lessons set yet. Add each student&rsquo;s lesson days and times on their Profile tab, and
+              they show up here.
             </p>
           ) : rows.length === 0 ? (
-            <p className="t-small t-muted py-3">
-              No lessons on {view === "today" ? "today" : LONG[shownDay]}&rsquo;s usual days.
-            </p>
+            <p className="t-small t-muted py-3">No lessons {view === "today" ? "today" : `on ${LONG[shownDay]}`}.</p>
           ) : (
-            rows.map((s) => (
-              <div key={s.id} className="v2-day-row">
-                <span className="v2-when t-small">{view === "today" ? "Today" : SHORT[shownDay]}</span>
-                <Link href={`/student/${s.id}`} className="flex min-w-0 items-center gap-3">
-                  <Avatar name={s.name} />
-                  <span className="min-w-0">
-                    <span className="block truncate font-semibold">{s.name}</span>
-                    <span className={`block truncate t-small ${s.status.tone}`}>
-                      {s.meta ? `${s.meta} · ` : ""}
-                      {s.status.text}
-                    </span>
+            rows.map(({ entry, lesson }) => {
+              const done = view === "today" && lesson.end !== undefined && minuteOfDay(lesson.end) <= minute
+                && minuteOfDay(lesson.end) > minuteOfDay(lesson.time);
+              return (
+                <div key={`${entry.id}-${lesson.day}-${lesson.time ?? ""}`} className="v2-day-row" data-past={done}>
+                  <span className="v2-when t-small">
+                    {lesson.time ? `${lesson.time} – ${lesson.end}` : view === "today" ? "Today" : SHORT[shownDay]}
                   </span>
-                </Link>
-                <Link href={`/student/${s.id}`} className="btn btn-quiet btn-sm rounded-full">
-                  Open
-                </Link>
-              </div>
-            ))
+                  <Link href={entry.href} className="flex min-w-0 items-center gap-3">
+                    <Avatar name={entry.name} />
+                    <span className="min-w-0">
+                      <span className="block truncate font-semibold">{entry.name}</span>
+                      <span className={`block truncate t-small ${entry.status?.tone ?? "t-muted"}`}>
+                        {/* The time column is hidden on a phone; there the time leads the line. */}
+                        {lesson.time && <span className="v2-when-sm">{`${lesson.time}–${lesson.end} · `}</span>}
+                        {[entry.meta, entry.status?.text].filter(Boolean).join(" · ")}
+                      </span>
+                    </span>
+                  </Link>
+                  <Link href={entry.href} className="btn btn-quiet btn-sm rounded-full">
+                    Open
+                  </Link>
+                </div>
+              );
+            })
           )}
         </div>
-        {today && anyDays && (
-          <p className="t-caption t-muted mt-2">From each student&rsquo;s usual lesson days.</p>
-        )}
       </section>
 
-      {today && next && (
+      {now && next && (
         <section className="card card-pad" aria-labelledby="next-title">
           <div className="v2-head">
             <h2 id="next-title" className="t-title">Next lesson</h2>
-            <span className="v2-pill">{whenWord(next.offset, weekday)}</span>
+            <span className="v2-pill">{whenWords(next.offset, next.lesson, now)}</span>
           </div>
           <div className="mt-3 flex items-center gap-3">
-            <Avatar name={next.s.name} size="md" />
+            <Avatar name={next.entry.name} size="md" />
             <div className="min-w-0 flex-1">
-              <p className="truncate t-subtitle font-semibold">{next.s.name}</p>
-              {next.s.meta && <p className="truncate t-small t-muted">{next.s.meta}</p>}
+              <p className="truncate t-subtitle font-semibold">{next.entry.name}</p>
+              <p className="truncate t-small t-muted">
+                {[next.lesson.time && `${next.lesson.time}–${next.lesson.end}`, next.entry.meta].filter(Boolean).join(" · ")}
+              </p>
             </div>
             <Link href="/lesson/new" className="btn btn-primary btn-sm rounded-full">
               Prepare

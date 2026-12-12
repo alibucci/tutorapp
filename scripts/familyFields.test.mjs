@@ -109,6 +109,7 @@ function everyStudentField() {
     teaching: { instructions: S("teaching") },
     memoryLog: [{ id: "c1", at: AT, studentId: "stu-x", source: "correction", write: "skill_correction", by: "tutor-x", summary: "s", reason: S("memoryLog") }],
     suggestions: [{ id: "g1", kind: "interest", key: "k", proposed: "rockets", reason: S("suggestion"), basis: "learner", source: "lesson_summary", evidence: [{ at: AT, quote: S("quote") }], state: "pending", createdAt: AT, updatedAt: AT }],
+    lessonTimes: { slots: [{ day: 2, time: "16:30" }], minutes: 45, updatedAt: AT },
   };
 }
 
