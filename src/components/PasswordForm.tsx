@@ -39,7 +39,7 @@ export function PasswordForm() {
 
   return (
     <form onSubmit={submit} className="card card-pad stack-sm">
-      <h2 className="t-title">Change your password</h2>
+      <h2 className="t-subtitle">Change your password</h2>
 
       <div className="field-group">
         <label className="block">
