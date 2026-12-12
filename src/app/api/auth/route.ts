@@ -1,9 +1,11 @@
 import { LIMIT, readJson } from "@/lib/http";
 import { NextResponse } from "next/server";
+import { setupNeeded, tutorBySignIn } from "@/lib/accountEmail";
 import {
   burnPasswordCheck,
   checkAdmin,
   clearAttempts,
+  clientIp,
   endSession,
   recordAttempt,
   startFamilySession,
@@ -11,14 +13,11 @@ import {
   tooManyAttempts,
   verifyPassword,
 } from "@/lib/auth";
-import { getStudentByUsername, getTutorByEmail } from "@/lib/store";
+import { getStudentByUsername } from "@/lib/store";
 
 /** Throttle per account and per source, so one does not mask the other. */
 function keys(request: Request, email: string): string[] {
-  const ip =
-    request.headers.get("x-forwarded-for")?.split(",")[0].trim() ??
-    request.headers.get("x-real-ip") ??
-    "unknown";
+  const ip = clientIp(request);
   const account = email.trim().toLowerCase();
   return [`pair:${account}|${ip}`, `email:${account}`, `ip:${ip}`];
 }
@@ -57,8 +56,13 @@ export async function POST(request: Request) {
     return NextResponse.json({ role: admin.role, next: "/admin" });
   }
 
-  // No @ means a username, and usernames belong to families.
-  if (!email.includes("@")) {
+  // The login the administrator gave, or the tutor's own confirmed address.
+  // A login without an @ looks like a family username; the two never share a
+  // name (loginTaken, and the family logins route), so the order is safe.
+  const tutor = await tutorBySignIn(email);
+
+  // No tutor and no @: a family's username.
+  if (!tutor && !email.includes("@")) {
     const found = await getStudentByUsername(email);
     // An archived child keeps their username, so nobody else takes it, but it
     // no longer signs anyone in.
@@ -77,7 +81,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ role: "family", next: "/me" });
   }
 
-  const tutor = await getTutorByEmail(email);
   if (!tutor || !tutor.active) burnPasswordCheck(password);
   // Same message either way: do not reveal which accounts exist.
   if (!tutor || !tutor.active || !verifyPassword(password, tutor.passwordHash)) {
@@ -97,8 +100,9 @@ export async function POST(request: Request) {
   });
   return NextResponse.json({
     role: "tutor",
-    // A tutor still on the password the admin sent goes straight to change it.
-    next: tutor.mustChangePassword ? "/account" : "/",
+    // Still on a password someone else knows, or no confirmed email yet:
+    // /welcome is the only page open to them until both are done.
+    next: setupNeeded(tutor) ? "/welcome" : "/",
   });
 }
 

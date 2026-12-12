@@ -3,6 +3,10 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { SwitchField } from "@/components/ChipChoice";
+import { LessonCycle } from "@/components/LessonCycle";
+import { lessonCycle } from "@/lib/lessonCycle";
+import { lessonTimesText } from "@/lib/lessonTimes";
 import {
   DEFAULT_LANGUAGE,
   LESSON_LANGUAGES,
@@ -17,21 +21,24 @@ export function NewLessonForm({
   students,
   groups,
   fromPlan,
+  studentId: firstStudent,
 }: {
   students: Student[];
   /** Saved groups; undefined where the feature is not open to this tutor. */
   groups?: SavedGroup[];
   /** Taught from a plan card: its children and title, filled in. */
   fromPlan?: { planId: string; cardId: string; title: string; studentIds: string[] };
+  /** Opened from a student's page: that child picked already. */
+  studentId?: string;
 }) {
   const router = useRouter();
   const [title, setTitle] = useState(fromPlan?.title ?? "");
-  const [studentId, setStudentId] = useState(fromPlan?.studentIds[0] ?? students[0]?.id ?? "");
+  const [studentId, setStudentId] = useState(fromPlan?.studentIds[0] ?? firstStudent ?? students[0]?.id ?? "");
   /** The other children, when it is a group lesson. */
   const [others, setOthers] = useState<string[]>(fromPlan?.studentIds.slice(1) ?? []);
   const [isGroup, setIsGroup] = useState((fromPlan?.studentIds.length ?? 0) > 1);
   const [newName, setNewName] = useState("");
-  const [consentFrom, setConsentFrom] = useState("");
+  const [query, setQuery] = useState("");
   const [mode, setMode] = useState<LessonMode>("online");
   const [language, setLanguage] = useState<string>(DEFAULT_LANGUAGE);
   const [busy, setBusy] = useState(false);
@@ -71,7 +78,7 @@ export function NewLessonForm({
         const res = await fetch("/api/students", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name: newName, consentFrom }),
+          body: JSON.stringify({ name: newName }),
         });
         if (!res.ok) throw new Error("Could not create the student.");
         id = ((await res.json()) as Student).id;
@@ -100,238 +107,259 @@ export function NewLessonForm({
     }
   }
 
+  const q = query.trim().toLowerCase();
+  const shown = q ? students.filter((s) => s.name.toLowerCase().includes(q)) : students;
+  const first = (name: string) => name.split(/\s+/)[0];
+  // What recording will do, said once and briefly: the facts of consent, no promise beyond them.
+  const recording = addingStudent
+    ? "Recording: your voice only - consent is set later, in the student's Settings."
+    : groupReady
+      ? noConsent.length
+        ? `Recording: no consent on file for ${noConsent.map((s) => first(s.name)).join(", ")}, so no transcript. Each child's summary comes from your debrief.`
+        : "Recording: everyone's voices, with consent on file for all of them. Only the words are kept, never the audio."
+      : selected?.recordingConsent
+        ? `Recording: both voices - ${selected.recordingConsent.grantedBy} agreed in writing. Only the words are kept, never the audio.`
+        : `Recording: your voice only - no consent on file for ${selected ? first(selected.name) : "this student"}.`;
+  const languageLabel = LESSON_LANGUAGES.find((l) => l.tag === language)?.label ?? language;
+
   return (
-    <form onSubmit={submit} className="max-w-lg space-y-6">
-      <div>
-        <h1 className="t-display">New lesson</h1>
-        <p className="t-body t-muted mt-2">
-          Thirty seconds of setup, then nothing else until the lesson ends.
-        </p>
-        {fromPlan && (
-          <p className="note note-accent mt-3">
-            From the plan: &ldquo;{fromPlan.title}&rdquo;. After the lesson the summary shows what of it you reached.
-          </p>
-        )}
-      </div>
-
-      {groups && (
-        <div className="space-y-2">
-          <span className="label">Saved groups</span>
-          {usableGroups.length ? (
-            <div className="flex flex-wrap gap-2">
-              {usableGroups.map((g) => (
-                <button
-                  key={g.id}
-                  type="button"
-                  onClick={() => pickGroup(g)}
-                  aria-pressed={pickedGroup?.id === g.id}
-                  className={`btn btn-sm ${pickedGroup?.id === g.id ? "btn-primary" : "btn-quiet"}`}
-                >
-                  {g.name}
-                </button>
-              ))}
-            </div>
-          ) : null}
-          <span className="hint">
-            <Link href="/groups" className="underline">
-              {usableGroups.length ? "Manage groups" : "Make a group"}
-            </Link>{" "}
-            - a name and the children in it, picked in one tap.
-          </span>
+    <form onSubmit={submit} className="stack-lg v2-narrow">
+      <LessonCycle stages={lessonCycle(null, "prepare")} />
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="t-display">New lesson</h1>
+          <p className="t-body t-muted mt-2">Thirty seconds of setup, then nothing else until the lesson ends.</p>
         </div>
-      )}
+        <Link href="/" className="btn btn-ghost">
+          Cancel
+        </Link>
+      </header>
 
-      <label className="block">
-        <span className="label">Student</span>
-        <select
-          value={studentId}
-          onChange={(e) => setStudentId(e.target.value)}
-          className="field"
-        >
-          {students.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
-          ))}
-          <option value="">+ New student</option>
-        </select>
-        <span className="hint">
-          Need their age, goal or interests set first?{" "}
-          <Link href="/student/new" className="underline">
-            Add the student with a full profile
-          </Link>
-          .
-        </span>
-      </label>
-
-      {!addingStudent && students.length > 1 && (
-        <div className="space-y-2">
-          <label className="choice">
-            <input
-              type="checkbox"
-              className="mt-1"
-              checked={isGroup}
-              onChange={(e) => setIsGroup(e.target.checked)}
-            />
-            <span>
-              <span className="block t-small font-medium">Group lesson</span>
-              <span className="block t-caption t-muted">
-                Several children in the room, one microphone. Each gets their own
-                summary and homework.
-              </span>
-            </span>
-          </label>
-          {isGroup && (
-            <fieldset className="space-y-1.5">
-              <legend className="label">Who else is in the lesson?</legend>
-              {students
-                .filter((s) => s.id !== studentId)
-                .map((s) => (
-                  <label key={s.id} className="flex items-center gap-2 t-small">
-                    <input
-                      type="checkbox"
-                      checked={others.includes(s.id)}
-                      onChange={(e) =>
-                        setOthers((prev) =>
-                          e.target.checked ? [...prev, s.id] : prev.filter((id) => id !== s.id),
-                        )
-                      }
-                    />
-                    {s.name}
-                  </label>
-                ))}
-            </fieldset>
+      <section className="space-y-3" aria-labelledby="who-title">
+        <div className="flex flex-wrap items-baseline justify-between gap-3">
+          <h2 id="who-title" className="t-title">
+            Who
+          </h2>
+          {groups && (
+            <Link href="/groups" className="t-small underline">
+              {usableGroups.length ? "Manage groups" : "Make a group"}
+            </Link>
           )}
         </div>
-      )}
+        {students.length > 6 && (
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Find a student"
+            aria-label="Find a student"
+            className="field"
+          />
+        )}
+        <div className="v2-who" role="radiogroup" aria-label="Who the lesson is with">
+          {usableGroups.map((g) => (
+            <button
+              key={g.id}
+              type="button"
+              role="radio"
+              aria-checked={pickedGroup?.id === g.id}
+              onClick={() => pickGroup(g)}
+              className="v2-who-card"
+            >
+              <span className="v2-who-avatar" aria-hidden>
+                {g.name.charAt(0).toUpperCase()}
+              </span>
+              <span className="min-w-0">
+                <span className="block font-semibold truncate">{g.name}</span>
+                <span className="block t-caption t-muted">Group · {g.studentIds.length} children</span>
+              </span>
+            </button>
+          ))}
+          {shown.map((s) => (
+            <button
+              key={s.id}
+              type="button"
+              role="radio"
+              aria-checked={!pickedGroup && !isGroup && studentId === s.id}
+              onClick={() => {
+                setIsGroup(false);
+                setStudentId(s.id);
+              }}
+              className="v2-who-card"
+            >
+              <span className="v2-who-avatar" aria-hidden>
+                {s.name.charAt(0).toUpperCase()}
+              </span>
+              <span className="min-w-0">
+                <span className="block font-semibold truncate">{s.name}</span>
+                <span className="block t-caption t-muted truncate">
+                  {s.lessonTimes?.slots.length ? lessonTimesText(s.lessonTimes) : "No usual time set"}
+                </span>
+              </span>
+            </button>
+          ))}
+          <button
+            type="button"
+            role="radio"
+            aria-checked={addingStudent}
+            onClick={() => {
+              setIsGroup(false);
+              setStudentId("");
+            }}
+            className="v2-who-card v2-who-new"
+          >
+            <span className="v2-who-avatar" aria-hidden>
+              +
+            </span>
+            <span className="font-semibold">New student</span>
+          </button>
+        </div>
+        {q && shown.length === 0 && <p className="t-small t-muted">No student called &ldquo;{query}&rdquo;.</p>}
 
-      {addingStudent ? (
-        <>
+        {!addingStudent && students.length > 1 && (
+          <div className="space-y-2">
+            <SwitchField
+              label="More than one child"
+              hint="Several children in the room, one microphone. Each gets their own summary and homework."
+              checked={isGroup}
+              onChange={setIsGroup}
+            />
+            {isGroup && (
+              <fieldset className="space-y-1.5 pl-14">
+                <legend className="label">Who else is in the lesson with {selected ? first(selected.name) : "them"}?</legend>
+                {students
+                  .filter((s) => s.id !== studentId)
+                  .map((s) => (
+                    <label key={s.id} className="flex items-center gap-2 t-small">
+                      <input
+                        type="checkbox"
+                        checked={others.includes(s.id)}
+                        onChange={(e) =>
+                          setOthers((prev) => (e.target.checked ? [...prev, s.id] : prev.filter((id) => id !== s.id)))
+                        }
+                      />
+                      {s.name}
+                    </label>
+                  ))}
+              </fieldset>
+            )}
+          </div>
+        )}
+
+        {addingStudent && (
           <label className="block">
             <span className="label">Name</span>
-            <input
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
-              placeholder="Aigerim"
-              required
-              className="field"
-            />
-          </label>
-
-          <label className="block">
-            <span className="label">
-              Who agreed to recording
-            </span>
-            <input
-              value={consentFrom}
-              onChange={(e) => setConsentFrom(e.target.value)}
-              placeholder="Their name - e.g. Li Na (mother)"
-              className="field"
-            />
+            <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Aigerim" required className="field" />
             <span className="hint">
-              Fill this in only once you hold written consent. Left blank, only
-              your own voice is ever recorded.
+              Just the name for now.{" "}
+              <Link href="/student/new" className="underline">
+                Add the student with a full profile
+              </Link>{" "}
+              instead, if you know more.
             </span>
           </label>
-        </>
-      ) : groupReady ? (
-        <p className={`note ${noConsent.length ? "note-quiet" : "note-accent"}`}>
-          {noConsent.length
-            ? `No consent on file for ${noConsent.map((s) => s.name).join(", ")}, so there will be no transcript. Each child's summary comes from your debrief.`
-            : "Everyone's voices will be recorded - consent on file for all of them."}
-        </p>
-      ) : (
-        selected && (
-          <p
-            className={`note ${
-              selected.recordingConsent ? "note-accent" : "note-quiet"
-            }`}
-          >
-            {selected.recordingConsent
-              ? `Both voices will be recorded - ${selected.recordingConsent.grantedBy} agreed to it.`
-              : "No consent on file, so only your voice will be recorded."}
+        )}
+
+        <p className="t-small t-muted v2-recording-line">{recording}</p>
+      </section>
+
+      <section className="space-y-3" aria-labelledby="what-title">
+        <h2 id="what-title" className="t-title">
+          What
+        </h2>
+        <label className="block">
+          <span className="sr-only">Lesson title</span>
+          <input
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="e.g. The lost kite - past simple"
+            required
+            className="field v2-name-field"
+          />
+        </label>
+        {fromPlan ? (
+          <p className="hint">
+            From the plan: &ldquo;{fromPlan.title}&rdquo;. After the lesson the summary shows what of it you reached.
           </p>
-        )
-      )}
-
-      <label className="block">
-        <span className="label">Lesson</span>
-        <input
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          placeholder="Fractions - Tuesday"
-          required
-          className="field"
-        />
-      </label>
-
-      <label className="block">
-        <span className="label">
-          Language of the lesson
-        </span>
-        <select
-          value={language}
-          onChange={(e) => setLanguage(e.target.value)}
-          className="field"
-        >
-          {LESSON_LANGUAGES.map((l) => (
-            <option key={l.tag} value={l.tag}>
-              {l.label}
-            </option>
-          ))}
-        </select>
-        <span className="hint">
-          Set this correctly - everything downstream is built on the transcript.
-          Browser support varies by language; check the live transcript moves
-          before you rely on a lesson.
-        </span>
-      </label>
+        ) : (
+          <p className="hint">
+            Teaching from your own materials? Just give it a title.
+            {groups && (
+              <>
+                {" "}Or start from{" "}
+                <Link href="/plans" className="underline">
+                  a learning plan
+                </Link>{" "}
+                or{" "}
+                <Link href="/library" className="underline">
+                  the Lesson library
+                </Link>
+                .
+              </>
+            )}
+          </p>
+        )}
+      </section>
 
       {/* A group is always in the room: online, their voices are not heard. */}
       {!groupReady && (
-      <fieldset className="space-y-2">
-        <legend className="label">Setting</legend>
-        {[
-          {
-            value: "online" as const,
-            label: "Online lesson",
-            hint: "Your mic is already isolated. Nothing extra to configure.",
-          },
-          {
-            value: "classroom" as const,
-            label: "Physical classroom",
-            hint: "Only speech close to your phone is sent to be written down - the rest of the room is left out. Audio is never saved.",
-          },
-        ].map((option) => (
-          <label
-            key={option.value}
-            className={`choice ${mode === option.value ? "choice-on" : ""}`}
-          >
-            <input
-              type="radio"
-              name="mode"
-              className="mt-1"
-              checked={mode === option.value}
-              onChange={() => setMode(option.value)}
-            />
-            <span>
-              <span className="block t-small font-medium">{option.label}</span>
-              <span className="block t-caption t-muted">{option.hint}</span>
-            </span>
-          </label>
-        ))}
-      </fieldset>
+        <section className="space-y-3" aria-labelledby="where-title">
+          <h2 id="where-title" className="t-title">
+            Where
+          </h2>
+          <div className="v2-where" role="radiogroup" aria-label="Where the lesson is">
+            {[
+              { value: "online" as const, label: "Online", hint: "On a video call." },
+              { value: "classroom" as const, label: "In the room", hint: "Together in the same room, with your phone or laptop near you." },
+            ].map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                role="radio"
+                aria-checked={mode === option.value}
+                onClick={() => setMode(option.value)}
+                className="v2-who-card v2-where-card"
+              >
+                <span>
+                  <span className="block font-semibold">{option.label}</span>
+                  <span className="block t-caption t-muted">{option.hint}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+        </section>
       )}
 
-      {error && <p className="note note-warn">{error}</p>}
+      <details className="t-small v2-more">
+        <summary>Lesson in {languageLabel} · change</summary>
+        <label className="block mt-3">
+          <span className="label">Language of the lesson</span>
+          <select value={language} onChange={(e) => setLanguage(e.target.value)} className="field">
+            {LESSON_LANGUAGES.map((l) => (
+              <option key={l.tag} value={l.tag}>
+                {l.label}
+              </option>
+            ))}
+          </select>
+          <span className="hint">
+            Set this correctly - everything downstream is built on the transcript. Browser support varies by
+            language; check the live transcript moves before you rely on a lesson.
+          </span>
+        </label>
+      </details>
 
-      <button
-        type="submit"
-        disabled={busy || (isGroup && !groupReady)}
-        className="btn btn-primary"
-      >
-        {busy ? "Creating..." : "Set up the mic"}
-      </button>
+      {error && (
+        <p className="note note-warn" role="alert">
+          {error}
+        </p>
+      )}
+
+      <div className="v2-form-actions">
+        <span className="t-small t-muted">Nothing records until you press Start on the next screen.</span>
+        <button type="submit" disabled={busy || (isGroup && !groupReady)} className="btn btn-primary btn-lg">
+          {busy ? "Creating..." : "Set up the mic"}
+        </button>
+      </div>
     </form>
   );
 }

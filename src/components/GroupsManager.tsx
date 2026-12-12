@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { LessonTimesFields, timesComplete, timesDraftOf, timesOf } from "@/components/LessonTimesFields";
 import { api } from "@/lib/api";
+import { lessonTimesText } from "@/lib/lessonTimes";
 import { GROUP_MAX, GROUP_MIN, GROUP_NAME_MAX, GROUP_OBJECTIVES_MAX } from "@/lib/groupRules";
 import { groupMembers } from "@/lib/roster";
 import type { StudentGroup } from "@/lib/types";
@@ -58,6 +60,7 @@ export function GroupsManager({ groups, students }: { groups: StudentGroup[]; st
                       </span>
                     ))}
                   </span>
+                  {g.lessonTimes && <span className="block t-caption t-muted mt-1">{lessonTimesText(g.lessonTimes)}</span>}
                   {g.objectives && <span className="block t-caption t-muted mt-1">Together: {g.objectives}</span>}
                   {g.studentIds.length < GROUP_MIN && (
                     <span className="tag tag-warn mt-1">
@@ -147,6 +150,7 @@ function GroupForm({
 }) {
   const [name, setName] = useState(group?.name ?? "");
   const [objectives, setObjectives] = useState(group?.objectives ?? "");
+  const [times, setTimes] = useState(() => timesDraftOf(group?.lessonTimes));
   const [ids, setIds] = useState<string[]>(
     (group?.studentIds ?? []).filter((id) => students.some((s) => s.id === id)),
   );
@@ -175,7 +179,7 @@ function GroupForm({
       className="stack"
       onSubmit={(e) => {
         e.preventDefault();
-        void save({ name, studentIds: ids, objectives });
+        void save({ name, studentIds: ids, objectives, lessonTimes: timesOf(times) });
       }}
     >
       <label className="block">
@@ -203,6 +207,7 @@ function GroupForm({
           What the group works on together. Each child&apos;s own needs stay on their page.
         </span>
       </label>
+      <LessonTimesFields draft={times} onChange={setTimes} legend="When the group meets (optional)" />
       <fieldset className="space-y-1.5">
         <legend className="label">
           Children ({GROUP_MIN} to {GROUP_MAX})
@@ -223,7 +228,7 @@ function GroupForm({
       {tooMany && <p className="note note-warn">At most {GROUP_MAX} children in a group.</p>}
       {error && <p className="note note-warn">{error}</p>}
       <div className="flex flex-wrap gap-2">
-        <button type="submit" className="btn btn-primary" disabled={busy || tooFew || tooMany || !name.trim()}>
+        <button type="submit" className="btn btn-primary" disabled={busy || tooFew || tooMany || !name.trim() || !timesComplete(times)}>
           {busy ? "Saving…" : group ? "Save" : "Make the group"}
         </button>
         {onCancel && (

@@ -42,6 +42,8 @@ export async function sendEmail(message: {
   subject: string;
   text: string;
   html: string;
+  /** Extra mail headers, such as one that keeps Gmail from threading. */
+  headers?: Record<string, string>;
 }): Promise<boolean> {
   if (!canEmail() || !deliverable(message.to)) return false;
   try {

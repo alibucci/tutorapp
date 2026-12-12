@@ -37,8 +37,10 @@ npm run dev
 ```
 
 Sign in at `/login` with the superadmin credentials from `.env.local`. Create a
-tutor and sign in with the one-time password it shows. As that tutor, add a
-student and start a lesson. Nobody can sign themselves up.
+tutor and open the sign-in link it shows: choose a password, then an email. In
+development the confirmation link is printed in the server's console rather
+than mailed. As that tutor, add a student and start a lesson. Nobody can sign
+themselves up.
 
 | Command | Does |
 |---|---|
@@ -81,7 +83,7 @@ call, appended by `src/lib/usage.ts`.
 | | Gets in by | Sees |
 |---|---|---|
 | **Superadmin** `(admin)` | credentials in `.env.local` | tutors and their students; creates, suspends and resets tutors |
-| **Tutor** `(tutor)` | email + password from the superadmin | only their own students and lessons |
+| **Tutor** `(tutor)` | a link from the superadmin, then their own password; login or confirmed email | only their own students and lessons |
 | **Family** `(family)` `/me`, `/family` | one username + password, shared by child and parent | the child's homework and goals; the parent's notes |
 | **By link** `(guest)` `/s/[key]`, `/p/[key]` | a private link each | the same pages, no password |
 
@@ -91,8 +93,15 @@ call, appended by `src/lib/usage.ts`.
   suspending a tutor or resetting a sign-in takes effect on the next click.
 - **A family session has its own cookie.** Tutor pages read only the staff
   cookie, so a child's login cannot reach a tutor screen.
-- **Passwords are generated readable** (`k7mp-q2xr-h9td`), because they get
-  typed on phones.
+- **Nobody hands a tutor a password.** The superadmin gets a one-time link
+  (72 hours); the tutor chooses a password and confirms an email, and until
+  both are done the session opens only `/welcome` (`getSession` returns null).
+  The confirmed email resets a forgotten password (a one-hour link) and signs
+  in alongside the login, which never changes because the release lists name
+  tutors by it. A login is a short name (`anna.k`) or an address; a short one
+  never matches a family username, since both go in the same sign-in box. Links are kept only as hashes.
+- **Family passwords are generated readable** (`k7mp-q2xr-h9td`), because they
+  get typed on phones.
 - **Private links show only what the family may see,** and can be replaced.
 - **Fields are whitelisted.** API routes accept an explicit list of fields, so
   no request can write consent or capture mode directly. Consent has its own

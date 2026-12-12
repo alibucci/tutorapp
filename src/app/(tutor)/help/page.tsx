@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { HelpVideo } from "@/components/HelpVideo";
+import { WriteToUs } from "@/components/WriteToUs";
 import { requireSession } from "@/lib/auth";
 import { CORE_CHAPTERS, CORE_FILM, clock, helpFor } from "@/lib/help";
 import { helpAccess } from "@/lib/helpAccess";
+import { isSupportKind } from "@/lib/support";
 
 export const metadata = { title: "Help" };
 
@@ -10,8 +12,10 @@ export const metadata = { title: "Help" };
  * Help opens on the whole lesson cycle: the one film every tutor should see.
  * Signed-in tutors only (the layout and /api/auth/media both check).
  */
-export default async function HelpPage() {
+export default async function HelpPage({ searchParams }: { searchParams: Promise<{ write?: string }> }) {
   const first = helpFor(await helpAccess(await requireSession()))[0];
+  // Home's "Contact support" and "Share a suggestion" open the form on the right kind.
+  const { write } = await searchParams;
 
   return (
     <article className="space-y-6">
@@ -51,6 +55,8 @@ export default async function HelpPage() {
         </span>
         <span aria-hidden className="t-muted">→</span>
       </Link>
+
+      <WriteToUs key={write ?? ""} initialKind={isSupportKind(write) ? write : "problem"} />
     </article>
   );
 }

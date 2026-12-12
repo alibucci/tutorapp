@@ -66,9 +66,9 @@ export type RankedSuggestion = {
 
 export type RankedSuggestions = {
   items: RankedSuggestion[];
-  /** Pending but no longer actionable: counted for the Profile tab link, never listed. */
+  /** Pending but no longer actionable: counted for the settings link, never listed. */
   stale: number;
-  /** Dismissed already: kept on the Profile tab to bring back, never repeated here. */
+  /** Dismissed already: kept in the settings to bring back, never repeated here. */
   dismissed: number;
   /** Ranked but over the card's limit. */
   more: number;
@@ -103,7 +103,7 @@ function profileItem(s: SuggestionView, studentId: string, copilotOpen: boolean)
         ? "Your words in one debrief; nothing has been changed on the profile."
         : "Heard in one lesson; it may be a one-off.",
     timing: urgency === 2 ? "Worth deciding before you plan" : "When you have a moment",
-    href: `${tabHref(studentId, "profile")}#suggestions`,
+    href: `${tabHref(studentId, "settings")}#suggestions`,
     ...(copilotOpen && { copilotHref: copilotHref(studentId) }),
     suggestion: s,
     urgency,
@@ -154,7 +154,7 @@ function stepItem(step: SuggestedStep & { kind: StepKind }, studentId: string, c
 
 /**
  * Both queues as one ranked list. The tutor's own decisions are not reordered
- * silently: a stale suggestion is left to the Profile tab with its reason, and
+ * silently: a stale suggestion is left to the settings with its reason, and
  * a dismissed one stays there too, never coming back here on the same
  * evidence (suggestions.ts `raiseSuggestions` does that part).
  */

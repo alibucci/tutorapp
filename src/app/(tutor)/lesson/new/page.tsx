@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 export default async function NewLessonPage({
   searchParams,
 }: {
-  searchParams: Promise<{ plan?: string; card?: string }>;
+  searchParams: Promise<{ plan?: string; card?: string; student?: string }>;
 }) {
   const session = await requireSession();
   const students = await listStudents(session.id);
@@ -25,7 +25,7 @@ export default async function NewLessonPage({
     : undefined;
 
   // Started from a plan card: the children and the title come from the plan.
-  const { plan: planId, card: cardId } = await searchParams;
+  const { plan: planId, card: cardId, student: picked } = await searchParams;
   let fromPlan: { planId: string; cardId: string; title: string; studentIds: string[] } | undefined;
   if (open && planId && cardId) {
     const found = await planFor(planId);
@@ -35,5 +35,7 @@ export default async function NewLessonPage({
       fromPlan = { planId, cardId, title: card.topic, studentIds: kids.map((k) => k.id) };
     }
   }
-  return <NewLessonForm students={students} groups={groups} fromPlan={fromPlan} />;
+  // From a student's page: that child, picked already - only if they are this tutor's own.
+  const studentId = students.find((s) => s.id === picked && !s.archivedAt)?.id;
+  return <NewLessonForm students={students} groups={groups} fromPlan={fromPlan} studentId={studentId} />;
 }

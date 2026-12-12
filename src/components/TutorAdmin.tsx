@@ -3,14 +3,15 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { useIssuePassword } from "@/components/IssuedPasswords";
+import { useIssueLink } from "@/components/IssuedLinks";
 
 type Row = {
   id: string;
   email: string;
   name: string;
   active: boolean;
-  mustChangePassword: boolean;
+  /** Where the account stands, if it is not the tutor's own yet. */
+  status: string | null;
   students: number;
 };
 
@@ -22,7 +23,7 @@ export function TutorAdmin({ tutors }: { tutors: Row[] }) {
   const [error, setError] = useState<string | null>(null);
   /** A reset or suspension that was refused: it has no form to show it in. */
   const [listError, setListError] = useState<string | null>(null);
-  const issuePassword = useIssuePassword();
+  const issueLink = useIssueLink();
 
   async function create(e: React.FormEvent) {
     e.preventDefault();
@@ -36,17 +37,26 @@ export function TutorAdmin({ tutors }: { tutors: Row[] }) {
         body: JSON.stringify({ name, email }),
       });
       const body = (await res.json().catch(() => ({}))) as {
+        id?: string;
         email?: string;
-        password?: string;
+        name?: string;
+        link?: string;
+        expiresAt?: string;
         error?: string;
       };
-      if (!res.ok || !body.email || !body.password) {
+      if (!res.ok || !body.id || !body.email || !body.link || !body.expiresAt) {
         // No refresh here: if this browser has since signed in as someone
         // else, a refresh would leave the page and take the reason with it.
         setError(body.error ?? "Could not create the account.");
         return;
       }
-      issuePassword({ email: body.email, password: body.password });
+      issueLink({
+        tutorId: body.id,
+        name: body.name ?? name,
+        login: body.email,
+        link: body.link,
+        expiresAt: body.expiresAt,
+      });
       setName("");
       setEmail("");
       router.refresh();
@@ -66,16 +76,23 @@ export function TutorAdmin({ tutors }: { tutors: Row[] }) {
         body: JSON.stringify(payload),
       });
       const body = (await res.json().catch(() => ({}))) as {
-        password?: string;
+        link?: string;
+        expiresAt?: string;
         error?: string;
       };
       if (!res.ok) {
         setListError(body.error ?? "That did not work. Try again.");
         return;
       }
-      if (body.password) {
+      if (body.link && body.expiresAt) {
         const row = tutors.find((t) => t.id === id);
-        issuePassword({ email: row?.email ?? "", password: body.password });
+        issueLink({
+          tutorId: id,
+          name: row?.name ?? "",
+          login: row?.email ?? "",
+          link: body.link,
+          expiresAt: body.expiresAt,
+        });
       }
       router.refresh();
     } catch {
@@ -98,16 +115,25 @@ export function TutorAdmin({ tutors }: { tutors: Row[] }) {
             />
           </label>
           <label className="block">
-            <span className="label">Email</span>
+            <span className="label">Login</span>
             <input
-              type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
               required
               className="field"
             />
+            <span className="hint">
+              A short name like anna.k, or an email. It never changes; they add their own email after signing in.
+            </span>
           </label>
         </div>
+        <p className="t-small t-muted">
+          You get a link to send them. They choose their own password and
+          confirm their own email - nobody else ever knows the password.
+        </p>
         {error && <p className="note note-warn">{error}</p>}
         <button disabled={busy} className="btn btn-primary">
           {busy ? "Creating…" : "Create account"}
@@ -139,15 +165,23 @@ export function TutorAdmin({ tutors }: { tutors: Row[] }) {
                 <span className="block truncate t-caption t-muted">
                   {tutor.email} &middot; {tutor.students}{" "}
                   {tutor.students === 1 ? "student" : "students"}
-                  {tutor.mustChangePassword && " · password not changed yet"}
+                  {tutor.status && ` · ${tutor.status}`}
                 </span>
               </Link>
               <span className="flex shrink-0 gap-2">
                 <button
-                  onClick={() => void patch(tutor.id, { resetPassword: true })}
+                  onClick={() => {
+                    if (
+                      window.confirm(
+                        `Make a new sign-in link for ${tutor.name}? Their current password and any earlier link stop working, and they are signed out everywhere until they use it.`,
+                      )
+                    ) {
+                      void patch(tutor.id, { resetPassword: true });
+                    }
+                  }}
                   className="btn btn-quiet t-caption"
                 >
-                  Reset password
+                  New sign-in link
                 </button>
                 <button
                   onClick={() => void patch(tutor.id, { active: !tutor.active })}

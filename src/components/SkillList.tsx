@@ -13,11 +13,11 @@ import {
   type SkillStatus,
 } from "@/lib/types";
 
-/** Amber needs work, blue is on its way, green is done - the app-wide code. */
+/** Amber needs work, blue is on its way, green is done - the app-wide code, as a dot. */
 const TAG: Record<SkillStatus, string> = {
-  struggling: "tag-warn",
-  improving: "tag-info",
-  solid: "tag-done",
+  struggling: "v2-state-warn",
+  improving: "v2-state-info",
+  solid: "v2-state-done",
 };
 
 /**
@@ -27,11 +27,11 @@ const TAG: Record<SkillStatus, string> = {
  * "Introduced") only confused the reading.
  */
 const STATE_TAG: Record<LearningState, string> = {
-  insufficient_evidence: "tag-quiet",
-  introduced: "tag-quiet",
-  needs_practice: "tag-warn",
-  developing: "tag-info",
-  demonstrated_strength: "tag-done",
+  insufficient_evidence: "v2-state-quiet",
+  introduced: "v2-state-quiet",
+  needs_practice: "v2-state-warn",
+  developing: "v2-state-info",
+  demonstrated_strength: "v2-state-done",
 };
 
 const DATE = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
@@ -43,6 +43,11 @@ function stateDetail(a: Assessment): string {
 }
 
 /**
+ * One row per topic: the name and its state, a tap opens what stands behind
+ * it (UI/UX V2, Progress) - the note, the practice, the counts and, on the
+ * tutor's page, where the state comes from and the corrections. Closed by
+ * default, so the list reads at a glance.
+ *
  * `correct`: on the tutor's student page, each skill opens onto where its
  * state comes from (learningMemory.ts) and the tutor's corrections.
  * `open`: the skill a link asked about (the Overview's "why"), shown open.
@@ -77,12 +82,13 @@ export function SkillList({
         return (
           <li
             key={skill.id ?? skill.topic}
-            // An anchor only where links point at it: the Learning tab.
+            // An anchor only where links point at it: the Progress tab.
             id={memory && skill.id ? skillAnchor(skill.id) : undefined}
-            className="px-4 py-3.5 scroll-mt-20"
+            className="scroll-mt-20"
           >
-            <div className="flex items-center justify-between gap-3">
-              <span className="min-w-0 font-semibold">
+            <details className="v2-topic" open={Boolean(open && skill.id === open)}>
+            <summary>
+              <span className="min-w-0 flex-1 font-semibold">
                 {skill.topic}
                 {memory && (skill.area || skill.parent) && (
                   <span className="block t-caption t-muted font-normal">
@@ -91,16 +97,20 @@ export function SkillList({
                 )}
               </span>
               {assessed ? (
-                <span className={`tag ${STATE_TAG[assessed.state]}`} title={`${assessed.why} (rules v${assessed.rulesVersion})`}>
+                <span className={`v2-state ${STATE_TAG[assessed.state]}`} title={`${assessed.why} (rules v${assessed.rulesVersion})`}>
                   {LEARNING_STATE_LABEL[assessed.state]}
                 </span>
               ) : (
-                <span className={`tag ${TAG[skill.status]}`}>
+                <span className={`v2-state ${TAG[skill.status]}`}>
                   {SKILL_STATUS_LABEL[skill.status]}
                 </span>
               )}
-            </div>
-            <p className="t-small t-muted mt-1">{skill.note}</p>
+              <svg className="v2-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </summary>
+            <div className="v2-topic-body">
+            <p className="t-small t-muted">{skill.note}</p>
             {skill.practice && (
               <p className="t-small mt-1.5">
                 {/* With the memory shown, a recommendation is labelled as one, apart from the facts around it. */}
@@ -134,6 +144,8 @@ export function SkillList({
                 editable={correct.editable}
                 open={Boolean(open && skill.id === open)}
               />}
+            </div>
+            </details>
           </li>
         );
       })}

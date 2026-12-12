@@ -7,7 +7,9 @@ import {
 } from "crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { setupNeeded } from "./accountEmail";
 import { getStudent, getTutor } from "./store";
+import type { Tutor } from "./types";
 
 /**
  * Sessions.
@@ -139,28 +141,54 @@ export async function endSession(): Promise<void> {
  *
  * Admin sessions need no lookup - those credentials live in the environment.
  */
-export async function getSession(): Promise<Session | null> {
+async function readStaffSession(): Promise<{ session: Session; tutor: Tutor | null } | null> {
   let session: Session | null;
   try {
     session = decode((await cookies()).get(COOKIE)?.value);
   } catch {
     return null;
   }
-  if (!session || session.role !== "tutor") return session;
+  if (!session) return null;
+  if (session.role !== "tutor") return { session, tutor: null };
 
   const tutor = await getTutor(session.id);
   if (!tutor || !tutor.active || tutor.tokenVersion !== session.v) return null;
 
   // The name can change under an old cookie; trust the record.
-  return { ...session, name: tutor.name };
+  return { session: { ...session, name: tutor.name }, tutor };
+}
+
+/**
+ * The signed-in administrator or tutor, for every page and API route.
+ *
+ * A tutor still without their own password or a confirmed email gets null
+ * here, the same as nobody: everything fails closed in one place, and only
+ * /welcome and the few routes it uses (through getSetupSession) let them in.
+ */
+export async function getSession(): Promise<Session | null> {
+  const found = await readStaffSession();
+  if (!found) return null;
+  if (found.tutor && setupNeeded(found.tutor)) return null;
+  return found.session;
+}
+
+/**
+ * A tutor's session whatever is left to set up, for /welcome and the routes
+ * it calls. The tutor record comes with it, re-read just now.
+ */
+export async function getSetupSession(): Promise<{ session: Session; tutor: Tutor } | null> {
+  const found = await readStaffSession();
+  return found?.tutor ? { session: found.session, tutor: found.tutor } : null;
 }
 
 // --- guards, used next to the data rather than in proxy.ts -----------------
 
 export async function requireSession(): Promise<Session> {
   const session = await getSession();
-  if (!session) redirect("/login");
-  return session;
+  if (session) return session;
+  // Signed in, but not finished: the one page they may see.
+  if (await getSetupSession()) redirect("/welcome");
+  redirect("/login");
 }
 
 export async function requireAdmin(): Promise<Session> {
@@ -295,9 +323,15 @@ export { MIN_PASSWORD_LENGTH } from "./auth-constants";
  *   out - a strict per-account limit let anyone do that with ten bad tries.
  * - `ip` slows trying many accounts from one place, and stays loose because a
  *   whole school behind one NAT shares an address.
+ *
+ * And two for the links that set a password:
+ * - `forgot` (one account) caps reset emails, so nobody can fill a tutor's
+ *   inbox with them.
+ * - `link` (one address) slows anyone trying made-up links. A link holds 256
+ *   random bits, so this is about the noise, not the odds.
  */
 const WINDOW_MS = 15 * 60 * 1000;
-const LIMITS: Record<string, number> = { pair: 10, email: 50, ip: 60 };
+const LIMITS: Record<string, number> = { pair: 10, email: 50, ip: 60, forgot: 5, link: 30 };
 const attempts = new Map<string, number[]>();
 
 function limitFor(key: string): number {
@@ -331,6 +365,15 @@ export function recordAttempt(key: string): void {
     }
   }
   attempts.set(key, [...(attempts.get(key) ?? []).filter((t) => now - t < WINDOW_MS), now]);
+}
+
+/** The caller's address, as the proxy in front of the app passes it on. */
+export function clientIp(request: Request): string {
+  return (
+    request.headers.get("x-forwarded-for")?.split(",")[0].trim() ??
+    request.headers.get("x-real-ip") ??
+    "unknown"
+  );
 }
 
 export function clearAttempts(key: string): void {

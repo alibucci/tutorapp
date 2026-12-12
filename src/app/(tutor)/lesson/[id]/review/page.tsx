@@ -5,6 +5,8 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ChangeStudent } from "@/components/ChangeStudent";
 import { DeleteLesson } from "@/components/DeleteLesson";
+import { LessonCycle } from "@/components/LessonCycle";
+import { lessonCycle } from "@/lib/lessonCycle";
 import { HomeworkPanel } from "@/components/HomeworkPanel";
 import { redoState } from "@/lib/redo";
 import { ParentMessagePanel } from "@/components/ParentMessagePanel";
@@ -66,9 +68,11 @@ export default async function ReviewPage({
   // An adult has no parent to write to: two steps, not three.
   const parent = hasParent(student);
   const steps = [
-    { href: "#summary", label: "Summary", done: Boolean(lesson.summary) },
-    { href: "#homework", label: "Homework", done: homeworkSent },
-    ...(parent ? [{ href: "#parent", label: "Parent", done: messageSent }] : []),
+    { href: "#summary", label: "Summary", done: Boolean(lesson.summary), doneText: "written", waitText: "not written yet" },
+    { href: "#homework", label: "Homework", done: homeworkSent, doneText: "sent", waitText: "not sent yet" },
+    ...(parent
+      ? [{ href: "#parent", label: "Parent message", done: messageSent, doneText: "copied", waitText: "not copied yet" }]
+      : []),
   ];
   const next = steps.findIndex((s) => !s.done);
   // The parent's page shows approved weekly notes and nothing else: before the
@@ -84,6 +88,7 @@ export default async function ReviewPage({
 
   return (
     <div className="stack-lg">
+      {!practice && <LessonCycle stages={lessonCycle(lesson, "assign")} />}
       <header className="flex items-center gap-2 -ml-3">
         <Link
           href={student ? `/student/${student.id}` : "/"}
@@ -107,23 +112,17 @@ export default async function ReviewPage({
         </span>
       </header>
 
-      {!practice && <ChangeStudent {...await moveOptions(lesson, student)} />}
-
+      {/* Each part's own state, one line, not a second numbered strip: the
+          lesson's five steps above are the only progress the page shows. */}
       {!practice && (
-      <nav
-        aria-label="Steps"
-        className="steps sticky top-0 z-[5] -mx-4 border-b border-line bg-background px-4 py-3"
-      >
-        {steps.map((step, i) => (
-          <a
-            key={step.href}
-            href={step.href}
-            className={`step ${step.done ? "step-done" : i === next ? "step-next" : ""}`}
-          >
-            {i + 1} {step.label}
-          </a>
-        ))}
-      </nav>
+        <nav aria-label="This lesson's parts" className="v2-part-states">
+          {steps.map((step, i) => (
+            <a key={step.href} href={step.href} className={step.done ? "v2-part-done" : i === next ? "v2-part-next" : ""}>
+              <span aria-hidden>{step.done ? "✓" : "•"}</span> {step.label}{" "}
+              <span className="t-muted font-normal">{step.done ? step.doneText : step.waitText}</span>
+            </a>
+          ))}
+        </nav>
       )}
 
       {!practice && lesson.debrief.length === 0 && (
@@ -370,7 +369,10 @@ export default async function ReviewPage({
         </p>
       )}
 
-      <DeleteLesson lessonId={lesson.id} backHref={`/student/${student.id}`} />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        {!practice && <ChangeStudent {...await moveOptions(lesson, student)} quiet />}
+        <DeleteLesson lessonId={lesson.id} backHref={`/student/${student.id}`} />
+      </div>
     </div>
   );
 }

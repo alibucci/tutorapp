@@ -16,6 +16,7 @@ import type {
 import type { Resource, ResourceText } from "./types";
 import type { CardRevisions } from "./slideRevisions";
 import type { LiveSession } from "./liveSession";
+import type { SupportMessage } from "./support";
 
 /**
  * File-backed store. One JSON file per record, plus homework pictures.
@@ -35,10 +36,11 @@ const COPILOT_DIR = path.join(DATA_DIR, "copilot");
 const AGENCY_DIR = path.join(DATA_DIR, "agencies");
 const AUDIT_DIR = path.join(DATA_DIR, "audit");
 const LIVE_SESSION_DIR = path.join(DATA_DIR, "live-sessions");
+const SUPPORT_DIR = path.join(DATA_DIR, "support");
 
 async function ensureDirs() {
   await Promise.all(
-    [LESSON_DIR, STUDENT_DIR, TUTOR_DIR, REPORT_DIR, IMAGE_DIR, GROUP_DIR, PLAN_DIR, PLAN_IMAGE_DIR, COPILOT_DIR, AGENCY_DIR, LIVE_SESSION_DIR].map((d) =>
+    [LESSON_DIR, STUDENT_DIR, TUTOR_DIR, REPORT_DIR, IMAGE_DIR, GROUP_DIR, PLAN_DIR, PLAN_IMAGE_DIR, COPILOT_DIR, AGENCY_DIR, LIVE_SESSION_DIR, SUPPORT_DIR].map((d) =>
       fs.mkdir(d, { recursive: true }),
     ),
   );
@@ -580,6 +582,20 @@ export async function listGroupLessons(): Promise<Lesson[]> {
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
+// --- "Write to us" messages (support.ts) -----------------------------------
+
+export async function saveSupportMessage(message: SupportMessage): Promise<SupportMessage> {
+  await ensureDirs();
+  await writeJson(path.join(SUPPORT_DIR, `${message.id}.json`), message);
+  return message;
+}
+
+/** Newest first; one tutor's only when a tutor is named. */
+export async function listSupportMessages(tutorId?: string): Promise<SupportMessage[]> {
+  const rows = await readAll<SupportMessage>(SUPPORT_DIR);
+  return rows.filter((m) => !tutorId || m.tutorId === tutorId).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
 // --- parent reports --------------------------------------------------------
 
 export async function saveReport(report: ParentReport): Promise<ParentReport> {
@@ -607,7 +623,7 @@ export async function listReports(studentId?: string): Promise<ParentReport[]> {
 // --- saved groups ----------------------------------------------------------
 
 export async function createGroup(
-  input: Pick<StudentGroup, "tutorId" | "name" | "studentIds" | "objectives" | "membership">,
+  input: Pick<StudentGroup, "tutorId" | "name" | "studentIds" | "objectives" | "membership" | "lessonTimes">,
 ): Promise<StudentGroup> {
   await ensureDirs();
   const group: StudentGroup = { id: randomUUID(), ...input, createdAt: new Date().toISOString() };

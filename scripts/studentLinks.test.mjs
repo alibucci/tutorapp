@@ -26,21 +26,22 @@ test("the child's plan link is reachable from the page it belongs to", () => {
   assert.match(href, /^\/plans\/pl-3$/);
 });
 
-test("the four sections are profile and the evidence and history behind it", () => {
+test("the sections reach the profile and the evidence and history behind it", () => {
   // F14-T02 asks the page to reach profile, evidence, learning states and
-  // actual lesson history: evidence and states are the Learning section.
+  // actual lesson history: evidence and states are the Progress tab, history
+  // is Materials, and the profile is in the settings (UI/UX V2).
   assert.deepEqual(
     STUDENT_TABS.map((t) => t.id),
-    ["overview", "learning", "history", "profile"],
+    ["overview", "progress", "materials"],
   );
-  assert.equal(tabHref("stu-1", "profile"), "/student/stu-1?tab=profile");
-  assert.equal(tabHref("stu-1", "history"), "/student/stu-1?tab=history");
-  assert.equal(tabHref("stu-1", "learning"), "/student/stu-1?tab=learning");
+  assert.equal(tabHref("stu-1", "settings"), "/student/stu-1?tab=settings");
+  assert.equal(tabHref("stu-1", "materials"), "/student/stu-1?tab=materials");
+  assert.equal(tabHref("stu-1", "progress"), "/student/stu-1?tab=progress");
   // A topic opens its own evidence, which is how the Overview's line is checked.
-  assert.equal(tabHref("stu-1", "learning", { skill: "sk-1" }), "/student/stu-1?tab=learning&skill=sk-1#skill-sk-1");
+  assert.equal(tabHref("stu-1", "progress", { skill: "sk-1" }), "/student/stu-1?tab=progress&skill=sk-1#skill-sk-1");
 });
 
 test("a stale or unknown section link still lands on the page, not an error", () => {
   assert.equal(tabHref("stu-1", "overview"), "/student/stu-1");
-  assert.equal(tabHref("stu-1", "history", { page: 1 }), "/student/stu-1?tab=history");
+  assert.equal(tabHref("stu-1", "materials"), "/student/stu-1?tab=materials");
 });

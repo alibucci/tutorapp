@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -105,8 +106,11 @@ export function LoginForm() {
       </button>
 
       <p className="t-small t-muted text-center">
-        Forgot it? Families: ask your tutor. Tutors: ask your administrator.
-        Either can reset it in one tap.
+        <Link href="/forgot" className="font-semibold text-accent">
+          Forgot your password?
+        </Link>
+        <br />
+        Children and parents: ask your tutor for a new one.
       </p>
     </form>
   );

@@ -2,6 +2,7 @@ import { LIMIT, readJson } from "@/lib/http";
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { isGameStyle } from "@/lib/gameStyles";
+import { readLessonTimes } from "@/lib/lessonTimes";
 import { readProfile, stampProfile } from "@/lib/profile";
 import { createStudent, listStudents, updateStudent } from "@/lib/store";
 import { themeFor } from "@/lib/themeFor";
@@ -31,6 +32,7 @@ export async function POST(request: Request) {
     consentFrom?: string;
     gameStyle?: string;
     profile?: unknown;
+    lessonTimes?: unknown;
   }>(request, LIMIT.small);
   if (parsed instanceof Response) return parsed;
   const body = parsed;
@@ -40,6 +42,10 @@ export async function POST(request: Request) {
   const profile = body.profile === undefined ? undefined : readProfile(body.profile);
   if (profile === null) {
     return NextResponse.json({ error: "Check the age, level and goal." }, { status: 400 });
+  }
+  const times = readLessonTimes(body.lessonTimes);
+  if (times === null) {
+    return NextResponse.json({ error: "Check the lesson days and times." }, { status: 400 });
   }
   const wantsOwn = body.gameStyle === "custom";
 
@@ -53,6 +59,7 @@ export async function POST(request: Request) {
   }
   if (isGameStyle(body.gameStyle)) extra.gameStyle = body.gameStyle;
   if (profile && Object.keys(profile).length) extra.profile = stampProfile(profile, session.id);
+  if (times) extra.lessonTimes = { ...times, updatedAt: new Date().toISOString() };
   let saved = Object.keys(extra).length ? await updateStudent(student.id, extra) : student;
 
   // A theme of their own, from the description. The student exists either

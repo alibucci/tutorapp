@@ -3,6 +3,7 @@ import { PasswordForm } from "@/components/PasswordForm";
 import { TelegramConnect } from "@/components/TelegramConnect";
 import { TeachingForm } from "@/components/TeachingForm";
 import { requireSession } from "@/lib/auth";
+import { confirmedEmail, mailReady } from "@/lib/accountEmail";
 import { canEmail } from "@/lib/email";
 import { getTutor } from "@/lib/store";
 import { canNotify } from "@/lib/telegram";
@@ -26,18 +27,17 @@ export default async function AccountPage({
         <p className="t-eyebrow">Your account</p>
         <h1 className="t-display mt-2">{session.name}</h1>
       </header>
-      <PasswordForm first={Boolean(tutor?.mustChangePassword)} />
+      <PasswordForm />
 
-      {canEmail() && tutor && (
+      {mailReady() && tutor && (
         <EmailNotices
           // Fresh state after a confirmation or a change elsewhere.
-          key={`${tutor.noticeEmail?.address}-${Boolean(tutor.noticeEmail?.confirmedAt)}`}
-          saved={
-            tutor.noticeEmail
-              ? { address: tutor.noticeEmail.address, confirmed: Boolean(tutor.noticeEmail.confirmedAt) }
-              : null
-          }
-          just={email === "confirmed" || email === "expired" ? email : undefined}
+          key={`${confirmedEmail(tutor)}-${tutor.emailChange?.address}-${tutor.emailNotices}`}
+          address={confirmedEmail(tutor)}
+          changing={tutor.emailChange?.address ?? null}
+          notices={tutor.emailNotices !== false}
+          canSend={canEmail()}
+          just={email === "confirmed" || email === "expired" || email === "taken" ? email : undefined}
         />
       )}
       {canNotify() && <TelegramConnect connectedTo={tutor?.telegram?.name} />}

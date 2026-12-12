@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Everyday stories — aloudli prototype</title>
+    <link rel="stylesheet" href="../assets/proto.css" />
+  </head>
+  <body>
+    <div class="proto-bar">
+      <div class="page page-wide">
+        <span><strong>Prototype</strong> &nbsp;12 Plan</span>
+        <a href="../index.html">All screens</a>
+      </div>
+    </div>
+
+    <div class="shell">
+      <aside class="side">
+        <a href="home.html" aria-label="aloudli home"><img class="brand-logo" src="../assets/logo.png" alt="Aloudli" /></a>
+        <a class="btn btn-primary btn-pill btn-block" href="lesson-new.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> New lesson</a>
+        <nav class="side-nav">
+          <a href="home.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></a>
+          <a class="is-active" href="plans.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5z"/><path d="m3 13 9 5 9-5"/></svg><span>Plans</span></a>
+          <a href="groups.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c1.9.7 3.1 2.6 3.5 5.2"/></svg><span>Groups</span></a>
+          <a href="resources.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/></svg><span>Resources</span></a>
+          <div class="side-sep"></div>
+          <a href="copilot.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c.6 4.6 2.4 6.4 7 7-4.6.6-6.4 2.4-7 7-.6-4.6-2.4-6.4-7-7 4.6-.6 6.4-2.4 7-7z"/></svg><span>Copilot</span></a>
+        </nav>
+        <nav class="side-nav side-foot">
+          <a href="agency.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="1.5"/><path d="M9 7h1M14 7h1M9 11h1M14 11h1M10 21v-4h4v4"/></svg><span>Agency</span></a>
+          <a href="help.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5V14M12 17.2v.1"/></svg><span>Help</span></a>
+        </nav>
+      </aside>
+      <div>
+        <div class="topbar">
+          <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Find a student…</span><kbd>⌘K</kbd></div>
+          <a class="me" href="account.html" title="Account">N</a>
+        </div>
+
+    <main class="main page page-wide">
+          <div class="stack">
+            <header class="row-between">
+              <div class="row-gap">
+                <span class="avatar avatar-lg">L</span>
+                <div>
+                  <h1 class="t-display">Leo Fischer</h1>
+                  <p class="t-small t-muted">Everyday stories · goal: tell a short story in the past tense by February</p>
+                </div>
+              </div>
+              <a class="btn btn-ghost btn-sm" href="plans.html">All plans</a>
+            </header>
+
+            <div class="home-grid">
+              <!-- The one focal surface: the lessons, in order, the next one marked. -->
+              <section class="card" style="overflow: hidden">
+                <div class="card-pad" style="padding-bottom: var(--space-3)">
+                  <div class="section-head">
+                    <h2 class="t-title">Lessons</h2>
+                    <span class="t-small t-muted">drag to reorder</span>
+                  </div>
+                </div>
+                <a class="lesson-item is-done" href="plan-card.html"><span class="handle">⋮⋮</span><span class="num">✓</span><span><span class="t-small" style="display: block; font-weight: 600">A day at the park</span><span class="t-caption">Taught Wed 25 Nov · lesson 12</span></span><span class="tag tag-done">Done</span></a>
+                <a class="lesson-item is-done" href="plan-card.html"><span class="handle">⋮⋮</span><span class="num">✓</span><span><span class="t-small" style="display: block; font-weight: 600">Sound hunt: /θ/</span><span class="t-caption">Taught Wed 2 Dec · lesson 13</span></span><span class="tag tag-done">Done</span></a>
+                <a class="lesson-item is-done" href="plan-card.html"><span class="handle">⋮⋮</span><span class="num">✓</span><span><span class="t-small" style="display: block; font-weight: 600">The lost kite</span><span class="t-caption">Taught today · lesson 14</span></span><span class="tag tag-done">Done</span></a>
+                <div class="lesson-item is-next"><span class="handle">⋮⋮</span><span class="num">4</span><a href="plan-card.html"><span class="t-small" style="display: block; font-weight: 600">Saw and made</span><span class="t-caption t-muted">Wed 16 Dec · 30 min · 6 slides</span></a><a class="btn btn-primary btn-sm btn-pill" href="lesson.html">Start lesson</a></div>
+                <a class="lesson-item" href="plan-card.html"><span class="handle">⋮⋮</span><span class="num">5</span><span><span class="t-small" style="display: block; font-weight: 600">Three, think, thank you</span><span class="t-caption t-muted">Wed 23 Dec · planned</span></span><span class="tag tag-quiet">Planned</span></a>
+                <a class="lesson-item" href="plan-card.html"><span class="handle">⋮⋮</span><span class="num">6</span><span><span class="t-small" style="display: block; font-weight: 600">Tell it with no help</span><span class="t-caption t-muted">Wed 6 Jan · slides made when you open it</span></span><span class="tag tag-quiet">Planned</span></a>
+              </section>
+
+              <div class="stack">
+                <section class="card card-pad">
+                  <h2 class="t-subtitle">Add a lesson</h2>
+                  <label class="label" for="topic" style="margin-top: var(--space-3)">I’ll name a topic</label>
+                  <input class="field" id="topic" placeholder="Animals — or leave it empty" />
+                  <a class="btn btn-soft btn-pill btn-block" href="plan-card.html" style="margin-top: var(--space-3)">Make the lesson</a>
+                  <p class="hint">Words, slides and notes for one lesson, in a minute or two.</p>
+                  <div class="side-sep" style="margin: var(--space-4) 0"></div>
+                  <a class="btn btn-quiet btn-pill btn-block" href="plan.html">Suggest a month</a>
+                  <p class="hint">From the plan’s next objectives, in order.</p>
+                </section>
+
+                <section class="card card-pad">
+                  <div class="section-head">
+                    <h2 class="t-subtitle">Objectives</h2>
+                    <span class="t-caption t-muted">from the lessons’ checks</span>
+                  </div>
+                  <ul class="list-plain" style="margin-top: var(--space-2)">
+                    <li><span>✓</span><span class="t-small">Retell a story with help</span></li>
+                    <li><span>✓</span><span class="t-small">Use “went” in his own sentences</span></li>
+                    <li><span>·</span><span class="t-small t-muted">Use “saw” and “made”</span></li>
+                    <li><span>·</span><span class="t-small t-muted">Retell with no help</span></li>
+                  </ul>
+                </section>
+              </div>
+            </div>
+          </div>
+        </main>
+      </div>
+    </div>
+  </body>
+</html>

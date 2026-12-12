@@ -54,8 +54,9 @@ export const CORE_CHAPTERS: CoreChapter[] = [
   {
     id: "C1", title: "Sign in and your account", at: 5,
     steps: [
-      "Sign in with the email or username and password you were given.",
-      "Open your account (the round button with your initial) and use \"Change your password\" the first time.",
+      "Open the link your administrator sent you, choose your password, then confirm your email from the message we send.",
+      "After that, sign in with your login or that email. Forgot the password? \"Forgot your password?\" on the sign-in page sends a new link to your email.",
+      "Open your account (the round button with your initial) to change your password or your email.",
     ],
   },
   {
@@ -162,7 +163,7 @@ export const HELP_FILMS: HelpFilm[] = [
     id: "A2", title: "Wrong student?", ...film(2), seconds: 19,
     why: "Fix a lesson or note that was started under the wrong child.",
     steps: [
-      "On the lesson or note click \"Wrong student?\".",
+      "At the bottom of the lesson or note click \"Wrong student? Move this lesson\".",
       "Under \"It was really with\" choose the right student and click \"Move\".",
       "The summary, games and parent message are written again for that student.",
     ],

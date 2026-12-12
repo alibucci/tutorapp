@@ -1,8 +1,11 @@
 import Link from "next/link";
 import { Avatar, ChevronRight, MicIcon, PlusIcon, StyleTag } from "@/components/ui";
+import { Greeting } from "@/components/home/Greeting";
+import { ScheduleCard, type ScheduleEntry } from "@/components/home/ScheduleCard";
 import { OperationsList } from "@/components/OperationsList";
 import { StudentRoster } from "@/components/StudentRoster";
 import { requireSession } from "@/lib/auth";
+import { copilotOpenTo, plansOpenTo } from "@/lib/tutorList";
 import { styleFor } from "@/lib/gameStyles";
 import { recentActivity, timeAgo } from "@/lib/feed";
 import { homeworkDone } from "@/lib/homework";
@@ -15,6 +18,7 @@ import {
   scheduleOperation,
   type OperationRow,
 } from "@/lib/operations";
+import { usualLessons } from "@/lib/lessonTimes";
 import { hasParent } from "@/lib/profile";
 import { groupLabel } from "@/lib/roster";
 import { listGroupLessons, listGroups, listLessons, listReports, listStudents } from "@/lib/store";
@@ -77,51 +81,146 @@ export default async function Home() {
     if (!latest.has(lesson.studentId)) latest.set(lesson.studentId, lesson);
   }
 
+  const [copilot, plans] = await Promise.all([copilotOpenTo(session.id), plansOpenTo(session.id)]);
+  const schedule: ScheduleEntry[] = [
+    ...students.map((student) => ({
+      id: student.id,
+      name: student.name,
+      href: `/student/${student.id}`,
+      lessons: usualLessons(student),
+      meta: [student.profile?.level, styleFor(student).name].filter(Boolean).join(" · "),
+      status: statusFor(latest.get(student.id)),
+    })),
+    // Saved groups are part of plans: only where that is open to the tutor.
+    ...(plans ? savedGroups : [])
+      .filter((g) => !g.archivedAt && g.lessonTimes?.slots.length)
+      .map((g) => ({
+        id: g.id,
+        name: g.name,
+        href: "/groups",
+        lessons: usualLessons(g),
+        meta: `Group · ${g.studentIds.filter((id) => names.has(id)).length} children`,
+      })),
+  ];
+  // The one student Copilot's quick asks are about: the first with a lesson day soonest is
+  // decided in the browser, so here simply the first on the roster.
+  const firstStudent = students[0];
+
   return (
     <div className="stack-lg pb-24 sm:pb-0">
-      <section>
-        <h1 className="t-display">Hi, {session.name}</h1>
-        <p className="t-body t-muted mt-1">
-          {operations.length
-            ? `${operations.length} ${operations.length === 1 ? "thing needs" : "things need"} you.`
-            : "Nothing waiting on you."}
-        </p>
+      <section className="v2-hello">
+        <div>
+          <Greeting name={session.name} />
+          <p className="t-body t-muted mt-1">
+            {operations.length
+              ? `${operations.length} ${operations.length === 1 ? "thing needs" : "things need"} you.`
+              : "Nothing waiting on you."}
+          </p>
+        </div>
+        {/* eslint-disable-next-line @next/next/no-img-element -- decorative, static */}
+        <img src="/brand/mark.png" alt="" aria-hidden />
       </section>
 
-      {operations.length > 0 && (
-        <section className="space-y-2.5">
-          <h2 className="t-eyebrow">Needs action · {operations.length}</h2>
-          <OperationsList rows={operations} />
-        </section>
-      )}
+      <div className="v2-home">
+        <div className="v2-home-main">
+          <ScheduleCard entries={schedule} />
 
-      {activity.length > 0 && (
-        <section className="space-y-2.5">
-          <h2 className="t-eyebrow">What the children have been doing</h2>
-          <ul className="card rows">
-            {activity.map((event) => (
-              <li key={event.href + event.at}>
-                <Link href={event.href} className="row row-link py-3">
-                  <span
-                    aria-hidden
-                    className={`h-2 w-2 shrink-0 rounded-full ${
-                      event.done ? "bg-live" : "bg-info"
-                    }`}
-                  />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-medium">{event.what}</span>
-                    <span className="block truncate t-small t-muted">{event.detail}</span>
-                  </span>
-                  <span className="shrink-0 t-small t-muted">{timeAgo(event.at)}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+          <div className="v2-grid-2">
+            <section className="card card-pad" aria-labelledby="tasks-title">
+              <div className="v2-head">
+                <h2 id="tasks-title" className="t-title">Tasks</h2>
+                <span className="t-small t-muted">
+                  {operations.length ? `${operations.length} pending` : "All done"}
+                </span>
+              </div>
+              {operations.length > 0 ? (
+                <div className="mt-3">
+                  <OperationsList rows={operations} />
+                </div>
+              ) : (
+                <p className="t-small t-muted mt-3">Nothing needs you right now.</p>
+              )}
+            </section>
 
-      <section className="space-y-2.5">
-        <h2 className="t-eyebrow">Students</h2>
+            <section className="card card-pad" aria-labelledby="activity-title">
+              <h2 id="activity-title" className="t-title">Recent activity</h2>
+              {activity.length > 0 ? (
+                <ul className="rows mt-2">
+                  {activity.slice(0, 6).map((event) => (
+                    <li key={event.href + event.at}>
+                      <Link href={event.href} className="row row-link px-0 py-2.5">
+                        <span
+                          aria-hidden
+                          className={`h-2 w-2 shrink-0 rounded-full ${event.done ? "bg-live" : "bg-info"}`}
+                        />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate t-small font-semibold">{event.what}</span>
+                          <span className="block truncate t-caption t-muted">{event.detail}</span>
+                        </span>
+                        <span className="shrink-0 t-caption t-muted">{timeAgo(event.at)}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="t-small t-muted mt-3">Homework handed in and lessons saved show up here.</p>
+              )}
+            </section>
+          </div>
+        </div>
+
+        <div className="v2-home-side">
+          {copilot && (
+            <aside className="card card-pad v2-copilot" aria-labelledby="copilot-title">
+              <div className="flex items-center gap-3">
+                <span aria-hidden className="text-[1.5rem] leading-none text-accent">✦</span>
+                <div>
+                  <h2 id="copilot-title" className="t-subtitle font-semibold">Aloudli Copilot</h2>
+                  <p className="t-caption t-muted">Your teaching assistant for planning, materials and insights.</p>
+                </div>
+              </div>
+              <Link href="/copilot" className="v2-ask mt-4">
+                <span>Ask Aloudli anything…</span>
+                <span className="v2-go" aria-hidden>→</span>
+              </Link>
+              {firstStudent && (
+                <div className="mt-4">
+                  <p className="t-caption t-muted mb-2">Suggested for you</p>
+                  <Link href={`/copilot?student=${firstStudent.id}`} className="v2-quick">
+                    Plan {firstStudent.name.split(/\s+/)[0]}&rsquo;s next lesson <span aria-hidden>›</span>
+                  </Link>
+                  <Link href={`/copilot?student=${firstStudent.id}`} className="v2-quick">
+                    How is {firstStudent.name.split(/\s+/)[0]} doing? <span aria-hidden>›</span>
+                  </Link>
+                </div>
+              )}
+            </aside>
+          )}
+
+          <section className="card card-pad" aria-labelledby="help-title">
+            <h2 id="help-title" className="t-subtitle font-semibold">Need help?</h2>
+            <div className="v2-links">
+              <Link href="/help">
+                Watch the tutorial <span aria-hidden>▶</span>
+              </Link>
+              <Link href="/help?write=problem#write-to-us">
+                Contact support <span aria-hidden>›</span>
+              </Link>
+              <Link href="/help?write=idea#write-to-us">
+                Share a suggestion <span aria-hidden>›</span>
+              </Link>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <section className="space-y-2.5" aria-labelledby="students-title">
+        <div className="v2-head">
+          <h2 id="students-title" className="t-title">Students</h2>
+          <Link href="/student/new" className="btn btn-ghost btn-sm">
+            + Add student
+          </Link>
+        </div>
         <StudentRoster
           groups={rosterGroups}
           cards={students.map((student) => {

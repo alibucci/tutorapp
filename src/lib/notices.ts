@@ -22,8 +22,9 @@ export function noticeHomeworkDone(before: Lesson, after: Lesson | null): void {
   void send(after).catch((e) => console.error("[notice]", e));
 }
 
-/** The confirmed address to email notices to, if there is one. */
-export function noticeAddress(tutor: Pick<Tutor, "noticeEmail">): string | null {
+/** The confirmed address to email notices to, unless the tutor switched them off. */
+export function noticeAddress(tutor: Pick<Tutor, "noticeEmail" | "emailNotices">): string | null {
+  if (tutor.emailNotices === false) return null;
   return tutor.noticeEmail?.confirmedAt ? tutor.noticeEmail.address : null;
 }
 

@@ -471,7 +471,7 @@ export function reportOperation(report: ParentReport, name: string, now = Date.n
     detail: approved
       ? `${week} · the evidence changed since you approved it · hidden from the parent`
       : `${week} · ${overdue ? "the parent is still waiting" : "not yet visible to the parent"}`,
-    href: `${tabHref(report.studentId, "history")}#report-${report.id}`,
+    href: `${tabHref(report.studentId, "materials")}#report-${report.id}`,
     since: report.generatedAt,
     studentId: report.studentId,
     reportId: report.id,
