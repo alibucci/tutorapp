@@ -8,21 +8,32 @@ import type { LessonPlan } from "@/lib/types";
 
 type Item = { id: string; name: string };
 
-/** Who the plan is for: one child, a saved group, or several children now. */
-export function NewPlanPicker({ students, groups }: { students: Item[]; groups: Item[] }) {
+/**
+ * New plan (UI/UX V2, prototype 11): a button, and behind it who the plan is
+ * for - one child, a saved group, or several children now. A child or group
+ * with an open plan already gets that plan back, not a second one (the API
+ * returns it), and the picker says so before the tutor presses.
+ */
+export function NewPlanPicker({
+  students,
+  groups,
+  taken = [],
+}: {
+  students: Item[];
+  groups: Item[];
+  /** Students and groups with an open plan already. */
+  taken?: string[];
+}) {
   const router = useRouter();
+  const [open, setOpen] = useState(false);
   const [kind, setKind] = useState<"one" | "group" | "several">("one");
-  const [studentId, setStudentId] = useState(students[0]?.id ?? "");
-  const [groupId, setGroupId] = useState(groups[0]?.id ?? "");
+  const [studentId, setStudentId] = useState(students.find((s) => !taken.includes(s.id))?.id ?? students[0]?.id ?? "");
+  const [groupId, setGroupId] = useState(groups.find((g) => !taken.includes(g.id))?.id ?? groups[0]?.id ?? "");
   const [several, setSeveral] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  if (!students.length) {
-    return <p className="note note-quiet">Add a student first: a plan is built for a child or a group.</p>;
-  }
-
-  async function open() {
+  async function create() {
     setBusy(true);
     setError(null);
     const json =
@@ -36,13 +47,33 @@ export function NewPlanPicker({ students, groups }: { students: Item[]; groups: 
     router.push(`/plans/${result.data.id}`);
   }
 
+  if (!open) {
+    return (
+      <button type="button" className="btn btn-primary" onClick={() => setOpen(true)} disabled={!students.length}>
+        + New plan
+      </button>
+    );
+  }
+
   const ready =
     kind === "one" ? Boolean(studentId) : kind === "group" ? Boolean(groupId) : several.length >= GROUP_MIN && several.length <= GROUP_MAX;
+  const takenNames = (kind === "group" ? groups : students).filter((x) => taken.includes(x.id)).map((x) => x.name.split(/\s+/)[0]);
+  const pickedTaken = (kind === "one" && taken.includes(studentId)) || (kind === "group" && taken.includes(groupId));
 
   return (
-    <section className="card card-pad stack">
-      <h2 className="t-title">New plan</h2>
-      <div className="segmented" role="radiogroup" aria-label="Who for">
+    <section className="card card-pad stack v2-plan-new" aria-labelledby="new-plan-title">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h2 id="new-plan-title" className="t-title">
+            New plan
+          </h2>
+          <p className="t-small t-muted">Who is it for?</p>
+        </div>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={() => setOpen(false)}>
+          Cancel
+        </button>
+      </div>
+      <div className="v2-chips" role="radiogroup" aria-label="Who for">
         {(
           [
             ["one", "One child"],
@@ -50,25 +81,30 @@ export function NewPlanPicker({ students, groups }: { students: Item[]; groups: 
             ...(students.length >= GROUP_MIN ? [["several", "Several children"]] : []),
           ] as [typeof kind, string][]
         ).map(([id, label]) => (
-          <button key={id} type="button" role="radio" aria-checked={kind === id} onClick={() => setKind(id)}>
+          <button key={id} type="button" role="radio" aria-checked={kind === id} onClick={() => setKind(id)} className={kind === id ? "v2-chip v2-chip-on" : "v2-chip"}>
             {label}
           </button>
         ))}
       </div>
 
-      {kind === "one" && (
-        <select className="field" value={studentId} onChange={(e) => setStudentId(e.target.value)}>
-          {students.map((s) => (
-            <option key={s.id} value={s.id}>{s.name}</option>
-          ))}
-        </select>
-      )}
-      {kind === "group" && (
-        <select className="field" value={groupId} onChange={(e) => setGroupId(e.target.value)}>
-          {groups.map((g) => (
-            <option key={g.id} value={g.id}>{g.name}</option>
-          ))}
-        </select>
+      {kind !== "several" && (
+        <div className="v2-chips" role="radiogroup" aria-label={kind === "one" ? "Which child" : "Which group"}>
+          {(kind === "one" ? students : groups).map((x) => {
+            const on = (kind === "one" ? studentId : groupId) === x.id;
+            return (
+              <button
+                key={x.id}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                onClick={() => (kind === "one" ? setStudentId(x.id) : setGroupId(x.id))}
+                className={on ? "v2-chip v2-chip-on" : "v2-chip"}
+              >
+                {x.name}
+              </button>
+            );
+          })}
+        </div>
       )}
       {kind === "several" && (
         <fieldset className="space-y-1.5">
@@ -87,8 +123,14 @@ export function NewPlanPicker({ students, groups }: { students: Item[]; groups: 
           ))}
         </fieldset>
       )}
+      {kind !== "several" && takenNames.length > 0 && (
+        <p className="t-small t-muted">
+          {takenNames.join(", ")} {takenNames.length === 1 ? "has" : "have"} one already
+          {pickedTaken ? " - Open the plan opens it, no second plan is made." : "."}
+        </p>
+      )}
       {error && <p className="note note-warn">{error}</p>}
-      <button className="btn btn-primary self-start" disabled={busy || !ready} onClick={() => void open()}>
+      <button className="btn btn-primary self-end" disabled={busy || !ready} onClick={() => void create()}>
         {busy ? "Opening…" : "Open the plan"}
       </button>
     </section>

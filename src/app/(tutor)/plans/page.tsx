@@ -1,15 +1,25 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { NewPlanPicker } from "@/components/plans/NewPlanPicker";
-import { ChevronRight } from "@/components/ui";
+import { PlansBrowser } from "@/components/plans/PlansBrowser";
 import { requireSession } from "@/lib/auth";
 import { groupUsable } from "@/lib/groups";
-import { isOpenPlan, planName, todayCard } from "@/lib/plans";
+import { cardReadiness, planShelf, taughtOf, type PlanItem } from "@/lib/planList";
+import { isOpenPlan, studentsOf, todayCard } from "@/lib/plans";
+import { LEVELS } from "@/lib/profile";
 import { listGroups, listPlans, listStudents } from "@/lib/store";
 import { plansOpenTo } from "@/lib/tutorList";
 
 export const dynamic = "force-dynamic";
 
+/** "Beginner (A1)" -> "A1". */
+const levelOf = (id: string | undefined) => LEVELS.find((l) => l.id === id)?.label.match(/\(([^)]+)\)/)?.[1];
+
+/**
+ * Plans (UI/UX V2, prototype 11): New plan behind one button, then every
+ * plan by state - Active, Paused, Completed, Archived - with its next lesson,
+ * whether that lesson is ready, and how many lessons have been taught.
+ */
 export default async function PlansPage() {
   const session = await requireSession();
   if (!(await plansOpenTo(session.id))) notFound();
@@ -18,52 +28,59 @@ export default async function PlansPage() {
     listStudents(session.id),
     listGroups(session.id),
   ]);
-  const live = await Promise.all(
-    plans
-      .filter(isOpenPlan)
-      .map(async (p) => ({ plan: p, name: await planName(p), next: todayCard(p) })),
+
+  const items: PlanItem[] = await Promise.all(
+    plans.map(async (p) => {
+      const { students: kids, group } = await studentsOf(p);
+      const next = todayCard(p);
+      const ready = cardReadiness(next);
+      const level = kids.length === 1 ? levelOf(kids[0].profile?.level) : undefined;
+      return {
+        id: p.id,
+        href: `/plans/${p.id}`,
+        name: group?.name ?? kids[0]?.name ?? "Plan",
+        kind: p.groupId ? ("group" as const) : ("one" as const),
+        detail: group
+          ? `Group · ${kids.map((k) => k.name.split(/\s+/)[0]).join(", ") || "no children"}`
+          : [p.goals?.find((g) => !g.retiredAt)?.text, level].filter(Boolean).join(" · ") || "One child",
+        shelf: planShelf(p),
+        ...(p.lifecycle === "draft" && { note: "Draft" }),
+        ...(p.lifecycle === "superseded" && { note: "Replaced by a newer plan" }),
+        ...(next && ready && { next: { topic: next.topic, ready } }),
+        ...taughtOf(p.cards),
+        createdAt: p.createdAt,
+      };
+    }),
   );
-  live.sort((a, b) => a.name.localeCompare(b.name));
+
+  // Who has an open plan already: New plan says so, and opens that one.
+  const taken = plans.filter(isOpenPlan).flatMap((p) => [p.studentId, p.groupId].filter((x): x is string => Boolean(x)));
 
   return (
-    <div className="stack-lg max-w-3xl">
-      <header>
-        <h1 className="t-display">Plans</h1>
-        <p className="t-body t-muted mt-2">
-          Lessons ready before you teach them: words, slides and notes, built for the child or the group.
-        </p>
+    <div className="stack-lg">
+      <header className="v2-plans-head">
+        <div className="min-w-0">
+          <h1 className="t-display">Plans</h1>
+          <p className="t-body t-muted mt-2">
+            Lessons ready before you teach them: words, slides and notes, built for the child or the group.
+          </p>
+        </div>
+        <NewPlanPicker
+          students={students.filter((s) => !s.archivedAt).map((s) => ({ id: s.id, name: s.name }))}
+          groups={groups.filter(groupUsable).map((g) => ({ id: g.id, name: g.name }))}
+          taken={taken}
+        />
       </header>
 
-      <NewPlanPicker
-        students={students.filter((s) => !s.archivedAt).map((s) => ({ id: s.id, name: s.name }))}
-        groups={groups.filter(groupUsable).map((g) => ({ id: g.id, name: g.name }))}
-      />
-
-      {live.length > 0 && (
-        <section className="stack-sm">
-          <h2 className="t-title">Your plans</h2>
-          <ul className="card rows">
-            {live.map(({ plan, name, next }) => (
-              <li key={plan.id}>
-                <Link href={`/plans/${plan.id}`} className="row row-link py-3">
-                  <span className="min-w-0">
-                    <span className="block font-semibold">{name}</span>
-                    <span className="block t-small t-muted">
-                      {plan.cards.length} {plan.cards.length === 1 ? "lesson" : "lessons"}
-                      {next ? ` · next: ${next.topic || "untitled"}` : ""}
-                    </span>
-                  </span>
-                  <ChevronRight />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
+      {students.length === 0 && (
+        <p className="note note-quiet">Add a student first: a plan is built for a child or a group.</p>
       )}
 
+      <PlansBrowser items={items} />
+
       <p className="t-small t-muted">
-        <Link href="/library" className="underline">Library</Link> - every lesson you have had written, to use again.{" "}
-        <Link href="/groups" className="underline">Groups</Link> - a name and the children in it, picked in one tap.
+        <Link href="/library" className="underline">Lesson library</Link> - every lesson you have had written, to use
+        again. <Link href="/groups" className="underline">Groups</Link> - a name and the children in it, picked in one tap.
       </p>
     </div>
   );

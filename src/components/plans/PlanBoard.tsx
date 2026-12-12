@@ -83,10 +83,183 @@ export function PlanBoard({
     await call("order", `/api/plans/${plan.id}`, { method: "PATCH", json: { order: next } });
   }
 
+  const taughtCards = cards.filter((c) => c.status === "done");
+  const ahead = cards.filter((c) => c.status !== "done");
+  const nextCard = cards.find((c) => c.id === today);
+
+  /** Lessons already taught keep their place: only the ones ahead move (UI/UX V2, plan detail 10). */
+  function moveAhead(nextAhead: string[]) {
+    void saveOrder([...taughtCards.map((c) => c.id), ...nextAhead]);
+  }
+
+  const row = (card: PlanCard, handle: React.HTMLAttributes<HTMLElement>, i: number, list: PlanCard[]) => (
+    <CardRow
+      planId={plan.id}
+      card={card}
+      index={cards.indexOf(card)}
+      isToday={card.id === today}
+      isBuilding={building.includes(card.id)}
+      objectives={(card.objectiveIds ?? []).flatMap((id) => objectiveText.get(id) ?? [])}
+      handle={handle}
+      first={i === 0}
+      last={i === list.length - 1}
+      onUp={() => moveAhead(swap(list.map((c) => c.id), i, i - 1))}
+      onDown={() => moveAhead(swap(list.map((c) => c.id), i, i + 1))}
+      onStatus={(status) =>
+        void call("status", `/api/plans/${plan.id}/cards/${card.id}`, { method: "PATCH", json: { status } })
+      }
+      onDuplicate={() => void call("dup", `/api/plans/${plan.id}/cards`, { method: "POST", json: { duplicate: card.id } })}
+      onDelete={() => setDeleting(card)}
+    />
+  );
+
   return (
-    <div className="stack-lg">
-      <section className="card card-pad stack">
-        <div className="flex flex-wrap items-end gap-4">
+    <div className="v2-plan-layout">
+      <div className="stack-lg min-w-0">
+        {nextCard && (
+          <NextLesson
+            planId={plan.id}
+            card={nextCard}
+            number={cards.indexOf(nextCard) + 1}
+            minutes={plan.durationMinutes}
+            building={building.includes(nextCard.id)}
+          />
+        )}
+
+        {suggesting && <p className="note note-accent">Planning the lessons - this takes a minute or so.</p>}
+        {error && <p className="note note-warn">{error}</p>}
+
+        <section className="stack-sm" aria-labelledby="plan-lessons">
+          <div className="flex items-center justify-between gap-3">
+            <h2 id="plan-lessons" className="t-title">
+              Lessons
+            </h2>
+            <button
+              className="btn btn-ghost btn-sm"
+              disabled={busy !== null}
+              onClick={() => void call("blank", `/api/plans/${plan.id}/cards`, { method: "POST", json: { mode: "blank" } })}
+            >
+              Add an empty one
+            </button>
+          </div>
+          {cards.length === 0 ? (
+            <p className="note note-quiet">No lessons yet. Name a topic, or ask for several at once.</p>
+          ) : (
+            <>
+              {taughtCards.length > 0 && (
+                <details className="v2-more">
+                  <summary>
+                    {taughtCards.length} {taughtCards.length === 1 ? "lesson" : "lessons"} taught
+                  </summary>
+                  <ol className="stack-sm mt-3">
+                    {taughtCards.map((card, i) => (
+                      <li key={card.id}>{row(card, {}, i, taughtCards)}</li>
+                    ))}
+                  </ol>
+                </details>
+              )}
+              {ahead.length > 0 ? (
+                <DragList cards={ahead} onMove={moveAhead} render={(card, i, handle) => row(card, handle, i, ahead)} />
+              ) : (
+                <p className="note note-quiet">Every lesson here is taught. Add the next one.</p>
+              )}
+            </>
+          )}
+        </section>
+
+        {engine && <PlanStructure plan={plan} drafting={engine.drafting} objectiveProgress={objectiveProgress} />}
+      </div>
+
+      <aside className="stack-lg min-w-0">
+      <section className="card card-pad stack" aria-labelledby="add-lesson">
+        <h2 id="add-lesson" className="t-subtitle font-semibold">Add a lesson</h2>
+        <form
+          className="stack-sm"
+          onSubmit={(e) => {
+            e.preventDefault();
+            // Quick (a topic, or none) and customized (with this lesson's own
+            // settings) are the same build; "plan first" stops at the outline.
+            const custom = briefOf(brief);
+            void call("topic", `/api/plans/${plan.id}/cards`, {
+              method: "POST",
+              json: { mode: "topic", topic, ...(custom && { brief: custom }), ...(planFirst && { outline: true }) },
+            }).then((r) => {
+              if (!r.ok) return;
+              setTopic("");
+              setBrief(emptyBrief);
+            });
+          }}
+        >
+          <span className="label">I&rsquo;ll name a topic</span>
+          <input
+            className="field"
+            value={topic}
+            maxLength={TOPIC_MAX}
+            placeholder="Animals - or leave it empty"
+            onChange={(e) => setTopic(e.target.value)}
+          />
+          <details>
+            <summary className="cursor-pointer t-small font-medium">Set it up yourself (optional)</summary>
+            <div className="mt-2">
+              <BriefFields value={brief} onChange={setBrief} planMinutes={plan.durationMinutes} />
+            </div>
+          </details>
+          <label className="flex items-start gap-2 t-small">
+            <input type="checkbox" className="mt-1" checked={planFirst} onChange={(e) => setPlanFirst(e.target.checked)} />
+            <span>Show me the plan first, before the slides</span>
+          </label>
+          <button className="btn btn-primary" disabled={busy !== null}>
+            {busy === "topic" ? "Starting…" : planFirst ? "Plan the lesson" : topic.trim() ? "Make the lesson" : "Think of one"}
+          </button>
+          <span className="hint">Words, slides and notes for one lesson, in a minute or two.</span>
+        </form>
+        <form
+          className="stack-sm border-t border-line pt-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void call("month", `/api/plans/${plan.id}/cards`, { method: "POST", json: { mode: "month", count: Number(count) } });
+          }}
+        >
+          <span className="label">Several lessons at once</span>
+          <label className="flex items-center gap-2 t-small">
+            <input
+              className="field v2-count"
+              type="number"
+              min={1}
+              max={12}
+              value={count}
+              onChange={(e) => setCount(e.target.value)}
+            />
+            lessons - a month is about {MONTH_DEFAULT}
+          </label>
+          <button className="btn btn-quiet" disabled={busy !== null || suggesting}>
+            {suggesting ? "Planning…" : "Suggest lessons"}
+          </button>
+          <span className="hint">
+            {structured
+              ? "From the plan's next objectives, in order. Slides are made when you open a lesson."
+              : "Topics in order, none they have had before. Slides are made when you open a lesson."}
+          </span>
+        </form>
+      </section>
+
+      {stories && <StoryTrack stories={stories} busy={busy !== null} onAdd={(storyId) =>
+        void call("story", `/api/plans/${plan.id}/cards`, { method: "POST", json: { mode: "story", storyId } })
+      } />}
+
+      {characters && (
+        <CharacterTrack
+          categories={characters.categories}
+          busy={busy !== null}
+          onAdd={(category) =>
+            void call("character", `/api/plans/${plan.id}/cards`, { method: "POST", json: { mode: "character", category } })
+          }
+        />
+      )}
+
+      <section className="card card-pad stack" aria-labelledby="plan-settings">
+        <h2 id="plan-settings" className="t-subtitle font-semibold">Plan settings</h2>
+        <div className="stack-sm">
           <label className="block">
             <span className="label">Lesson length</span>
             <select
@@ -101,7 +274,7 @@ export function PlanBoard({
               ))}
             </select>
           </label>
-          <p className="hint min-w-0 flex-1">
+          <p className="hint">
             What the parents require is set on each child&rsquo;s page, under
             Learning programme. Every lesson on this plan follows it.
           </p>
@@ -127,137 +300,7 @@ export function PlanBoard({
         )}
       </section>
 
-      {engine && <PlanStructure plan={plan} drafting={engine.drafting} objectiveProgress={objectiveProgress} />}
-
-      <section className="grid gap-4 sm:grid-cols-2">
-        <form
-          className="card card-pad stack-sm"
-          onSubmit={(e) => {
-            e.preventDefault();
-            // Quick (a topic, or none) and customized (with this lesson's own
-            // settings) are the same build; "plan first" stops at the outline.
-            const custom = briefOf(brief);
-            void call("topic", `/api/plans/${plan.id}/cards`, {
-              method: "POST",
-              json: { mode: "topic", topic, ...(custom && { brief: custom }), ...(planFirst && { outline: true }) },
-            }).then((r) => {
-              if (!r.ok) return;
-              setTopic("");
-              setBrief(emptyBrief);
-            });
-          }}
-        >
-          <h2 className="font-semibold">I&rsquo;ll name a topic</h2>
-          <input
-            className="field"
-            value={topic}
-            maxLength={TOPIC_MAX}
-            placeholder="Animals - or leave it empty"
-            onChange={(e) => setTopic(e.target.value)}
-          />
-          <details>
-            <summary className="cursor-pointer t-small font-medium">Set it up yourself (optional)</summary>
-            <div className="mt-2">
-              <BriefFields value={brief} onChange={setBrief} planMinutes={plan.durationMinutes} />
-            </div>
-          </details>
-          <label className="flex items-start gap-2 t-small">
-            <input type="checkbox" className="mt-1" checked={planFirst} onChange={(e) => setPlanFirst(e.target.checked)} />
-            <span>Show me the plan first, before the slides</span>
-          </label>
-          <button className="btn btn-primary" disabled={busy !== null}>
-            {busy === "topic" ? "Starting…" : planFirst ? "Plan the lesson" : topic.trim() ? "Make the lesson" : "Think of one"}
-          </button>
-          <span className="hint">Words, slides and notes for one lesson, in a minute or two.</span>
-        </form>
-        <form
-          className="card card-pad stack-sm"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void call("month", `/api/plans/${plan.id}/cards`, { method: "POST", json: { mode: "month", count: Number(count) } });
-          }}
-        >
-          <h2 className="font-semibold">Suggest a month</h2>
-          <label className="flex items-center gap-2 t-small">
-            <input
-              className="field w-20"
-              type="number"
-              min={1}
-              max={12}
-              value={count}
-              onChange={(e) => setCount(e.target.value)}
-            />
-            lessons
-          </label>
-          <button className="btn btn-primary" disabled={busy !== null || suggesting}>
-            {suggesting ? "Planning…" : "Suggest lessons"}
-          </button>
-          <span className="hint">
-            {structured
-              ? "From the plan's next objectives, in order. Slides are made when you open a lesson."
-              : "Topics in order, none they have had before. Slides are made when you open a lesson."}
-          </span>
-        </form>
-      </section>
-
-      {stories && <StoryTrack stories={stories} busy={busy !== null} onAdd={(storyId) =>
-        void call("story", `/api/plans/${plan.id}/cards`, { method: "POST", json: { mode: "story", storyId } })
-      } />}
-
-      {characters && (
-        <CharacterTrack
-          categories={characters.categories}
-          busy={busy !== null}
-          onAdd={(category) =>
-            void call("character", `/api/plans/${plan.id}/cards`, { method: "POST", json: { mode: "character", category } })
-          }
-        />
-      )}
-
-      {suggesting && <p className="note note-accent">Planning the month - this takes a minute or so.</p>}
-      {error && <p className="note note-warn">{error}</p>}
-
-      <section className="stack-sm">
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="t-title">Lessons</h2>
-          <button
-            className="btn btn-quiet btn-sm"
-            disabled={busy !== null}
-            onClick={() => void call("blank", `/api/plans/${plan.id}/cards`, { method: "POST", json: { mode: "blank" } })}
-          >
-            Add an empty one
-          </button>
-        </div>
-        {cards.length === 0 ? (
-          <p className="note note-quiet">No lessons yet. Name a topic, or ask for a month.</p>
-        ) : (
-          <DragList
-            cards={cards}
-            onMove={(next) => void saveOrder(next)}
-            render={(card, index, handle) => (
-              <CardRow
-                planId={plan.id}
-                card={card}
-                index={index}
-                isToday={card.id === today}
-                isBuilding={building.includes(card.id)}
-                objectives={(card.objectiveIds ?? []).flatMap((id) => objectiveText.get(id) ?? [])}
-                handle={handle}
-                last={index === cards.length - 1}
-                onUp={() => void saveOrder(swap(order, index, index - 1))}
-                onDown={() => void saveOrder(swap(order, index, index + 1))}
-                onStatus={(status) =>
-                  void call("status", `/api/plans/${plan.id}/cards/${card.id}`, { method: "PATCH", json: { status } })
-                }
-                onDuplicate={() =>
-                  void call("dup", `/api/plans/${plan.id}/cards`, { method: "POST", json: { duplicate: card.id } })
-                }
-                onDelete={() => setDeleting(card)}
-              />
-            )}
-          />
-        )}
-      </section>
+      </aside>
 
       <ConfirmDialog
         open={deleting !== null}
@@ -273,6 +316,50 @@ export function PlanBoard({
         onCancel={() => setDeleting(null)}
       />
     </div>
+  );
+}
+
+/**
+ * The next lesson, first (UI/UX V2, plan detail 3): its words and whether it
+ * is ready. The lesson starts from its own page, where the slides and the
+ * recording are set up together - this only opens it.
+ */
+function NextLesson({
+  planId,
+  card,
+  number,
+  minutes,
+  building,
+}: {
+  planId: string;
+  card: PlanCard;
+  number: number;
+  minutes: number;
+  building: boolean;
+}) {
+  const ready = Boolean(card.materials) && !building;
+  const state = building
+    ? "Being written now"
+    : card.buildError
+      ? "Not written - open it to try again"
+      : card.materials
+        ? `${card.materials.slides.length} slides ready`
+        : "Slides are made when you open it";
+  return (
+    <section className="card card-pad v2-next-lesson" aria-labelledby="next-lesson">
+      <div className="min-w-0">
+        <p className="t-eyebrow">Next lesson · {number}</p>
+        <h2 id="next-lesson" className="t-title mt-1">
+          {card.topic || "Untitled lesson"}
+        </h2>
+        <p className="t-small t-muted mt-1">
+          {[`${minutes} min`, state, card.words.length ? card.words.join(" · ") : ""].filter(Boolean).join(" · ")}
+        </p>
+      </div>
+      <Link href={`/plans/${planId}/${card.id}`} className={`btn ${ready ? "btn-primary" : "btn-quiet"}`}>
+        {ready ? "Open and teach" : "Open and prepare"}
+      </Link>
+    </section>
   );
 }
 
@@ -374,6 +461,7 @@ function CardRow({
   isToday,
   isBuilding,
   handle,
+  first,
   last,
   onUp,
   onDown,
@@ -390,6 +478,7 @@ function CardRow({
   isToday: boolean;
   isBuilding: boolean;
   handle: React.HTMLAttributes<HTMLElement>;
+  first: boolean;
   last: boolean;
   onUp: () => void;
   onDown: () => void;
@@ -401,14 +490,20 @@ function CardRow({
   const done = card.status === "done";
   return (
     <div className={`card flex items-stretch ${done ? "opacity-70" : ""} ${isToday ? "card-accent" : ""}`}>
-      <button
-        type="button"
-        aria-label={`Drag "${card.topic}" to a new place`}
-        className="grid w-10 shrink-0 place-items-center t-muted select-none"
-        {...handle}
-      >
-        ⋮⋮
-      </button>
+      {done ? (
+        <span className="grid w-10 shrink-0 place-items-center" aria-hidden>
+          <span className="v2-tick">✓</span>
+        </span>
+      ) : (
+        <button
+          type="button"
+          aria-label={`Drag "${card.topic}" to a new place`}
+          className="grid w-10 shrink-0 place-items-center t-muted select-none"
+          {...handle}
+        >
+          ⋮⋮
+        </button>
+      )}
       <Link href={`/plans/${planId}/${card.id}`} className="min-w-0 flex-1 py-3 pr-2">
         <span className="flex flex-wrap items-center gap-2">
           <span className="t-small t-muted">{index + 1}.</span>
@@ -434,12 +529,16 @@ function CardRow({
         ) : null}
       </Link>
       <div className="relative flex shrink-0 items-center gap-1 pr-2">
-        <button type="button" className="btn btn-ghost btn-sm" aria-label="Move up" disabled={index === 0} onClick={onUp}>
-          ↑
-        </button>
-        <button type="button" className="btn btn-ghost btn-sm" aria-label="Move down" disabled={last} onClick={onDown}>
-          ↓
-        </button>
+        {!done && (
+          <>
+            <button type="button" className="btn btn-ghost btn-sm" aria-label="Move up" disabled={first} onClick={onUp}>
+              ↑
+            </button>
+            <button type="button" className="btn btn-ghost btn-sm" aria-label="Move down" disabled={last} onClick={onDown}>
+              ↓
+            </button>
+          </>
+        )}
         <button type="button" className="btn btn-ghost btn-sm" aria-label="More" onClick={() => setMenu((m) => !m)}>
           ⋯
         </button>

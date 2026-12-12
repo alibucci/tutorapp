@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PlanBoard } from "@/components/plans/PlanBoard";
-import { ChevronLeft } from "@/components/ui";
+import { PlanMenu } from "@/components/plans/PlanMenu";
 import { isBuilding, isDrafting, isSuggesting, planFor, studentsOf, taughtLessonsOf } from "@/lib/plans";
 import { PROGRAMME } from "@/lib/christianity";
 import { nextLiveStory, storyOpen } from "@/lib/storySlides";
@@ -22,6 +22,7 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
   const { plan } = found;
   const { students, group } = await studentsOf(plan);
   const name = group?.name ?? students[0]?.name ?? "Plan";
+  const goal = plan.goals?.find((g) => !g.retiredAt)?.text;
   // The Bible story track: only while the programme is open to this tutor and
   // switched on for every child here. Otherwise its cards are not shown.
   const open = await storyOpen(plan.tutorId, students);
@@ -37,17 +38,24 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
   const stepsOpen = await resourcesOpenTo(plan.tutorId);
 
   return (
-    <div className="stack-lg max-w-3xl">
-      <header className="flex items-center gap-2 -ml-3">
-        <Link href="/plans" aria-label="Back to plans" className="grid h-11 w-11 shrink-0 place-items-center rounded-[var(--radius)]">
-          <ChevronLeft />
-        </Link>
-        <span className="min-w-0">
-          <h1 className="t-title truncate">{name}</h1>
-          <p className="t-small t-muted">
-            {group ? students.map((s) => s.name).join(", ") : "One child"}
-          </p>
+    <div className="stack-lg">
+      <header className="v2-plan-head">
+        <span className="v2-who-avatar v2-lesson-avatar" aria-hidden>
+          {name.charAt(0).toUpperCase()}
         </span>
+        <div className="min-w-0 flex-1">
+          <h1 className="t-display truncate">{name}</h1>
+          <p className="t-small t-muted mt-1">
+            {[group ? `Group · ${students.map((s) => s.name).join(", ")}` : "One child", goal && `goal: ${goal}`]
+              .filter(Boolean)
+              .join(" · ")}
+            {plan.archivedAt ? " · archived" : plan.lifecycle === "paused" ? " · paused" : plan.lifecycle === "completed" ? " · completed" : ""}
+          </p>
+        </div>
+        <Link href="/plans" className="btn btn-ghost btn-sm">
+          All plans
+        </Link>
+        <PlanMenu planId={plan.id} archived={Boolean(plan.archivedAt)} restorable={plan.lifecycle !== "completed" && plan.lifecycle !== "superseded"} />
       </header>
       <PlanBoard
         plan={shown}
