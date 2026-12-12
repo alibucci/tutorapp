@@ -1,6 +1,6 @@
 /**
  * The tutor's student page as one interface (F01-T10): which tab a URL
- * opens, history one page at a time, the suggested next step, and that a
+ * opens, what each history row is, the suggested next step, and that a
  * learner with little or no evidence is never shown as doing badly.
  * Fictional learners only. Run with `npm test`.
  */
@@ -9,12 +9,9 @@ import { test } from "node:test";
 import { analyseLearner } from "../src/lib/learningOutputs.ts";
 import { skillMemory } from "../src/lib/learningMemory.ts";
 import {
-  HISTORY_PAGE_SIZE,
   insightLevel,
   lessonKind,
   nextStep,
-  pageOf,
-  readPage,
   readTab,
   recentObservations,
   stateCounts,
@@ -55,36 +52,10 @@ test("a link made before V2 lands in the same content", () => {
 test("the overview keeps the bare student address; other tabs add ?tab=", () => {
   assert.equal(tabHref("stu-pip", "overview"), "/student/stu-pip");
   assert.equal(tabHref("stu-pip", "settings"), "/student/stu-pip?tab=settings");
-  assert.equal(tabHref("stu-pip", "materials", { page: 1 }), "/student/stu-pip?tab=materials");
-  assert.equal(tabHref("stu-pip", "materials", { page: 3 }), "/student/stu-pip?tab=materials&page=3");
+  assert.equal(tabHref("stu-pip", "materials"), "/student/stu-pip?tab=materials");
   assert.equal(tabHref("stu-pip", "progress", { skill: "sk-1" }), "/student/stu-pip?tab=progress&skill=sk-1#skill-sk-1");
-  // A page or skill on the wrong tab is not carried along.
-  assert.equal(tabHref("stu-pip", "settings", { page: 2, skill: "sk-1" }), "/student/stu-pip?tab=settings");
-});
-
-// --- history pages -------------------------------------------------------------
-
-test("page numbers from the URL: whole numbers from 1, anything else is 1", () => {
-  assert.equal(readPage(undefined), 1);
-  assert.equal(readPage("2"), 2);
-  assert.equal(readPage("0"), 1);
-  assert.equal(readPage("-4"), 1);
-  assert.equal(readPage("1.5"), 1);
-  assert.equal(readPage("abc"), 1);
-  assert.equal(readPage(["3", "4"]), 3);
-});
-
-test("history comes a page at a time, newest first as given, and a page past the end shows the last", () => {
-  const items = Array.from({ length: 2 * HISTORY_PAGE_SIZE + 4 }, (_, i) => i + 1);
-  const p1 = pageOf(items, 1);
-  assert.equal(p1.items.length, HISTORY_PAGE_SIZE);
-  assert.deepEqual([p1.page, p1.pages, p1.total, p1.first, p1.last], [1, 3, items.length, 1, HISTORY_PAGE_SIZE]);
-  const p3 = pageOf(items, 3);
-  assert.deepEqual(p3.items, [31, 32, 33, 34]);
-  assert.deepEqual([p3.first, p3.last], [31, 34]);
-  assert.deepEqual(pageOf(items, 99).items, p3.items, "past the end: the last page, not an empty one");
-  const none = pageOf([], 2);
-  assert.deepEqual([none.page, none.pages, none.total, none.first, none.last, none.items.length], [1, 1, 0, 0, 0, 0]);
+  // A skill on the wrong tab is not carried along.
+  assert.equal(tabHref("stu-pip", "settings", { skill: "sk-1" }), "/student/stu-pip?tab=settings");
 });
 
 test("each row says what it is: lesson, extra homework, Smart Review, programme, note", () => {

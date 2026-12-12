@@ -4,8 +4,8 @@ import type { LearningState, Lesson } from "./types";
 
 /**
  * The tutor's student page as one interface (F01-T10, UI/UX V2): Overview,
- * Progress and Materials, and the settings. Only arranging lives here - which tab, which page of
- * history, what waits for the tutor. Every state and reason comes from the
+ * Progress and Materials, and the settings. Only arranging lives here - which tab, what waits
+ * for the tutor. Every state and reason comes from the
  * shared rules (evidence.ts, learningOutputs.ts, learningMemory.ts); nothing
  * here scores a learner.
  *
@@ -46,13 +46,11 @@ export function readTab(value: string | string[] | undefined): StudentTab {
 /**
  * A link to one section. The overview is the bare student URL, as it always
  * was, so the address people already have stays the canonical one. `skill`
- * opens that topic's evidence on the Progress tab and scrolls to it; `page`
- * is a page of Materials.
+ * opens that topic's evidence on the Progress tab and scrolls to it.
  */
-export function tabHref(studentId: string, tab: StudentTab, opts: { page?: number; skill?: string } = {}): string {
+export function tabHref(studentId: string, tab: StudentTab, opts: { skill?: string } = {}): string {
   const q = new URLSearchParams();
   if (tab !== "overview") q.set("tab", tab);
-  if (tab === "materials" && opts.page && opts.page > 1) q.set("page", String(opts.page));
   if (tab === "progress" && opts.skill) q.set("skill", opts.skill);
   const query = q.toString();
   return `/student/${encodeURIComponent(studentId)}${query ? `?${query}` : ""}${tab === "progress" && opts.skill ? `#${skillAnchor(opts.skill)}` : ""}`;
@@ -69,44 +67,6 @@ export const skillAnchor = (skillId: string) => `skill-${skillId}`;
 export function planHref(plan: { id: string; groupId?: string } | null | undefined): string | null {
   if (!plan || plan.groupId) return null;
   return `/plans/${plan.id}`;
-}
-
-// ---------------------------------------------------------------------------
-// History, one page at a time
-// ---------------------------------------------------------------------------
-
-/** Rows per page of history: enough to scan, few enough to render quickly on a phone. */
-export const HISTORY_PAGE_SIZE = 15;
-
-/** A page number from the URL: a whole number from 1, or 1. */
-export function readPage(value: string | string[] | undefined): number {
-  const v = Array.isArray(value) ? value[0] : value;
-  const n = Number(v);
-  return Number.isInteger(n) && n >= 1 ? n : 1;
-}
-
-export type Page<T> = {
-  items: T[];
-  /** The page shown: the one asked for, kept within the pages there are. */
-  page: number;
-  pages: number;
-  total: number;
-  /** 1-based positions of the first and last rows shown; 0 when there are none. */
-  first: number;
-  last: number;
-};
-
-/**
- * One page of a list already in order. A page past the end shows the last
- * page rather than an empty one: a link from when there was more history
- * (a lesson since deleted) should still show something true.
- */
-export function pageOf<T>(items: T[], page: number, size = HISTORY_PAGE_SIZE): Page<T> {
-  const pages = Math.max(1, Math.ceil(items.length / size));
-  const p = Math.min(Math.max(1, Math.floor(page) || 1), pages);
-  const slice = items.slice((p - 1) * size, p * size);
-  const first = slice.length ? (p - 1) * size + 1 : 0;
-  return { items: slice, page: p, pages, total: items.length, first, last: first ? first + slice.length - 1 : 0 };
 }
 
 /** What a history row is, in the tutor's words. */
