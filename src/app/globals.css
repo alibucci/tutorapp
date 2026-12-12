@@ -2711,3 +2711,9 @@ textarea.field { line-height: var(--leading-normal); }
 .v2-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-2) var(--space-6); margin-inline: 0; margin-bottom: 0; }
 .v2-facts dt { color: var(--muted); }
 .v2-facts dd { margin: 0; overflow-wrap: anywhere; }
+
+/* UI/UX V2 - Resources (prototype 14) */
+.v2-res-row { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-4); align-items: start; }
+.v2-res-icon { display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: var(--radius); background: var(--sunken); font-size: 1.5rem; line-height: 1; }
+.v2-res-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+@media (min-width: 640px) { .v2-res-actions { padding-left: calc(3rem + var(--space-4)); } }

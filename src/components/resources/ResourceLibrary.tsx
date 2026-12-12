@@ -5,6 +5,7 @@ import { useState } from "react";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { api } from "@/lib/api";
 import type { ResourceView } from "@/lib/resourceAccess";
+import { RESOURCE_TYPES, filterResources, resourceIcon, type ResourceSort, type ResourceType } from "@/lib/resourceList";
 import { RESOURCE_KINDS, type ResourceKind, type ResourceScope } from "@/lib/types";
 
 type Option = { id: string; name: string };
@@ -55,7 +56,10 @@ export function ResourceLibrary({
 }) {
   const router = useRouter();
   const [uploading, setUploading] = useState<{ replaces?: ResourceView } | null>(resources.length ? null : {});
-  const [showArchived, setShowArchived] = useState(false);
+  const [archivedTab, setArchivedTab] = useState(false);
+  const [query, setQuery] = useState("");
+  const [type, setType] = useState<ResourceType | "all">("all");
+  const [sort, setSort] = useState<ResourceSort>("recent");
 
   const scopeName = (s: ResourceScope) =>
     s.kind === "tutor"
@@ -68,8 +72,10 @@ export function ResourceLibrary({
   const families = new Map<string, ResourceView[]>();
   for (const r of resources) families.set(r.family, [...(families.get(r.family) ?? []), r]);
   const books = [...families.values()].map((revs) => revs.sort((a, b) => b.revision - a.revision));
-  const live = books.filter((revs) => !revs[0].archivedAt);
-  const archived = books.filter((revs) => revs[0].archivedAt);
+  const liveCount = books.filter((revs) => !revs[0].archivedAt).length;
+  const archivedCount = books.length - liveCount;
+  const shown = filterResources(books, { archived: archivedTab && archivedCount > 0, query, type, sort });
+  const tools = books.length > 4;
 
   const done = () => {
     setUploading(null);
@@ -78,15 +84,8 @@ export function ResourceLibrary({
 
   return (
     <div className="stack">
-      <p className="note note-quiet">
-        Files stay on Aloudli&apos;s server and are never sent to another service to be read. When a lesson uses a resource, only
-        short excerpts from it go to the lesson writer, with children&apos;s names taken out. Scanned pages and pictures are kept
-        but not read.
-      </p>
-      {share && <p className="note note-quiet">{share.note}</p>}
-
       {uploading ? (
-        <div className="card card-pad">
+        <div className="card card-focus card-pad">
           <UploadForm
             replaces={uploading.replaces}
             groups={groups}
@@ -96,33 +95,77 @@ export function ResourceLibrary({
           />
         </div>
       ) : (
-        <button className="btn btn-primary self-start" onClick={() => setUploading({})}>
-          Upload a resource
-        </button>
-      )}
-
-      {live.length > 0 && (
-        <ul className="card rows">
-          {live.map((revs) => (
-            <BookRow key={revs[0].family} revs={revs} scopeName={scopeName} groups={groups} students={students} share={share} onNewVersion={() => setUploading({ replaces: revs[0] })} />
-          ))}
-        </ul>
-      )}
-
-      {archived.length > 0 && (
-        <div className="stack-sm">
-          <button className="btn btn-ghost btn-sm self-start" onClick={() => setShowArchived((v) => !v)}>
-            {showArchived ? "Hide archived resources" : `Archived resources (${archived.length})`}
+        <div className="v2-head">
+          <p className="t-small t-muted">
+            {liveCount} {liveCount === 1 ? "resource" : "resources"}
+          </p>
+          <button type="button" className="btn btn-primary" onClick={() => setUploading({})}>
+            + Add resource
           </button>
-          {showArchived && (
+        </div>
+      )}
+      {share && <p className="note note-quiet">{share.note}</p>}
+
+      {books.length > 0 && (
+        <>
+          {archivedCount > 0 && (
+            <div className="v2-tabs" role="tablist" aria-label="Resources">
+              <button type="button" role="tab" aria-selected={!archivedTab} onClick={() => setArchivedTab(false)}>
+                Active ({liveCount})
+              </button>
+              <button type="button" role="tab" aria-selected={archivedTab} onClick={() => setArchivedTab(true)}>
+                Archived ({archivedCount})
+              </button>
+            </div>
+          )}
+          {tools && (
+            <div className="v2-mat-tools">
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Find by title, author or note"
+                aria-label="Find a resource"
+                className="field"
+              />
+              <div className="v2-seg" role="group" aria-label="Type">
+                {RESOURCE_TYPES.map((t) => (
+                  <button key={t.id} type="button" aria-pressed={type === t.id} onClick={() => setType(t.id)}>
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+              <select value={sort} onChange={(e) => setSort(e.target.value as ResourceSort)} aria-label="Sort" className="field">
+                <option value="recent">Newest first</option>
+                <option value="name">By name</option>
+              </select>
+            </div>
+          )}
+          {shown.length === 0 ? (
+            <p className="t-small t-muted">{query || type !== "all" ? "Nothing matches." : "Nothing here."}</p>
+          ) : (
             <ul className="card rows">
-              {archived.map((revs) => (
-                <BookRow key={revs[0].family} revs={revs} scopeName={scopeName} groups={groups} students={students} share={share} />
+              {shown.map((revs) => (
+                <BookRow
+                  key={revs[0].family}
+                  revs={revs}
+                  scopeName={scopeName}
+                  groups={groups}
+                  students={students}
+                  share={share}
+                  onNewVersion={revs[0].archivedAt ? undefined : () => setUploading({ replaces: revs[0] })}
+                />
               ))}
             </ul>
           )}
-        </div>
+        </>
       )}
+
+      <p className="t-caption t-muted">
+        Files stay on Aloudli&apos;s server and are never sent to another service to be read. When a lesson uses a resource, only
+        short excerpts from it go to the lesson writer, with children&apos;s names taken out. Scanned pages and pictures are kept
+        but not read.
+      </p>
     </div>
   );
 }
@@ -158,8 +201,13 @@ function BookRow({
   const canRevoke = (!owned && share?.canRevokeAny) || (owned && share?.canShare && Boolean(r.agencyId));
   return (
     <li className="p-4 stack-sm">
-      <ResourceLine r={r} scopeName={scopeName} share={share} owned={owned} />
-      <div className="flex flex-wrap gap-2">
+      <div className="v2-res-row">
+        <span className="v2-res-icon" aria-hidden>
+          {resourceIcon(r)}
+        </span>
+        <ResourceLine r={r} scopeName={scopeName} share={share} owned={owned} />
+      </div>
+      <div className="v2-res-actions">
         {owned && (
           <>
             <button className="btn btn-quiet btn-sm" onClick={() => setEditing(true)}>
@@ -494,7 +542,7 @@ function UploadForm({
         void upload();
       }}
     >
-      <h2 className="t-subtitle">{replaces ? `New version of "${replaces.title}"` : "Upload a resource"}</h2>
+      <h2 className="t-subtitle">{replaces ? `New version of "${replaces.title}"` : "Add a resource"}</h2>
       {!replaces && (
         <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="What to add">
           {(["file", "book", "video"] as const).map((m) => (
