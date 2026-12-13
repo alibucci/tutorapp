@@ -43,6 +43,7 @@ const GROUP_PROMPT: Record<string, string> = {
   w: "What went well",
   h: "What was hard",
   n: "What next",
+  r: "About one child",
 };
 
 function render(lesson: Lesson, points: string[]): string {
@@ -51,7 +52,7 @@ function render(lesson: Lesson, points: string[]): string {
     : "(no transcript: the tutor's notes are all there is)";
   const debrief = lesson.debrief
     .map((a) => {
-      const group = a.promptId.match(/^([whn]):/);
+      const group = a.promptId.match(/^([whnr]):/);
       return `${group ? GROUP_PROMPT[group[1]] : promptLabel(a.promptId)}: ${a.text}`;
     })
     .join("\n");

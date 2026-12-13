@@ -1,4 +1,4 @@
-import { childPromptIds, type DebriefAnswer, type Lesson, type TranscriptSegment } from "./types";
+import { QUICK_PROMPT, childPromptIds, type DebriefAnswer, type Lesson, type TranscriptSegment } from "./types";
 
 /**
  * What one child's own lesson gets from a group lesson: their lines, with the
@@ -44,6 +44,14 @@ export function debriefForChild(lesson: Lesson, studentId: string): DebriefAnswe
     return { promptId, text: found?.text ?? "", ...(found?.source && { source: found.source }) };
   };
   const ids = childPromptIds(studentId);
+  // The one open question about this child (UI/UX V2): it reaches their lesson
+  // as a Quick debrief's answer, which the summary reads like any other.
+  const own = lesson.debrief.find((a) => a.promptId === ids.reflection);
+  if (own?.text.trim()) {
+    const reflection: DebriefAnswer = { promptId: QUICK_PROMPT.id, text: own.text, ...(own.source && { source: own.source }) };
+    const earlier = [answer("covered", ids.worked, "covered"), answer("struggled", ids.hard, `c:${studentId}`), answer("next", ids.next, "next")];
+    return [reflection, ...earlier.filter((a) => a.text.trim())];
+  }
   return [
     answer("covered", ids.worked, "covered"),
     answer("struggled", ids.hard, `c:${studentId}`),

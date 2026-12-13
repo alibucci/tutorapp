@@ -639,8 +639,8 @@ export function LessonRecorder({ lesson, autoStart = false }: { lesson: Lesson; 
       <p className="t-caption t-muted">
         {isGroup
           ? capturesStudent
-            ? "Everyone's voices, with a live transcript. All the parents have consented. Call each child by name when you ask them something - that is how the app tells who answered."
-            : "No live transcript: not every parent has consented, and the transcript would hold every child's words. Your debrief straight after the lesson, with three questions on each child, is what their summaries are built from."
+            ? "Everyone's voices, with a live transcript. All the parents have consented. Afterwards you check who said what yourself - names you use naturally only help suggest it."
+            : "No live transcript: not every parent has consented, and the transcript would hold every child's words. Your debrief straight after the lesson, with a few words on each child, is what their summaries are built from."
           : capturesStudent
             ? "Both voices, with a live transcript. The parent has consented."
             : "Your voice only, and no live transcript - without the parent's consent the transcript could pick up the student. Your debrief straight after the lesson is what the summary is built from."}

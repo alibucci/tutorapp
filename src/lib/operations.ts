@@ -365,7 +365,7 @@ export function groupOperation(lesson: Lesson): OperationRow | null {
   });
   if (lesson.startedAt && !lesson.endedAt) return row("Finish the group lesson", `${lesson.title} · it was interrupted`, base);
   if (lesson.endedAt && lesson.debrief.length === 0) {
-    return row("Record the group debrief", `${lesson.title} · three questions on each child`, `${base}/debrief`);
+    return row("Record the group debrief", `${lesson.title} · the group, then a few words on each child`, `${base}/debrief`);
   }
   if (lesson.debrief.length > 0) return row("Check who said what", `${lesson.title} · group lesson`, `${base}/group`);
   return null;
