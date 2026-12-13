@@ -2775,3 +2775,16 @@ textarea.field { line-height: var(--leading-normal); }
 .v2-cp-compose textarea { flex: 1; min-width: 0; resize: none; border: 0; outline: none; background: transparent; padding: var(--space-2) 0; max-height: 12rem; field-sizing: content; font: inherit; }
 .v2-cp-send { display: inline-flex; align-items: center; justify-content: center; width: 2.5rem; height: 2.5rem; flex: none; border-radius: 999px; background: var(--accent); color: #fff; }
 .v2-cp-send:disabled { opacity: 0.4; }
+
+/* UI/UX V2 - Copilot beside the page (prototype 15): a launcher and a resizable side panel */
+.v2-panel-page { padding: var(--space-4); min-height: 100vh; background: var(--background); color: var(--foreground); }
+.v2-cp-launch { position: fixed; right: var(--space-5); bottom: var(--space-5); z-index: 40; display: inline-flex; align-items: center; gap: var(--space-2); min-height: 2.75rem; padding: 0 var(--space-5); border-radius: 999px; background: var(--accent); color: #fff; font-weight: 600; box-shadow: var(--shadow-lg, var(--shadow)); }
+.v2-cp-panel { position: fixed; top: 0; right: 0; bottom: 0; z-index: 45; display: flex; flex-direction: column; width: 100vw; background: var(--background); border-left: 1px solid var(--border); box-shadow: var(--shadow-lg, var(--shadow)); }
+.v2-cp-panel[hidden] { display: none; }
+@media (min-width: 900px) {
+  .v2-cp-panel-expanded { width: max(26rem, 42vw); }
+  .v2-cp-panel-wide { width: max(30rem, 58vw); }
+}
+.v2-cp-panel-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--border); background: var(--surface); }
+.v2-cp-panel-frame { flex: 1; width: 100%; border: 0; }
+@media (max-width: 899px) { .v2-cp-panel .v2-seg { display: none; } }

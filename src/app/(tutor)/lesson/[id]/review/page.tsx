@@ -33,7 +33,8 @@ import { HomeworkReadingPanel } from "@/components/resources/HomeworkReadingPane
 import { offeredFor } from "@/lib/resources";
 import { kindOf, stepViewsFor } from "@/lib/sourceSteps";
 import { getPlan, listPlans } from "@/lib/store";
-import { plansOpenTo, resourcesOpenTo } from "@/lib/tutorList";
+import { copilotOpenTo, learningOpenTo, plansOpenTo, resourcesOpenTo } from "@/lib/tutorList";
+import { CopilotLauncher } from "@/components/copilot/CopilotLauncher";
 import { isOpenPlan, todayCard } from "@/lib/plans";
 import { NextLessonCard } from "@/components/review/NextLessonCard";
 import { WhyHomework } from "@/components/review/WhyHomework";
@@ -400,6 +401,10 @@ export default async function ReviewPage({
         {!practice && <ChangeStudent {...await moveOptions(lesson, student)} quiet />}
         <DeleteLesson lessonId={lesson.id} backHref={`/student/${student.id}`} />
       </div>
+      {/* UI/UX V2: the copilot beside this lesson, on its student, in a side panel. */}
+      {!student.archivedAt && (await learningOpenTo(student.tutorId)) && (await copilotOpenTo(session.id)) && (
+        <CopilotLauncher studentId={student.id} name={student.name} />
+      )}
     </div>
   );
 }
