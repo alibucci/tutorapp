@@ -26,7 +26,7 @@ const ICONS: Record<OperationIcon, ComponentType> = {
  */
 export function OperationsList({ rows }: { rows: OperationRow[] }) {
   return (
-    <ul className="grid gap-2.5 lg:grid-cols-2">
+    <ul className="grid gap-2.5">
       {rows.map((row) => (
         <li key={row.id}>
           <OperationItem row={row} />
