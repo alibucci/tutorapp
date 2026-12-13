@@ -2852,3 +2852,4 @@ textarea.field { line-height: var(--leading-normal); }
 .v2-create-menu button { display: block; width: 100%; text-align: left; padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); font-size: var(--text-small); }
 .v2-create-menu button:hover:not(:disabled) { background: var(--sunken); }
 .v2-mat-more .v2-create-menu { width: 13rem; }
+.v2-mat-reuse { display: grid; gap: var(--space-2); margin-top: var(--space-2); padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius); background: var(--sunken); }

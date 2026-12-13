@@ -41,7 +41,12 @@ export type MaterialItem = {
   archived?: boolean;
   /** The record's own title, when the tutor named it differently here. */
   original?: string;
+  /** A lesson taught from a plan: the plan lesson it can be copied from for someone else. */
+  reuse?: { planId: string; cardId: string };
 };
+
+/** Another learner's or group's open plan a lesson can be copied into. */
+export type ReuseTarget = { planId: string; name: string };
 
 /** A material's key back into its record: "homework:<lesson id>", "report:<report id>". */
 export function parseMaterialKey(key: string): { category: MaterialCategory; id: string } | null {
