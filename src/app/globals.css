@@ -2739,3 +2739,7 @@ textarea.field { line-height: var(--leading-normal); }
 @keyframes v2-rec-pulse { 50% { opacity: 0.35; } }
 @media (prefers-reduced-motion: reduce) { .v2-rec-on { animation: none; } }
 .v2-live:not(.v2-live-split) { max-width: 48rem; }
+
+/* UI/UX V2 - Review learning observations (prototype 10b): one card per child */
+.v2-obs { display: grid; gap: var(--space-3); }
+@media (min-width: 768px) { .v2-obs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

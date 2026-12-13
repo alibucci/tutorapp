@@ -12,8 +12,10 @@ function draftKey(id: string) {
 }
 
 /**
- * Who said what, suggested from the names the tutor called, for the tutor to
- * check. Nothing reaches a child or a parent from here: this makes each child's
+ * Review learning observations (UI/UX V2, prototype 10b; formerly "Who said
+ * what"): what each child's own lesson will be built from - the tutor's words
+ * about them - and, where the lesson was transcribed, whose each part was,
+ * suggested from the names the tutor used, for the tutor to check. Nothing reaches a child or a parent from here: this makes each child's
  * own lesson, and those are reviewed and sent one at a time as usual.
  *
  * "Not sure" is a fine answer. Those lines simply go to nobody, and each child's
@@ -25,10 +27,13 @@ export function GroupSplit({
   students,
   transcript,
   hasTranscript,
+  notes,
 }: {
   lessonId: string;
   title: string;
   students: { id: string; name: string }[];
+  /** What the tutor's debrief says about each child, by student id: it goes to that child only. */
+  notes: Record<string, string>;
   transcript: TranscriptSegment[];
   hasTranscript: boolean;
 }) {
@@ -77,9 +82,8 @@ export function GroupSplit({
   }, [edits, lessonId]);
 
   const whoOf = (i: number) => edits[i] ?? transcript[i]?.who ?? UNKNOWN;
-  const counts = new Map<string, number>();
-  transcript.forEach((_, i) => counts.set(whoOf(i), (counts.get(whoOf(i)) ?? 0) + 1));
-  const unsure = counts.get(UNKNOWN) ?? 0;
+  // Whether anything is left unassigned - a fact to mention, never a count to chase.
+  const unsure = transcript.some((_, i) => whoOf(i) === UNKNOWN);
 
   // One person talking in a row is one thing to check, not one per sentence:
   // an hour of lessons is hundreds of lines, and nobody checks hundreds.
@@ -114,14 +118,43 @@ export function GroupSplit({
   return (
     <div className="stack-lg">
       <header>
-        <h1 className="t-display">Who said what</h1>
+        <h1 className="t-display">Review learning observations</h1>
         <p className="t-body t-muted mt-2">
-          {title} ·{" "}
-          {hasTranscript && lines > 0
-            ? "suggested from the names you called. Fix anything wrong; leave what you are unsure of."
-            : "each child's summary comes from what you said about them."}
+          {title} · what each child&apos;s own lesson is built from.
+          {hasTranscript && lines > 0 && " Check the suggestions from the recording; leave what you are unsure of."}
         </p>
       </header>
+
+      <section className="space-y-3" aria-label="About each child">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="t-subtitle">From your debrief</h2>
+          <a href={`/lesson/${lessonId}/debrief`} className="btn btn-quiet btn-sm">
+            Edit the debrief
+          </a>
+        </div>
+        <ul className="v2-obs">
+          {students.map((s) => {
+            const note = notes[s.id]?.trim();
+            return (
+              <li key={s.id} className="card card-pad space-y-1">
+                <p className="t-small font-semibold">{s.name}</p>
+                {note ? (
+                  <p className="t-small whitespace-pre-wrap">{note}</p>
+                ) : (
+                  <p className="t-small t-muted">
+                    Nothing about {s.name} yet, so their summary will have
+                    {hasTranscript && lines > 0 ? " only their part of the recording" : " little"} to go on. A few words in
+                    the debrief make it theirs.
+                  </p>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+        <p className="t-caption t-muted">
+          Each child sees only what is about them. What you said about the group, and your private note, stay here.
+        </p>
+      </section>
 
       {!hasTranscript && (
         <p className="note note-quiet">
@@ -137,10 +170,13 @@ export function GroupSplit({
       ) : (
         lines > 0 && (
           <>
-            <p className="t-small t-muted">
-              {students.map((s) => `${s.name} ${counts.get(s.id) ?? 0}`).join(" · ")}
-              {unsure > 0 && ` · not sure ${unsure}`}
-            </p>
+            <div>
+              <h2 className="t-subtitle">From the lesson recording</h2>
+              <p className="t-caption t-muted mt-1">
+                Suggested from the names you used. Change whose a part is where it is wrong.
+                {unsure && " Parts left as \u201cNot sure\u201d go to no child."}
+              </p>
+            </div>
             <ul className="card rows">
               {runs.map((run) => {
                 const open = run.lines.length > 1 && !opened.has(run.lines[0]);
@@ -211,11 +247,11 @@ export function GroupSplit({
           disabled={busy || reading}
           className="btn btn-primary btn-lg btn-block"
         >
-          {busy ? "Making them…" : "Make each child's lesson"}
+          {busy ? "Finishing…" : "Confirm & finish"}
         </button>
         <p className="hint">
-          Nothing goes to a family yet. You check and send each child&rsquo;s one
-          at a time. Lines marked &ldquo;Not sure&rdquo; go to nobody.
+          This makes each child&rsquo;s own lesson. Their homework then goes out as usual; parent messages wait
+          for you to check and send them.
         </p>
       </div>
     </div>

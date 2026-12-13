@@ -367,7 +367,7 @@ export function groupOperation(lesson: Lesson): OperationRow | null {
   if (lesson.endedAt && lesson.debrief.length === 0) {
     return row("Record the group debrief", `${lesson.title} · the group, then a few words on each child`, `${base}/debrief`);
   }
-  if (lesson.debrief.length > 0) return row("Check who said what", `${lesson.title} · group lesson`, `${base}/group`);
+  if (lesson.debrief.length > 0) return row("Review learning observations", `${lesson.title} · group lesson`, `${base}/group`);
   return null;
 }
 

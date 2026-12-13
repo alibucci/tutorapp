@@ -5,7 +5,7 @@ import { DebriefRecorder } from "@/components/DebriefRecorder";
 import { LessonCycle } from "@/components/LessonCycle";
 import { lessonFor } from "@/lib/access";
 import { hasDebrief } from "@/lib/debrief";
-import { lessonCycle } from "@/lib/lessonCycle";
+import { groupLessonCycle, lessonCycle } from "@/lib/lessonCycle";
 import { moveOptions } from "@/lib/moveLesson";
 import { getStudent } from "@/lib/store";
 import { QUICK_PROMPT, groupPrompts, legacyGroupPrompts, usesLegacyGroupPrompts, type Student } from "@/lib/types";
@@ -37,7 +37,9 @@ export default async function DebriefPage({
 
   return (
     <div className="stack-lg">
-      {lesson.kind !== "intro" && !isGroup && <LessonCycle stages={lessonCycle(lesson, "debrief")} />}
+      {lesson.kind !== "intro" && (
+        <LessonCycle stages={isGroup ? groupLessonCycle(lesson, [], "debrief") : lessonCycle(lesson, "debrief")} />
+      )}
       <header>
         {lesson.kind !== "intro" && (
           <p className="t-small t-muted">

@@ -5,7 +5,7 @@
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { lessonCycle } from "../src/lib/lessonCycle.ts";
+import { groupLessonCycle, lessonCycle } from "../src/lib/lessonCycle.ts";
 
 const base = { id: "les-1", studentId: "stu-pip", debrief: [] };
 const states = (stages) => stages.map((s) => s.state).join(" ");
@@ -52,4 +52,20 @@ test("going on without a debrief counts as the debrief step done, an empty answe
 test("an older lesson with a summary but no end time still counts as taught", () => {
   const old = { ...base, summary: { headline: "Story time" } };
   assert.equal(lessonCycle(old, "assign")[1].state, "done");
+});
+
+test("a group lesson: Assign and Review wait for every child, and a split debrief no longer links", () => {
+  const group = { id: "grp-1", debrief: [{ promptId: "group", text: "read together" }], endedAt: "2026-12-13T10:00:00Z" };
+  // Debriefed, not split yet: no child lesson, so Assign is the step waiting.
+  let stages = groupLessonCycle(group, [], "debrief");
+  assert.equal(states(stages), "done done done now todo");
+  assert.equal(stages.find((s) => s.id === "assign").href, "/lesson/grp-1/group");
+  // Split, one child's homework sent and finished, the other's not sent.
+  const done = { sentAt: "2026-12-13T11:00:00Z", exercises: [{}], results: [{ index: 0 }] };
+  stages = groupLessonCycle(group, [{ homework: done }, { homework: undefined }], "assign");
+  assert.equal(states(stages), "done done done now todo");
+  assert.equal(stages.find((s) => s.id === "debrief").href, undefined);
+  // Every child's sent: Review waits.
+  stages = groupLessonCycle(group, [{ homework: { sentAt: "x", exercises: [{}] } }, { homework: { sentAt: "y", exercises: [{}] } }], "review");
+  assert.equal(states(stages), "done done done done now");
 });
