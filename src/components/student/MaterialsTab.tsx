@@ -13,6 +13,7 @@ import { reviewState } from "@/lib/review";
 import { scheduleView } from "@/lib/schedule";
 import { whyNow } from "@/lib/scheduleControls";
 import { getLearningPolicy, listReports } from "@/lib/store";
+import { plansOpenTo } from "@/lib/tutorList";
 import { materialsOf } from "@/lib/materials";
 import type { Lesson, Student } from "@/lib/types";
 import { queuedReview } from "@/lib/week";
@@ -38,10 +39,11 @@ export async function MaterialsTab({
   learning: boolean;
 }) {
   const archived = Boolean(student.archivedAt);
-  const [policy, reports, christianityOpen] = await Promise.all([
+  const [policy, reports, christianityOpen, plansOpen] = await Promise.all([
     getLearningPolicy(),
     listReports(student.id),
     christianityOpenTo(session),
+    plansOpenTo(session.id),
   ]);
   const story = christianityOpen && !archived ? await storyStatus(student) : null;
   const christianity = moduleOf(student);
@@ -58,16 +60,60 @@ export async function MaterialsTab({
   return (
     <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start">
       <section aria-labelledby="materials" className="min-w-0 space-y-3">
-        <h2 id="materials" className="t-title">
-          Materials
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="materials" className="t-title">
+            Materials
+          </h2>
+          {/* UI/UX V2 (prototype 04b): each way to add something for this
+              learner, through the flow that already makes it. */}
+          {!archived && (
+            <details className="v2-create">
+              <summary className="btn btn-primary btn-sm">+ Create</summary>
+              <ul className="v2-create-menu">
+                <li>
+                  <a href={`/lesson/new?student=${encodeURIComponent(student.id)}`}>
+                    <span className="font-medium">A lesson</span>
+                    <span className="t-caption t-muted">Prepare the next lesson for {student.name}</span>
+                  </a>
+                </li>
+                <li>
+                  <a href="#extra-homework">
+                    <span className="font-medium">Extra homework</span>
+                    <span className="t-caption t-muted">Practice from your own words, sent straight away</span>
+                  </a>
+                </li>
+                {learning && (
+                  <li>
+                    <a href="#smart-review">
+                      <span className="font-medium">A Smart Review</span>
+                      <span className="t-caption t-muted">Going over what is worth going over</span>
+                    </a>
+                  </li>
+                )}
+                {plansOpen && (
+                  <li>
+                    <a href="/library">
+                      <span className="font-medium">From the library</span>
+                      <span className="t-caption t-muted">A lesson you or others made before</span>
+                    </a>
+                  </li>
+                )}
+              </ul>
+            </details>
+          )}
+        </div>
         <MaterialsBrowser items={materialsOf({ lessons, reports, studentKey: student.studentKey })} name={student.name} />
       </section>
 
       <div className="stack-lg min-w-0">
-        {!archived && <ExtraHomework studentId={student.id} studentName={student.name} />}
+        {!archived && (
+          <div id="extra-homework" className="scroll-mt-6">
+            <ExtraHomework studentId={student.id} studentName={student.name} />
+          </div>
+        )}
 
         {learning && !archived && (
+          <div id="smart-review" className="scroll-mt-6">
           <SmartReviewPanel
             studentId={student.id}
             studentName={student.name}
@@ -78,6 +124,7 @@ export async function MaterialsTab({
               .map((l) => ({ id: l.id, title: l.title, ...reviewState(l) }))}
             whyNow={why}
           />
+          </div>
         )}
 
         {christianityOpen && !archived && (

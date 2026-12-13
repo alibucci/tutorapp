@@ -2794,3 +2794,11 @@ textarea.field { line-height: var(--leading-normal); }
 @media (min-width: 768px) { .v2-help-cats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .v2-help-link { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); padding: var(--space-2) var(--space-2); margin-inline: calc(-1 * var(--space-2)); border-radius: var(--radius-sm); font-size: var(--text-small); }
 .v2-help-link:hover { background: var(--sunken); }
+
+/* UI/UX V2 - Student Materials (prototype 04b): a compact Create menu */
+.v2-create { position: relative; }
+.v2-create > summary { list-style: none; cursor: pointer; }
+.v2-create > summary::-webkit-details-marker { display: none; }
+.v2-create-menu { position: absolute; right: 0; top: calc(100% + var(--space-2)); z-index: 20; width: min(20rem, 85vw); padding: var(--space-2); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-lg, var(--shadow)); }
+.v2-create-menu a { display: flex; flex-direction: column; gap: 2px; padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); }
+.v2-create-menu a:hover { background: var(--sunken); }
