@@ -84,6 +84,7 @@ export async function OverviewTab({
           lessons={suggestionLessons}
           nextLesson={lastSummary?.summary?.nextLesson ?? []}
           nextLessonFrom={lastSummary?.title}
+          copilot={copilotOpen && !archived}
         />
 
         {analytics ? <Evidence studentId={student.id} name={student.name} a={analytics} /> : <Unavailable what="What the lessons show" />}
@@ -139,10 +140,12 @@ function SuggestedCard({
   lessons,
   nextLesson,
   nextLessonFrom,
+  copilot = false,
 }: {
   studentId: string;
   studentName: string;
   intro: boolean;
+  copilot?: boolean;
   ranked: RankedSuggestions;
   lessons: Record<string, string>;
   nextLesson: string[];
@@ -191,6 +194,11 @@ function SuggestedCard({
               </span>
             </p>
           ) : null}
+          {copilot && (
+            <Link href={`/copilot?student=${encodeURIComponent(studentId)}`} className="btn btn-primary btn-sm self-start">
+              Plan the next lesson with Copilot
+            </Link>
+          )}
         </div>
       )}
       {nothing && <p className="note note-quiet">Nothing waiting for you.</p>}

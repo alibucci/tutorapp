@@ -105,6 +105,7 @@ export default async function Home() {
   // The one student Copilot's quick asks are about: the first with a lesson day soonest is
   // decided in the browser, so here simply the first on the roster.
   const firstStudent = students[0];
+  const firstName = firstStudent?.name.split(/\s+/)[0] ?? "";
 
   return (
     <div className="stack-lg pb-24 sm:pb-0">
@@ -186,12 +187,16 @@ export default async function Home() {
               {firstStudent && (
                 <div className="mt-4">
                   <p className="t-caption t-muted mb-2">Suggested for you</p>
-                  <Link href={`/copilot?student=${firstStudent.id}`} className="v2-quick">
-                    Plan {firstStudent.name.split(/\s+/)[0]}&rsquo;s next lesson <span aria-hidden>›</span>
-                  </Link>
-                  <Link href={`/copilot?student=${firstStudent.id}`} className="v2-quick">
-                    How is {firstStudent.name.split(/\s+/)[0]} doing? <span aria-hidden>›</span>
-                  </Link>
+                  {[
+                    `Prepare ${firstName}’s next lesson`,
+                    `How is ${firstName} doing?`,
+                    `What should ${firstName} practise this week?`,
+                    `Draft a note to ${firstName}’s parent`,
+                  ].map((q) => (
+                    <Link key={q} href={`/copilot?student=${encodeURIComponent(firstStudent.id)}&ask=${encodeURIComponent(q)}`} className="v2-quick">
+                      {q} <span aria-hidden>›</span>
+                    </Link>
+                  ))}
                 </div>
               )}
             </aside>

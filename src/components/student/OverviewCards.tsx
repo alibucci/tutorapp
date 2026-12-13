@@ -89,7 +89,7 @@ export function HomeworkCard({ student, lessons }: { student: Student; lessons: 
       )}
       {sent && hw ? (
         <>
-          {hw.imageFile && (
+          {hw.imageFile ? (
             // eslint-disable-next-line @next/next/no-img-element -- the tutor-only homework image route, sized by CSS
             <img
               src={`/api/lessons/${sent.id}/homework/image?f=${encodeURIComponent(hw.imageFile)}`}
@@ -97,6 +97,12 @@ export function HomeworkCard({ student, lessons }: { student: Student; lessons: 
               className="v2-hw-thumb"
               loading="lazy"
             />
+          ) : (
+            // No picture: the homework's own name as a coloured cover (prototype: Student Overview).
+            <Link href={`/lesson/${sent.id}/review#homework`} className="v2-hw-cover" aria-label={`Open the homework from “${sent.title}”`}>
+              <span>“{sent.title}”</span>
+              {games > 0 && <small>{games} {games === 1 ? "game" : "games"}</small>}
+            </Link>
           )}
           <p className="t-small">
             <Link href={`/lesson/${sent.id}/review`} className="font-semibold underline-offset-2 hover:underline">
@@ -109,7 +115,7 @@ export function HomeworkCard({ student, lessons }: { student: Student; lessons: 
             {hw.imageFile && " · a picture"}
           </p>
           {viewable && (
-            <a href={`/s/${student.studentKey}/quest/${sent.id}`} target="_blank" rel="noopener" className="btn btn-quiet btn-sm self-start">
+            <a href={`/s/${student.studentKey}/quest/${sent.id}`} target="_blank" rel="noopener" className="btn btn-primary w-full">
               Preview homework
             </a>
           )}

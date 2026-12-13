@@ -122,15 +122,18 @@ export function NewLessonForm({
   const shown = q ? students.filter((s) => s.name.toLowerCase().includes(q)) : students;
   const first = (name: string) => name.split(/\s+/)[0];
   // What recording will do, said once and briefly: the facts of consent, no promise beyond them.
-  const recording = addingStudent
-    ? "Recording: your voice only - consent is set later, in the student's Settings."
+  const recording: [string, string] = addingStudent
+    ? ["Your voice only", "Consent is set later, in the student's Settings."]
     : groupReady
       ? noConsent.length
-        ? `Recording: no consent on file for ${noConsent.map((s) => first(s.name)).join(", ")}, so no transcript. Each child's summary comes from your debrief.`
-        : "Recording: everyone's voices, with consent on file for all of them. Only the words are kept, never the audio."
+        ? [
+            "Your voice only",
+            `No consent on file for ${noConsent.map((s) => first(s.name)).join(", ")}, so no transcript. Each child's summary comes from your debrief.`,
+          ]
+        : ["Everyone's voices will be recorded", "Consent is on file for all of them. Only the words are kept, never the audio."]
       : selected?.recordingConsent
-        ? `Recording: both voices - ${selected.recordingConsent.grantedBy} agreed in writing. Only the words are kept, never the audio.`
-        : `Recording: your voice only - no consent on file for ${selected ? first(selected.name) : "this student"}.`;
+        ? ["Both voices will be recorded", `${selected.recordingConsent.grantedBy} agreed in writing. Only the words are kept, never the audio.`]
+        : ["Your voice only", `No consent on file for ${selected ? first(selected.name) : "this student"}.`];
   const languageLabel = LESSON_LANGUAGES.find((l) => l.tag === language)?.label ?? language;
 
   return (
@@ -271,7 +274,10 @@ export function NewLessonForm({
           </label>
         )}
 
-        <p className="t-small t-muted v2-recording-line">{recording}</p>
+        <p className="v2-tip v2-recording-line">
+          <strong>{recording[0]}</strong>
+          {recording[1]}
+        </p>
       </section>
 
       <section className="space-y-3" aria-labelledby="what-title">

@@ -32,6 +32,7 @@ export function CopilotChat({
   lessonId,
   actionable = false,
   initialProposal,
+  initialQuestion = "",
   intelligence,
   intelligenceOpen = false,
   base = "/copilot",
@@ -49,6 +50,8 @@ export function CopilotChat({
   actionable?: boolean;
   /** A draft lesson waiting on the plan for this student. */
   initialProposal?: CopilotProposal;
+  /** A question typed in for the tutor (a Home shortcut); nothing is sent until they press Send. */
+  initialQuestion?: string;
   /** The deterministic evidence brief, when the intelligence mode is open. */
   intelligence?: IntelligenceBrief;
   /** Both pilots open: show the evidence panel and offer the intelligence mode. */
@@ -57,7 +60,7 @@ export function CopilotChat({
   base?: "/copilot" | "/copilot-panel";
 }) {
   const router = useRouter();
-  const [question, setQuestion] = useState("");
+  const [question, setQuestion] = useState(initialQuestion);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // The conversation this visit is on, once the first turn has made one.
