@@ -18,6 +18,7 @@ import { canScoreVoice } from "@/lib/pronounce";
 import { listLessons } from "@/lib/store";
 import { planHref, readTab, tabHref } from "@/lib/studentPage";
 import { learningOpenTo, plansOpenTo, copilotOpenTo } from "@/lib/tutorList";
+import { CopilotLauncher } from "@/components/copilot/CopilotLauncher";
 import { hasVoiceConsent, mayScoreVoice } from "@/lib/voice";
 
 export const dynamic = "force-dynamic";
@@ -157,6 +158,8 @@ export default async function StudentPage({
         {tab === "materials" && <MaterialsTab student={student} session={session} lessons={lessons} learning={learning} />}
         {tab === "settings" && <SettingsTab student={student} session={session} lessons={lessons} learning={learning} />}
       </Suspense>
+      {/* UI/UX V2: the copilot beside this student's page, in a side panel. */}
+      {copilotOpen && !archived && <CopilotLauncher studentId={student.id} name={student.name} />}
     </div>
   );
 }

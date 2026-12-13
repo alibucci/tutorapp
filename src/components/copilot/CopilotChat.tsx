@@ -34,6 +34,7 @@ export function CopilotChat({
   initialProposal,
   intelligence,
   intelligenceOpen = false,
+  base = "/copilot",
 }: {
   students: StudentOption[];
   studentId: string;
@@ -52,6 +53,8 @@ export function CopilotChat({
   intelligence?: IntelligenceBrief;
   /** Both pilots open: show the evidence panel and offer the intelligence mode. */
   intelligenceOpen?: boolean;
+  /** The full page, or the side panel opened from another page (UI/UX V2). */
+  base?: "/copilot" | "/copilot-panel";
 }) {
   const router = useRouter();
   const [question, setQuestion] = useState("");
@@ -110,7 +113,7 @@ export function CopilotChat({
       // First turn with nothing to show: the server made the conversation, so
       // read it back. With a proposal, stay here so it is not lost on the way;
       // an intelligence answer is shown in place the same way.
-      router.push(`/copilot?conversation=${result.data.conversationId}`);
+      router.push(`${base}?conversation=${result.data.conversationId}`);
       router.refresh();
       return true;
     }
@@ -156,10 +159,10 @@ export function CopilotChat({
     : conversations;
 
   return (
-    <div className={`v2-cp v2-cp-${side}`}>
+    <div className={`v2-cp v2-cp-${side}${base === "/copilot-panel" ? " v2-cp-in-panel" : ""}`}>
       <aside className="v2-cp-side" aria-label="Conversations">
         <div className="flex items-center justify-between gap-2">
-          <Link href={`/copilot?student=${encodeURIComponent(active?.id ?? "")}`} className="btn btn-primary btn-sm">
+          <Link href={`${base}?student=${encodeURIComponent(active?.id ?? "")}`} className="btn btn-primary btn-sm">
             + New chat
           </Link>
           <button type="button" className="btn btn-quiet btn-sm" onClick={() => setSide("closed")} aria-label="Hide conversations">
@@ -188,7 +191,7 @@ export function CopilotChat({
             {listed.map((conversation) => (
               <li key={conversation.id}>
                 <Link
-                  href={`/copilot?conversation=${conversation.id}`}
+                  href={`${base}?conversation=${conversation.id}`}
                   aria-current={conversation.id === conversationId ? "page" : undefined}
                 >
                   <span className="block truncate t-small font-medium">{conversation.title}</span>
@@ -211,7 +214,7 @@ export function CopilotChat({
             <span>Student</span>
             <select
               value={active?.id ?? ""}
-              onChange={(e) => router.push(`/copilot?student=${encodeURIComponent(e.target.value)}`)}
+              onChange={(e) => router.push(`${base}?student=${encodeURIComponent(e.target.value)}`)}
               aria-label="Choose a student"
             >
               {students.map((student) => (

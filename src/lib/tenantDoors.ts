@@ -881,6 +881,7 @@ export const TENANT_DOORS: readonly TenantDoor[] = [
   page(`${APP}/(tutor)/page.tsx`, "tutor-own", "tutor-record", "the tutor's own home: requireSession and listStudents(session.id)", "requireSession"),
   page(`${APP}/(tutor)/account/page.tsx`, "tutor-own", "tutor-record", "the tutor's own account", "requireSession"),
   page(`${APP}/(tutor)/copilot/page.tsx`, "tutor-own", "tutor-record", "the tutor's own copilot: requireSession and their own students", "requireSession"),
+  page(`${APP}/(panel)/copilot-panel/page.tsx`, "tutor-own", "tutor-record", "the same copilot in a side panel: requireSession and their own students", "requireSession"),
   page(`${APP}/(tutor)/groups/page.tsx`, "tutor-own", "tutor-record", "the tutor's own groups", "requireSession"),
   page(`${APP}/(tutor)/groups/[id]/page.tsx`, "tutor-own", "tutor-record", "one saved group: groupFor", "groupFor"),
   page(`${APP}/(tutor)/help/page.tsx`, "tutor-own", "tutor-record", "help, for a signed-in tutor", "requireSession"),
