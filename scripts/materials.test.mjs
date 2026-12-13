@@ -167,3 +167,17 @@ test("a material key goes back to its record, and nothing else does", () => {
   assert.deepEqual(parseMaterialKey("report:r:1"), { category: "report", id: "r:1" });
   for (const bad of ["", "homework:", ":abc", "secret:abc", "homework"]) assert.equal(parseMaterialKey(bad), null, bad);
 });
+
+test("a lesson taught from a plan can be used again; one without a plan, and its homework, cannot", () => {
+  const items = materialsOf({
+    lessons: [
+      lesson("p", { planCard: { planId: "plan-1", cardId: "card-1" }, summary: summary([]), homework: { exercises: [game] } }),
+      lesson("q"),
+    ],
+    reports: [],
+    studentKey: "k",
+  });
+  assert.deepEqual(items.find((i) => i.key === "lesson:p").reuse, { planId: "plan-1", cardId: "card-1" });
+  assert.equal(items.find((i) => i.key === "lesson:q").reuse, undefined);
+  assert.equal(items.find((i) => i.key === "homework:p").reuse, undefined, "only the lesson itself is copied, never the homework");
+});

@@ -11,6 +11,7 @@ import {
   type MaterialCategory,
   type MaterialItem,
   type MaterialSort,
+  type ReuseTarget,
 } from "@/lib/materialList";
 
 const DATE = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
@@ -30,7 +31,18 @@ const LABEL: Record<MaterialCategory, string> = Object.fromEntries(MATERIAL_CATE
  * name here, or archive it off the list (and restore it): the record itself
  * - what the learner did, what the family saw - stays as it was.
  */
-export function MaterialsBrowser({ items: all, name, studentId }: { items: MaterialItem[]; name: string; studentId?: string }) {
+export function MaterialsBrowser({
+  items: all,
+  name,
+  studentId,
+  reuseTargets = [],
+}: {
+  items: MaterialItem[];
+  name: string;
+  studentId?: string;
+  /** Other open plans a lesson can be copied into (Materials 9). */
+  reuseTargets?: ReuseTarget[];
+}) {
   const [shelf, setShelf] = useState<"active" | "archived">("active");
   const archivedCount = all.filter((i) => i.archived).length;
   const onShelf = shelf === "archived" && archivedCount > 0 ? "archived" : "active";
@@ -133,7 +145,7 @@ export function MaterialsBrowser({ items: all, name, studentId }: { items: Mater
       ) : (
         <ul className={view === "grid" ? "v2-mat-grid" : "card rows"}>
           {page.map((i) =>
-            view === "grid" ? <Tile key={i.key} item={i} studentId={studentId} /> : <Row key={i.key} item={i} studentId={studentId} />,
+            view === "grid" ? <Tile key={i.key} item={i} studentId={studentId} targets={reuseTargets} /> : <Row key={i.key} item={i} studentId={studentId} targets={reuseTargets} />,
           )}
         </ul>
       )}
@@ -177,8 +189,10 @@ function Preview({ item }: { item: MaterialItem }) {
  * Rename, archive and restore one material (UI/UX V2). Saved at once; the
  * list is then read again from the records.
  */
-function useMaterialEdit(item: MaterialItem, studentId?: string) {
+function useMaterialEdit(item: MaterialItem, studentId?: string, targets: ReuseTarget[] = []) {
   const router = useRouter();
+  const [reusing, setReusing] = useState(false);
+  const [target, setTarget] = useState(targets[0]?.planId ?? "");
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(item.title);
   const [busy, setBusy] = useState(false);
@@ -200,7 +214,28 @@ function useMaterialEdit(item: MaterialItem, studentId?: string) {
     setEditing(false);
     router.refresh();
   }
-  return { editing, setEditing, draft, setDraft, busy, error, save, enabled: Boolean(studentId) };
+  /** A copy of the plan lesson in another learner's plan, opened for the tutor to check (the library's own copy). */
+  async function reuse() {
+    if (!item.reuse || !target) return;
+    setBusy(true);
+    setError(null);
+    const result = await api<{ id: string }>(
+      `/api/plans/${encodeURIComponent(target)}/cards`,
+      { method: "POST", json: { copyFrom: item.reuse } },
+      "Could not make the copy. Try again.",
+    );
+    if (!result.ok) {
+      setBusy(false);
+      setError(result.error);
+      return;
+    }
+    router.push(`/plans/${encodeURIComponent(target)}/${result.data.id}`);
+  }
+  const canReuse = Boolean(studentId && item.reuse && targets.length);
+  return {
+    editing, setEditing, draft, setDraft, busy, error, save, enabled: Boolean(studentId),
+    reusing, setReusing, target, setTarget, reuse, canReuse, targets,
+  };
 }
 
 type Edit = ReturnType<typeof useMaterialEdit>;
@@ -222,6 +257,13 @@ function Actions({ item, edit }: { item: MaterialItem; edit: Edit }) {
           <li>
             <button type="button" disabled={edit.busy} onClick={() => void edit.save({ title: null })}>
               Use the original name
+            </button>
+          </li>
+        )}
+        {edit.canReuse && (
+          <li>
+            <button type="button" onClick={(e) => { (e.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open"); edit.setReusing(true); }}>
+              Use for another learner
             </button>
           </li>
         )}
@@ -262,8 +304,43 @@ function RenameForm({ item, edit }: { item: MaterialItem; edit: Edit }) {
   );
 }
 
-function Row({ item, studentId }: { item: MaterialItem; studentId?: string }) {
-  const edit = useMaterialEdit(item, studentId);
+/**
+ * Use a lesson for someone else (UI/UX V2 Materials 9): the library's own
+ * copy into another open plan. The copy keeps the teaching material and
+ * leaves this learner behind (no learner letters, nothing held aside), and it
+ * opens for the tutor to check before anything is taught or sent.
+ */
+function ReuseForm({ item, edit }: { item: MaterialItem; edit: Edit }) {
+  return (
+    <span className="v2-mat-reuse">
+      <label className="block">
+        <span className="label">Copy “{item.title}” into</span>
+        <select className="field" value={edit.target} onChange={(e) => edit.setTarget(e.target.value)}>
+          {edit.targets.map((t) => (
+            <option key={t.planId} value={t.planId}>
+              {t.name}&rsquo;s plan
+            </option>
+          ))}
+        </select>
+      </label>
+      <span className="block hint">
+        A copy of the lesson&rsquo;s slides and notes, opened for you to check. Nothing about this learner goes with it, and
+        this lesson stays as it is.
+      </span>
+      <span className="flex flex-wrap gap-2">
+        <button type="button" className="btn btn-primary btn-sm" disabled={edit.busy || !edit.target} onClick={() => void edit.reuse()}>
+          {edit.busy ? "Copying…" : "Make the copy"}
+        </button>
+        <button type="button" className="btn btn-ghost btn-sm" disabled={edit.busy} onClick={() => edit.setReusing(false)}>
+          Cancel
+        </button>
+      </span>
+    </span>
+  );
+}
+
+function Row({ item, studentId, targets }: { item: MaterialItem; studentId?: string; targets?: ReuseTarget[] }) {
+  const edit = useMaterialEdit(item, studentId, targets);
   return (
     <li className="v2-mat-row">
       {item.thumb ? (
@@ -287,6 +364,7 @@ function Row({ item, studentId }: { item: MaterialItem; studentId?: string }) {
           {item.original && ` · was “${item.original}”`}
         </span>
         {edit.error && <span className="block t-small text-warn">{edit.error}</span>}
+        {edit.reusing && <ReuseForm item={item} edit={edit} />}
       </span>
       <State item={item} />
       <Preview item={item} />
@@ -295,8 +373,8 @@ function Row({ item, studentId }: { item: MaterialItem; studentId?: string }) {
   );
 }
 
-function Tile({ item, studentId }: { item: MaterialItem; studentId?: string }) {
-  const edit = useMaterialEdit(item, studentId);
+function Tile({ item, studentId, targets }: { item: MaterialItem; studentId?: string; targets?: ReuseTarget[] }) {
+  const edit = useMaterialEdit(item, studentId, targets);
   return (
     <li className="card v2-mat-tile">
       {item.thumb ? (
@@ -321,6 +399,7 @@ function Tile({ item, studentId }: { item: MaterialItem; studentId?: string }) {
           {item.original && ` · was “${item.original}”`}
         </span>
         {edit.error && <span className="block t-small text-warn">{edit.error}</span>}
+        {edit.reusing && <ReuseForm item={item} edit={edit} />}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <State item={item} />
           <span className="flex items-center gap-2">

@@ -12,7 +12,9 @@ import { storyStatus } from "@/lib/programmes";
 import { reviewState } from "@/lib/review";
 import { scheduleView } from "@/lib/schedule";
 import { whyNow } from "@/lib/scheduleControls";
-import { getLearningPolicy, listReports } from "@/lib/store";
+import { getLearningPolicy, listPlans, listReports } from "@/lib/store";
+import { isOpenPlan, studentsOf } from "@/lib/plans";
+import type { ReuseTarget } from "@/lib/materialList";
 import { plansOpenTo } from "@/lib/tutorList";
 import { materialsOf } from "@/lib/materials";
 import type { Lesson, Student } from "@/lib/types";
@@ -46,6 +48,19 @@ export async function MaterialsTab({
     plansOpenTo(session.id),
   ]);
   const story = christianityOpen && !archived ? await storyStatus(student) : null;
+  // Where a lesson can be used again (UI/UX V2 Materials 9): the tutor's other
+  // open plans, a child's or a group's, through the library's own copy.
+  const reuseTargets: ReuseTarget[] =
+    plansOpen && !archived
+      ? await Promise.all(
+          (await listPlans(session.id))
+            .filter((p) => isOpenPlan(p) && p.studentId !== student.id)
+            .map(async (p) => {
+              const { students: kids, group } = await studentsOf(p);
+              return { planId: p.id, name: group?.name ?? kids[0]?.name ?? "Plan" };
+            }),
+        ).then((rows) => rows.sort((a, b) => a.name.localeCompare(b.name)))
+      : [];
   const christianity = moduleOf(student);
   const reviews = lessons.filter((l) => l.review).map(queuedReview);
   const { schedule } = scheduleView(student.schedule, undefined, policy, reviews, student.profile?.learning?.approval);
@@ -106,6 +121,7 @@ export async function MaterialsTab({
           items={materialsOf({ lessons, reports, studentKey: student.studentKey })}
           name={student.name}
           {...(!archived && { studentId: student.id })}
+          reuseTargets={reuseTargets}
         />
       </section>
 

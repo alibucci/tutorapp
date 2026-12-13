@@ -99,6 +99,7 @@ export function materialsOf(input: { lessons: Lesson[]; reports: ParentReport[];
         state: { text: step.text, tone: toneOf(step.tone) },
         href: step.href,
         lessonId: l.id,
+        ...(l.planCard && { reuse: { planId: l.planCard.planId, cardId: l.planCard.cardId } }),
         search: words(l.title, lessonKind(l), ...topics),
       }, l.materialMeta?.lesson));
     }
