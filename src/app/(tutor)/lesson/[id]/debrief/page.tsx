@@ -8,7 +8,7 @@ import { hasDebrief } from "@/lib/debrief";
 import { lessonCycle } from "@/lib/lessonCycle";
 import { moveOptions } from "@/lib/moveLesson";
 import { getStudent } from "@/lib/store";
-import { QUICK_PROMPT, groupPrompts, type Student } from "@/lib/types";
+import { QUICK_PROMPT, groupPrompts, legacyGroupPrompts, usesLegacyGroupPrompts, type Student } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -54,7 +54,9 @@ export default async function DebriefPage({
             : lesson.kind === "intro"
             ? "Five short questions. Everything else is built from this."
             : isGroup
-              ? `${lesson.title} · three short questions on each child and one on the group, then you're done.`
+              ? usesLegacyGroupPrompts(lesson)
+                ? `${lesson.title} · three short questions on each child and one on the group, then you're done.`
+                : `${lesson.title} · the group first, then a few words on each child - say or type it.`
               : `${lesson.title} · say or type how it went, or answer five short questions.`}
         </p>
       </header>
@@ -73,7 +75,25 @@ export default async function DebriefPage({
           switchable={!reopened && lesson.debriefTranscript.length === 0}
         />
       ) : (
-        <DebriefRecorder lesson={lesson} prompts={isGroup ? groupPrompts(students) : undefined} />
+        <>
+          {isGroup && (
+            <p className="t-caption t-muted">
+              What you say about the group stays with the group lesson. What you say about a child goes into that
+              child&apos;s summary, homework and parent message only.
+            </p>
+          )}
+          <DebriefRecorder
+            lesson={lesson}
+            prompts={
+              isGroup
+                ? // Begun or saved with three questions per child: it reopens as it was given.
+                  usesLegacyGroupPrompts(lesson)
+                  ? legacyGroupPrompts(students)
+                  : groupPrompts(students)
+                : undefined
+            }
+          />
+        </>
       )}
 
       {/* UI/UX V2: a secondary action at the foot, with the same confirmation. */}

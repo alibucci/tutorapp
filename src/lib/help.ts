@@ -152,12 +152,12 @@ export const HELP_FILMS: HelpFilm[] = [
     why: "One recording, and each child gets their own lesson, summary and homework.",
     steps: [
       "\"New lesson\", tick \"Group lesson\", and under \"Who else is in the lesson?\" tick the other children.",
-      "Teach, and say each child's name when you speak to them.",
-      "The debrief asks three questions about each child (\"Next: …\" moves to the next child).",
+      "Teach as usual. Using a child's name when you speak to them helps later, but nothing depends on it.",
+      "The debrief asks about the group first, then a few words on each child (\"Next: …\" moves to the next child). Say it or type it.",
       "On \"Who said what\" check whose each line is - it is suggested from the names you called. Use \"Not sure\" when you do not know.",
       "Click \"Make each child's lesson\". Each child's lesson is then checked and sent one at a time.",
     ],
-    tip: "Say each child's name out loud when you speak to them.",
+    tip: "What you say about the group stays with the group lesson; what you say about a child reaches only that child.",
   },
   {
     id: "A2", title: "Wrong student?", ...film(2), seconds: 19,

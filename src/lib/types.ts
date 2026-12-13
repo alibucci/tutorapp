@@ -2744,25 +2744,54 @@ export const INTRO_PROMPTS = [
 ] as const;
 
 /**
- * The last question after a group lesson (F10-T03): what belongs to the group
+ * The group question after a group lesson (F10-T03): what belongs to the group
  * as a whole, or to a child the tutor cannot name. Its answer stays on the
  * group lesson - it reaches no child's own lesson, summary or parents.
  */
 export const GROUP_PROMPT = {
   id: "group",
-  label: "Anything about the whole group, or you're not sure who?",
+  label: "How did the group do? Anything you're not sure who it was about goes here too.",
 } as const;
 
 /** The bar the group question sits under; no student id can be this. */
 export const WHOLE_GROUP = "group";
 
 /**
- * The questions after a group lesson: three about each child, none shared,
+ * The questions after a group lesson (UI/UX V2, decided 13 Dec 2026): first
+ * the group as a whole, then one open question about each child, said or
+ * typed. An answer about a child belongs to that child from the moment it is
+ * given, so what is said about one cannot reach another's summary or
+ * parents; the group's answer stays on the group lesson (F10-T03). A child
+ * left empty is not owed: the tutor is reminded, never stopped. Ids must fit
+ * a transcript tag (40 characters).
+ */
+export function groupPrompts(students: { id: string; name: string }[]) {
+  return [
+    { ...GROUP_PROMPT, child: WHOLE_GROUP, childName: "Whole group", optional: true },
+    ...students.map((s) => ({
+      id: childPromptIds(s.id).reflection,
+      label: `How did ${s.name} do?`,
+      child: s.id,
+      childName: s.name,
+    })),
+  ];
+}
+
+/** A group debrief begun or saved with the three questions on each child. */
+export function usesLegacyGroupPrompts(lesson: Pick<Lesson, "debrief" | "debriefTranscript">): boolean {
+  const legacy = (id: string | undefined) => Boolean(id && /^[whnc]:/.test(id));
+  return lesson.debrief.some((a) => legacy(a.promptId)) || lesson.debriefTranscript.some((seg) => legacy(seg.tag));
+}
+
+/**
+ * The questions after a group lesson before UI/UX V2: three about each child, none shared,
  * then one for the group. An answer about a child belongs to that child from
  * the moment it is given, so what is said about one cannot reach another's
  * summary or parents. Ids must fit a transcript tag (40 characters).
+ *
+ * Kept for a debrief begun or saved with them: it reopens as it was given.
  */
-export function groupPrompts(students: { id: string; name: string }[]) {
+export function legacyGroupPrompts(students: { id: string; name: string }[]) {
   return [
     ...students.flatMap((s) => {
       const ids = childPromptIds(s.id);
@@ -2777,7 +2806,7 @@ export function groupPrompts(students: { id: string; name: string }[]) {
 }
 
 export function childPromptIds(studentId: string) {
-  return { worked: `w:${studentId}`, hard: `h:${studentId}`, next: `n:${studentId}` };
+  return { worked: `w:${studentId}`, hard: `h:${studentId}`, next: `n:${studentId}`, reflection: `r:${studentId}` };
 }
 
 /** Every prompt the app asks, whichever set it came from. */

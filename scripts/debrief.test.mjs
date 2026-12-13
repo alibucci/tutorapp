@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { SOURCE_LABEL, debriefSource } from "../src/lib/debrief.ts";
 import { debriefForChild } from "../src/lib/groupLesson.ts";
-import { GROUP_PROMPT, groupPrompts, promptLabel } from "../src/lib/types.ts";
+import { GROUP_PROMPT, groupPrompts, legacyGroupPrompts, promptLabel, usesLegacyGroupPrompts } from "../src/lib/types.ts";
 
 test("an answer says whether it was said, typed, both, or corrected", () => {
   assert.equal(debriefSource("we did past tense", ""), "said");
@@ -27,21 +27,52 @@ test("an answer says whether it was said, typed, both, or corrected", () => {
   for (const s of ["said", "typed", "both", "corrected"]) assert.ok(SOURCE_LABEL[s]);
 });
 
-test("a group debrief ends with one optional question about the group", () => {
+test("a group debrief asks about the group first, then one open question per child", () => {
   const prompts = groupPrompts([
     { id: "stu-a", name: "Ada" },
     { id: "stu-b", name: "Bo" },
   ]);
-  assert.equal(prompts.length, 7);
-  const last = prompts.at(-1);
-  assert.equal(last.id, GROUP_PROMPT.id);
-  assert.equal(last.optional, true);
+  assert.equal(prompts.length, 3);
+  const first = prompts[0];
+  assert.equal(first.id, GROUP_PROMPT.id);
+  assert.equal(first.optional, true);
   // The bar it sits under is no child's.
-  assert.ok(!["stu-a", "stu-b"].includes(last.child));
-  assert.ok(prompts.slice(0, 6).every((p) => !p.optional));
+  assert.ok(!["stu-a", "stu-b"].includes(first.child));
+  assert.deepEqual(prompts.slice(1).map((p) => [p.id, p.child, p.label]), [
+    ["r:stu-a", "stu-a", "How did Ada do?"],
+    ["r:stu-b", "stu-b", "How did Bo do?"],
+  ]);
+  assert.ok(prompts.slice(1).every((p) => !p.optional));
   assert.equal(promptLabel(GROUP_PROMPT.id), GROUP_PROMPT.label);
   // Every id fits a transcript tag.
   assert.ok(prompts.every((p) => p.id.length <= 40));
+});
+
+test("a group debrief begun with three questions per child reopens with them", () => {
+  const students = [{ id: "stu-a", name: "Ada" }];
+  const legacy = legacyGroupPrompts(students);
+  assert.equal(legacy.length, 4);
+  assert.equal(legacy.at(-1).id, GROUP_PROMPT.id);
+  assert.equal(usesLegacyGroupPrompts({ debrief: [{ promptId: "w:stu-a", text: "x" }], debriefTranscript: [] }), true);
+  assert.equal(usesLegacyGroupPrompts({ debrief: [], debriefTranscript: [{ t: 0, text: "x", tag: "h:stu-a" }] }), true);
+  assert.equal(usesLegacyGroupPrompts({ debrief: [{ promptId: "r:stu-a", text: "x" }], debriefTranscript: [] }), false);
+  assert.equal(usesLegacyGroupPrompts({ debrief: [], debriefTranscript: [] }), false);
+});
+
+test("a child's open answer reaches only their lesson, as a Quick answer", () => {
+  const lesson = {
+    debrief: [
+      { promptId: GROUP_PROMPT.id, text: "someone kept saying goed", source: "said" },
+      { promptId: "r:stu-a", text: "Ada read the whole page alone", source: "both" },
+      { promptId: "r:stu-b", text: "Bo mixed up th and f" },
+    ],
+    privateNote: "tutor only",
+  };
+  const ada = debriefForChild(lesson, "stu-a");
+  assert.deepEqual(ada, [{ promptId: "reflection", text: "Ada read the whole page alone", source: "both" }]);
+  const text = JSON.stringify(ada);
+  for (const leak of ["goed", "Bo mixed", "tutor only"]) assert.ok(!text.includes(leak), `${leak} reached Ada`);
+  assert.equal(promptLabel("reflection"), "How did the lesson go?");
 });
 
 test("a child's own lesson gets their answers with where they came from, and nothing about the group", () => {

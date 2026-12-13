@@ -99,6 +99,10 @@ export function DebriefRecorder({
   // three questions about someone is easy to face; nine in a list is not.
   const children = [...new Map(PROMPTS.filter((p) => p.child).map((p) => [p.child, p])).values()];
   const [activeChild, setActiveChild] = useState(children[0]?.child);
+  // One question on each child (UI/UX V2): the whole debrief fits on one
+  // screen to read and correct; the bars are only for recording, to say whom
+  // the words are about.
+  const onePerChild = children.length > 0 && PROMPTS.every((p) => PROMPTS.filter((q) => q.child === p.child).length === 1);
   const router = useRouter();
   const rec = useTutorRecorder();
   const speech = useClipTranscriber(lesson.language);
@@ -553,9 +557,9 @@ export function DebriefRecorder({
   if (phase === "ready") {
     return (
       <div className="space-y-6">
-        {childBars}
+        {!onePerChild && childBars}
         <ol className="space-y-2 card p-5 t-small">
-          {PROMPTS.filter((p) => !p.child || p.child === activeChild).map((p, i) => (
+          {PROMPTS.filter((p) => onePerChild || !p.child || p.child === activeChild).map((p, i) => (
             <li key={p.id} className="flex gap-3">
               <span className="shrink-0 font-mono t-caption t-muted">{i + 1}</span>
               <span>{p.label}</span>
@@ -722,9 +726,9 @@ export function DebriefRecorder({
           : "Transcribed from what you said. Fix anything the recogniser got wrong - it goes straight into the summary."}
       </p>
 
-      {childBars}
+      {!onePerChild && childBars}
 
-      {PROMPTS.map((prompt, i) => prompt.child && prompt.child !== activeChild ? null : (
+      {PROMPTS.map((prompt, i) => !onePerChild && prompt.child && prompt.child !== activeChild ? null : (
         <label key={prompt.id} className="block">
           <span className="label">{prompt.label}</span>
           <textarea
