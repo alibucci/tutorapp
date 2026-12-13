@@ -1,9 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { api } from "@/lib/api";
 import {
   MATERIAL_CATEGORIES,
+  MATERIAL_TITLE_MAX,
   filterMaterials,
   type MaterialCategory,
   type MaterialItem,
@@ -23,9 +26,15 @@ const LABEL: Record<MaterialCategory, string> = Object.fromEntries(MATERIAL_CATE
  * The learner's materials as one list (UI/UX V2, Student Materials):
  * categories with their counts, a search, "needs you", an order and a list or
  * grid. Everything here is a link to where the material already lives;
- * nothing is edited or sent from this list.
+ * nothing is sent from this list. The tutor may give a material their own
+ * name here, or archive it off the list (and restore it): the record itself
+ * - what the learner did, what the family saw - stays as it was.
  */
-export function MaterialsBrowser({ items, name }: { items: MaterialItem[]; name: string }) {
+export function MaterialsBrowser({ items: all, name, studentId }: { items: MaterialItem[]; name: string; studentId?: string }) {
+  const [shelf, setShelf] = useState<"active" | "archived">("active");
+  const archivedCount = all.filter((i) => i.archived).length;
+  const onShelf = shelf === "archived" && archivedCount > 0 ? "archived" : "active";
+  const items = all.filter((i) => Boolean(i.archived) === (onShelf === "archived"));
   const [category, setCategory] = useState<MaterialCategory | "all">("all");
   const [query, setQuery] = useState("");
   const [needsYou, setNeedsYou] = useState(false);
@@ -36,11 +45,11 @@ export function MaterialsBrowser({ items, name }: { items: MaterialItem[]; name:
   const counts = new Map<string, number>();
   for (const i of items) counts.set(i.category, (counts.get(i.category) ?? 0) + 1);
   const waiting = items.filter((i) => i.state.tone === "warn").length;
-  const shown = filterMaterials(items, { category, query, needsYou, sort });
+  const shown = filterMaterials(items, { category, query, needsYou, sort, archived: onShelf === "archived" });
   const page = shown.slice(0, limit);
   const reset = () => setLimit(STEP);
 
-  if (!items.length) {
+  if (!all.length) {
     return (
       <p className="empty">
         Nothing yet. Lessons, homework, Smart Reviews, summaries and weekly notes made for {name} appear here, newest first.
@@ -50,6 +59,16 @@ export function MaterialsBrowser({ items, name }: { items: MaterialItem[]; name:
 
   return (
     <div className="stack">
+      {archivedCount > 0 && (
+        <div className="v2-tabs" role="tablist" aria-label="Shelf">
+          <button type="button" role="tab" aria-selected={onShelf === "active"} onClick={() => { setShelf("active"); setCategory("all"); reset(); }}>
+            Active
+          </button>
+          <button type="button" role="tab" aria-selected={onShelf === "archived"} onClick={() => { setShelf("archived"); setCategory("all"); reset(); }}>
+            Archived ({archivedCount})
+          </button>
+        </div>
+      )}
       <div className="v2-mat-cats" role="group" aria-label="Kind of material">
         <button type="button" aria-pressed={category === "all"} onClick={() => {
             setCategory("all");
@@ -108,10 +127,14 @@ export function MaterialsBrowser({ items, name }: { items: MaterialItem[]; name:
       </p>
 
       {shown.length === 0 ? (
-        <p className="note note-quiet">Nothing matches. Try another word or kind.</p>
+        <p className="note note-quiet">
+          {items.length === 0 ? "Everything is archived. Restore something from Archived." : "Nothing matches. Try another word or kind."}
+        </p>
       ) : (
         <ul className={view === "grid" ? "v2-mat-grid" : "card rows"}>
-          {page.map((i) => (view === "grid" ? <Tile key={i.key} item={i} /> : <Row key={i.key} item={i} />))}
+          {page.map((i) =>
+            view === "grid" ? <Tile key={i.key} item={i} studentId={studentId} /> : <Row key={i.key} item={i} studentId={studentId} />,
+          )}
         </ul>
       )}
 
@@ -150,7 +173,97 @@ function Preview({ item }: { item: MaterialItem }) {
   );
 }
 
-function Row({ item }: { item: MaterialItem }) {
+/**
+ * Rename, archive and restore one material (UI/UX V2). Saved at once; the
+ * list is then read again from the records.
+ */
+function useMaterialEdit(item: MaterialItem, studentId?: string) {
+  const router = useRouter();
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(item.title);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function save(change: { title?: string | null; archived?: boolean }) {
+    if (!studentId) return;
+    setBusy(true);
+    setError(null);
+    const result = await api(
+      `/api/students/${encodeURIComponent(studentId)}/materials`,
+      { method: "PATCH", json: { key: item.key, ...change } },
+      "Could not save that. Try again.",
+    );
+    setBusy(false);
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+    setEditing(false);
+    router.refresh();
+  }
+  return { editing, setEditing, draft, setDraft, busy, error, save, enabled: Boolean(studentId) };
+}
+
+type Edit = ReturnType<typeof useMaterialEdit>;
+
+function Actions({ item, edit }: { item: MaterialItem; edit: Edit }) {
+  if (!edit.enabled) return null;
+  return (
+    <details className="v2-create v2-mat-more">
+      <summary className="btn btn-quiet btn-sm" aria-label={`More for ${item.title}`}>
+        ⋯
+      </summary>
+      <ul className="v2-create-menu">
+        <li>
+          <button type="button" onClick={(e) => { (e.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open"); edit.setDraft(item.title); edit.setEditing(true); }}>
+            Rename
+          </button>
+        </li>
+        {item.original && (
+          <li>
+            <button type="button" disabled={edit.busy} onClick={() => void edit.save({ title: null })}>
+              Use the original name
+            </button>
+          </li>
+        )}
+        <li>
+          <button type="button" disabled={edit.busy} onClick={() => void edit.save({ archived: !item.archived })}>
+            {item.archived ? "Restore to the list" : "Archive"}
+          </button>
+        </li>
+      </ul>
+    </details>
+  );
+}
+
+function RenameForm({ item, edit }: { item: MaterialItem; edit: Edit }) {
+  return (
+    <form
+      className="flex flex-wrap items-center gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void edit.save({ title: edit.draft });
+      }}
+    >
+      <input
+        className="field min-w-0 flex-1"
+        value={edit.draft}
+        maxLength={MATERIAL_TITLE_MAX}
+        onChange={(e) => edit.setDraft(e.target.value)}
+        aria-label={`New name for ${item.original ?? item.title}`}
+        autoFocus
+      />
+      <button className="btn btn-primary btn-sm" disabled={edit.busy || !edit.draft.trim()}>
+        Save
+      </button>
+      <button type="button" className="btn btn-quiet btn-sm" onClick={() => edit.setEditing(false)}>
+        Cancel
+      </button>
+    </form>
+  );
+}
+
+function Row({ item, studentId }: { item: MaterialItem; studentId?: string }) {
+  const edit = useMaterialEdit(item, studentId);
   return (
     <li className="v2-mat-row">
       {item.thumb ? (
@@ -162,20 +275,28 @@ function Row({ item }: { item: MaterialItem }) {
         </span>
       )}
       <span className="min-w-0 flex-1">
-        <Open item={item} className="block truncate font-semibold underline-offset-2 hover:underline">
-          {item.title}
-        </Open>
+        {edit.editing ? (
+          <RenameForm item={item} edit={edit} />
+        ) : (
+          <Open item={item} className="block truncate font-semibold underline-offset-2 hover:underline">
+            {item.title}
+          </Open>
+        )}
         <span className="block truncate t-small t-muted">
           {LABEL[item.category]} · {DATE.format(new Date(item.date))} · {item.kind}
+          {item.original && ` · was “${item.original}”`}
         </span>
+        {edit.error && <span className="block t-small text-warn">{edit.error}</span>}
       </span>
       <State item={item} />
       <Preview item={item} />
+      <Actions item={item} edit={edit} />
     </li>
   );
 }
 
-function Tile({ item }: { item: MaterialItem }) {
+function Tile({ item, studentId }: { item: MaterialItem; studentId?: string }) {
+  const edit = useMaterialEdit(item, studentId);
   return (
     <li className="card v2-mat-tile">
       {item.thumb ? (
@@ -187,15 +308,24 @@ function Tile({ item }: { item: MaterialItem }) {
         </span>
       )}
       <div className="stack-sm p-3">
-        <Open item={item} className="block font-semibold underline-offset-2 hover:underline">
-          {item.title}
-        </Open>
+        {edit.editing ? (
+          <RenameForm item={item} edit={edit} />
+        ) : (
+          <Open item={item} className="block font-semibold underline-offset-2 hover:underline">
+            {item.title}
+          </Open>
+        )}
         <span className="block t-caption t-muted">
           {DATE.format(new Date(item.date))} · {item.kind}
+          {item.original && ` · was “${item.original}”`}
         </span>
+        {edit.error && <span className="block t-small text-warn">{edit.error}</span>}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <State item={item} />
-          <Preview item={item} />
+          <span className="flex items-center gap-2">
+            <Preview item={item} />
+            <Actions item={item} edit={edit} />
+          </span>
         </div>
       </div>
     </li>

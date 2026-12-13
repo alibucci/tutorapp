@@ -763,6 +763,14 @@ export const TENANT_DOORS: readonly TenantDoor[] = [
     "studentFor",
   ),
   route(
+    `${APP}/api/students/[id]/materials/route.ts`,
+    ["PATCH"],
+    ["tutor-own"],
+    "tutor-record",
+    "rename or archive a student's material: studentFor, and the record must be that student's",
+    "studentFor",
+  ),
+  route(
     `${APP}/api/students/[id]/reports/route.ts`,
     ["GET", "POST"],
     ["tutor-own"],
