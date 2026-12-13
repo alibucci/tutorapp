@@ -19,8 +19,8 @@ type LessonOption = { id: string; topic: string; slides: number };
  * conversation, read the history, ask a question. When the tutor asks for a
  * lesson or a change to one, the answer comes with a proposal card: what will
  * change, a real preview, and keep/discard - nothing happens until one is
- * clicked. Functional only - the visual language is the app's existing cards
- * and buttons.
+ * clicked. UI/UX V2 (prototype 15): a conversation-first page - chats on the
+ * left, the context on top, plain answers, one rounded composer.
  */
 export function CopilotChat({
   students,
@@ -137,28 +137,79 @@ export function CopilotChat({
     if (await sendText(text, undefined, { mode })) setQuestion("");
   }
 
-  return (
-    <div className="stack-lg max-w-3xl">
-      <header className="space-y-2">
-        <h1 className="t-display">Copilot</h1>
-        <p className="t-body t-muted">
-          Ask about one of your students. It reads their profile, plan and last few lessons, and
-          answers only from those records.{" "}
-          {actionable
-            ? "It can also draft a lesson, or prepare a change to one slide, a few slides or a lesson card - you see the change and keep or discard it yourself. It never sends or publishes anything."
-            : "It cannot change anything or send anything."}
-          {intelligenceOpen
-            ? " It can also read the learner's whole record and keep what was observed separate from your own words and its own interpretation."
-            : ""}
-        </p>
-      </header>
+  // Starters from what this page actually has: the student, their plan's
+  // lessons when the copilot may work on them, the evidence mode when it is
+  // open. A starter only fills the box; nothing is sent until the tutor does.
+  const name = active?.name ?? "this student";
+  const starters: { text: string; mode?: "intelligence" }[] = [
+    { text: `What should I focus on with ${name} next lesson?` },
+    { text: `What did the last lesson show about ${name}?` },
+    ...(lessons.length > 0 ? [{ text: `How is ${name}'s plan going?` }] : []),
+    ...(actionable && working ? [{ text: `Make "${working.topic}" a little easier for ${name}.` }] : []),
+    ...(intelligenceOpen ? [{ text: `What does the evidence say ${name} needs next, and why?`, mode: "intelligence" as const }] : []),
+  ];
+  // "auto": shown beside the chat on a wide screen, tucked away on a phone.
+  const [side, setSide] = useState<"auto" | "open" | "closed">("auto");
+  const [find, setFind] = useState("");
+  const listed = find.trim()
+    ? conversations.filter((c) => `${c.title} ${c.studentName}`.toLowerCase().includes(find.trim().toLowerCase()))
+    : conversations;
 
-      <section className="card card-pad space-y-3">
-        <div className="flex flex-wrap items-end gap-3">
-          <label className="min-w-0 flex-1">
-            <span className="t-eyebrow mb-1 block">Talking about</span>
+  return (
+    <div className={`v2-cp v2-cp-${side}`}>
+      <aside className="v2-cp-side" aria-label="Conversations">
+        <div className="flex items-center justify-between gap-2">
+          <Link href={`/copilot?student=${encodeURIComponent(active?.id ?? "")}`} className="btn btn-primary btn-sm">
+            + New chat
+          </Link>
+          <button type="button" className="btn btn-quiet btn-sm" onClick={() => setSide("closed")} aria-label="Hide conversations">
+            Hide
+          </button>
+        </div>
+        {conversations.length > 5 && (
+          <input
+            type="search"
+            className="field"
+            placeholder="Search chats"
+            aria-label="Search chats"
+            value={find}
+            onChange={(e) => setFind(e.target.value)}
+          />
+        )}
+        {conversations.length === 0 ? (
+          <p className="t-caption t-muted">
+            Your chats appear here. They are kept so you can come back to them; they are not part of the
+            student&rsquo;s history.
+          </p>
+        ) : listed.length === 0 ? (
+          <p className="t-caption t-muted">No chat matches.</p>
+        ) : (
+          <ul className="v2-cp-history">
+            {listed.map((conversation) => (
+              <li key={conversation.id}>
+                <Link
+                  href={`/copilot?conversation=${conversation.id}`}
+                  aria-current={conversation.id === conversationId ? "page" : undefined}
+                >
+                  <span className="block truncate t-small font-medium">{conversation.title}</span>
+                  <span className="block truncate t-caption t-muted">{conversation.studentName}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </aside>
+
+      <section className="v2-cp-main">
+        <div className="v2-cp-ctx">
+          {side !== "open" && (
+            <button type="button" className="btn btn-quiet btn-sm v2-cp-chats" onClick={() => setSide("open")}>
+              Chats
+            </button>
+          )}
+          <label className="v2-cp-pick">
+            <span>Student</span>
             <select
-              className="field"
               value={active?.id ?? ""}
               onChange={(e) => router.push(`/copilot?student=${encodeURIComponent(e.target.value)}`)}
               aria-label="Choose a student"
@@ -171,14 +222,9 @@ export function CopilotChat({
             </select>
           </label>
           {actionable && lessons.length > 0 && (
-            <label className="min-w-0 flex-1">
-              <span className="t-eyebrow mb-1 block">Working on</span>
-              <select
-                className="field"
-                value={workingOn}
-                onChange={(e) => setWorkingOn(e.target.value)}
-                aria-label="Choose the lesson to work on"
-              >
+            <label className="v2-cp-pick">
+              <span>Lesson</span>
+              <select value={workingOn} onChange={(e) => setWorkingOn(e.target.value)} aria-label="Choose the lesson to work on">
                 {lessons.map((lesson) => (
                   <option key={lesson.id} value={lesson.id}>
                     {lesson.topic}
@@ -189,79 +235,76 @@ export function CopilotChat({
             </label>
           )}
           {intelligenceOpen && (
-            <label className="min-w-0 flex-1">
-              <span className="t-eyebrow mb-1 block">Question type</span>
+            <label className="v2-cp-pick">
+              <span>Answer from</span>
               <select
-                className="field"
                 value={mode}
                 onChange={(e) => setMode(e.target.value === "intelligence" ? "intelligence" : "answer")}
                 aria-label="Choose the question type"
               >
                 <option value="answer">Any question</option>
-                <option value="intelligence">What the evidence says</option>
+                <option value="intelligence">The evidence</option>
               </select>
             </label>
           )}
-          <Link href={`/copilot?student=${encodeURIComponent(active?.id ?? "")}`} className="btn btn-quiet btn-sm">
-            New conversation
-          </Link>
         </div>
-        <p className="t-small t-muted">
-          Only {active?.name ?? "this student"}&rsquo;s records are used. No other child, family or
-          recording is included.
-        </p>
-      </section>
 
-      {intelligenceOpen && intelligence && <IntelligencePanel view={intel ?? intelligence} />}
-
-      {conversations.length > 0 && (
-        <section className="space-y-2">
-          <h2 className="t-eyebrow">Conversations</h2>
-          <ul className="card rows">
-            {conversations.map((conversation) => (
-              <li key={conversation.id}>
-                <Link href={`/copilot?conversation=${conversation.id}`} className="row row-link py-3">
-                  <span className="min-w-0 flex-1">
-                    <span className={`block truncate font-medium ${conversation.id === conversationId ? "text-accent" : ""}`}>
-                      {conversation.title}
-                    </span>
-                    <span className="block truncate t-small t-muted">{conversation.studentName}</span>
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      <section className="card card-pad space-y-3">
-        <h2 className="t-title">Conversation</h2>
-        {shown.length === 0 ? (
-          <p className="t-small t-muted">
-            Nothing yet. Ask what this student needs next, what the last lesson showed, how the plan
-            is going{actionable ? ", or ask for a lesson to be made or changed" : ""}.
-          </p>
-        ) : (
-          <ul className="space-y-3">
-            {shown.map((message, index) => (
-              <li key={`${message.at}-${index}`} className={message.role === "tutor" ? "text-right" : ""}>
-                <p className="t-caption t-muted">{message.role === "tutor" ? "You" : "Copilot"}</p>
-                <p
-                  className={`mt-1 inline-block max-w-full whitespace-pre-wrap rounded-[var(--radius)] px-3 py-2 text-left ${
-                    message.role === "tutor" ? "bg-sunken" : "bg-accent-soft"
-                  }`}
-                >
-                  {message.text}
-                </p>
-              </li>
-            ))}
-          </ul>
+        {intelligenceOpen && intelligence && (
+          <details className="v2-more">
+            <summary>Evidence for {name}</summary>
+            <div className="mt-3">
+              <IntelligencePanel view={intel ?? intelligence} />
+            </div>
+          </details>
         )}
 
-        {proposals.length > 0 && (
-          <div className="space-y-2">
-            <h3 className="t-eyebrow">Proposals</h3>
-            <ul className="space-y-3">
+        <div className="v2-cp-canvas">
+          {shown.length === 0 ? (
+            <div className="v2-cp-welcome">
+              <h1 className="t-title">What can I help with for {name}?</h1>
+              <p className="t-small t-muted">
+                I read {name}&rsquo;s profile, plan and last few lessons, and answer only from those records.{" "}
+                {actionable
+                  ? "I can also draft a lesson or prepare a change to one - you see it and keep or discard it. I never send or publish anything."
+                  : "I cannot change or send anything."}
+              </p>
+              <ul className="v2-cp-starters">
+                {starters.map((starter) => (
+                  <li key={starter.text}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setQuestion(starter.text);
+                        setMode(starter.mode ?? "answer");
+                      }}
+                    >
+                      {starter.text}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : (
+            <>
+              <h1 className="sr-only">Copilot</h1>
+              <ul className="v2-cp-msgs">
+                {shown.map((message, index) => (
+                  <li key={`${message.at}-${index}`} className={message.role === "tutor" ? "v2-cp-me" : "v2-cp-ai"}>
+                    <span className="sr-only">{message.role === "tutor" ? "You:" : "Copilot:"}</span>
+                    <p className="whitespace-pre-wrap">{message.text}</p>
+                  </li>
+                ))}
+                {busy && (
+                  <li className="v2-cp-ai t-muted" aria-live="polite">
+                    Thinking…
+                  </li>
+                )}
+              </ul>
+            </>
+          )}
+
+          {proposals.length > 0 && (
+            <ul className="space-y-3" aria-label="Proposals">
               {proposals.map((proposal) => (
                 <li key={proposal.id}>
                   <ProposalCard
@@ -276,50 +319,57 @@ export function CopilotChat({
                 </li>
               ))}
             </ul>
-          </div>
-        )}
+          )}
+        </div>
 
         <form
-          className="space-y-2"
+          className="v2-cp-form"
           onSubmit={(e) => {
             e.preventDefault();
             void send();
           }}
         >
-          <textarea
-            className="field"
-            rows={3}
-            maxLength={2000}
-            value={question}
-            onChange={(e) => setQuestion(e.target.value)}
-            placeholder={
-              mode === "intelligence" && intelligenceOpen
-                ? "What does this student need next, and why?"
-                : actionable
-                  ? "Plan a lesson on animals for this student, or make slide 2 shorter…"
-                  : "What should I focus on with this student next lesson?"
-            }
-            required
-            disabled={busy}
-          />
           {error && <p className="note note-warn">{error}</p>}
-          <button className="btn btn-primary" disabled={busy || question.trim().length < 3}>
-            {busy ? "Thinking…" : "Ask"}
-          </button>
-          {actionable && working && (
-            <span className="hint">
-              Changes you ask for are made to &ldquo;{working.topic}&rdquo; unless you name another lesson.
-            </span>
-          )}
+          <div className="v2-cp-compose">
+            <textarea
+              rows={2}
+              maxLength={2000}
+              value={question}
+              onChange={(e) => setQuestion(e.target.value)}
+              onKeyDown={(e) => {
+                // Enter sends, Shift+Enter starts a new line.
+                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                  e.preventDefault();
+                  void send();
+                }
+              }}
+              aria-label="Message the copilot"
+              placeholder={
+                mode === "intelligence" && intelligenceOpen
+                  ? `What does ${name} need next, and why?`
+                  : actionable
+                    ? `Ask about ${name}, or ask for a lesson to be made or changed…`
+                    : `Ask about ${name}…`
+              }
+              required
+              disabled={busy}
+            />
+            <button
+              className="v2-cp-send"
+              disabled={busy || question.trim().length < 3}
+              aria-label={busy ? "Thinking" : "Send"}
+            >
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 19V5M5 12l7-7 7 7" />
+              </svg>
+            </button>
+          </div>
+          <p className="t-caption t-muted">
+            Only {name}&rsquo;s records are used - no other child, family or recording.
+            {actionable && working && <> Changes go to &ldquo;{working.topic}&rdquo; unless you name another lesson.</>}
+          </p>
         </form>
       </section>
-
-      {conversations.length === 0 && !conversationId && (
-        <p className="t-small t-muted">
-          This is a short chat, not a record of the child. Conversations are kept only so you can
-          come back to them; they are not part of the student&rsquo;s history.
-        </p>
-      )}
     </div>
   );
 }
