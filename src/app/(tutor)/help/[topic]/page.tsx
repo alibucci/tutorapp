@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { HelpVideo } from "@/components/HelpVideo";
 import { requireSession } from "@/lib/auth";
-import { CORE_FILM, clock, helpFor } from "@/lib/help";
+import { CORE_FILM, categoryLabel, categoryOf, clock, helpFor } from "@/lib/help";
 import { helpAccess } from "@/lib/helpAccess";
 
 type Params = { params: Promise<{ topic: string }> };
@@ -17,7 +17,11 @@ export async function generateMetadata({ params }: Params) {
   return { title: f ? `Help · ${f.title}` : "Help" };
 }
 
-/** One function: its film (where there is one), the steps written out, and the way on. */
+/**
+ * One topic (UI/UX V2, prototype 21): the way back to Help and its category,
+ * the film (where there is one), the steps written out, related topics from
+ * the same category, and the way on.
+ */
 export default async function HelpTopicPage({ params }: Params) {
   const list = await topics();
   const topic = (await params).topic.toLowerCase();
@@ -27,14 +31,19 @@ export default async function HelpTopicPage({ params }: Params) {
   const f = list[i];
   const prev = i > 0 ? list[i - 1] : null;
   const next = list[i + 1] ?? null;
+  const category = categoryOf(f.id);
+  const related = list.filter((x) => x.id !== f.id && categoryOf(x.id) === category).slice(0, 4);
 
   return (
     <article className="space-y-6">
       <header>
-        <p className="t-eyebrow">
-          Help · {f.id}
+        <nav aria-label="Breadcrumb" className="t-small t-muted">
+          <Link href="/help" className="underline">
+            Help
+          </Link>{" "}
+          › {categoryLabel(category)}
           {f.seconds ? ` · ${clock(f.seconds)}` : " · steps"}
-        </p>
+        </nav>
         <h1 className="t-display mt-2">{f.title}</h1>
         <p className="t-muted mt-2 max-w-[42rem]">{f.why}</p>
       </header>
@@ -56,20 +65,36 @@ export default async function HelpTopicPage({ params }: Params) {
         )}
       </section>
 
+      {related.length > 0 && (
+        <section className="space-y-2" aria-labelledby="related">
+          <h2 id="related" className="t-subtitle">
+            More in {categoryLabel(category)}
+          </h2>
+          <ul className="card rows">
+            {related.map((r) => (
+              <li key={r.id}>
+                <Link href={`/help/${r.id.toLowerCase()}`} className="row row-link py-3">
+                  <span className="min-w-0 flex-1 font-medium">{r.title}</span>
+                  <span aria-hidden className="t-muted">→</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <nav aria-label="More help" className="grid gap-3 sm:grid-cols-2">
         <Link
           href={prev ? `/help/${prev.id.toLowerCase()}` : "/help"}
           className="card card-pad card-press block"
         >
           <span className="t-eyebrow block">← Previous</span>
-          <span className="font-semibold">{prev ? `${prev.id} ${prev.title}` : CORE_FILM.title}</span>
+          <span className="font-semibold">{prev ? prev.title : CORE_FILM.title}</span>
         </Link>
         {next && (
           <Link href={`/help/${next.id.toLowerCase()}`} className="card card-pad card-press block text-right">
             <span className="t-eyebrow block">Next →</span>
-            <span className="font-semibold">
-              {next.id} {next.title}
-            </span>
+            <span className="font-semibold">{next.title}</span>
           </Link>
         )}
       </nav>

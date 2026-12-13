@@ -429,3 +429,76 @@ export const HELP_FILMS: HelpFilm[] = [
 ];
 
 export const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
+
+// ---------------------------------------------------------------------------
+// The Help Center (UI/UX V2, prototypes 20 and 21): categories and search.
+// ---------------------------------------------------------------------------
+
+/** The approved categories, in order. One with no topic for this tutor is not shown. */
+export const HELP_CATEGORIES = [
+  { id: "start", label: "Getting started" },
+  { id: "prepare", label: "Lesson preparation" },
+  { id: "teach", label: "Teaching & Debrief" },
+  { id: "homework", label: "Homework & Progress" },
+  { id: "groups", label: "Groups & Agency" },
+  { id: "resources", label: "Resources & Copilot" },
+  { id: "parents", label: "Parent communication" },
+  { id: "trouble", label: "Troubleshooting" },
+] as const;
+export type HelpCategory = (typeof HELP_CATEGORIES)[number]["id"];
+
+const TOPIC_CATEGORY: Record<string, HelpCategory> = {
+  A0: "start", A5: "start", A11: "start", A12: "start", A13: "start",
+  P2: "prepare", P4: "prepare", P5: "prepare", P6: "prepare", P8: "prepare",
+  A14: "teach", P3: "teach", P7: "teach", P9: "teach",
+  A3: "homework", A4: "homework", A6: "homework", A7: "homework", A8: "homework", A18: "homework",
+  A1: "groups", P1: "groups",
+  A9: "parents", A10: "parents", A17: "parents",
+  A2: "trouble", A15: "trouble", A16: "trouble",
+};
+
+/** A topic's category; one not placed yet is getting-started rather than lost. */
+export function categoryOf(id: string): HelpCategory {
+  return TOPIC_CATEGORY[id] ?? "start";
+}
+
+export function categoryLabel(id: HelpCategory): string {
+  return HELP_CATEGORIES.find((c) => c.id === id)?.label ?? "Help";
+}
+
+/** One searchable entry: a topic, or a chapter of the whole-cycle film. */
+export type HelpEntry = { id: string; title: string; href: string; where: string; text: string };
+
+export function helpEntries(topics: ReturnType<typeof helpFor>): HelpEntry[] {
+  return [
+    ...CORE_CHAPTERS.map((c) => ({
+      id: c.id,
+      title: c.title,
+      href: `/help#${c.id.toLowerCase()}`,
+      where: CORE_FILM.title,
+      text: c.steps.join(" "),
+    })),
+    ...topics.map((f) => ({
+      id: f.id,
+      title: f.title,
+      href: `/help/${f.id.toLowerCase()}`,
+      where: categoryLabel(categoryOf(f.id)),
+      text: [f.why, ...f.steps, f.tip ?? ""].join(" "),
+    })),
+  ];
+}
+
+/**
+ * Entries holding every word of the query, titles first. Plain words, no
+ * ranking model: a tutor typing "parent" finds every place parents come up.
+ */
+export function searchHelp(entries: HelpEntry[], query: string): HelpEntry[] {
+  const words = query.toLowerCase().split(/\s+/).filter((w) => w.length > 1);
+  if (!words.length) return [];
+  const hits = entries.filter((e) => {
+    const all = `${e.title} ${e.text}`.toLowerCase();
+    return words.every((w) => all.includes(w));
+  });
+  const inTitle = (e: HelpEntry) => words.some((w) => e.title.toLowerCase().includes(w));
+  return [...hits.filter(inTitle), ...hits.filter((e) => !inTitle(e))];
+}
