@@ -109,6 +109,22 @@ export type ParentMessage = {
   quote?: string;
 };
 
+/**
+ * The tutor's own name for one material in a learner's Materials list, and
+ * whether it is archived there (UI/UX V2, Student Materials, decided by Alibi
+ * on 13 Dec 2026). Only that list reads it: the record itself - what the
+ * learner did, what the family saw - is never renamed or removed by it.
+ */
+export type MaterialMeta = {
+  /** Shown in Materials in place of the record's own title. */
+  title?: string;
+  /** Kept out of the list until restored. */
+  archivedAt?: string;
+};
+
+/** The materials one lesson record shows in a learner's list. */
+export type LessonMaterial = "lesson" | "homework" | "review" | "summary";
+
 export type Lesson = {
   id: string;
   title: string;
@@ -167,6 +183,8 @@ export type Lesson = {
    * today: a child who joined later was not there.
    */
   studentGroupId?: string;
+  /** The tutor's names and archiving for this lesson's materials, by material (UI/UX V2). */
+  materialMeta?: Partial<Record<LessonMaterial, MaterialMeta>>;
   /** Taught from this card of a lesson plan; `storyId` for a Bible story, `characterId` for a Character Development card. */
   planCard?: { planId: string; cardId: string; storyId?: string; characterId?: string };
   /** What of the plan the lesson reached, read from the recording and debrief. */
@@ -2671,6 +2689,8 @@ export type ParentReportRevision = {
 export type ParentReport = {
   id: string;
   studentId: string;
+  /** The tutor's name for this note in Materials, and its archiving there (UI/UX V2). */
+  materialMeta?: MaterialMeta;
   /** ISO dates, Monday to Sunday. */
   weekStart: string;
   weekEnd: string;

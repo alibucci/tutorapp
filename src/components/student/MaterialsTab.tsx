@@ -102,7 +102,11 @@ export async function MaterialsTab({
             </details>
           )}
         </div>
-        <MaterialsBrowser items={materialsOf({ lessons, reports, studentKey: student.studentKey })} name={student.name} />
+        <MaterialsBrowser
+          items={materialsOf({ lessons, reports, studentKey: student.studentKey })}
+          name={student.name}
+          {...(!archived && { studentId: student.id })}
+        />
       </section>
 
       <div className="stack-lg min-w-0">

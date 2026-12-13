@@ -127,3 +127,43 @@ test("filters: a kind, words in the title or topics, what needs the tutor, and t
   assert.equal(filterMaterials(items, { sort: "name", category: "lesson" })[0].title, "Kite story");
   assert.equal(filterMaterials(items, { query: "nothing like this" }).length, 0);
 });
+
+// ---------------------------------------------------------------- rename and archive (UI/UX V2, 13 Dec 2026)
+
+const { nextMaterialMeta, parseMaterialKey } = await import("../src/lib/materialList.ts");
+
+test("a tutor's own name shows in the list, the record's name stays findable, and nothing else changes", () => {
+  const l = lesson("a", { summary: summary(["Past simple: went"]), materialMeta: { summary: { title: "Kite story notes" } } });
+  const items = materialsOf({ lessons: [l], reports: [], studentKey: "key-1" });
+  const s = items.find((i) => i.key === "summary:a");
+  assert.equal(s.title, "Kite story notes");
+  assert.equal(s.original, "Lesson a");
+  // The lesson itself keeps its own name: the name is per material.
+  assert.equal(items.find((i) => i.key === "lesson:a").title, "Lesson a");
+  assert.deepEqual(filterMaterials(items, { query: "kite" }).map((i) => i.key), ["summary:a"]);
+  assert.ok(filterMaterials(items, { query: "lesson a" }).some((i) => i.key === "summary:a"));
+});
+
+test("an archived material is only on the Archived shelf, a weekly note too", () => {
+  const l = lesson("a", { materialMeta: { lesson: { archivedAt: "2026-12-13T10:00:00.000Z" } } });
+  const r = report("r1", { materialMeta: { archivedAt: "2026-12-13T10:00:00.000Z" } });
+  const items = materialsOf({ lessons: [l, lesson("b")], reports: [r], studentKey: "key-1" });
+  assert.deepEqual(filterMaterials(items, {}).map((i) => i.key), ["lesson:b"]);
+  assert.deepEqual(filterMaterials(items, { archived: true }).map((i) => i.key).sort(), ["lesson:a", "report:r1"]);
+});
+
+test("a change to a material's meta: a name is trimmed and capped, an empty one clears it, archiving keeps its first date", () => {
+  const at = "2026-12-13T10:00:00.000Z";
+  assert.deepEqual(nextMaterialMeta(undefined, { title: "  New name  " }, at), { title: "New name" });
+  assert.equal(nextMaterialMeta(undefined, { title: "x".repeat(500) }, at).title.length, 120);
+  assert.deepEqual(nextMaterialMeta({ title: "Old" }, { title: "" }, at), {});
+  assert.deepEqual(nextMaterialMeta({ title: "Old" }, { title: null }, at), {});
+  assert.deepEqual(nextMaterialMeta({ archivedAt: "2026-12-01T00:00:00.000Z" }, { archived: true }, at), { archivedAt: "2026-12-01T00:00:00.000Z" });
+  assert.deepEqual(nextMaterialMeta({ title: "T", archivedAt: at }, { archived: false }, at), { title: "T" });
+});
+
+test("a material key goes back to its record, and nothing else does", () => {
+  assert.deepEqual(parseMaterialKey("homework:abc-1"), { category: "homework", id: "abc-1" });
+  assert.deepEqual(parseMaterialKey("report:r:1"), { category: "report", id: "r:1" });
+  for (const bad of ["", "homework:", ":abc", "secret:abc", "homework"]) assert.equal(parseMaterialKey(bad), null, bad);
+});

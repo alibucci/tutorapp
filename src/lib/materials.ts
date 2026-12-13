@@ -12,7 +12,7 @@
 import { homeworkDone } from "./homework";
 import { reviewState } from "./review";
 import { lessonKind, nextStep } from "./studentPage";
-import type { Lesson, ParentReport } from "./types";
+import type { Lesson, MaterialMeta, ParentReport } from "./types";
 
 import { MATERIAL_CATEGORIES, filterMaterials, type MaterialCategory, type MaterialItem, type MaterialSort, type MaterialTone } from "./materialList";
 
@@ -51,6 +51,16 @@ function homeworkState(lesson: Lesson): { text: string; tone: MaterialTone } {
 
 const words = (...parts: (string | undefined)[]) => parts.filter(Boolean).join(" ").toLowerCase();
 
+/** The tutor's own name and archiving over a material (UI/UX V2): searchable by either name. */
+function withMeta(item: MaterialItem, meta: MaterialMeta | undefined): MaterialItem {
+  const title = meta?.title?.trim();
+  return {
+    ...item,
+    ...(title && title !== item.title && { title, original: item.title, search: `${title.toLowerCase()} ${item.search}` }),
+    ...(meta?.archivedAt && { archived: true }),
+  };
+}
+
 /**
  * Everything made for the learner, newest first. `studentKey` builds the
  * learner's own view of a homework; it never leaves the tutor's page.
@@ -63,7 +73,7 @@ export function materialsOf(input: { lessons: Lesson[]; reports: ParentReport[];
     // A Smart Review is its own kind of material: practice made between lessons.
     if (l.review) {
       const s = reviewState(l);
-      out.push({
+      out.push(withMeta({
         key: `review:${l.id}`,
         category: "review",
         title: l.title,
@@ -74,13 +84,13 @@ export function materialsOf(input: { lessons: Lesson[]; reports: ParentReport[];
         ...(l.homework?.sentAt && l.homework.exercises?.length && { preview: `/s/${input.studentKey}/quest/${l.id}` }),
         lessonId: l.id,
         search: words(l.title, "smart review", ...topics),
-      });
+      }, l.materialMeta?.review));
       continue;
     }
     // Extra homework is homework, not a lesson; a lesson is a lesson.
     if (l.kind !== "practice") {
       const step = nextStep(l);
-      out.push({
+      out.push(withMeta({
         key: `lesson:${l.id}`,
         category: "lesson",
         title: l.title,
@@ -90,12 +100,12 @@ export function materialsOf(input: { lessons: Lesson[]; reports: ParentReport[];
         href: step.href,
         lessonId: l.id,
         search: words(l.title, lessonKind(l), ...topics),
-      });
+      }, l.materialMeta?.lesson));
     }
     const h = l.homework;
     if (h && (h.exercises?.length || h.imageFile)) {
       const games = h.exercises?.length ?? 0;
-      out.push({
+      out.push(withMeta({
         key: `homework:${l.id}`,
         category: "homework",
         title: l.title,
@@ -109,11 +119,11 @@ export function materialsOf(input: { lessons: Lesson[]; reports: ParentReport[];
         ...(h.imageFile && { thumb: `/api/lessons/${l.id}/homework/image?f=${encodeURIComponent(h.imageFile)}` }),
         lessonId: l.id,
         search: words(l.title, "homework", h.focus, ...topics),
-      });
+      }, l.materialMeta?.homework));
     }
     if (l.summary && l.kind !== "practice") {
       const note = l.parentMessage;
-      out.push({
+      out.push(withMeta({
         key: `summary:${l.id}`,
         category: "summary",
         title: l.title,
@@ -127,12 +137,12 @@ export function materialsOf(input: { lessons: Lesson[]; reports: ParentReport[];
         href: `${base}/review`,
         lessonId: l.id,
         search: words(l.title, "summary", l.summary.whatMatters, ...l.summary.covered),
-      });
+      }, l.materialMeta?.summary));
     }
   }
   for (const r of input.reports) {
     const week = weekRange(r.weekStart, r.weekEnd);
-    out.push({
+    out.push(withMeta({
       key: `report:${r.id}`,
       category: "report",
       title: `Weekly note, ${week}`,
@@ -142,7 +152,7 @@ export function materialsOf(input: { lessons: Lesson[]; reports: ParentReport[];
       // The note is read, edited and approved in its own panel beside the list.
       href: `#report-${r.id}`,
       search: words("weekly note parent report", week, r.body.trajectory),
-    });
+    }, r.materialMeta));
   }
   return out.sort((a, b) => b.date.localeCompare(a.date) || a.key.localeCompare(b.key));
 }

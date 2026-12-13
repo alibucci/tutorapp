@@ -153,6 +153,7 @@ function everyLessonField() {
     autoFailed: { at: AT, error: S("autoFailed") },
     skillsAppliedAt: AT,
     skillsUndone: { at: AT, by: "tutor-x", reason: S("skillsUndone") },
+    materialMeta: { summary: { title: S("materialMeta"), archivedAt: AT } },
   };
 }
 

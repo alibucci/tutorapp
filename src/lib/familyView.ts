@@ -91,6 +91,8 @@ export const LESSON_FIELDS = {
   autoFailed: "tutor",
   skillsAppliedAt: "family",
   skillsUndone: "tutor", // the tutor's reason for undoing the lesson's skill changes
+  // The tutor's own names and archiving in Materials (UI/UX V2): never the family's.
+  materialMeta: "tutor",
 } as const satisfies Record<keyof Lesson, Visibility>;
 
 /** Profile fields the family pages use: how the homework looks, whether a voice check is offered. */

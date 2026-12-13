@@ -604,6 +604,11 @@ export async function saveReport(report: ParentReport): Promise<ParentReport> {
   return report;
 }
 
+/** Change one report under its lock (see updateRecord). */
+export async function updateReport(id: string, change: Change<ParentReport>): Promise<ParentReport | null> {
+  return updateRecord<ParentReport>(REPORT_DIR, id, change);
+}
+
 export async function getReport(id: string): Promise<ParentReport | null> {
   return readJson<ParentReport>(recordPath(REPORT_DIR, id));
 }
