@@ -2616,6 +2616,7 @@ textarea.field { line-height: var(--leading-normal); }
   font-size: var(--text-small); font-weight: 600; color: var(--muted); cursor: pointer;
 }
 .v2-chip input { position: absolute; opacity: 0; pointer-events: none; }
+.v2-chip-sm { min-height: 2rem; padding: 0 var(--space-3); font-size: var(--text-caption); }
 .v2-chip-on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
 .v2-chip:focus-within { box-shadow: var(--ring); }
 .v2-switch-row { display: flex; align-items: flex-start; gap: var(--space-3); cursor: pointer; }
@@ -2685,6 +2686,24 @@ textarea.field { line-height: var(--leading-normal); }
 .v2-plan-layout { display: grid; gap: var(--space-8, 2rem); align-items: start; }
 @media (min-width: 1024px) { .v2-plan-layout { grid-template-columns: minmax(0, 1fr) 22rem; } }
 .v2-tick { display: grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: var(--radius-pill); background: var(--accent-soft); color: var(--accent); font-size: var(--text-caption); font-weight: 700; }
+/* Live lesson: the plan's outline, the step the tutor is on. */
+.v2-outline { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); padding: var(--space-4) var(--space-5); }
+.v2-outline > summary { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2); cursor: pointer; list-style: none; }
+.v2-outline > summary::-webkit-details-marker { display: none; }
+.v2-outline-steps { display: grid; gap: 2px; }
+.v2-outline-steps button { display: flex; width: 100%; align-items: center; gap: var(--space-3); padding: var(--space-2); border-radius: var(--radius-sm); text-align: left; font-size: var(--text-small); }
+.v2-outline-steps button:hover { background: var(--sunken); }
+.v2-outline-steps button:focus-visible { outline: none; box-shadow: var(--ring); }
+.v2-step-dot { display: grid; place-items: center; width: 1.5rem; height: 1.5rem; flex: none; border-radius: var(--radius-pill); background: var(--sunken); color: var(--muted); font-size: var(--text-caption); font-weight: 700; }
+.v2-step-done .v2-step-dot { background: var(--accent-soft); color: var(--accent); }
+.v2-step-done button { color: var(--muted); }
+.v2-step-now button { background: var(--accent-soft); font-weight: 600; }
+.v2-step-now .v2-step-dot { background: var(--accent); color: #fff; }
+.v2-outline-now { padding: var(--space-3); border-radius: var(--radius); background: var(--sunken); white-space: pre-wrap; }
+.v2-tick-off { background: var(--sunken); color: var(--muted); }
+.v2-asked { display: grid; padding: var(--space-1) var(--space-4); }
+.v2-asked li { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) 0; }
+.v2-asked li + li { border-top: 1px solid var(--border); }
 .v2-count { width: 5.5rem; }
 
 /* ---- UI/UX V2: Lesson library ------------------------------------------- */

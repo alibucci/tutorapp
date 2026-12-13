@@ -625,13 +625,44 @@ export function DebriefRecorder({
       .join(" ");
     const theirs = PROMPTS.filter((p) => p.child === prompt.child);
     const upNext = PROMPTS[index + 1];
+    // The questions already passed, folded to one line each (prototype: Debrief, guided).
+    const answeredSoFar = quick
+      ? []
+      : theirs
+          .slice(0, theirs.indexOf(prompt))
+          .map((p) => ({
+            p,
+            at: PROMPTS.indexOf(p),
+            said: [speech.segments.filter((seg) => seg.tag === p.id).map((seg) => seg.text).join(" "), typed[p.id] ?? ""]
+              .map((t) => t.trim())
+              .filter(Boolean)
+              .join(" "),
+          }));
     return (
       <div className="stack-lg">
         {childBars}
+        {answeredSoFar.length > 0 && (
+          <ol className="card v2-asked" aria-label="Answered so far">
+            {answeredSoFar.map(({ p, at, said }) => (
+              <li key={p.id}>
+                <span className={said ? "v2-tick" : "v2-tick v2-tick-off"} aria-hidden>
+                  {said ? "✓" : "–"}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block t-small font-semibold">{p.label}</span>
+                  <span className="block t-caption t-muted truncate">{said || (speech.pending.length ? "Transcribing…" : "Skipped")}</span>
+                </span>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => goTo(at)}>
+                  Edit
+                </button>
+              </li>
+            ))}
+          </ol>
+        )}
         <div className="card p-8 text-center">
           {!quick && (
             <p className="t-eyebrow">
-              {theirs.indexOf(prompt) + 1} of {theirs.length}
+              Question {theirs.indexOf(prompt) + 1} of {theirs.length}
             </p>
           )}
           <p className="mt-3 t-title">

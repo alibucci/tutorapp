@@ -1,6 +1,8 @@
 import { notFound, redirect } from "next/navigation";
 import { LessonMaterials, LessonRecorder } from "@/components/LessonRecorder";
 import { LessonCycle } from "@/components/LessonCycle";
+import { LessonOutline } from "@/components/LessonOutline";
+import { LiveNote } from "@/components/LiveNote";
 import { LiveSessionPanel } from "@/components/LiveSessionPanel";
 import { lessonFor } from "@/lib/access";
 import { checksOf } from "@/lib/deckLive";
@@ -52,6 +54,15 @@ export default async function LessonPage({
     .filter((s): s is Student => Boolean(s))
     .map((s) => ({ name: s.name, studentId: s.id, linkKey: s.studentKey }));
 
+  // The plan's own outline, in teaching order, for the tutor while teaching.
+  const outline = (card?.blueprint?.activities ?? []).map((a) => ({
+    id: a.id,
+    title: a.title,
+    minutes: a.minutes,
+    instructions: a.instructions,
+    ...(a.optional && { optional: true }),
+  }));
+
   // The slides are the main thing while a plan's lesson runs (prototype 07).
   const slides = lesson.planCard && !lesson.endedAt && card?.materials?.slides.length ? lesson.planCard : null;
 
@@ -76,9 +87,11 @@ export default async function LessonPage({
         {slides && <LessonMaterials planId={slides.planId} cardId={slides.cardId} />}
         <div className="v2-live-side">
           <LessonRecorder lesson={lesson} autoStart={autoStart} />
+          {!lesson.endedAt && outline.length > 0 && <LessonOutline lessonId={lesson.id} steps={outline} />}
           {!lesson.endedAt && liveChecks.length > 0 && (
             <LiveSessionPanel lessonId={lesson.id} checks={liveChecks} people={livePeople} />
           )}
+          {!lesson.endedAt && <LiveNote lessonId={lesson.id} note={lesson.privateNote} />}
         </div>
       </div>
     </div>
