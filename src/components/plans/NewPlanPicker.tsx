@@ -18,14 +18,17 @@ export function NewPlanPicker({
   students,
   groups,
   taken = [],
+  inline = false,
 }: {
   students: Item[];
   groups: Item[];
   /** Students and groups with an open plan already. */
   taken?: string[];
+  /** Shown open on the page, with no Cancel (prototype: Plans). */
+  inline?: boolean;
 }) {
   const router = useRouter();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(inline);
   const [kind, setKind] = useState<"one" | "group" | "several">("one");
   const [studentId, setStudentId] = useState(students.find((s) => !taken.includes(s.id))?.id ?? students[0]?.id ?? "");
   const [groupId, setGroupId] = useState(groups.find((g) => !taken.includes(g.id))?.id ?? groups[0]?.id ?? "");
@@ -69,9 +72,11 @@ export function NewPlanPicker({
           </h2>
           <p className="t-small t-muted">Who is it for?</p>
         </div>
-        <button type="button" className="btn btn-ghost btn-sm" onClick={() => setOpen(false)}>
-          Cancel
-        </button>
+        {!inline && (
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setOpen(false)}>
+            Cancel
+          </button>
+        )}
       </div>
       <div className="v2-chips" role="radiogroup" aria-label="Who for">
         {(

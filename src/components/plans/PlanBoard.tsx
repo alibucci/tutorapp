@@ -85,7 +85,6 @@ export function PlanBoard({
 
   const taughtCards = cards.filter((c) => c.status === "done");
   const ahead = cards.filter((c) => c.status !== "done");
-  const nextCard = cards.find((c) => c.id === today);
 
   /** Lessons already taught keep their place: only the ones ahead move (UI/UX V2, plan detail 10). */
   function moveAhead(nextAhead: string[]) {
@@ -116,16 +115,6 @@ export function PlanBoard({
   return (
     <div className="v2-plan-layout">
       <div className="stack-lg min-w-0">
-        {nextCard && (
-          <NextLesson
-            planId={plan.id}
-            card={nextCard}
-            number={cards.indexOf(nextCard) + 1}
-            minutes={plan.durationMinutes}
-            building={building.includes(nextCard.id)}
-          />
-        )}
-
         {suggesting && <p className="note note-accent">Planning the lessons - this takes a minute or so.</p>}
         {error && <p className="note note-warn">{error}</p>}
 
@@ -324,45 +313,6 @@ export function PlanBoard({
  * is ready. The lesson starts from its own page, where the slides and the
  * recording are set up together - this only opens it.
  */
-function NextLesson({
-  planId,
-  card,
-  number,
-  minutes,
-  building,
-}: {
-  planId: string;
-  card: PlanCard;
-  number: number;
-  minutes: number;
-  building: boolean;
-}) {
-  const ready = Boolean(card.materials) && !building;
-  const state = building
-    ? "Being written now"
-    : card.buildError
-      ? "Not written - open it to try again"
-      : card.materials
-        ? `${card.materials.slides.length} slides ready`
-        : "Slides are made when you open it";
-  return (
-    <section className="card card-pad v2-next-lesson" aria-labelledby="next-lesson">
-      <div className="min-w-0">
-        <p className="t-eyebrow">Next lesson · {number}</p>
-        <h2 id="next-lesson" className="t-title mt-1">
-          {card.topic || "Untitled lesson"}
-        </h2>
-        <p className="t-small t-muted mt-1">
-          {[`${minutes} min`, state, card.words.length ? card.words.join(" · ") : ""].filter(Boolean).join(" · ")}
-        </p>
-      </div>
-      <Link href={`/plans/${planId}/${card.id}`} className={`btn ${ready ? "btn-primary" : "btn-quiet"}`}>
-        {ready ? "Open and teach" : "Open and prepare"}
-      </Link>
-    </section>
-  );
-}
-
 function swap(ids: string[], a: number, b: number): string[] {
   if (b < 0 || b >= ids.length) return ids;
   const next = [...ids];
@@ -529,6 +479,15 @@ function CardRow({
         ) : null}
       </Link>
       <div className="relative flex shrink-0 items-center gap-1 pr-2">
+        {/* The next lesson is shown once, here in the list, with its own way in (prototype: Plan detail). */}
+        {isToday && (
+          <Link
+            href={`/plans/${planId}/${card.id}`}
+            className={`btn btn-sm ${card.materials && !isBuilding ? "btn-primary" : "btn-quiet"}`}
+          >
+            {card.materials && !isBuilding ? "Open and teach" : "Open and prepare"}
+          </Link>
+        )}
         {!done && (
           <>
             <button type="button" className="btn btn-ghost btn-sm" aria-label="Move up" disabled={first} onClick={onUp}>

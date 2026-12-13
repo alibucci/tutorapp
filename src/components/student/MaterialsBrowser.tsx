@@ -270,7 +270,7 @@ function Row({ item, studentId }: { item: MaterialItem; studentId?: string }) {
         // eslint-disable-next-line @next/next/no-img-element -- the tutor-only homework image route, sized by CSS
         <img src={item.thumb} alt="" className="v2-mat-thumb" loading="lazy" />
       ) : (
-        <span className="v2-mat-thumb v2-mat-icon" aria-hidden>
+        <span className={`v2-mat-thumb v2-mat-icon v2-mat-c-${item.category}`} aria-hidden>
           {LABEL[item.category].slice(0, 1)}
         </span>
       )}
@@ -303,8 +303,9 @@ function Tile({ item, studentId }: { item: MaterialItem; studentId?: string }) {
         // eslint-disable-next-line @next/next/no-img-element -- the tutor-only homework image route, sized by CSS
         <img src={item.thumb} alt="" className="v2-mat-cover" loading="lazy" />
       ) : (
-        <span className="v2-mat-cover v2-mat-icon" aria-hidden>
-          {LABEL[item.category]}
+        // The kind's own colour, with the material's own name as the cover.
+        <span className={`v2-mat-cover v2-mat-hero v2-mat-c-${item.category}`} aria-hidden>
+          <span>{item.title}</span>
         </span>
       )}
       <div className="stack-sm p-3">

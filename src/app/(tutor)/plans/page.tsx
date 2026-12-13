@@ -16,7 +16,7 @@ export const dynamic = "force-dynamic";
 const levelOf = (id: string | undefined) => LEVELS.find((l) => l.id === id)?.label.match(/\(([^)]+)\)/)?.[1];
 
 /**
- * Plans (UI/UX V2, prototype 11): New plan behind one button, then every
+ * Plans (UI/UX V2, prototype 11): New plan open on the page, then every
  * plan by state - Active, Paused, Completed, Archived - with its next lesson,
  * whether that lesson is ready, and how many lessons have been taught.
  */
@@ -65,15 +65,17 @@ export default async function PlansPage() {
             Lessons ready before you teach them: words, slides and notes, built for the child or the group.
           </p>
         </div>
+      </header>
+
+      {!students.some((s) => !s.archivedAt) ? (
+        <p className="note note-quiet">Add a student first: a plan is built for a child or a group.</p>
+      ) : (
         <NewPlanPicker
+          inline
           students={students.filter((s) => !s.archivedAt).map((s) => ({ id: s.id, name: s.name }))}
           groups={groups.filter(groupUsable).map((g) => ({ id: g.id, name: g.name }))}
           taken={taken}
         />
-      </header>
-
-      {students.length === 0 && (
-        <p className="note note-quiet">Add a student first: a plan is built for a child or a group.</p>
       )}
 
       <PlansBrowser items={items} />

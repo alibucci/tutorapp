@@ -69,6 +69,8 @@ export async function CopilotScreen({
   if (wantedConversation && !conversation) notFound();
 
   const wantedStudent = typeof query.student === "string" ? query.student : undefined;
+  // A shortcut's question, put in the box only: the tutor reads it and sends it themselves.
+  const ask = typeof query.ask === "string" ? query.ask.trim().slice(0, 300) : "";
   if (wantedStudent && !students.some((student) => student.id === wantedStudent)) notFound();
 
   const studentId = conversation?.studentId ?? wantedStudent ?? students[0]?.id ?? "";
@@ -134,6 +136,7 @@ export async function CopilotScreen({
       {...(actionable && lessonId && { lessonId })}
       actionable={actionable}
       {...(draft && { initialProposal: draft })}
+      {...(ask && { initialQuestion: ask })}
       {...(intelligence && { intelligence })}
       intelligenceOpen={intelligenceOpen}
       base={base}

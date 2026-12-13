@@ -96,23 +96,24 @@ export default async function StudentPage({
             <div className="v2-student-actions">
               <GameStylePicker studentId={student.id} value={student.gameStyle} ownName={student.customStyle?.name} />
               {planUrl && (
-                <Link href={planUrl} className="btn btn-quiet">
+                <Link href={planUrl} className="btn btn-ghost">
                   Plan
+                </Link>
+              )}
+              {!archived && (
+                <Link href={`/lesson/new?student=${encodeURIComponent(student.id)}`} className="btn btn-primary">
+                  Start a lesson with {first}
                 </Link>
               )}
               <Link
                 href={tabHref(student.id, "settings")}
-                className="btn btn-quiet"
+                className="btn btn-ghost v2-icon-btn"
                 aria-current={tab === "settings" ? "page" : undefined}
+                aria-label={`${first}’s settings`}
+                title={`${first}’s settings`}
               >
                 <GearIcon />
-                Settings
               </Link>
-              {!archived && (
-                <Link href={`/lesson/new?student=${encodeURIComponent(student.id)}`} className="btn btn-primary">
-                  Lesson with {first}
-                </Link>
-              )}
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
