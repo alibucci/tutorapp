@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AttendanceRoster } from "@/components/AttendanceRoster";
 import { notFound, redirect } from "next/navigation";
 import { GroupSplit } from "@/components/GroupSplit";
 import { LessonCycle } from "@/components/LessonCycle";
@@ -82,6 +83,30 @@ export default async function GroupPage({
           <ResultStat label="Homework finished" value={finished} of={made.length} />
           <ResultStat label="Parent messages copied" value={copied} of={made.length} note="Copying is not sending: you send it in WeChat." />
         </section>
+
+        {made.some((l) => l.parentMessage) && (
+          <section className="card card-pad flex flex-wrap items-center gap-3">
+            <div className="min-w-0 mr-auto">
+              <p className="t-subtitle">Parent messages</p>
+              <p className="t-caption t-muted">
+                One child at a time: check, edit and copy each message, then go on to the next.
+              </p>
+            </div>
+            <Link
+              href={`/lesson/${made.find((l) => l.parentMessage && !l.parentMessage.copiedAt)?.id ?? made.find((l) => l.parentMessage)!.id}/review?walk=1#parent`}
+              className="btn btn-primary"
+            >
+              Review them one by one
+            </Link>
+          </section>
+        )}
+
+        <AttendanceRoster
+          lessonId={lesson.id}
+          roster={students.map((s) => ({ id: s.id, name: s.name }))}
+          marks={lesson.attendance ?? {}}
+          title="Attendance"
+        />
 
         <ul className="v2-obs" aria-label="Each child">
           {made.map((child) => {

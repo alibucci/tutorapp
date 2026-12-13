@@ -1,10 +1,12 @@
 import { LIMIT, readJson } from "@/lib/http";
 import { NextResponse } from "next/server";
+import { cleanAttendance } from "@/lib/attendance";
 import { lessonFor } from "@/lib/access";
 import { autoHomeworkAfter } from "@/lib/autoHomework";
 import { deleteLessonForever } from "@/lib/deleteRun";
 import { recordTaughtEnd } from "@/lib/plans";
 import { updateLesson } from "@/lib/store";
+import { ATTENDANCE, type Attendance } from "@/lib/types";
 import { z } from "zod";
 
 type Params = { params: Promise<{ id: string }> };
@@ -57,6 +59,8 @@ const Patch = z
       .max(20),
     // The tutor's alone (F10-T03): stored, never sent on.
     privateNote: z.string().max(4000),
+    // Who was in a group lesson, by child id (UI/UX V2): the whole map each time.
+    attendance: z.record(z.string().max(80), z.enum(ATTENDANCE)),
     debriefTranscript: z.array(Segment).max(1000),
   })
   .partial()
@@ -118,6 +122,13 @@ export async function PATCH(request: Request, { params }: Params) {
   if (found.lesson.transcriptClearedAt) {
     delete patch.transcript;
     delete patch.debriefTranscript;
+  }
+
+  // Attendance belongs to a group lesson, and only to its own children.
+  if (patch.attendance) {
+    const marks = cleanAttendance(found.lesson, patch.attendance);
+    if (marks) patch.attendance = marks as Record<string, Attendance>;
+    else delete patch.attendance;
   }
 
   // When the lesson started is set once. A page that pressed Start again after

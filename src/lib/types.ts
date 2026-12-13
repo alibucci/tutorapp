@@ -125,6 +125,10 @@ export type MaterialMeta = {
 /** The materials one lesson record shows in a learner's list. */
 export type LessonMaterial = "lesson" | "homework" | "review" | "summary";
 
+/** Who was in a group lesson, as the tutor marked it (UI/UX V2). */
+export const ATTENDANCE = ["present", "late", "left-early", "absent", "unknown"] as const;
+export type Attendance = (typeof ATTENDANCE)[number];
+
 export type Lesson = {
   id: string;
   title: string;
@@ -183,6 +187,13 @@ export type Lesson = {
    * today: a child who joined later was not there.
    */
   studentGroupId?: string;
+  /**
+   * On a group lesson: who was there, as the tutor marked it (UI/UX V2,
+   * group lesson), by child id. Unmarked is unknown. It is the tutor's
+   * record of the room only: it is not participation or achievement, and it
+   * does not decide homework.
+   */
+  attendance?: Partial<Record<string, Attendance>>;
   /** The tutor's names and archiving for this lesson's materials, by material (UI/UX V2). */
   materialMeta?: Partial<Record<LessonMaterial, MaterialMeta>>;
   /** Taught from this card of a lesson plan; `storyId` for a Bible story, `characterId` for a Character Development card. */
