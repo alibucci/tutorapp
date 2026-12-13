@@ -77,7 +77,7 @@ function OperationItem({ row }: { row: OperationRow }) {
       <span className="min-w-0 flex-1">
         {title}
         <span className="block t-small t-muted">{row.detail}</span>
-        {row.error && <span className="mt-1 block t-small text-warn">{row.error}</span>}
+        {row.error && <span role="status" className="mt-1 block t-small text-warn">{row.error}</span>}
         {error && (
           <span role="alert" className="mt-1 block t-small text-warn">
             {error}
