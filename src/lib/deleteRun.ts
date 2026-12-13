@@ -12,6 +12,7 @@ import {
   listLessons,
   listReports,
   logDeletion,
+  removeCopilotConversationsOf,
   removeLessonImages,
   removeLessonRecord,
   removePlanImages,
@@ -149,7 +150,10 @@ export async function deleteStudentForever(student: Student, session: Session): 
   // Files the tutor kept for this child only (F09): file, text and attachments go too.
   const resources = await deleteResourcesScopedTo({ kind: "student", id: student.id });
 
-  const counts = { ...deletionCounts(plan), images, resources, versions };
+  // The tutor's Copilot chats about this child: they quote the child's lessons.
+  const conversations = await removeCopilotConversationsOf(student.id);
+
+  const counts = { ...deletionCounts(plan), images, resources, versions, conversations };
   await logDeletion({ what: "student", id: student.id, by: who(session), counts });
   console.log(`[delete] student ${student.id} by ${who(session)}`, counts);
   return counts;

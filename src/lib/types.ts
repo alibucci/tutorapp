@@ -1518,11 +1518,16 @@ export type CopilotConversation = {
   id: string;
   tutorId: string;
   studentId: string;
-  /** The first question, shortened, for the list. */
+  /** The first question, shortened, for the list; or the tutor's own name for it. */
   title: string;
   createdAt: string;
   updatedAt: string;
   messages: CopilotMessage[];
+  /**
+   * Put away by the tutor (UI/UX V2, Copilot): listed apart, and can be
+   * brought back. Deleting a chat removes the record instead.
+   */
+  archivedAt?: string;
 };
 
 // ---------------------------------------------------------------------------

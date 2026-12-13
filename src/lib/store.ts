@@ -709,6 +709,25 @@ export async function appendCopilotMessages(
   }));
 }
 
+/** Rename a chat or put it away, under its lock. */
+export async function updateCopilotConversation(
+  id: string,
+  change: Change<CopilotConversation>,
+): Promise<CopilotConversation | null> {
+  return updateRecord<CopilotConversation>(COPILOT_DIR, id, change);
+}
+
+/** Delete one chat for good (the tutor asked). */
+export const removeCopilotConversation = (id: string) => removeRecord(COPILOT_DIR, id);
+
+/** Every chat about one learner, when the learner is deleted for good. */
+export async function removeCopilotConversationsOf(studentId: string): Promise<number> {
+  const rows = (await readAll<CopilotConversation>(COPILOT_DIR)).filter((c) => c.studentId === studentId);
+  let removed = 0;
+  for (const row of rows) if (await removeRecord(COPILOT_DIR, row.id)) removed += 1;
+  return removed;
+}
+
 // --- lesson plans ------------------------------------------------------------
 
 export async function createPlan(
