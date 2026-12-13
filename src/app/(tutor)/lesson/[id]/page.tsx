@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { LessonMaterials, LessonRecorder } from "@/components/LessonRecorder";
 import { LessonCycle } from "@/components/LessonCycle";
+import { AttendanceRoster } from "@/components/AttendanceRoster";
 import { LessonOutline } from "@/components/LessonOutline";
 import { LiveNote } from "@/components/LiveNote";
 import { LiveSessionPanel } from "@/components/LiveSessionPanel";
@@ -90,6 +91,13 @@ export default async function LessonPage({
           {!lesson.endedAt && outline.length > 0 && <LessonOutline lessonId={lesson.id} steps={outline} />}
           {!lesson.endedAt && liveChecks.length > 0 && (
             <LiveSessionPanel lessonId={lesson.id} checks={liveChecks} people={livePeople} />
+          )}
+          {!lesson.endedAt && lesson.kind === "group" && livePeople.length > 0 && (
+            <AttendanceRoster
+              lessonId={lesson.id}
+              roster={livePeople.map((p) => ({ id: p.studentId, name: p.name }))}
+              marks={lesson.attendance ?? {}}
+            />
           )}
           {!lesson.endedAt && <LiveNote lessonId={lesson.id} note={lesson.privateNote} />}
         </div>

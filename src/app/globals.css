@@ -2700,6 +2700,16 @@ textarea.field { line-height: var(--leading-normal); }
 .v2-step-now button { background: var(--accent-soft); font-weight: 600; }
 .v2-step-now .v2-step-dot { background: var(--accent); color: #fff; }
 .v2-outline-now { padding: var(--space-3); border-radius: var(--radius); background: var(--sunken); white-space: pre-wrap; }
+.v2-walk { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); border-color: color-mix(in oklab, var(--accent) 30%, var(--border)); background: var(--accent-soft); }
+/* Group lesson: who is in the room. */
+.v2-roster { display: grid; }
+.v2-roster li { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) 0; }
+.v2-roster li + li { border-top: 1px solid var(--border); }
+.v2-roster-mark { min-height: 2.25rem; padding: 0 var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-pill); background: var(--surface); font-size: var(--text-caption); font-weight: 600; color: var(--muted); }
+.v2-roster-mark:focus-visible { outline: none; box-shadow: var(--ring); }
+.v2-mark-present { border-color: color-mix(in oklab, var(--live) 40%, var(--border)); background: var(--live-soft); color: var(--live); }
+.v2-mark-late, .v2-mark-left-early { border-color: color-mix(in oklab, var(--warn) 35%, var(--border)); background: var(--warn-soft); color: var(--warn); }
+.v2-mark-absent { background: var(--sunken); color: var(--foreground); }
 .v2-tick-off { background: var(--sunken); color: var(--muted); }
 .v2-asked { display: grid; padding: var(--space-1) var(--space-4); }
 .v2-asked li { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) 0; }

@@ -154,6 +154,7 @@ function everyLessonField() {
     skillsAppliedAt: AT,
     skillsUndone: { at: AT, by: "tutor-x", reason: S("skillsUndone") },
     materialMeta: { summary: { title: S("materialMeta"), archivedAt: AT } },
+    attendance: { [S("attendance")]: "absent" },
   };
 }
 

@@ -10,6 +10,7 @@ import { lessonCycle } from "@/lib/lessonCycle";
 import { HomeworkPanel } from "@/components/HomeworkPanel";
 import { redoState } from "@/lib/redo";
 import { ParentMessagePanel } from "@/components/ParentMessagePanel";
+import { ParentWalk } from "@/components/ParentWalk";
 import { PlanCheckPanel } from "@/components/PlanCheckPanel";
 import { lessonDeliveryFor } from "@/lib/plans";
 import { within } from "@/lib/planShared";
@@ -45,10 +46,14 @@ const DATE = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" }
 
 export default async function ReviewPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { id } = await params;
+  // Came from the group's "one by one" (UI/UX V2 group results 5).
+  const walking = (await searchParams).walk === "1";
   const found = await lessonFor(id);
   if (!found) notFound();
   const { lesson, student, session } = found;
@@ -306,7 +311,8 @@ export default async function ReviewPage({
 
       {/* Below the pair: the parent update, then learning progress beside the next lesson. */}
       {parent && (!practice || story) && (
-        <div id="parent" className="scroll-mt-20">
+        <div id="parent" className="scroll-mt-20 stack-sm">
+          {walking && lesson.groupId && <ParentWalk lesson={lesson} />}
           <ParentMessagePanel key={student.id} lesson={lesson} parentLink={parentLink} />
         </div>
       )}
