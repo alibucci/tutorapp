@@ -58,6 +58,7 @@ export async function CopilotScreen({
       studentId: conversation.studentId,
       studentName:
         options.find((student) => student.id === conversation.studentId)?.name ?? "Student",
+      ...(conversation.archivedAt && { archived: true }),
     }));
 
   const wantedConversation = typeof query.conversation === "string" ? query.conversation : undefined;

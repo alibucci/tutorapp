@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { ChatHistory, type ChatRow } from "@/components/copilot/ChatHistory";
 import { IntelligencePanel } from "@/components/copilot/IntelligencePanel";
 import { ProposalCard } from "@/components/copilot/ProposalCard";
 import { api } from "@/lib/api";
@@ -10,7 +11,7 @@ import type { IntelligenceAnswer, IntelligenceBrief } from "@/lib/copilot/intell
 import type { CopilotProposal } from "@/lib/types";
 
 type StudentOption = { id: string; name: string };
-type ConversationRow = { id: string; title: string; studentId: string; studentName: string };
+type ConversationRow = ChatRow;
 type Message = { role: "tutor" | "copilot"; text: string; at: string };
 type LessonOption = { id: string; topic: string; slides: number };
 
@@ -190,19 +191,7 @@ export function CopilotChat({
         ) : listed.length === 0 ? (
           <p className="t-caption t-muted">No chat matches.</p>
         ) : (
-          <ul className="v2-cp-history">
-            {listed.map((conversation) => (
-              <li key={conversation.id}>
-                <Link
-                  href={`${base}?conversation=${conversation.id}`}
-                  aria-current={conversation.id === conversationId ? "page" : undefined}
-                >
-                  <span className="block truncate t-small font-medium">{conversation.title}</span>
-                  <span className="block truncate t-caption t-muted">{conversation.studentName}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <ChatHistory chats={listed} current={conversationId} base={base} studentId={active?.id} />
         )}
       </aside>
 
