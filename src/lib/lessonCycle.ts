@@ -83,3 +83,49 @@ export function lessonCycle(lesson: CycleLesson | null, viewing: CycleStep): Cyc
     };
   });
 }
+
+type GroupChild = Pick<Lesson, "homework">;
+
+/**
+ * The same five steps for a group lesson (UI/UX V2, prototype 10c). The group
+ * lesson holds the shared teaching and debrief; each child's homework is on
+ * the lesson split off for them, so Assign is done once every child's is
+ * sent and Review once every child has finished. Before the split no child
+ * has a lesson, and neither step can be done.
+ */
+export function groupLessonCycle(
+  lesson: Pick<Lesson, "id" | "endedAt" | "debrief" | "debriefSkipped" | "summary">,
+  children: GroupChild[],
+  viewing: CycleStep,
+): CycleStage[] {
+  const debriefed = hasDebrief(lesson) || Boolean(lesson.debriefSkipped);
+  const split = children.length > 0;
+  const done: Record<CycleStep, boolean> = {
+    prepare: true,
+    teach: Boolean(lesson.endedAt) || debriefed,
+    debrief: debriefed,
+    assign: split && children.every((c) => Boolean(c.homework?.sentAt)),
+    review: split && children.every((c) => homeworkDone(c.homework)),
+  };
+  const now = CYCLE_STEPS.find((s) => !done[s]);
+  const results = `/lesson/${lesson.id}/group`;
+  const href: Record<CycleStep, string | undefined> = {
+    prepare: undefined,
+    teach: `/lesson/${lesson.id}`,
+    debrief: `/lesson/${lesson.id}/debrief`,
+    assign: results,
+    review: results,
+  };
+  return CYCLE_STEPS.map((id) => {
+    const state = done[id] ? "done" : id === now ? "now" : "todo";
+    // Split: the debrief went into each child's lesson and cannot be changed here.
+    const reachable = state !== "todo" && !(id === "teach" && done.teach) && !(id === "debrief" && split);
+    return {
+      id,
+      label: LABEL[id],
+      state,
+      current: id === viewing,
+      ...(reachable && href[id] && id !== viewing && { href: href[id] }),
+    };
+  });
+}

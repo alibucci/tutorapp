@@ -4,7 +4,7 @@ import { LessonCycle } from "@/components/LessonCycle";
 import { LiveSessionPanel } from "@/components/LiveSessionPanel";
 import { lessonFor } from "@/lib/access";
 import { checksOf } from "@/lib/deckLive";
-import { lessonCycle } from "@/lib/lessonCycle";
+import { groupLessonCycle, lessonCycle } from "@/lib/lessonCycle";
 import { getPlan, getStudent } from "@/lib/store";
 import { LIVE_KINDS, type Student } from "@/lib/types";
 
@@ -57,7 +57,9 @@ export default async function LessonPage({
 
   return (
     <div className="stack-lg">
-      {lesson.kind !== "group" && <LessonCycle stages={lessonCycle(lesson, "teach")} />}
+      <LessonCycle
+        stages={lesson.kind === "group" ? groupLessonCycle(lesson, [], "teach") : lessonCycle(lesson, "teach")}
+      />
       <header className="v2-lesson-head">
         <span className="v2-who-avatar v2-lesson-avatar" aria-hidden>
           {(who ?? "?").charAt(0).toUpperCase()}
