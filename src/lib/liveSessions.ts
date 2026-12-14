@@ -38,7 +38,7 @@ import {
   updateLiveSessionRecord,
   updateStudent,
 } from "./store";
-import { learningOpenTo } from "./tutorList";
+import { learningCoreOpenTo } from "./tutorList";
 import { LIVE_UNMARKED, type Exercise, type Lesson, type LessonPlan, type LiveCheck, type LiveResult, type PlanCard } from "./types";
 
 /**
@@ -438,7 +438,7 @@ export async function submitAnswer(
   // The same evidence write the deck route makes, from the saved card. A
   // failure here must not lose the answer: it stays on the card either way.
   try {
-    if (await learningOpenTo(session.tutorId)) {
+    if (await learningCoreOpenTo(session.tutorId)) {
       const write = liveWriteFor(plan.id, updated.card, check.id, student.id);
       if (write) {
         await updateStudent(student.id, (current) => applyMemoryWrite(current, write, tutorActor({ id: session.tutorId, role: "tutor" })).patch);

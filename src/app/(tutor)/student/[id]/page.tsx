@@ -17,7 +17,7 @@ import { activePlan } from "@/lib/plans";
 import { canScoreVoice } from "@/lib/pronounce";
 import { listLessons } from "@/lib/store";
 import { planHref, readTab, tabHref } from "@/lib/studentPage";
-import { learningOpenTo, plansOpenTo, copilotOpenTo } from "@/lib/tutorList";
+import { learningCoreOpenTo, learningOpenTo, plansOpenTo, copilotOpenTo } from "@/lib/tutorList";
 import { CopilotLauncher } from "@/components/copilot/CopilotLauncher";
 import { hasVoiceConsent, mayScoreVoice } from "@/lib/voice";
 
@@ -46,7 +46,13 @@ export default async function StudentPage({
   const found = await studentFor(id);
   if (!found) notFound();
   const { student, session } = found;
-  const [lessons, learning, query] = await Promise.all([listLessons(id), learningOpenTo(student.tutorId), searchParams]);
+  const [lessons, learning, pilot, query] = await Promise.all([
+    listLessons(id),
+    learningCoreOpenTo(student.tutorId),
+    // The pilot report stays with the pilot (FF-009): learning itself does not.
+    learningOpenTo(student.tutorId),
+    searchParams,
+  ]);
   // The child's open plan, for the one link out of this page that the tabs
   // do not cover (F14-T02: profile, evidence, states, plans, history).
   const plansOpen = learning && (await plansOpenTo(session.id));
@@ -151,7 +157,14 @@ export default async function StudentPage({
       <Suspense key={`${tab}:${skill ?? ""}`} fallback={<TabSkeleton />}>
         {tab === "overview" &&
           (learning ? (
-            <OverviewTab student={student} lessons={lessons} copilotOpen={copilotOpen} plan={planSummary} plansOpen={Boolean(plansOpen)} />
+            <OverviewTab
+              student={student}
+              lessons={lessons}
+              copilotOpen={copilotOpen}
+              plan={planSummary}
+              plansOpen={Boolean(plansOpen)}
+              pilot={pilot}
+            />
           ) : (
             <ClassicOverview student={student} lessons={lessons} />
           ))}

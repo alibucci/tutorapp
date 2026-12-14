@@ -7,7 +7,7 @@ import { childProgress, resumeNote } from "@/lib/childProgress";
 import { type ChildFeedback, forChild } from "@/lib/childFeedback";
 import { forFamily, forFamilyLesson } from "@/lib/familyView";
 import { listLessons } from "@/lib/store";
-import { learningOpenTo } from "@/lib/tutorList";
+import { learningCoreOpenTo } from "@/lib/tutorList";
 import type { Lesson, Skill, Student } from "@/lib/types";
 import { type StudentWeek, plannedMinutes, studentWeek } from "@/lib/week";
 
@@ -53,7 +53,7 @@ export async function StudentHome({
   const [first, ...rest] = working;
   // The weekly strip is part of continuous learning: without it the screen
   // stays exactly as it was.
-  const learning = (await learningOpenTo(student.tutorId)) ? studentWeek(student, lessons) : null;
+  const learning = (await learningCoreOpenTo(student.tutorId)) ? studentWeek(student, lessons) : null;
   // How it is going, from the same evidence the family's note reads (F15-T03).
   // Only with continuous learning on; without it the screen stays as it was.
   const feedback = learning ? forChild(record, lessons, { plain: style.plain }) : null;

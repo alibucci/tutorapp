@@ -10,23 +10,28 @@ export function LearningOverviewCard({
   studentId,
   overview: o,
   brief,
+  pilot = false,
 }: {
   studentId: string;
   overview: LearningOverview;
   brief?: LearningBrief;
+  /** The pilot report link, for tutors on the learning pilot only. */
+  pilot?: boolean;
 }) {
   return (
     <section className="space-y-3">
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="t-title">Continuous learning</h2>
-        <Link href={`/student/${studentId}/pilot`} className="t-small underline">
-          Pilot report
-        </Link>
+        {pilot && (
+          <Link href={`/student/${studentId}/pilot`} className="t-small underline">
+            Pilot report
+          </Link>
+        )}
       </div>
       <div className="card card-pad stack-sm">
         {o.paused && (
           <p className="note note-warn t-small font-semibold">
-            Schedule paused - nothing will be made until you resume.
+            Automatic Smart Reviews paused - none will be made until you resume.
           </p>
         )}
         <p className="t-small">

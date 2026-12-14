@@ -36,6 +36,7 @@ export async function OverviewTab({
   copilotOpen = false,
   plan,
   plansOpen = false,
+  pilot = false,
 }: {
   student: Student;
   lessons: Lesson[];
@@ -44,6 +45,8 @@ export async function OverviewTab({
   plan?: PlanSummary | null;
   /** Learning plans are open to this tutor: a new student is offered one. */
   plansOpen?: boolean;
+  /** On the learning pilot: the pilot report is linked (FF-009 keeps it there). */
+  pilot?: boolean;
 }) {
   const [policy, reports] = await Promise.all([getLearningPolicy(), listReports(student.id)]);
   const archived = Boolean(student.archivedAt);
@@ -87,7 +90,11 @@ export async function OverviewTab({
           copilot={copilotOpen && !archived}
         />
 
-        {analytics ? <Evidence studentId={student.id} name={student.name} a={analytics} /> : <Unavailable what="What the lessons show" />}
+        {analytics ? (
+          <Evidence studentId={student.id} name={student.name} a={analytics} waiting={topicsWaiting(lessons)} />
+        ) : (
+          <Unavailable what="What the lessons show" />
+        )}
 
         <section aria-labelledby="recent-lessons" className="space-y-3">
           <div className="flex flex-wrap items-baseline justify-between gap-3">
@@ -122,7 +129,7 @@ export async function OverviewTab({
         <GoalCard student={student} plan={plan} lastSummary={lastSummary} />
         {!archived &&
           (overview ? (
-            <LearningOverviewCard studentId={student.id} overview={overview} brief={student.brief} />
+            <LearningOverviewCard studentId={student.id} overview={overview} brief={student.brief} pilot={pilot} />
           ) : (
             <Unavailable what="Continuous learning" />
           ))}
@@ -206,12 +213,31 @@ function SuggestedCard({
   );
 }
 
+/** Lessons with a summary whose topics were never added to the record (nor taken back). */
+function topicsWaiting(lessons: Lesson[]): { count: number; newest?: Lesson } {
+  const waiting = lessons.filter(
+    (l) => l.kind !== "practice" && l.summary && !l.skillsAppliedAt && !l.skillsUndone && !l.review,
+  );
+  const newest = waiting.reduce<Lesson | undefined>((best, l) => (!best || l.createdAt > best.createdAt ? l : best), undefined);
+  return { count: waiting.length, newest };
+}
+
 /**
  * Strengths and needs as the evidence rules read them, each topic a link to
  * why. With little or no evidence, one honest line instead of empty lists
  * that would look like "no strengths".
  */
-function Evidence({ studentId, name, a }: { studentId: string; name: string; a: LearnerAnalytics }) {
+function Evidence({
+  studentId,
+  name,
+  a,
+  waiting,
+}: {
+  studentId: string;
+  name: string;
+  a: LearnerAnalytics;
+  waiting: { count: number; newest?: Lesson };
+}) {
   const level = insightLevel(a.skills.map((s) => s.state));
   const topic = (c: { skillId: string; topic: string }) => (
     <Link href={tabHref(studentId, "progress", { skill: c.skillId })} className="underline underline-offset-2">
@@ -230,11 +256,25 @@ function Evidence({ studentId, name, a }: { studentId: string; name: string; a: 
           All topics
         </Link>
       </div>
-      {level === "none" && (
-        <p className="note note-quiet">
-          Nothing to go on yet. Topics appear once a lesson has been reviewed; until then nothing is said about {name}, good or bad.
-        </p>
-      )}
+      {level === "none" &&
+        (waiting.count > 0 && waiting.newest ? (
+          // FF-009: an existing learner's earlier lessons are not read into
+          // the record by themselves - that would change records and call the
+          // model unasked. Say so, and point at the one step that does it.
+          <p className="note note-quiet">
+            {waiting.count} {waiting.count === 1 ? "lesson has" : "lessons have"} a summary but no topics added yet, so nothing is
+            said about {name} here. On a lesson&rsquo;s review page, &ldquo;Suggest changes&rdquo; under Topics reads it and you
+            keep what is right.{" "}
+            <Link href={`/lesson/${waiting.newest.id}/review`} className="underline underline-offset-2">
+              Start with the newest
+            </Link>
+            .
+          </p>
+        ) : (
+          <p className="note note-quiet">
+            Nothing to go on yet. Topics appear once a lesson has been reviewed; until then nothing is said about {name}, good or bad.
+          </p>
+        ))}
       {level === "too_little" && (
         <p className="note note-quiet">
           {a.skills.length} {a.skills.length === 1 ? "topic" : "topics"} met, none with enough evidence yet to say how it is going. That is

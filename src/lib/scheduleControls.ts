@@ -33,7 +33,7 @@ export function scheduleState(s: LearningSchedule | undefined): ScheduleState {
     return {
       kind: "off",
       tone: "quiet",
-      headline: "Schedule off",
+      headline: "Automatic Smart Reviews off",
       detail: "Smart Reviews come only when you make one. Lesson homework goes out as before.",
       paused: false,
     };

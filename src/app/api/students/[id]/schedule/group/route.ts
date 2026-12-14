@@ -4,7 +4,7 @@ import { studentFor } from "@/lib/access";
 import { LIMIT, readJson } from "@/lib/http";
 import { defaultSchedule } from "@/lib/schedule";
 import { getGroup, getLearningPolicy, updateStudent } from "@/lib/store";
-import { learningOpenTo } from "@/lib/tutorList";
+import { learningCoreOpenTo } from "@/lib/tutorList";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -17,7 +17,7 @@ const Body = z.object({ groupId: z.string().max(80) });
  */
 export async function POST(request: Request, { params }: Params) {
   const found = await studentFor((await params).id);
-  if (!found?.student.schedule || !(await learningOpenTo(found.student.tutorId))) {
+  if (!found?.student.schedule || !(await learningCoreOpenTo(found.student.tutorId))) {
     return NextResponse.json({ error: "Save this child's schedule first." }, { status: 404 });
   }
   const raw = await readJson<unknown>(request, LIMIT.small);

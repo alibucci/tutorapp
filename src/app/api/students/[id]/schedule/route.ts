@@ -5,7 +5,7 @@ import { LIMIT, readJson } from "@/lib/http";
 import { REVIEW_MINUTES } from "@/lib/review";
 import { defaultSchedule, validTimezone } from "@/lib/schedule";
 import { getLearningPolicy, updateStudent } from "@/lib/store";
-import { learningOpenTo } from "@/lib/tutorList";
+import { learningCoreOpenTo } from "@/lib/tutorList";
 import { applyMemoryWrite, tutorActor } from "@/lib/memoryPolicy";
 import type { Student } from "@/lib/types";
 
@@ -31,7 +31,7 @@ const Body = z.object({
  */
 export async function PUT(request: Request, { params }: Params) {
   const found = await studentFor((await params).id);
-  if (!found || found.student.archivedAt || !(await learningOpenTo(found.student.tutorId))) {
+  if (!found || found.student.archivedAt || !(await learningCoreOpenTo(found.student.tutorId))) {
     return NextResponse.json({ error: "No such student." }, { status: 404 });
   }
   const raw = await readJson<unknown>(request, LIMIT.small);
