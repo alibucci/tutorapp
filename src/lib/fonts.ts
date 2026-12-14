@@ -1,4 +1,4 @@
-import { Bangers, Bebas_Neue, Figtree, Fredoka, Press_Start_2P } from "next/font/google";
+import { Bangers, Bebas_Neue, Figtree, Fredoka, Nunito, Press_Start_2P } from "next/font/google";
 
 /**
  * The blocky game font. Self-hosted at build time - the browser fetches
@@ -49,3 +49,15 @@ export const comicFont = Bangers({
 
 /** Every game font, on the elements a theme can restyle. */
 export const gameFonts = [pixelFont.variable, sportFont.variable, roundFont.variable, comicFont.variable].join(" ");
+
+/**
+ * The family pages' headings (UI/UX V2): round and warm, for the child's home
+ * and the parent's note. Bundled like the rest, so nothing comes from Google.
+ */
+export const kidFont = Nunito({
+  weight: ["700", "800", "900"],
+  subsets: ["latin"],
+  variable: "--font-kid",
+  display: "swap",
+  preload: false,
+});

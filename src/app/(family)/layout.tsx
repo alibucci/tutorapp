@@ -1,5 +1,6 @@
+import Link from "next/link";
 import { FamilyTabs } from "@/components/FamilyTabs";
-import { SignOut } from "@/components/SignOut";
+import { kidFont } from "@/lib/fonts";
 import { requireFamily } from "@/lib/auth";
 import { hasParent } from "@/lib/profile";
 import { getStudent } from "@/lib/store";
@@ -26,20 +27,22 @@ export default async function FamilyLayout({
   const student = await getStudent(session.id);
 
   return (
-    <>
-      <header className="page page-narrow flex items-center justify-between gap-3 pt-4">
-        <FamilyTabs
-          studentName={student?.name ?? "Student"}
-          parent={student ? hasParent(student) : true}
-        />
-        <SignOut name="" />
-      </header>
-      <main
-        data-density="comfortable"
-        className="page page-narrow flex-1 py-8 sm:py-12"
-      >
-        {children}
-      </main>
-    </>
+    <div className={`ui-fam ${kidFont.variable}`}>
+      <div className="v2-fam-wrap">
+        <header className="v2-fam-head">
+          <Link href="/me" aria-label="Home">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/brand/mark.png" alt="Aloudli" />
+          </Link>
+          <FamilyTabs studentName={student?.name ?? "Student"} parent={student ? hasParent(student) : true} />
+          <Link href="/family/account" className="v2-fam-me" aria-label="Family account" title="Family account">
+            {(student?.name ?? "F").trim().charAt(0).toUpperCase() || "F"}
+          </Link>
+        </header>
+        <main data-density="comfortable" className="flex-1">
+          {children}
+        </main>
+      </div>
+    </div>
   );
 }

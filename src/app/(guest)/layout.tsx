@@ -1,3 +1,4 @@
+import { kidFont } from "@/lib/fonts";
 import type { Metadata } from "next";
 
 /**
@@ -24,11 +25,16 @@ export default function GuestLayout({
   children: React.ReactNode;
 }) {
   return (
-    <main
-      data-density="comfortable"
-      className="page page-narrow flex-1 py-10 sm:py-14"
-    >
-      {children}
-    </main>
+    <div className={`ui-fam ${kidFont.variable}`}>
+      <div className="v2-fam-wrap">
+        <header className="v2-fam-head">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/brand/mark.png" alt="Aloudli" />
+        </header>
+        <main data-density="comfortable" className="flex-1">
+          {children}
+        </main>
+      </div>
+    </div>
   );
 }

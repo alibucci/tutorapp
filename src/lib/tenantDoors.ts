@@ -863,6 +863,7 @@ export const TENANT_DOORS: readonly TenantDoor[] = [
     "getStudentByKey",
   ),
   page(`${APP}/(family)/family/page.tsx`, "public", "public", "the signed-in family's own page: requireFamily", "requireFamily"),
+  page(`${APP}/(family)/family/account/page.tsx`, "public", "public", "the signed-in family's own account: requireFamily", "requireFamily"),
   page(`${APP}/(family)/me/page.tsx`, "public", "public", "the signed-in child's own page: requireFamily", "requireFamily"),
   page(
     `${APP}/(family)/me/quest/[lessonId]/page.tsx`,

@@ -11,7 +11,9 @@ import {
 import type { ParentEvidence } from "@/lib/parentEvidence";
 import { lessonsInWeek } from "@/lib/parentReport";
 import { linkFingerprint, reportEvidence, reportVisibleToFamily, type ReportViewer } from "@/lib/reportApproval";
-import { listGroupLessons, listLessons, listReports, logReportAccess } from "@/lib/store";
+import { familyFacts } from "@/lib/familyFacts";
+import { dateWords } from "@/lib/scheduleOps";
+import { getTutor, listGroupLessons, listLessons, listReports, logReportAccess } from "@/lib/store";
 import { parentTimeline, type ParentItem } from "@/lib/timeline";
 import { learningCoreOpenTo } from "@/lib/tutorList";
 import {
@@ -21,7 +23,15 @@ import {
   type ParentReportBody,
   type Student,
 } from "@/lib/types";
-import { ACTIVITY_LABEL, type ActivityKind, type ParentWeek, activityKind, parentWeek, plannedMinutes } from "@/lib/week";
+import {
+  ACTIVITY_LABEL,
+  type ActivityKind,
+  type ParentWeek,
+  activityKind,
+  learnerTimezone,
+  parentWeek,
+  plannedMinutes,
+} from "@/lib/week";
 
 const DATE = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
 /** Stored as plain Y-M-D (UTC midnight): shown as that day wherever the server runs. */
@@ -94,6 +104,9 @@ export async function ParentHome({
   // the family's copy is made; what it returns is plain states, titles and counts.
   const summary = learningOn ? parentSummary(record, rawLessons, rawGroupLessons) : null;
   const evidence = summary?.evidence ?? null;
+  const tutor = await getTutor(record.tutorId);
+  const facts = familyFacts({ times: record.lessonTimes, lessons, timezone: learnerTimezone(record) });
+  const first = student.name.trim().split(/\s+/)[0] || student.name;
 
   return (
     <div className="stack-lg">
@@ -117,24 +130,43 @@ export async function ParentHome({
       ) : (
         <>
           <article className="stack">
-            <p className="t-lead">{latest.body.trajectory}</p>
+            <div>
+              <p className="v2-fam-lead">{latest.body.trajectory}</p>
+              {tutor && latest.approvedAt && (
+                // Who stands behind the note: the tutor approved every word.
+                <p className="v2-fam-signed">
+                  <span aria-hidden className="v2-fam-initial">
+                    {tutor.name.trim().charAt(0).toUpperCase()}
+                  </span>
+                  {tutor.name}, {first}&rsquo;s tutor &middot; approved {DATE.format(new Date(latest.approvedAt))}
+                </p>
+              )}
+            </div>
 
             <Positives body={latest.body} />
 
             {latest.body.working.length > 0 && (
-              <section>
-                <h2 className="t-eyebrow mb-2">Still working on</h2>
-                <List items={latest.body.working} />
+              <section className="card card-pad">
+                <h2 className="t-eyebrow">Still working on</h2>
+                <ul className="v2-fam-list">
+                  {latest.body.working.map((item, i) => (
+                    <li key={i}>
+                      <span aria-hidden>&middot;</span>
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
               </section>
             )}
 
             {latest.body.atHome.length > 0 && (
-              <section className="card card-focus card-pad">
-                <h2 className="t-eyebrow">Things to try at home</h2>
-                <ol className="mt-3 space-y-3">
+              // The one accented surface: the only thing on the page a parent does.
+              <section className="card card-pad v2-fam-home">
+                <h2 className="t-title">Things to try at home</h2>
+                <ol>
                   {latest.body.atHome.map((item, i) => (
-                    <li key={i} className="flex gap-3">
-                      <span aria-hidden className="badge badge-lg mt-0.5">
+                    <li key={i}>
+                      <span aria-hidden className="badge badge-lg">
                         {i + 1}
                       </span>
                       <span className="t-body">{item}</span>
@@ -165,6 +197,21 @@ export async function ParentHome({
           )}
         </>
       )}
+
+      <section className="v2-fam-facts" aria-label="This week at a glance">
+        <div className="v2-fam-fact">
+          <span className="t-small t-muted">Next lesson</span>
+          <b>{facts.next ? `${facts.next.today ? "Today" : dateWords(facts.next.date)}, ${facts.next.time}` : "Not set yet"}</b>
+        </div>
+        <div className="v2-fam-fact">
+          <span className="t-small t-muted">Homework this week</span>
+          <b>{facts.homework.sent ? `${facts.homework.done} of ${facts.homework.sent} finished` : "None sent yet"}</b>
+        </div>
+        <div className="v2-fam-fact">
+          <span className="t-small t-muted">Lessons this week</span>
+          <b>{facts.lessons} held</b>
+        </div>
+      </section>
 
       {week && summary && <ThisWeek week={week} name={student.name} learning={summary.learning} />}
 
@@ -427,36 +474,29 @@ function LessonTimeline({ items }: { items: ParentItem[] }) {
 function Positives({ body }: { body: ParentReportBody }) {
   if (!body.strengths.length && !body.wins.length) return null;
   return (
-    <section
-      className="card card-pad"
-      style={{ background: "var(--live-soft)", borderColor: "transparent" }}
-    >
+    <section className="card card-pad v2-fam-wins">
       {body.wins.length > 0 && (
         <>
-          <h2 className="t-eyebrow">What clicked this week</h2>
-          <List items={body.wins} />
+          <h2 className="t-eyebrow">Going well</h2>
+          <Stars items={body.wins} />
         </>
       )}
       {body.strengths.length > 0 && (
         <div className={body.wins.length ? "mt-5" : ""}>
           <h2 className="t-eyebrow">What they&rsquo;re good at</h2>
-          <List items={body.strengths} />
+          <Stars items={body.strengths} />
         </div>
       )}
     </section>
   );
 }
 
-function List({ items }: { items: string[] }) {
+function Stars({ items }: { items: string[] }) {
   return (
-    <ul className="mt-2 space-y-2">
+    <ul className="v2-fam-list">
       {items.map((item, i) => (
-        <li key={i} className="t-body flex gap-3">
-          <span
-            aria-hidden
-            className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full"
-            style={{ background: "var(--border-strong)" }}
-          />
+        <li key={i}>
+          <span aria-hidden>&#11088;</span>
           <span>{item}</span>
         </li>
       ))}

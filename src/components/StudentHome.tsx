@@ -6,10 +6,12 @@ import { gameScore, homeworkDone, homeworkImageUrl } from "@/lib/homework";
 import { childProgress, resumeNote } from "@/lib/childProgress";
 import { type ChildFeedback, forChild } from "@/lib/childFeedback";
 import { forFamily, forFamilyLesson } from "@/lib/familyView";
+import { familyFacts } from "@/lib/familyFacts";
+import { dateWords } from "@/lib/scheduleOps";
 import { listLessons } from "@/lib/store";
 import { learningCoreOpenTo } from "@/lib/tutorList";
 import type { Lesson, Skill, Student } from "@/lib/types";
-import { type StudentWeek, plannedMinutes, studentWeek } from "@/lib/week";
+import { type StudentWeek, learnerTimezone, plannedMinutes, studentWeek } from "@/lib/week";
 
 /**
  * The student's own screen.
@@ -58,32 +60,77 @@ export async function StudentHome({
   // Only with continuous learning on; without it the screen stays as it was.
   const feedback = learning ? forChild(record, lessons, { plain: style.plain }) : null;
 
+  const facts = familyFacts({ times: record.lessonTimes, lessons, timezone: learnerTimezone(record) });
+  const firstName = student.name.trim().split(/\s+/)[0] || student.name;
+  const nextQuest = open[0];
+  const word = style.plain ? "homework" : "quest";
+  const mood = open.length
+    ? open.length === 1
+      ? `A new ${word} is waiting.`
+      : `${open.length} ${word}s are waiting.`
+    : finished.length
+      ? style.plain
+        ? "All homework done."
+        : "All quests done. Nice work!"
+      : first
+        ? "Here's what to work on."
+        : "Nothing to do right now.";
+
   return (
     <div className="stack-lg">
-      <header>
-        <p className="t-eyebrow">Hi, {student.name}</p>
-        <h1 className="t-display mt-2">
-          {open.length
-            ? open.length === 1
-              ? style.plain
-                ? "New homework is waiting."
-                : "A new quest is waiting."
-              : style.plain
-                ? `${open.length} homeworks are waiting.`
-                : `${open.length} quests are waiting.`
-            : finished.length
-              ? first
-                ? style.plain
-                  ? "Homework done. Here's what's next."
-                  : "Quests done! Here's what's next."
-                : style.plain
-                  ? "All homework done."
-                  : "All quests done. Nice work!"
-              : first
-                ? "Here's what to work on."
-                : "Nothing to do right now."}
-        </h1>
+      {/* UI/UX V2 (prototype 22): one greeting, three tiles, the next thing to do. */}
+      <header className="v2-kid-hero">
+        <div>
+          <h1 className="v2-kid-hi">Hi, {firstName}!</h1>
+          <p className="t-body t-muted mt-2">{mood}</p>
+        </div>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/brand/mark.png" alt="" aria-hidden />
       </header>
+
+      <section className="v2-kid-board" aria-label="My week">
+        <div className="v2-kid-tiles">
+          <TileLink href={nextQuest ? questHref(nextQuest.id) : undefined} className="v2-kid-tile v2-kid-yellow">
+            <span>
+              My homework
+              <small>
+                {facts.homework.sent ? `${facts.homework.done} of ${facts.homework.sent} done` : open.length ? `${open.length} waiting` : "Nothing new"}
+              </small>
+            </span>
+            {open.length > 0 && <span className="v2-kid-count">{open.length}</span>}
+            <span aria-hidden className="v2-kid-emoji">&#128214;</span>
+          </TileLink>
+          <div className="v2-kid-tile v2-kid-lilac">
+            <span>
+              My lesson
+              <small>{facts.next ? `${facts.next.today ? "Today" : dateWords(facts.next.date)}, ${facts.next.time}` : "Your tutor will tell you"}</small>
+            </span>
+            <span aria-hidden className="v2-kid-emoji">&#127911;</span>
+          </div>
+          <div className="v2-kid-tile v2-kid-pink" title="One star for each homework finished this week">
+            <span>
+              My stars
+              <small>{facts.homework.done} this week</small>
+            </span>
+            <span aria-hidden className="v2-kid-emoji">&#11088;</span>
+          </div>
+        </div>
+        {nextQuest && (
+          <div className="v2-kid-next">
+            <div>
+              <p className="t-eyebrow">Next</p>
+              <p className="t-title">{nextQuest.module ? nextQuest.title : nextQuest.title || "Homework"}</p>
+              <p className="t-small t-muted">
+                {nextQuest.homework?.exercises?.length ?? 0} {style.plain ? "tasks" : "games"}
+                {resumeNote(childProgress(nextQuest.homework)) ? ` · ${resumeNote(childProgress(nextQuest.homework))}` : ""}
+              </p>
+            </div>
+            <Link href={questHref(nextQuest.id)} className="btn btn-primary">
+              Start &rarr;
+            </Link>
+          </div>
+        )}
+      </section>
 
       {/* A live lesson this device joined recently, if it is still open. */}
       {linkKey && <LiveResume linkKey={linkKey} />}
@@ -426,5 +473,16 @@ function Minor({ skill, index }: { skill: Skill; index: number }) {
         <p className="t-small t-muted mt-0.5">{skill.note}</p>
       </div>
     </div>
+  );
+}
+
+/** A tile that opens something when there is something to open. */
+function TileLink({ href, className, children }: { href?: string; className: string; children: React.ReactNode }) {
+  return href ? (
+    <Link href={href} className={className}>
+      {children}
+    </Link>
+  ) : (
+    <div className={className}>{children}</div>
   );
 }
