@@ -76,8 +76,8 @@ export function SkillList({
     <ul className="card rows">
       {skills.map((skill) => {
         const assessed = memory ? assessSkill(skill, now) : null;
-        const practice = (skill.evidence ?? []).filter((e) => e.source !== "lesson" && (e.total ?? 0) > 0);
-        const last = practice.at(-1);
+        // Homework results stay in "Where this comes from" (SkillHistory), not as a
+        // sentence of their own in the topic (UI/UX V2 screen 03).
         const again = memory ? recurringMistakes(skill).slice(-2) : [];
         return (
           <li
@@ -125,7 +125,6 @@ export function SkillList({
               <p className="t-caption t-muted mt-1">
                 {[
                   `${skill.lessonIds.length} ${skill.lessonIds.length === 1 ? "lesson" : "lessons"}`,
-                  last ? `last practice ${DATE.format(new Date(last.at))}: ${last.right}/${last.total} first go` : "not practised in homework yet",
                   skill.reviewAt && (skill.reviewAt <= now ? "review due" : `review ${DATE.format(new Date(skill.reviewAt))}`),
                 ]
                   .filter(Boolean)

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { FaceIcon } from "@/components/ui";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { StudentFilter, type RosterEntry } from "@/components/plans/StudentFilter";
@@ -102,10 +103,21 @@ export function PlansBrowser({
         <ul className="v2-plan-grid">
           {shown.map((p) => (
             <li key={p.id} className="card card-pad v2-plan-card">
+              {p.next?.cover && (
+                <Link href={p.href} className="v2-plan-cover" aria-label={`Open the plan for ${p.name}`} tabIndex={-1}>
+                  {p.next.cover.src ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={p.next.cover.src} alt="" loading="lazy" />
+                  ) : (
+                    <>
+                      {p.next.cover.emoji && <span className="v2-lib-emoji" aria-hidden>{p.next.cover.emoji}</span>}
+                      <span className="v2-lib-cover-title">{p.next.cover.title}</span>
+                    </>
+                  )}
+                </Link>
+              )}
               <div className="flex items-center gap-3">
-                <span className="v2-who-avatar" aria-hidden>
-                  {p.name.charAt(0).toUpperCase()}
-                </span>
+                <FaceIcon face={p.face ?? { name: p.name }} className="v2-who-avatar" />
                 <span className="min-w-0">
                   <span className="block font-semibold truncate">{p.name}</span>
                   <span className="block t-caption t-muted truncate">

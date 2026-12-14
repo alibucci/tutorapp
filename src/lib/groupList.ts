@@ -83,6 +83,7 @@ export const GROUP_TABS = [
   { id: "plan", label: "Learning plan" },
   { id: "lessons", label: "Lessons" },
   { id: "homework", label: "Homework" },
+  { id: "materials", label: "Materials" },
   { id: "settings", label: "Settings" },
 ] as const;
 export type GroupTab = (typeof GROUP_TABS)[number]["id"];
