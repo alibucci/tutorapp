@@ -110,21 +110,27 @@ export function HomeworkPanel({
   // regenerated): the pipeline never rebuilds sent homework by itself, so
   // say so rather than leaving it silently out of date.
   const behindSummary = Boolean(homework?.sentAt) && !takenBack && homeworkBehindSummary(lesson);
+  // Founder decision (14 Dec 2026): this child was marked absent on the
+  // group lesson it was split from - nothing builds or sends itself, the
+  // tutor assigns it by hand (see group/split/route.ts).
+  const held = Boolean(lesson.attendanceHeld) && !sent;
   // Homework goes out by itself - not a Bible story, which the tutor checks
   // and sends. Once the tutor takes it back, sending it is theirs again.
-  const waiting = sendsItself(lesson) && !sent && !finished && !takenBack;
+  const waiting = sendsItself(lesson) && !sent && !finished && !takenBack && !held;
   // A story still builds itself the moment the debrief is in - it only stops
   // short of sending (see autoHomework.ts's buildApplies/autoApplies split).
-  const autoBuild = autoEligible(lesson) && !sent && !finished && !takenBack;
+  const autoBuild = autoEligible(lesson) && !sent && !finished && !takenBack && !held;
   const building = autoBuild && exercises.length === 0;
   // Where it stands (F11-T04, assignment.ts): one status, worked out from
   // what the lesson already holds.
   const assignment = assignmentOf(lesson);
-  const tag = assignmentTag(assignment, {
-    building: building || (busy === "auto" && !sent),
-    goesItself: waiting,
-    story: story && autoBuild,
-  });
+  const tag = held
+    ? { label: "Absent - assign by hand", tone: "warn" as const }
+    : assignmentTag(assignment, {
+        building: building || (busy === "auto" && !sent),
+        goesItself: waiting,
+        story: story && autoBuild,
+      });
   const earlier = homework?.earlier ?? [];
 
   // Drawing and building take from a few seconds to a minute or two; count
@@ -358,7 +364,16 @@ export function HomeworkPanel({
             </div>
           )}
 
-          {building ? (
+          {held ? (
+            <div className="space-y-2">
+              <p className="t-small t-muted">
+                {studentName} was marked absent, so nothing was built or sent on its own.
+              </p>
+              <button onClick={() => void sendByItself()} disabled={busy !== null} className="btn btn-primary btn-block">
+                {busy === "auto" ? `Building… ${seconds}s` : `Assign ${studentName}'s homework`}
+              </button>
+            </div>
+          ) : building ? (
             busy === "auto" || !error ? (
               <div className="rounded-[var(--radius)] bg-accent-soft p-4 text-center space-y-1">
                 <p className="font-semibold">
@@ -737,7 +752,7 @@ export function HomeworkPanel({
                 </button>
               )
             ) : null
-          ) : building ? null : (
+          ) : building || held ? null : (
             <button
               onClick={() => void patch({ focus, send: true }, "send")}
               // Saving the tip on blur must not swallow this tap: the send

@@ -519,6 +519,7 @@ export async function createLesson(
         | "recordedMs"
         | "transcript"
         | "debrief"
+        | "attendanceHeld"
       >
     >,
 ): Promise<Lesson> {
@@ -541,6 +542,7 @@ export async function createLesson(
     ...(input.startedAt && { startedAt: input.startedAt }),
     ...(input.endedAt && { endedAt: input.endedAt }),
     ...(input.recordedMs !== undefined && { recordedMs: input.recordedMs }),
+    ...(input.attendanceHeld && { attendanceHeld: input.attendanceHeld }),
     createdAt: new Date().toISOString(),
     interruptions: [],
     transcript: input.transcript ?? [],

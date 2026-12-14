@@ -190,10 +190,20 @@ export type Lesson = {
   /**
    * On a group lesson: who was there, as the tutor marked it (UI/UX V2,
    * group lesson), by child id. Unmarked is unknown. It is the tutor's
-   * record of the room only: it is not participation or achievement, and it
-   * does not decide homework.
+   * record of the room only: it is not participation or achievement. It
+   * used to not decide homework either; founder decision (14 Dec 2026)
+   * narrows that to one case - see `attendanceHeld` below.
    */
   attendance?: Partial<Record<string, Attendance>>;
+  /**
+   * On a child's own lesson split from a group one (founder decision, 14 Dec
+   * 2026): this child was marked `absent` on the group lesson, so homework
+   * is not built or sent by itself - nothing is fabricated from a lesson the
+   * child was not at. The tutor assigns it by hand from the review page
+   * (HomeworkPanel), which runs the same pipeline on demand. Left in place
+   * once set; irrelevant after `homework.sentAt`.
+   */
+  attendanceHeld?: { at: string };
   /** The tutor's names and archiving for this lesson's materials, by material (UI/UX V2). */
   materialMeta?: Partial<Record<LessonMaterial, MaterialMeta>>;
   /** Taught from this card of a lesson plan; `storyId` for a Bible story, `characterId` for a Character Development card. */
