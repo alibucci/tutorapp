@@ -1350,6 +1350,14 @@ export type Homework = {
   imageFile?: string;
   /** One line for the child on what to practise while answering. */
   focus: string;
+  /**
+   * When the tutor themselves last changed `focus` through the homework
+   * panel (F11-T02 Option B follow-up, 14 Dec 2026). `focus` also starts
+   * out pre-filled from the summary's own `homeworkFocus` guess, which is
+   * not a tutor edit - absent here means "still the pre-fill", however it
+   * compares to the summary's current guess.
+   */
+  focusEditedAt?: string;
   /** Pictures drawn for this lesson, waiting for the tutor to pick one. */
   candidates?: string[];
   /** The scene they were drawn from, kept so a redraw can vary it. */

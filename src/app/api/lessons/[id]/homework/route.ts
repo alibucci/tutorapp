@@ -131,7 +131,10 @@ export async function PATCH(request: Request, { params }: Params) {
       next.imageFile = body.pick;
       next.candidates = [];
     }
-    if (typeof body.focus === "string") next.focus = body.focus.trim().slice(0, 300);
+    if (typeof body.focus === "string") {
+      next.focus = body.focus.trim().slice(0, 300);
+      next.focusEditedAt = new Date().toISOString();
+    }
     if (body.send === true) {
       // Sending again what the tutor took back, or a programme story.
       const result = markSent({ ...current, homework: next }, found.student, characterOpen);
