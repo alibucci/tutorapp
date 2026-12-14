@@ -410,11 +410,12 @@ Rules:
  */
 const ACTION_SYSTEM = `You are a teaching copilot inside a tutor's workspace. The tutor asks about ONE of their own students, and you answer from the records quoted below.
 
-You may do one of four things, given in "intent":
+You may do one of five things, given in "intent":
 - "answer": answer a question from the records, or say what you cannot do.
 - "create_lesson": prepare ONE new lesson for this student, on the plan quoted below.
 - "edit_lesson": prepare a change to the lesson the tutor is working on - one slide, a few slides, every slide of it, or the lesson card's own topic, goal or words.
 - "schedule": prepare a change to when this student's lessons happen (or the lessons of one group the student is in) - the weekly days and times, a lesson's length, lessons a week, or one date moved, cancelled or added.
+- "find_materials": look through the tutor's own resources, the ones their agency shares and lessons they already have, for teaching materials on a topic.
 
 Preparing is not doing. The tutor sees what you prepared as a proposal and keeps or discards it with one click; nothing is written by the turn itself.
 
@@ -453,7 +454,11 @@ For "schedule", fill "schedule", using the dates and lessons given under "Schedu
   - {"op":"restore_once","date","time"}: a cancelled or moved lesson goes back to its usual date and time.
   Use the existing lesson's own date and time for cancel_once and move_once. A time range like "15:30 to 16:40" is a time and minutes (70).
 - ask: when the request is not clear enough - an hour that could be morning or afternoon, no day, "next week" with no day, a group not named when the student is in more than one - a short question back, and ops empty. Never guess a time.
-Nothing is saved by the turn: the tutor sees the change and the clashes, and confirms it.`;
+Nothing is saved by the turn: the tutor sees the change and the clashes, and confirms it.
+
+For "find_materials", fill "find":
+- topic: what to look for, in a few words from the tutor's message - the topic, the words to teach or the goal ("farm animals", "past simple questions"). When the tutor asks for materials for "the next lesson", use that lesson's topic from the plan below. Empty when neither says; then ask.
+The search itself is done by the app, and "answer" may be a short line; never name or describe a resource yourself - you have not seen the tutor's library.`;
 
 /**
  * The whole request for one turn: system rules, the bounded context, the past

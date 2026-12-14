@@ -3070,3 +3070,13 @@ a.v2-kid-tile:active { transform: scale(0.97); }
 .v2-viewer-stage img { display: inline-block; height: auto; }
 .v2-viewer-text { max-height: 78vh; overflow: auto; padding: var(--space-4); border-radius: var(--radius); background: var(--sunken); white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--font-sans); font-size: var(--text-small); line-height: 1.55; text-align: left; }
 .v2-viewer-empty { display: grid; justify-items: start; gap: var(--space-3); padding: var(--space-5); border-radius: var(--radius); background: var(--sunken); }
+
+/* FF-008: finding materials on Resources. */
+.v2-finder { display: grid; gap: var(--space-4); padding: var(--space-5); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+.v2-finder-form { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.v2-finder-form > input { flex: 1 1 16rem; min-width: 0; }
+.v2-finder-form > select { flex: 1 1 12rem; width: auto; min-width: 0; max-width: 100%; text-overflow: ellipsis; }
+.v2-finder > *, .v2-finder-hit > * { min-width: 0; }
+.v2-finder-list { display: grid; gap: var(--space-2); }
+.v2-finder-hit { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-radius: var(--radius); background: var(--sunken); }
+.v2-finder-hit > div:first-child { flex: 1 1 18rem; }

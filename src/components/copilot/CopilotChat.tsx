@@ -6,9 +6,11 @@ import { useState } from "react";
 import { ChatHistory, type ChatRow } from "@/components/copilot/ChatHistory";
 import { IntelligencePanel } from "@/components/copilot/IntelligencePanel";
 import { ProposalCard } from "@/components/copilot/ProposalCard";
+import { MaterialsCard } from "@/components/copilot/MaterialsCard";
 import { ScheduleProposalCard } from "@/components/copilot/ScheduleProposalCard";
 import { api } from "@/lib/api";
 import type { IntelligenceAnswer, IntelligenceBrief } from "@/lib/copilot/intelligence";
+import type { FoundMaterials } from "@/lib/copilot/materials";
 import type { CopilotProposal, CopilotScheduleProposal } from "@/lib/types";
 
 type StudentOption = { id: string; name: string };
@@ -82,6 +84,7 @@ export function CopilotChat({
   const [proposals, setProposals] = useState<CopilotProposal[]>(initialProposal ? [initialProposal] : []);
   const [schedule, setSchedule] = useState<CopilotScheduleProposal | undefined>(initialSchedule);
   const [mode, setMode] = useState<"answer" | "intelligence">("answer");
+  const [materials, setMaterials] = useState<FoundMaterials | undefined>(undefined);
   // The latest intelligence turn, until the page is reloaded from the store.
   // It is not kept as a record: the conversation stays words, not a new record.
   const [intel, setIntel] = useState<IntelligenceAnswer | null>(null);
@@ -104,6 +107,7 @@ export function CopilotChat({
       proposal?: CopilotProposal;
       scheduleProposal?: CopilotScheduleProposal;
       intelligence?: IntelligenceAnswer;
+      materials?: FoundMaterials;
     }>(
       "/api/copilot",
       {
@@ -127,12 +131,14 @@ export function CopilotChat({
     setCid(result.data.conversationId);
     if (result.data.intelligence) setIntel(result.data.intelligence);
     if (result.data.scheduleProposal) setSchedule(result.data.scheduleProposal);
+    setMaterials(result.data.materials);
     if (
       !conversationId &&
       !cid &&
       !result.data.proposal &&
       !result.data.scheduleProposal &&
-      !result.data.intelligence
+      !result.data.intelligence &&
+      !result.data.materials
     ) {
       // First turn with nothing to show: the server made the conversation, so
       // read it back. With a proposal, stay here so it is not lost on the way;
@@ -317,6 +323,8 @@ export function CopilotChat({
               </ul>
             </>
           )}
+
+          {materials && <MaterialsCard found={materials} />}
 
           {schedule && cid && (
             <ScheduleProposalCard
