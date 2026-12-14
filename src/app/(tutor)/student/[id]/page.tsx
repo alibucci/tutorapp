@@ -110,7 +110,7 @@ export default async function StudentPage({
                 label={`Change ${student.name}'s picture`}
               />
             )}
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 flex-1 v2-student-name">
               <h1 className="t-display truncate">{student.name}</h1>
               <p className="t-small t-muted mt-1">{meta.join(" · ")}</p>
             </div>

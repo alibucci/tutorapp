@@ -136,7 +136,7 @@ function Learner({ row: r, busy, act }: { row: BillingRow; busy: boolean; act: (
         <h2 id={`b-${r.id}`} className="t-subtitle">
           {r.learner} <span className="t-small t-muted">· {r.tutor}</span>
         </h2>
-        <span className={r.access.state === "paused" ? "tag tag-warn" : r.access.state === "paid" ? "tag tag-done" : "tag tag-info"}>
+        <span className={`${r.access.state === "paused" ? "tag tag-warn" : r.access.state === "paid" ? "tag tag-done" : "tag tag-info"} max-w-full whitespace-normal`}>
           {STATE[r.access.state]} {stateLine(r.access)}
         </span>
       </header>
