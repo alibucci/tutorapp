@@ -959,6 +959,13 @@ export const TENANT_DOORS: readonly TenantDoor[] = [
     "one lesson's review: lessonFor",
     "lessonFor",
   ),
+  page(
+    `${APP}/(embed)/preview/homework/[lessonId]/page.tsx`,
+    "tutor-own",
+    "tutor-record",
+    "the homework as the child sees it, framed in the tutor's review: lessonFor",
+    "lessonFor",
+  ),
   page(`${APP}/(tutor)/library/page.tsx`, "tutor-own", "tutor-record", "the tutor's own plans", "requireSession"),
   page(`${APP}/(tutor)/plans/page.tsx`, "tutor-own", "tutor-record", "the tutor's own plans", "requireSession"),
   page(`${APP}/(tutor)/plans/[id]/page.tsx`, "tutor-own", "tutor-record", "one plan: planFor", "planFor"),

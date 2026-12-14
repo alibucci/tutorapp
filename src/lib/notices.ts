@@ -50,7 +50,7 @@ async function send(lesson: Lesson): Promise<void> {
     const r = resultScore(result);
     if (r.total) details.push(`${result.topic}: ${r.right}/${r.total}`);
   }
-  const link = `${siteUrl()}/lesson/${lesson.id}/review#homework`;
+  const link = `${siteUrl()}/lesson/${lesson.id}/review?view=homework`;
 
   const sends: Promise<unknown>[] = [];
   const chatId = tutor.telegram?.chatId;
@@ -113,7 +113,7 @@ export function noticeReviewWaiting(lesson: Lesson): Promise<void> {
     const tutor = await getTutor(student.tutorId);
     if (!tutor) return;
     const headline = `A Smart Review for ${student.name} is ready for you to check.`;
-    const link = `${siteUrl()}/lesson/${lesson.id}/review#homework`;
+    const link = `${siteUrl()}/lesson/${lesson.id}/review?view=homework`;
     const sends: Promise<unknown>[] = [];
     const chatId = tutor.telegram?.chatId;
     if (chatId && canNotify()) {

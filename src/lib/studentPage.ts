@@ -87,11 +87,11 @@ export function lessonKind(lesson: Pick<Lesson, "kind" | "module" | "review" | "
 export function nextStep(lesson: Lesson): { text: string; tone: string; href: string } {
   const base = `/lesson/${lesson.id}`;
   if (homeworkDone(lesson.homework)) {
-    return { text: "Homework done", tone: "text-live", href: `${base}/review` };
+    return { text: "Homework done", tone: "text-live", href: `${base}/review?view=homework` };
   }
-  if (lesson.homework?.sentAt) return { text: "Homework sent", tone: "t-muted", href: `${base}/review` };
-  if (lesson.kind === "practice") return { text: "Send homework", tone: "text-warn", href: `${base}/review#homework` };
-  if (lesson.summary) return { text: "Send homework", tone: "text-warn", href: `${base}/review#homework` };
+  if (lesson.homework?.sentAt) return { text: "Homework sent", tone: "t-muted", href: `${base}/review?view=homework` };
+  if (lesson.kind === "practice") return { text: "Send homework", tone: "text-warn", href: `${base}/review?view=homework` };
+  if (lesson.summary) return { text: "Send homework", tone: "text-warn", href: `${base}/review?view=homework` };
   if (lesson.debrief.length) return { text: "Review", tone: "text-warn", href: `${base}/review` };
   // A note about the child has no lesson to record, only the questions.
   if (lesson.kind === "intro") return { text: "Record note", tone: "text-warn", href: `${base}/debrief` };
@@ -169,7 +169,7 @@ export function suggestedNext(input: {
       kind: "review",
       text: `Check and send: ${w.title}`,
       why: "A Smart Review made for you to approve.",
-      href: `/lesson/${w.id}/review#homework`,
+      href: `/lesson/${w.id}/review?view=homework`,
       lessonId: w.id,
     });
   }

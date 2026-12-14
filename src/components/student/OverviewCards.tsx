@@ -82,7 +82,7 @@ export function HomeworkCard({ student, lessons }: { student: Student; lessons: 
       {waiting && (
         <p className="t-small">
           <span className="v2-state v2-state-warn">Not sent yet</span>{" "}
-          <Link href={`/lesson/${waiting.id}/review#homework`} className="underline">
+          <Link href={`/lesson/${waiting.id}/review?view=homework`} className="underline">
             {waiting.title}
           </Link>
         </p>
@@ -99,7 +99,7 @@ export function HomeworkCard({ student, lessons }: { student: Student; lessons: 
             />
           ) : (
             // No picture: the homework's own name as a coloured cover (prototype: Student Overview).
-            <Link href={`/lesson/${sent.id}/review#homework`} className="v2-hw-cover" aria-label={`Open the homework from “${sent.title}”`}>
+            <Link href={`/lesson/${sent.id}/review?view=homework`} className="v2-hw-cover" aria-label={`Open the homework from “${sent.title}”`}>
               <span>“{sent.title}”</span>
               {games > 0 && <small>{games} {games === 1 ? "game" : "games"}</small>}
             </Link>
@@ -115,7 +115,7 @@ export function HomeworkCard({ student, lessons }: { student: Student; lessons: 
             {hw.imageFile && " · a picture"}
           </p>
           {viewable && (
-            <a href={`/s/${student.studentKey}/quest/${sent.id}`} target="_blank" rel="noopener" className="btn btn-primary w-full">
+            <a href={`/lesson/${sent.id}/review?view=homework`} className="btn btn-primary w-full">
               Preview homework
             </a>
           )}

@@ -155,7 +155,6 @@ export async function MaterialsTab({
             parentAskedAt={christianity?.parentAskedAt || undefined}
             passed={christianity?.passed.length ?? 0}
             total={PROGRAMME.length}
-            studentKey={student.studentKey}
             story={story}
           />
         )}

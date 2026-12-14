@@ -246,7 +246,7 @@ export function SchedulePanel({
                   {e.lessonId && (
                     <>
                       {" "}
-                      <a className="underline" href={`/lesson/${e.lessonId}/review#homework`}>
+                      <a className="underline" href={`/lesson/${e.lessonId}/review?view=homework`}>
                         Open
                       </a>
                     </>

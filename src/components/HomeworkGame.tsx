@@ -91,6 +91,7 @@ export function HomeworkGame({
   read,
   sentAt,
   reading,
+  embedded,
 }: {
   lessonId: string;
   /** Empty when this homework is games only. */
@@ -111,6 +112,8 @@ export function HomeworkGame({
   preview?: boolean;
   /** Pronunciation checks: whether offered to this learner, and their answer. */
   voiceCheck?: { offered: boolean; agreed: boolean };
+  /** Inside the tutor's review page (FF-013): no way "back" out of the frame. */
+  embedded?: boolean;
   /** A text to read and listen to before the games, which ask about it. */
   read?: ReadAndAnswer;
   /** When this go was sent: answers kept on the device belong to one go. */
@@ -370,6 +373,12 @@ export function HomeworkGame({
   }
 
   async function submit() {
+    // A tutor trying the picture task: nothing is sent, the quest just ends
+    // (FF-013). The server would refuse it anyway.
+    if (preview) {
+      go(steps.length + 1);
+      return;
+    }
     setBusy(true);
     setError(null);
     const result = await api(`/api/lessons/${lessonId}/homework/answers`, {
@@ -405,9 +414,13 @@ export function HomeworkGame({
       <div className="game-inner" data-answering={task ? "" : undefined}>
         <div className="flex items-center justify-between">
           {/* Padded to a finger's size without moving anything (F15-T04). */}
-          <Link href={backHref} className="game-small -my-3 inline-block py-3 pr-3">
-            ← Back
-          </Link>
+          {embedded ? (
+            <span />
+          ) : (
+            <Link href={backHref} className="game-small -my-3 inline-block py-3 pr-3">
+              ← Back
+            </Link>
+          )}
           <span className="game-small">{preview ? "Preview" : style.name}</span>
         </div>
 
@@ -651,9 +664,11 @@ export function HomeworkGame({
               </div>
             )}
             <div className="mt-4 flex gap-3">
-              <Link href={backHref} className="game-button game-button-no block">
-                Back
-              </Link>
+              {!embedded && (
+                <Link href={backHref} className="game-button game-button-no block">
+                  Back
+                </Link>
+              )}
               {steps.some((s) => s.type === "game") && (
                 <button onClick={playAll} className="game-button">
                   Play it all again

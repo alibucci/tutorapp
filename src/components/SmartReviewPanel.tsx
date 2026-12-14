@@ -71,7 +71,7 @@ export function SmartReviewPanel({
       setBusy(false);
       return setError(r.error);
     }
-    router.push(`/lesson/${r.data.id}/review#homework`);
+    router.push(`/lesson/${r.data.id}/review?view=homework`);
   }
 
   return (
@@ -168,7 +168,7 @@ export function SmartReviewPanel({
         <ul className="rows mt-2">
           {recent.map((r) => (
             <li key={r.id}>
-              <Link href={`/lesson/${r.id}/review#homework`} className="row row-link py-2.5">
+              <Link href={`/lesson/${r.id}/review?view=homework`} className="row row-link py-2.5">
                 <span className="min-w-0 flex-1 truncate t-small font-medium">{r.title}</span>
                 <span className={`shrink-0 t-small font-semibold ${r.tone}`}>{r.state}</span>
               </Link>

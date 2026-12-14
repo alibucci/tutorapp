@@ -18,7 +18,6 @@ export function ChristianityPanel({
   parentAskedAt,
   passed,
   total,
-  studentKey,
   story,
 }: {
   studentId: string;
@@ -27,7 +26,6 @@ export function ChristianityPanel({
   parentAskedAt?: string;
   passed: number;
   total: number;
-  studentKey: string;
   /** Where the learner is with the stories; null while it is off. */
   story: StoryStatus | null;
 }) {
@@ -77,7 +75,7 @@ export function ChristianityPanel({
           </p>
           {story && (
             <div className="border-t border-line pt-3">
-              <StoryNext studentId={studentId} studentName={studentName} studentKey={studentKey} status={story} framed={false} />
+              <StoryNext studentId={studentId} studentName={studentName} status={story} framed={false} />
             </div>
           )}
           <p className="hint">

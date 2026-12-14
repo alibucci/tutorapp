@@ -57,7 +57,7 @@ export function LearningOverviewCard({
             {o.waiting.map((w, i) => (
               <span key={w.id}>
                 {i > 0 && ", "}
-                <Link className="underline" href={`/lesson/${w.id}/review#homework`}>
+                <Link className="underline" href={`/lesson/${w.id}/review?view=homework`}>
                   {w.title}
                 </Link>
               </span>
@@ -78,7 +78,7 @@ export function LearningOverviewCard({
               <ul className="t-small mt-1 space-y-0.5">
                 {o.current.map((c) => (
                   <li key={c.id}>
-                    <Link className="underline" href={`/lesson/${c.id}/review#homework`}>
+                    <Link className="underline" href={`/lesson/${c.id}/review?view=homework`}>
                       {c.title}
                     </Link>{" "}
                     <span className="t-muted">· {c.played} of {c.games} games</span>
@@ -95,7 +95,7 @@ export function LearningOverviewCard({
               <ul className="t-small mt-1 space-y-0.5">
                 {o.done.map((d) => (
                   <li key={d.id}>
-                    <Link className="underline" href={`/lesson/${d.id}/review#homework`}>
+                    <Link className="underline" href={`/lesson/${d.id}/review?view=homework`}>
                       {d.title}
                     </Link>
                     {d.score && <span className="t-muted"> · {d.score}</span>}

@@ -73,7 +73,7 @@ export function SendToAnother({
         {made && (
           <p className="note">
             {made.built ? `Made and sent to ${made.name}.` : `Made for ${made.name}; the games are still being built.`}{" "}
-            <Link href={`/lesson/${made.id}/review#homework`} className="font-semibold underline underline-offset-2">
+            <Link href={`/lesson/${made.id}/review?view=homework`} className="font-semibold underline underline-offset-2">
               Open it
             </Link>
           </p>

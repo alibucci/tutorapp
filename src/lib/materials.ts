@@ -80,7 +80,7 @@ export function materialsOf(input: { lessons: Lesson[]; reports: ParentReport[];
         date: l.createdAt,
         kind: "Smart Review",
         state: { text: s.state, tone: toneOf(s.tone) },
-        href: `${base}/review#homework`,
+        href: `${base}/review?view=homework`,
         ...(l.homework?.sentAt && l.homework.exercises?.length && { preview: `/s/${input.studentKey}/quest/${l.id}` }),
         lessonId: l.id,
         search: words(l.title, "smart review", ...topics),
@@ -115,7 +115,7 @@ export function materialsOf(input: { lessons: Lesson[]; reports: ParentReport[];
           .filter(Boolean)
           .join(" · "),
         state: homeworkState(l),
-        href: `${base}/review#homework`,
+        href: `${base}/review?view=homework`,
         preview: `/s/${input.studentKey}/quest/${l.id}`,
         ...(h.imageFile && { thumb: `/api/lessons/${l.id}/homework/image?f=${encodeURIComponent(h.imageFile)}` }),
         lessonId: l.id,
