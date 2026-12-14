@@ -10,6 +10,24 @@ import {
 import { getTutor, updateTutor } from "@/lib/store";
 
 /**
+ * Signing out of every other device (account screen 22, Privacy & security):
+ * the same version bump a password change makes, without a new password, for
+ * a tutor who signed in on a shared or lost computer. This tab stays signed in.
+ */
+export async function DELETE() {
+  const session = await getSession();
+  if (session?.role !== "tutor") {
+    return NextResponse.json({ error: "Not allowed." }, { status: 403 });
+  }
+  const tutor = await getTutor(session.id);
+  if (!tutor) return NextResponse.json({ error: "Not allowed." }, { status: 403 });
+  const version = tutor.tokenVersion + 1;
+  await updateTutor(tutor.id, { tokenVersion: version });
+  await startSession({ role: "tutor", id: tutor.id, name: tutor.name, v: version });
+  return NextResponse.json({ ok: true });
+}
+
+/**
  * A tutor changing their own password.
  *
  * The superadmin issues a one-time password out loud or over a message; until

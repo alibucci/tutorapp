@@ -94,6 +94,7 @@ const emailRoute = await import("../src/app/api/account/email/route.ts");
 const { GET: confirmLink, POST: confirmRoute } = await import("../src/app/api/account/email/confirm/route.ts");
 const confirm = (token) => route(confirmRoute, json("/api/account/email/confirm", "POST", { token }));
 const { POST: setupRoute } = await import("../src/app/api/account/setup/route.ts");
+const { DELETE: signOutOthers } = await import("../src/app/api/account/route.ts");
 
 let ip = 0;
 const json = (url, method, body) =>
@@ -456,4 +457,26 @@ test("each link email stands alone: its own Gmail thread, and the link written o
   const visible = (m) => m.html.replace(/<[^>]+>/g, " ");
   assert.ok(visible(a).includes("first-token-aaaaaaaaaaaa"));
   assert.notEqual(visible(a), visible(b));
+});
+
+test("signing out on all other devices ends their sessions and keeps this one", async () => {
+  const admin = await adminBrowser();
+  const t = await onboard(admin, "Two Devices", "two.devices@example.test", "two.own@example.test");
+  const other = browser();
+  actAs(other);
+  const signed = await route(signIn, json("/api/auth", "POST", { email: "two.devices@example.test", password: t.password }));
+  assert.equal(signed.status, 200, JSON.stringify(signed.body));
+  assert.ok(await auth.getSession(), "the second device is in");
+
+  actAs(t.jar);
+  const r = await read(await signOutOthers());
+  assert.equal(r.status, 200);
+  assert.ok(await auth.getSession(), "this browser stays signed in");
+  actAs(other);
+  assert.equal(await auth.getSession(), null, "the other device is out");
+
+  actAs(admin);
+  assert.equal((await read(await signOutOthers())).status, 403, "not for the administrator");
+  actAs(browser());
+  assert.equal((await read(await signOutOthers())).status, 403, "not for nobody");
 });
