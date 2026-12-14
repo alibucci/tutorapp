@@ -13,7 +13,7 @@ import { lessonsInWeek } from "@/lib/parentReport";
 import { linkFingerprint, reportEvidence, reportVisibleToFamily, type ReportViewer } from "@/lib/reportApproval";
 import { listGroupLessons, listLessons, listReports, logReportAccess } from "@/lib/store";
 import { parentTimeline, type ParentItem } from "@/lib/timeline";
-import { learningOpenTo } from "@/lib/tutorList";
+import { learningCoreOpenTo } from "@/lib/tutorList";
 import {
   EXERCISE_LABEL,
   HOMEWORK_TASKS,
@@ -82,7 +82,7 @@ export async function ParentHome({
   const homework = lessons.filter((l) => l.homework?.sentAt);
   const timeline = parentTimeline(lessons);
   // "This week" is part of continuous learning: without it the page stays as it was.
-  const learningOn = await learningOpenTo(student.tutorId);
+  const learningOn = await learningCoreOpenTo(student.tutorId);
   const week = learningOn ? parentWeekIfAny(student, lessons, homework.length > 0) : null;
   // Group lessons the child took part in count as lessons held (listLessons leaves them out).
   // The stored lesson says who took part; the summary filters that again, and

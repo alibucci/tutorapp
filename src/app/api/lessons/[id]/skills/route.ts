@@ -7,7 +7,7 @@ import { updateLesson, updateStudent } from "@/lib/store";
 import { SkillChangesIn, UndoIn, actorName, applyMemoryWrite, tutorActor, type WriteResult } from "@/lib/memoryPolicy";
 import { proposeSkillChanges } from "@/lib/skills";
 import { levelCandidate, raiseSuggestions } from "@/lib/suggestions";
-import { learningOpenTo } from "@/lib/tutorList";
+import { learningCoreOpenTo } from "@/lib/tutorList";
 import { withUsage } from "@/lib/usage";
 
 type Params = { params: Promise<{ id: string }> };
@@ -72,7 +72,7 @@ export async function PUT(request: Request, { params }: Params) {
   const parsed = SkillChangesIn.safeParse(raw);
   if (!parsed.success) return NextResponse.json({ error: "Check the changes." }, { status: 400 });
   // Suggestions are part of the learner's memory: the same tutors see them.
-  const learning = await learningOpenTo(student.tutorId);
+  const learning = await learningCoreOpenTo(student.tutorId);
   // Under the student's lock: homework results write to the same skills.
   let result: WriteResult | undefined;
   const saved = await updateStudent(student.id, (current) => {

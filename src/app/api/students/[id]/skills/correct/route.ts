@@ -3,7 +3,7 @@ import { studentFor } from "@/lib/access";
 import { LIMIT, readJson } from "@/lib/http";
 import { CorrectionIn, applyMemoryWrite, tutorActor, type MemoryWrite, type WriteResult } from "@/lib/memoryPolicy";
 import { updateStudent } from "@/lib/store";
-import { learningOpenTo } from "@/lib/tutorList";
+import { learningCoreOpenTo } from "@/lib/tutorList";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -15,7 +15,7 @@ type Params = { params: Promise<{ id: string }> };
  */
 export async function POST(request: Request, { params }: Params) {
   const found = await studentFor((await params).id);
-  if (!found || found.student.archivedAt || !(await learningOpenTo(found.student.tutorId))) {
+  if (!found || found.student.archivedAt || !(await learningCoreOpenTo(found.student.tutorId))) {
     return NextResponse.json({ error: "No such student." }, { status: 404 });
   }
   const raw = await readJson<unknown>(request, LIMIT.small);

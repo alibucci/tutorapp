@@ -13,7 +13,7 @@ import {
   settled,
 } from "./schedule";
 import { getLearningPolicy, getLesson, getStudent, listLessons, listStudents, updateLesson, updateStudent } from "./store";
-import { learningOpenTo } from "./tutorList";
+import { learningCoreOpenTo } from "./tutorList";
 import type { Lesson, ScheduleEvent, Student } from "./types";
 
 /**
@@ -201,7 +201,7 @@ export async function runSchedule(studentId: string, now = Date.now()): Promise<
   // default, so the scheduler behaves exactly as before.
   if (!(await backgroundRecordOpen(student.tutorId))) return null;
   const schedule = student.schedule;
-  if (!schedule || student.archivedAt || !(await learningOpenTo(student.tutorId))) return null;
+  if (!schedule || student.archivedAt || !(await learningCoreOpenTo(student.tutorId))) return null;
   const reviews = (await listLessons(studentId)).filter((l) => l.review).map(queued);
   // The agency's policy applies as it is read, so a change mid-week reaches the
   // next slot without touching anything already made or sent.

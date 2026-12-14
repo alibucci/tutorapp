@@ -3,14 +3,14 @@ import { z } from "zod";
 import { studentFor } from "@/lib/access";
 import { LIMIT, readJson } from "@/lib/http";
 import { REVIEW_MINUTES, makeSmartReview, previewReview } from "@/lib/review";
-import { learningOpenTo } from "@/lib/tutorList";
+import { learningCoreOpenTo } from "@/lib/tutorList";
 
 type Params = { params: Promise<{ id: string }> };
 
 async function open(id: string) {
   const found = await studentFor(id);
   if (!found || found.student.archivedAt) return null;
-  return (await learningOpenTo(found.student.tutorId)) ? found : null;
+  return (await learningCoreOpenTo(found.student.tutorId)) ? found : null;
 }
 
 const minutesOf = (v: unknown) => (REVIEW_MINUTES as readonly number[]).includes(Number(v)) ? Number(v) : 10;

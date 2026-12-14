@@ -91,16 +91,18 @@ export function SchedulePanel({
     <section className="card card-pad stack-sm">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="flex items-center gap-2 font-semibold">
-          Learning schedule
+          Automatic Smart Reviews
           {state.paused && <span className="tag tag-warn t-caption">Paused</span>}
         </h2>
         <label className="flex items-center gap-2 t-small cursor-pointer">
           <input type="checkbox" checked={s.enabled} onChange={(e) => setS({ ...s, enabled: e.target.checked })} />
-          On
+          Make them by themselves
         </label>
       </div>
       <p className="t-small t-muted">
-        When Smart Reviews come for {studentName} between lessons. Lesson homework goes out as before, apart from this.
+        Extra practice made for {studentName} between lessons, on the days below. This only controls that scheduled
+        practice: {studentName}&rsquo;s learning record, the brief and a Smart Review you make by hand keep working when it
+        is off. Lesson homework goes out as before.
       </p>
       {state.paused && (
         <p className="note note-warn t-small" role="status">
@@ -196,7 +198,7 @@ export function SchedulePanel({
       {state.kind !== "paused" && (
         <p className={`t-small ${state.kind === "running" ? "" : "t-muted"}`}>
           {state.kind === "off"
-            ? "Off: nothing is made by itself."
+            ? "Off: no Smart Review is made by itself. Learning is still recorded, and you can make one by hand."
             : state.kind === "manual"
               ? "Nothing is made by itself: make one below when you want."
               : state.kind === "no_days"

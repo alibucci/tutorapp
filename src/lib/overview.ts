@@ -40,7 +40,7 @@ export function learningOverview(student: Student, lessons: Lesson[], now = Date
   const live = lessons.filter((l) => l.review && !(l.review.state === "skipped" || l.review.state === "archived"));
   const status =
     state.kind === "off"
-      ? "Schedule off - Smart Reviews only when you make one."
+      ? "Automatic Smart Reviews off - learning is still recorded; make a Smart Review by hand when you want one."
       : state.kind === "paused"
         ? `${state.headline}.`
         : state.kind === "manual"

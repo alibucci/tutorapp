@@ -5,7 +5,7 @@ import { AnswerIn, FixIn, liveSummary, liveWriteFor, reattribute, recordAnswer, 
 import { actorName, applyMemoryWrite, tutorActor, type Actor } from "@/lib/memoryPolicy";
 import { characterCardOpen, planFor, storyCardOpen, studentsOf, updateCard } from "@/lib/plans";
 import { getCardRevisions, getPlan, updateStudent } from "@/lib/store";
-import { learningOpenTo } from "@/lib/tutorList";
+import { learningCoreOpenTo } from "@/lib/tutorList";
 import type { LessonPlan } from "@/lib/types";
 
 type Params = { params: Promise<{ id: string; cardId: string }> };
@@ -118,7 +118,7 @@ async function syncEvidence(plan: LessonPlan, cardId: string, checkId: string, s
   // (LEARNING_TUTORS). Everyone else's answers are still marked and kept on
   // the card, and are written the next time the check changes once the
   // tutor is on the list.
-  if (!(await learningOpenTo(plan.tutorId))) return;
+  if (!(await learningCoreOpenTo(plan.tutorId))) return;
   const runs = [...new Set(studentIds.filter((s): s is string => Boolean(s)))].map((studentId) => {
     const key = `live:${studentId}`;
     const run = (queues.get(key) ?? Promise.resolve()).then(async () => {

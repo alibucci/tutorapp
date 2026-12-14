@@ -4,14 +4,14 @@ import { LIMIT, readJson } from "@/lib/http";
 import { MergeGroupsIn, applyMemoryWrite, tutorActor } from "@/lib/memoryPolicy";
 import { proposeMerges } from "@/lib/skills";
 import { updateStudent } from "@/lib/store";
-import { learningOpenTo } from "@/lib/tutorList";
+import { learningCoreOpenTo } from "@/lib/tutorList";
 
 type Params = { params: Promise<{ id: string }> };
 
 async function open(id: string) {
   const found = await studentFor(id);
   if (!found || found.student.archivedAt) return null;
-  return (await learningOpenTo(found.student.tutorId)) ? found : null;
+  return (await learningCoreOpenTo(found.student.tutorId)) ? found : null;
 }
 
 /** Which skills look like one. Writes nothing. */

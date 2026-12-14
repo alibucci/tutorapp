@@ -41,6 +41,22 @@ export function learningOpenTo(tutorId: string): Promise<boolean> {
 }
 
 /**
+ * FF-009: continuous learning as part of the product, not a pilot - the
+ * learner's memory and evidence (lessons, homework, live answers), the
+ * brief, suggestions, Smart Review made by hand, the practice families see,
+ * and the per-learner Automatic Smart Reviews (off until the tutor turns
+ * them on for a child). Open to the pilot (LEARNING_TUTORS) and to
+ * LEARNING_CORE_TUTORS ("*" for everyone). The pilot report and the internal
+ * learning analytics stay on LEARNING_TUTORS alone.
+ *
+ * Unset LEARNING_CORE_TUTORS: exactly the pilot, as before - opening it to
+ * everyone is a server setting a founder changes, not a code release.
+ */
+export async function learningCoreOpenTo(tutorId: string): Promise<boolean> {
+  return (await learningOpenTo(tutorId)) || (await tutorListed("LEARNING_CORE_TUTORS", tutorId));
+}
+
+/**
  * Teaching resources - uploaded textbooks and worksheets that lessons are
  * built from (F09) - for the tutors who have both lesson plans and
  * continuous learning (LEARNING_TUTORS): the same small pilot list, so a
@@ -88,5 +104,5 @@ export function copilotOpenTo(tutorId: string): Promise<boolean> {
  * as it did before.
  */
 export async function copilotIntelligenceOpenTo(tutorId: string): Promise<boolean> {
-  return (await copilotOpenTo(tutorId)) && (await learningOpenTo(tutorId));
+  return (await copilotOpenTo(tutorId)) && (await learningCoreOpenTo(tutorId));
 }

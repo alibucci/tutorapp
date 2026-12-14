@@ -13,7 +13,7 @@ import { writeParentMessage } from "./parentMessage";
 import { getLesson, getStudent, updateLesson, updateStudent } from "./store";
 import { summarizeLesson } from "./summarize";
 import { fromSignals, levelCandidate, raiseSuggestions, type ProfileSignal } from "./suggestions";
-import { characterOpenTo, learningOpenTo } from "./tutorList";
+import { characterOpenTo, learningCoreOpenTo } from "./tutorList";
 import { ensurePlanCheck, recordCovered, runPlanCheck } from "./planCheck";
 import { markUsed, redoFor } from "./redo";
 import { withUsage } from "./usage";
@@ -129,7 +129,7 @@ async function writeSummary(id: string, lesson: Lesson, student: Student): Promi
  */
 async function raiseFromLesson(lesson: Lesson, signals: ProfileSignal[]) {
   const student = await getStudent(lesson.studentId);
-  if (!student || student.archivedAt || !(await learningOpenTo(student.tutorId))) return;
+  if (!student || student.archivedAt || !(await learningCoreOpenTo(student.tutorId))) return;
   await updateStudent(lesson.studentId, (current) => {
     const level = levelCandidate(current);
     const suggestions = raiseSuggestions(current, [...fromSignals(lesson, signals), ...(level ? [level] : [])]);

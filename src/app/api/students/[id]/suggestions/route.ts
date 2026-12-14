@@ -5,7 +5,7 @@ import { LIMIT, readJson } from "@/lib/http";
 import { applyMemoryWrite, tutorActor, type WriteResult } from "@/lib/memoryPolicy";
 import { updateStudent } from "@/lib/store";
 import { reviewSuggestion } from "@/lib/suggestions";
-import { learningOpenTo } from "@/lib/tutorList";
+import { learningCoreOpenTo } from "@/lib/tutorList";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -27,7 +27,7 @@ const ReviewIn = z.object({
  */
 export async function POST(request: Request, { params }: Params) {
   const found = await studentFor((await params).id);
-  if (!found || found.student.archivedAt || !(await learningOpenTo(found.student.tutorId))) {
+  if (!found || found.student.archivedAt || !(await learningCoreOpenTo(found.student.tutorId))) {
     return NextResponse.json({ error: "No such student." }, { status: 404 });
   }
   const raw = await readJson<unknown>(request, LIMIT.small);
