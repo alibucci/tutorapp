@@ -6,6 +6,7 @@ import { PasswordForm } from "@/components/PasswordForm";
 import { TelegramConnect } from "@/components/TelegramConnect";
 import { TeachingForm } from "@/components/TeachingForm";
 import { SignOutButton } from "@/components/account/SignOutButton";
+import { SignOutOthers } from "@/components/account/SignOutOthers";
 import { confirmedEmail, mailReady } from "@/lib/accountEmail";
 import { accountSections, readAccountSection } from "@/lib/accountSections";
 import { agencyTenantsEnabled } from "@/lib/agency";
@@ -153,6 +154,12 @@ export default async function AccountPage({
                 </h2>
                 <p className="t-small t-muted">Signing out here leaves you signed in on your other devices.</p>
                 <SignOutButton />
+              </section>
+              <section className="card card-pad stack-sm" aria-labelledby="devices-title">
+                <h2 id="devices-title" className="t-subtitle">
+                  Other devices
+                </h2>
+                <SignOutOthers />
               </section>
             </>
           )}

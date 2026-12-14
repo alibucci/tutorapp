@@ -187,7 +187,7 @@ export const TENANT_DOORS: readonly TenantDoor[] = [
   ),
 
   // --- API routes: the signed-in tutor's own account -------------------------
-  route(`${APP}/api/account/route.ts`, ["PATCH"], ["tutor-own"], "tutor-record", "the tutor's own account details", "getSession"),
+  route(`${APP}/api/account/route.ts`, ["PATCH", "DELETE"], ["tutor-own"], "tutor-record", "the tutor's own password and sessions", "getSession"),
   route(
     `${APP}/api/account/email/route.ts`,
     ["PUT", "PATCH", "DELETE", "POST"],
