@@ -3,10 +3,18 @@
  * practise, and live testing found the built games still quizzed the whole
  * lesson. The focus line already reached the prompt; the prompt's own
  * defaults ("practise the idea through many different words", "vocabulary
- * from the lesson") then widened it again. These tests hold the one rule
- * that fixes that: it is added only when a focus exists, and it changes
- * nothing when there is none. They also check that a group's two children
- * get their own focus, straight from their own attributed summary.
+ * from the lesson") then widened it again.
+ *
+ * Correction (14 Dec 2026, Option B/PR #38): the merged fix (6a4eff6) gated
+ * narrowing on the summary model's own `homeworkFocus` line - but the model
+ * writes one for nearly every lesson, with example words in it, so almost
+ * every homework was over-narrowed. Narrowing now gates on `tutorNamedFocus`
+ * (exercises.ts): a focus the tutor actually edited on the homework panel,
+ * or their own "What should happen next lesson?" debrief answer. These
+ * tests hold that rule: it is added only when the tutor actually named
+ * something, and it changes nothing when they did not. They also check that
+ * a group's two children get their own focus, straight from their own
+ * attributed debrief answer, never the other child's.
  *
  * The model is a stub, so nothing is sent and no key is needed; every
  * learner, lesson and word here is fictional. Run with `npm test`.
@@ -33,33 +41,13 @@ globalThis.fetch = async (_url, init) => {
   const system = parsed.messages?.[0]?.content ?? "";
   const user = parsed.messages?.[1]?.content ?? "";
   sent.push({ body, system, user });
-  let content = games;
-  if (/"LessonSummary"/.test(system)) {
-    // A stand-in summariser that only reads what its own child's lines say,
-    // so the focus it writes can only come from whichever child was passed.
-    const mixed = /goed/.test(user);
-    const words = mixed ? "go/went" : "buy/bought";
-    content = {
-      covered: ["Talking about the weekend"],
-      struggles: [{ what: `the ${words} mix-up`, evidence: mixed ? "I goed" : "I buyed" }],
-      improvements: [],
-      teachingSignals: [{ concept: words, correction: mixed ? "Went, not goed" : "Bought, not buyed" }],
-      whatMatters: "One correction to practise",
-      nextLesson: [],
-      homeworkFocus: `Practise just ${words}.`,
-      profileSignals: [],
-      disagreements: [],
-    };
-  }
-  return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(content) } }], usage: {} }), {
+  return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(games) } }], usage: {} }), {
     status: 200,
     headers: { "Content-Type": "application/json" },
   });
 };
 
-const { buildExercises, HOMEWORK_FOCUS_RULES } = await import("../src/lib/exercises.ts");
-const { summarizeLesson } = await import("../src/lib/summarize.ts");
-const { debriefForChild, linesForChild } = await import("../src/lib/groupLesson.ts");
+const { buildExercises, NAMED_FOCUS_RULES } = await import("../src/lib/exercises.ts");
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -125,7 +113,9 @@ const lesson = (over = {}) => ({
   debrief: [],
   debriefTranscript: [],
   conflicts: [],
-  summary: summary(""),
+  // The model's own guess: present, but never the one the tests drive
+  // narrowing from - that is what this file checks.
+  summary: summary("Practise the irregular past tense generally."),
   ...over,
 });
 
@@ -143,22 +133,33 @@ const NO_FOCUS_BODY_SHA256 = "44e35a4490cb5d50cb78c9f88f0b52fa7bc4098f712c301a61
 const robin = student("stu-focus", "Robin");
 
 // ---------------------------------------------------------------------------
-// The focus narrows the games
+// The focus narrows the games - only when the tutor actually named it
 // ---------------------------------------------------------------------------
 
-test("a lesson with a focus sends the words it names and the rule that beats the wider defaults", async () => {
+test("a focus the tutor edited on the homework panel sends the words it names and the rule that beats the wider defaults", async () => {
   games = usualGames();
-  await buildExercises(lesson({ summary: summary("Practise just go/went and eat/ate.") }), robin);
+  await buildExercises(lesson({ homework: { focus: "Practise just go/went and eat/ate." } }), robin);
   const asked = lastBuild();
 
-  assert.match(asked.user, /The tutor wants them to practise: Practise just go\/went and eat\/ate\./);
-  assert.equal(asked.system.includes(HOMEWORK_FOCUS_RULES), true, "the focus rules are in the system prompt");
+  assert.match(asked.user, /The tutor asked for exactly: Practise just go\/went and eat\/ate\./);
+  // The model's own guess is still there as background, never as the trigger.
+  assert.match(asked.user, /The tutor wants them to practise: Practise the irregular past tense generally\./);
+  assert.equal(asked.system.includes(NAMED_FOCUS_RULES), true, "the named-focus rules are in the system prompt");
   // They must actually override the two defaults that widened the games live.
-  assert.match(asked.system, /It beats "many different words"/);
-  assert.match(asked.system, /It beats "vocabulary from the lesson"/);
-  assert.match(asked.system, /words the focus\s+line does not name stay out of what the learner must choose or produce/);
-  // And they must not turn the focus into new teaching.
-  assert.match(asked.system, /never new material/);
+  assert.match(asked.system, /replaces the "many different\s+words" and "vocabulary from the lesson" rules/);
+  assert.match(asked.system, /TOPIC WORDS tasks take\s+words from that named thing/);
+  // And they must not drop a redo the tutor asked to see again.
+  assert.match(asked.system, /EXCEPTION: mistakes from earlier homework/);
+});
+
+test("the summary model's own homeworkFocus never counts as the tutor naming words", async () => {
+  games = usualGames();
+  // homework.focus absent, no "next" debrief answer: only the model's guess
+  // exists, and it must not narrow anything.
+  await buildExercises(lesson(), robin);
+  const asked = lastBuild();
+  assert.doesNotMatch(asked.user, /asked for exactly/);
+  assert.equal(asked.system.includes(NAMED_FOCUS_RULES), false);
 });
 
 // ---------------------------------------------------------------------------
@@ -176,67 +177,60 @@ test("adding a focus inserts only the focus rules: the two prompts differ by not
   games = usualGames();
   await buildExercises(lesson({ summary: summary("") }), robin);
   const without = lastBuild();
-  await buildExercises(lesson({ summary: summary("Practise just go/went.") }), robin);
+  await buildExercises(lesson({ summary: summary(""), homework: { focus: "Practise just go/went." } }), robin);
   const withFocus = lastBuild();
 
   // The rule block, and nothing else, in the system prompt.
-  assert.equal(withFocus.system.replace(`\n\n${HOMEWORK_FOCUS_RULES}`, ""), without.system);
-  assert.equal(without.system.includes(HOMEWORK_FOCUS_RULES), false);
-  // The learner note differs only by the focus line (describeLesson already
-  // wrote it before this task; the rule reads it there).
-  const stripped = withFocus.user
-    .split("\n")
-    .filter((line) => !line.startsWith("The tutor wants them to practise:"))
-    .join("\n");
-  assert.equal(stripped, without.user);
+  assert.equal(withFocus.system.replace(`\n\n${NAMED_FOCUS_RULES}`, ""), without.system);
+  assert.equal(without.system.includes(NAMED_FOCUS_RULES), false);
+  // The learner note differs only by the new focus line - describeLesson
+  // joins it in with a blank line either side, the same as its other
+  // optional lines (context, redo, "still weak").
+  assert.equal(
+    withFocus.user.replace("\n\nThe tutor asked for exactly: Practise just go/went.", ""),
+    without.user,
+  );
 });
 
 // ---------------------------------------------------------------------------
 // A group's children: their own focus, never the other child's
 // ---------------------------------------------------------------------------
 
-test("a group child's focus comes from their own attributed summary, and so does their homework", async () => {
+test("a group child's focus comes from their own attributed debrief answer, and so does their homework", async () => {
   const A = "kid-a";
   const B = "kid-b";
-  // The tutor's labels, saved with the shared group lesson after the split.
-  const group = lesson({
+  // The tutor's own per-child "What should X do next?" answers, saved with
+  // the shared group lesson's debrief, each under that child's own prompt id
+  // (types.ts's childPromptIds) - exactly what debriefForChild attributes.
+  const group = {
+    ...lesson({ summary: undefined }),
     id: "grp-1",
     kind: "group",
     studentId: "tut-focus",
-    summary: undefined,
-    transcript: [
-      { t: 0, text: "What did you do at the weekend?", who: "tutor" },
-      { t: 1000, text: "I goed to the zoo.", who: A },
-      { t: 2000, text: "Went - I went to the zoo.", who: "tutor" },
-      { t: 3000, text: "I buyed a kite.", who: B },
-      { t: 4000, text: "Bought - I bought a kite.", who: "tutor" },
+    debrief: [
+      { promptId: `n:${A}`, text: "Repeat just go/went." },
+      { promptId: `n:${B}`, text: "Repeat just buy/bought." },
     ],
-  });
-  const mira = student(A, "Mira Testova");
-  const lio = student(B, "Lio Testov");
-  const split = (studentId) => ({
+  };
+  const { debriefForChild } = await import("../src/lib/groupLesson.ts");
+  // Each child's own summary, as the group split actually makes it: only
+  // their own mistake, never the other child's word.
+  const split = (studentId, covered) => ({
     ...group,
     id: `les-${studentId}`,
     kind: "lesson",
     studentId,
     groupId: group.id,
-    transcript: linesForChild(group.transcript, studentId),
     debrief: debriefForChild(group, studentId),
-    summary: undefined,
+    summary: { ...summary("Practise the irregular past tense generally."), covered },
   });
 
-  // Each child's summary is written from their own lines only, as the group
-  // split does before the ordinary one-to-one path builds their homework.
-  const lessonA = split(A);
-  const lessonB = split(B);
-  lessonA.summary = await summarizeLesson(lessonA, mira);
-  lessonB.summary = await summarizeLesson(lessonB, lio);
-
-  const summaryAsk = (word) => [...sent].find((s) => /"LessonSummary"/.test(s.system) && s.user.includes(word));
-  assert.ok(!summaryAsk("goed").user.includes("buyed"), "A's summary never sees B's mistake");
-  assert.ok(!summaryAsk("buyed").user.includes("goed"), "B's summary never sees A's mistake");
-  assert.equal(lessonA.summary.homeworkFocus, "Practise just go/went.");
-  assert.equal(lessonB.summary.homeworkFocus, "Practise just buy/bought.");
+  const mira = student(A, "Mira Testova");
+  const lio = student(B, "Lio Testov");
+  const lessonA = split(A, ["go/went"]);
+  const lessonB = split(B, ["buy/bought"]);
+  assert.equal(lessonA.debrief.find((d) => d.promptId === "next")?.text, "Repeat just go/went.");
+  assert.equal(lessonB.debrief.find((d) => d.promptId === "next")?.text, "Repeat just buy/bought.");
 
   games = usualGames();
   await buildExercises(lessonA, mira);
@@ -244,9 +238,9 @@ test("a group child's focus comes from their own attributed summary, and so does
   await buildExercises(lessonB, lio);
   const askB = lastBuild();
 
-  assert.match(askA.user, /Practise just go\/went\./);
-  assert.doesNotMatch(askA.user, /buy\/bought|buyed/);
-  assert.match(askB.user, /Practise just buy\/bought\./);
-  assert.doesNotMatch(askB.user, /go\/went|goed/);
-  for (const ask of [askA, askB]) assert.equal(ask.system.includes(HOMEWORK_FOCUS_RULES), true);
+  assert.match(askA.user, /Repeat just go\/went\./);
+  assert.doesNotMatch(askA.user, /buy\/bought/);
+  assert.match(askB.user, /Repeat just buy\/bought\./);
+  assert.doesNotMatch(askB.user, /go\/went/);
+  for (const ask of [askA, askB]) assert.equal(ask.system.includes(NAMED_FOCUS_RULES), true);
 });
