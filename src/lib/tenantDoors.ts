@@ -677,6 +677,14 @@ export const TENANT_DOORS: readonly TenantDoor[] = [
     "resourceTutor",
   ),
   route(
+    `${APP}/api/resources/discover/route.ts`,
+    ["POST"],
+    ["tutor-own"],
+    "tutor-record",
+    "find materials (FF-008): the tutor's own resources and lessons plus what their agency shares; a learner id goes through learnerContext",
+    "resourceTutor",
+  ),
+  route(
     `${APP}/api/resources/[id]/route.ts`,
     ["GET"],
     ["tutor-own"],

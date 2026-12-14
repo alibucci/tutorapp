@@ -15,7 +15,7 @@ import {
   getCopilotConversation,
   updateCopilotConversation,
 } from "../store";
-import { copilotIntelligenceOpenTo, copilotOpenTo } from "../tutorList";
+import { copilotIntelligenceOpenTo, copilotOpenTo, resourcesOpenTo } from "../tutorList";
 import { withUsage } from "../usage";
 import { tutorToday } from "../scheduleService";
 import type { CopilotMessage, CopilotProposal, CopilotScheduleProposal, LessonPlan, PlanCard } from "../types";
@@ -42,6 +42,7 @@ import {
   loadIntelligenceBrief,
   type IntelligenceAnswer,
 } from "./intelligence";
+import { findMaterials, type FoundMaterials } from "./materials";
 import { nameMasks } from "./redact";
 import { groupsOf, proposeSchedule, scheduleBlock, ScheduleIntentSchema } from "./schedule";
 
@@ -68,10 +69,11 @@ const EditIntentSchema = z.object({
 
 const TurnSchema = z.object({
   answer: z.string().min(1),
-  intent: z.enum(["answer", "create_lesson", "edit_lesson", "schedule"]).default("answer"),
+  intent: z.enum(["answer", "create_lesson", "edit_lesson", "schedule", "find_materials"]).default("answer"),
   lesson: LessonIntentSchema.optional(),
   edit: EditIntentSchema.optional(),
   schedule: ScheduleIntentSchema.optional(),
+  find: z.object({ topic: z.string().nullish() }).nullish(),
 });
 
 export type CopilotTurnResult = {
@@ -83,6 +85,8 @@ export type CopilotTurnResult = {
   scheduleProposal?: CopilotScheduleProposal;
   /** The labelled evidence, interpretation and recommendation (F07-T04). */
   intelligence?: IntelligenceAnswer;
+  /** What the app found in the tutor's own materials (FF-008); never written by the model. */
+  materials?: FoundMaterials;
 };
 
 /** A turn that cannot start, with the HTTP status the route should use. */
@@ -272,6 +276,7 @@ export async function answerCopilotTurn(input: {
   let proposal: CopilotProposal | undefined;
   let scheduleProposal: CopilotScheduleProposal | undefined;
   let say: string | undefined;
+  let materials: FoundMaterials | undefined;
   if (actionable && raw.intent === "create_lesson") {
     if (!plan) {
       say = "This student has no lesson plan yet. Make one first, and then I can draft a lesson on it.";
@@ -289,6 +294,15 @@ export async function answerCopilotTurn(input: {
       ({ proposal, say } = await runAction(() =>
         proposeLessonEdit({ plan, card: card ?? null, extract: editExtract(raw.edit), request: question }),
       ));
+    }
+  } else if (actionable && raw.intent === "find_materials") {
+    const topic = raw.find?.topic?.trim();
+    if (!topic) {
+      say = "What should I look for? Name a topic, the words to teach or the goal.";
+    } else if (!(await resourcesOpenTo(input.tutorId))) {
+      say = "Resources are not open on your account yet, so I cannot look through them.";
+    } else {
+      ({ say, materials } = await findMaterials(input.tutorId, input.studentId, topic));
     }
   } else if (actionable && raw.intent === "schedule") {
     if (!raw.schedule) {
@@ -343,6 +357,7 @@ export async function answerCopilotTurn(input: {
     answer,
     ...(proposal && { proposal }),
     ...(scheduleProposal && { scheduleProposal }),
+    ...(materials && { materials }),
   };
 }
 
@@ -439,6 +454,7 @@ export async function handleCopilotTurn(
         answer: result.answer,
         ...(result.proposal && { proposal: result.proposal }),
         ...(result.scheduleProposal && { scheduleProposal: result.scheduleProposal }),
+        ...(result.materials && { materials: result.materials }),
         ...(result.intelligence && { intelligence: result.intelligence }),
         student: { id: choice.student.id, name: choice.student.name },
       },

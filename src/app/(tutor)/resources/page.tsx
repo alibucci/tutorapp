@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ResourceFinder } from "@/components/resources/ResourceFinder";
 import { ResourceLibrary } from "@/components/resources/ResourceLibrary";
 import { agencyTenantsEnabled } from "@/lib/agency";
 import { requireSession } from "@/lib/auth";
 import { viewsOf } from "@/lib/resourceAccess";
+import { nextLessonOf } from "@/lib/resourceDiscovery";
 import { visibleLibraryOf, SHARED_RESOURCE_NOTE } from "@/lib/resources";
-import { getAgency, getTutor, listGroups, listStudents } from "@/lib/store";
+import { getAgency, getTutor, listGroups, listPlans, listStudents } from "@/lib/store";
 import { plansOpenTo, resourcesOpenTo } from "@/lib/tutorList";
 
 export const dynamic = "force-dynamic";
@@ -22,12 +24,20 @@ export default async function ResourcesPage() {
   if (session.role !== "tutor" || !(await resourcesOpenTo(session.id))) notFound();
   const me = await getTutor(session.id);
   const agency = agencyTenantsEnabled() && me?.agencyId ? await getAgency(me.agencyId) : null;
-  const [resources, groups, students, library] = await Promise.all([
+  const [resources, groups, students, library, plans] = await Promise.all([
     visibleLibraryOf(session.id),
     listGroups(session.id),
     listStudents(session.id),
     plansOpenTo(session.id),
+    listPlans(session.id),
   ]);
+  // Each learner's next planned lesson, to start a search from (FF-008).
+  const learners = students
+    .filter((s) => !s.archivedAt)
+    .map((s) => {
+      const next = nextLessonOf(plans, s.id);
+      return { id: s.id, name: s.name, ...(next && { next: { topic: next.topic } }) };
+    });
   const share =
     agency && !agency.archivedAt
       ? {
@@ -55,6 +65,7 @@ export default async function ResourcesPage() {
           <Link href="/library">Lesson library</Link>
         </nav>
       )}
+      <ResourceFinder learners={learners} />
       <ResourceLibrary
         resources={await viewsOf(resources, session.id)}
         groups={groups.filter((g) => !g.archivedAt).map((g) => ({ id: g.id, name: g.name }))}
