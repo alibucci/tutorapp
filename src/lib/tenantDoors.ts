@@ -928,6 +928,7 @@ export const TENANT_DOORS: readonly TenantDoor[] = [
   page(`${APP}/(admin)/admin/tutors/[id]/page.tsx`, "superadmin", "admin", "one tutor's account: requireAdmin", "requireAdmin"),
   page(`${APP}/(admin)/admin/usage/page.tsx`, "superadmin", "admin", "usage: requireAdmin", "requireAdmin"),
   page(`${APP}/(admin)/admin/billing/page.tsx`, "superadmin", "admin", "the pilot's billing records: requireAdmin", "requireAdmin"),
+  page(`${APP}/(admin)/admin/partnerships/page.tsx`, "superadmin", "admin", "partner referral counts: requireAdmin", "requireAdmin"),
 
   // --- pages: agency admin ---------------------------------------------------
   page(
