@@ -1216,8 +1216,8 @@ test("one-to-one speaker labelling sends the lines without the child's name", as
  *
  *   cost(call) = (inputTokens * priceIn + outputTokens * priceOut) / 1e6
  *   priceIn/priceOut = usageCost.ts placeholder table (env overrides unset)
- *   deepseek-v4-pro: $0.66 in / $1.98 out per 1M tokens
- *   deepseek-flash:  $0.15 in / $0.60 out per 1M tokens
+ *   deepseek-v4-pro: $1.32 in / $3.96 out per 1M tokens (peak rate)
+ *   deepseek-flash:  $0.30 in / $1.20 out per 1M tokens (peak rate)
  *
  * Assumptions: every input token is a cache miss (the estimate leans high),
  * a failed attempt is paid for exactly like a successful one, and this
@@ -1237,25 +1237,25 @@ test("the per-assignment cost baseline is arithmetic on a fixed fixture, not a l
     plan: { model: "deepseek-flash", input: 1_500, output: 300 },
   };
 
-  close(price(FIXTURE.summary.model, FIXTURE.summary.input, FIXTURE.summary.output), 0.02079);
-  close(price(FIXTURE.parent.model, FIXTURE.parent.input, FIXTURE.parent.output), 0.013662);
-  close(price(FIXTURE.homework.model, FIXTURE.homework.input, FIXTURE.homework.output), 0.00363);
-  close(price(FIXTURE.plan.model, FIXTURE.plan.input, FIXTURE.plan.output), 0.000405);
+  close(price(FIXTURE.summary.model, FIXTURE.summary.input, FIXTURE.summary.output), 0.04158);
+  close(price(FIXTURE.parent.model, FIXTURE.parent.input, FIXTURE.parent.output), 0.027324);
+  close(price(FIXTURE.homework.model, FIXTURE.homework.input, FIXTURE.homework.output), 0.00726);
+  close(price(FIXTURE.plan.model, FIXTURE.plan.input, FIXTURE.plan.output), 0.00081);
 
   const ordinary =
     price(FIXTURE.summary.model, FIXTURE.summary.input, FIXTURE.summary.output) +
     price(FIXTURE.parent.model, FIXTURE.parent.input, FIXTURE.parent.output) +
     price(FIXTURE.homework.model, FIXTURE.homework.input, FIXTURE.homework.output);
-  close(ordinary, 0.038082);
+  close(ordinary, 0.076164);
 
   // A failed build is paid for, then the retry is paid for again.
-  close(ordinary + price(FIXTURE.homework.model, FIXTURE.homework.input, FIXTURE.homework.output), 0.041712);
+  close(ordinary + price(FIXTURE.homework.model, FIXTURE.homework.input, FIXTURE.homework.output), 0.083424);
 
   // Extra homework has no summary/parent message: planner + build.
   const extra =
     price(FIXTURE.plan.model, FIXTURE.plan.input, FIXTURE.plan.output) +
     price(FIXTURE.homework.model, FIXTURE.homework.input, FIXTURE.homework.output);
-  close(extra, 0.004035);
+  close(extra, 0.00807);
 
   // The same fixtures through the real summing code: failed attempts counted.
   const entry = (purpose, model, input, output, ok = true) => ({
@@ -1277,7 +1277,7 @@ test("the per-assignment cost baseline is arithmetic on a fixed fixture, not a l
   ]);
   assert.equal(usage.total.calls, 4);
   assert.equal(usage.total.failed, 1);
-  close(usage.total.failedUsd, 0.00363);
+  close(usage.total.failedUsd, 0.00726);
   close(
     usage.total.costUsd,
     ordinary + price("deepseek-v4-pro", FIXTURE.homework.input, FIXTURE.homework.output),

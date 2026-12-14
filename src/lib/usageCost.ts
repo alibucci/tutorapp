@@ -85,24 +85,30 @@ export type UsageEntry = {
 type Env = Record<string, string | undefined>;
 
 /**
- * USD per million tokens, off-peak international rate - check
+ * USD per million tokens, PEAK international rate - check
  * https://api-docs.deepseek.com/quick_start/pricing for the current figure,
- * and PRICE_<MODEL>_IN/_OUT below for a live override. Peak-hour pricing is
- * higher still (deepseek-v4-pro: 1.32/3.96; deepseek-flash: 0.30/1.20 as of
- * 14 Dec 2026), so even this underestimates calls made at peak. Cache hits
- * are charged less than this too; every input token is priced as a miss, so
- * the estimate leans high on that axis, which is the safe side for pricing.
- * Checked against the official page 14 Dec 2026 (Viktor's Claude Code): both
- * rows below were previously stale and underestimated - deepseek-v4-pro's
- * input by about a fifth, deepseek-flash's output by half. "deepseek-chat"
- * and "deepseek-reasoner" are gone from the current pricing page entirely
- * (likely retired names) and were never actually requested by llm.ts, so
- * removed rather than left as two more unverifiable numbers; an unlisted
- * model name still prices as the fallback below, never free.
+ * and PRICE_<MODEL>_IN/_OUT below for a live override. Peak is weekdays
+ * 01:00-04:00 and 06:00-10:00 UTC (09:00-12:00 and 14:00-18:00 Beijing time)
+ * - when a large share of tutoring and the after-lesson pipeline actually
+ * run. Off-peak is exactly half (deepseek-v4-pro: 0.66/1.98; deepseek-flash:
+ * 0.15/0.60 as of 14 Dec 2026), which would underestimate those calls by
+ * half - this file's own rule is to "lean high, the safe side for pricing",
+ * so peak is the baseline, not off-peak (Alibi's review of the earlier
+ * off-peak-baseline version, 14 Dec 2026). Calls are not actually priced by
+ * their timestamp - every call gets this one flat rate - so this also
+ * overstates genuine off-peak calls, which is the same safe direction. Cache
+ * hits are charged less than this too; every input token is priced as a
+ * miss, which also leans the estimate high. Checked against the official
+ * page 14 Dec 2026 (Viktor's Claude Code): peak is exactly double off-peak
+ * for both models. "deepseek-chat" and "deepseek-reasoner" are gone from the
+ * current pricing page entirely (likely retired names) and were never
+ * actually requested by llm.ts, so removed rather than left as two more
+ * unverifiable numbers; an unlisted model name still prices as the fallback
+ * below, never free.
  */
 const TOKEN_PRICES: Record<string, { in: number; out: number }> = {
-  "deepseek-v4-pro": { in: 0.66, out: 1.98 },
-  "deepseek-flash": { in: 0.15, out: 0.6 },
+  "deepseek-v4-pro": { in: 1.32, out: 3.96 },
+  "deepseek-flash": { in: 0.3, out: 1.2 },
 };
 /** A model not in the table is priced as the careful one: better high than nothing. */
 const TOKEN_FALLBACK = TOKEN_PRICES["deepseek-v4-pro"];
