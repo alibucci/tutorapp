@@ -8,6 +8,7 @@ import { LessonTimesPanel } from "@/components/LessonTimesFields";
 import { ProfilePanel } from "@/components/ProfilePanel";
 import { SchedulePanel } from "@/components/SchedulePanel";
 import { SuggestionsPanel } from "@/components/SuggestionsPanel";
+import { IntelligencePanel } from "./IntelligencePanel";
 import type { Session } from "@/lib/auth";
 import { faceOf } from "@/lib/avatarLook";
 import { styleFor } from "@/lib/gameStyles";
@@ -62,7 +63,7 @@ export async function SettingsTab({
     { id: "settings-profile", label: "Student profile" },
     { id: "settings-teaching", label: "Learning preferences" },
     { id: "settings-schedule", label: "Schedule" },
-    ...(learning && !archived ? [{ id: "suggestions", label: "Student intelligence" }] : []),
+    { id: "suggestions", label: "Student intelligence" },
     { id: "settings-family", label: "Family access" },
     { id: "settings-lifecycle", label: "Privacy & lifecycle" },
   ];
@@ -148,10 +149,11 @@ export async function SettingsTab({
           )}
         </section>
 
-        {learning && !archived && (
-          // The Overview's count and the ranked suggestions link here.
-          <section id="suggestions" aria-label="Student intelligence" className="v2-settings-section">
-            <SuggestionsPanel
+        {/* The Overview's count and the ranked suggestions link here. */}
+        <section id="suggestions" aria-label="Student intelligence" className="v2-settings-section">
+          <IntelligencePanel student={student} viewerId={session.id} lessons={lessons}>
+            {learning && !archived && (
+              <SuggestionsPanel
               studentId={student.id}
               {...suggestionsForTutor(student)}
               // Only the titles the suggestions point at go to the browser.
@@ -161,8 +163,9 @@ export async function SettingsTab({
                   .map((l) => [l.id, l.title]),
               )}
             />
-          </section>
-        )}
+            )}
+          </IntelligencePanel>
+        </section>
 
         <section id="settings-family" aria-label="Family access" className="v2-settings-section stack-lg">
           <FamilyLogin studentId={student.id} studentName={student.name} username={student.login?.username} parent={hasParent(student)} />

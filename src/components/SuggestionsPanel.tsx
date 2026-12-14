@@ -36,9 +36,10 @@ export function SuggestionsPanel({
   if (!pending.length && !dismissed.length && !accepted) return null;
   return (
     <section className="space-y-3">
-      <h2 className="t-title">Suggestions</h2>
+      <h3 className="t-subtitle">Suggested by the app</h3>
       <p className="t-small t-muted">
-        Things the lessons hint at. Nothing changes until you accept one, and nothing waits for you.
+        Interpretations of what the lessons hint at, not facts. Nothing changes until you accept one, and nothing waits for you; dismiss
+        one to reject it.
       </p>
       {pending.length ? (
         <ul className="card rows">
