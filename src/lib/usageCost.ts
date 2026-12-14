@@ -3,10 +3,17 @@
  * imports, so the arithmetic can be tested on its own (scripts/usage.test.mjs).
  * The recording itself lives in usage.ts.
  *
- * Every figure here is an ESTIMATE. The prices below are placeholders, written
- * down so the sums are never blank - check each one against the provider's
- * current price page (DeepSeek, Alibaba Model Studio, Deepgram, SpeechSuper)
- * and set the env overrides on the server rather than trusting these.
+ * Every figure here is an ESTIMATE, still written down so the sums are never
+ * blank. Checked against each provider's own public price page 14 Dec 2026
+ * (Viktor's Claude Code): the token, image and audio prices now match (or,
+ * for tokens, deliberately overstate) the current official off-peak rate -
+ * see each constant's own comment. The one exception is pronunciation
+ * scoring, which SpeechSuper never publishes a per-call price for; that one
+ * stays an unverified guess until someone actually gets a quote. None of
+ * this is reconciled against a real provider invoice - these are list
+ * prices, not what the account has actually been billed - so set the env
+ * overrides on the server once that reconciliation happens, rather than
+ * trusting even the now-current numbers indefinitely.
  */
 
 /**
@@ -78,28 +85,52 @@ export type UsageEntry = {
 type Env = Record<string, string | undefined>;
 
 /**
- * USD per million tokens. PLACEHOLDERS - check https://api-docs.deepseek.com
- * pricing. Cache hits are charged less than this; every input token is priced
- * as a miss, so the estimate leans high, which is the safe side for pricing.
+ * USD per million tokens, off-peak international rate - check
+ * https://api-docs.deepseek.com/quick_start/pricing for the current figure,
+ * and PRICE_<MODEL>_IN/_OUT below for a live override. Peak-hour pricing is
+ * higher still (deepseek-v4-pro: 1.32/3.96; deepseek-flash: 0.30/1.20 as of
+ * 14 Dec 2026), so even this underestimates calls made at peak. Cache hits
+ * are charged less than this too; every input token is priced as a miss, so
+ * the estimate leans high on that axis, which is the safe side for pricing.
+ * Checked against the official page 14 Dec 2026 (Viktor's Claude Code): both
+ * rows below were previously stale and underestimated - deepseek-v4-pro's
+ * input by about a fifth, deepseek-flash's output by half. "deepseek-chat"
+ * and "deepseek-reasoner" are gone from the current pricing page entirely
+ * (likely retired names) and were never actually requested by llm.ts, so
+ * removed rather than left as two more unverifiable numbers; an unlisted
+ * model name still prices as the fallback below, never free.
  */
 const TOKEN_PRICES: Record<string, { in: number; out: number }> = {
-  "deepseek-v4-pro": { in: 0.55, out: 2.2 },
-  "deepseek-flash": { in: 0.14, out: 0.28 },
-  "deepseek-chat": { in: 0.28, out: 0.42 },
-  "deepseek-reasoner": { in: 0.28, out: 0.42 },
+  "deepseek-v4-pro": { in: 0.66, out: 1.98 },
+  "deepseek-flash": { in: 0.15, out: 0.6 },
 };
 /** A model not in the table is priced as the careful one: better high than nothing. */
 const TOKEN_FALLBACK = TOKEN_PRICES["deepseek-v4-pro"];
 
-/** USD per image drawn. PLACEHOLDER - check Model Studio's Wan pricing. */
+/**
+ * USD per image drawn. Checked 14 Dec 2026 against Model Studio's wan2.6-t2i
+ * international rate (alibabacloud.com/help/en/model-studio/wan2-6-t2i) -
+ * matches exactly, no change needed.
+ */
 const IMAGE_PRICE = 0.03;
-/** USD per minute of audio. PLACEHOLDERS - check Deepgram and Model Studio pricing. */
+/**
+ * USD per minute of audio. Checked 14 Dec 2026: nova-3 matches Deepgram's
+ * batch/monolingual rate exactly (streaming and multilingual cost more, not
+ * priced here); qwen3-asr-flash matches Model Studio's international rate
+ * exactly. Both at deepgram.com/pricing and
+ * alibabacloud.com/help/en/model-studio/qwen3-asr-flash.
+ */
 const ASR_PER_MIN: Record<string, number> = {
   "nova-3": 0.0043,
   "qwen3-asr-flash": 0.0021,
 };
 const ASR_FALLBACK = 0.0043;
-/** USD per pronunciation score. PLACEHOLDER - SpeechSuper prices by plan. */
+/**
+ * USD per pronunciation score. STILL A GUESS, unlike the three prices above -
+ * SpeechSuper has no public per-call price (plan/quote only, checked 14 Dec
+ * 2026); third-party listings suggest $0.004-0.008 per call, all higher than
+ * this, none official. Needs an actual SpeechSuper quote to fix for real.
+ */
 const PRONOUNCE_PRICE = 0.002;
 
 /** "deepseek-v4-pro" -> "DEEPSEEK_V4_PRO", for its env override names. */

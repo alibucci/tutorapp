@@ -960,7 +960,7 @@ test("cost baseline: one ordinary question is one bounded call on the fast model
   assert.equal(tally.failed, 0);
   assert.equal(tally.inputTokens, 120);
   assert.equal(tally.outputTokens, 30);
-  close(tally.costUsd, 0.0000252);
+  close(tally.costUsd, 0.000036);
 
   const call = calls.at(-1);
   assert.equal(call.body.model, "deepseek-flash");
@@ -989,7 +989,7 @@ test("cost baseline: a drafted lesson is three calls, a slide edit two, both bel
   assert.equal(buildTally.failed, 0);
   assert.equal(buildTally.inputTokens, 5920);
   assert.equal(buildTally.outputTokens, 1430);
-  close(buildTally.costUsd, 0.0012292);
+  close(buildTally.costUsd, 0.001746);
 
   const buildCalls = calls.slice(-3);
   assert.deepEqual(buildCalls.map((call) => call.schema), ["CopilotTurn", "LessonBlueprint", "LessonMaterials"]);
@@ -1011,13 +1011,13 @@ test("cost baseline: a drafted lesson is three calls, a slide edit two, both bel
   const editCalls = calls.slice(-2);
   assert.deepEqual(editCalls.map((call) => call.schema), ["CopilotTurn", "Slide"]);
   const editCost = fixtureCost("CopilotTurn") + fixtureCost("Slide");
-  close(editCost, 0.0001988);
+  close(editCost, 0.000288);
   assert.ok(editMs >= 0 && editMs < 5000, `stub slide edit took ${editMs.toFixed(1)} ms`);
 
-  // The F10-T05 handoff fixture is $0.00524 and F11-T05's assignment is
-  // $0.032904: the copilot's own work stays well under both.
-  const F10_HANDOFF = 0.00524;
-  const F11_ASSIGNMENT = 0.032904;
+  // The F10-T05 handoff fixture is $0.00582 and F11-T05's assignment is
+  // $0.038082: the copilot's own work stays well under both.
+  const F10_HANDOFF = 0.00582;
+  const F11_ASSIGNMENT = 0.038082;
   assert.ok(buildTally.costUsd < F10_HANDOFF, "a drafted lesson is below the F10 handoff baseline");
   assert.ok(editCost < F10_HANDOFF);
   assert.ok(buildTally.costUsd < F11_ASSIGNMENT);
@@ -1047,7 +1047,7 @@ test("retry baseline: one invalid answer costs one retry, then succeeds once", a
     assert.equal(tally.failed, 1);
     assert.equal(tally.inputTokens, 240, "both attempts are paid for");
     assert.equal(tally.outputTokens, 60);
-    close(tally.costUsd, 0.0000504);
+    close(tally.costUsd, 0.000072);
     assert.equal((await store.getPlan(plan.id)).cards.length, 1, "a retried question writes no lesson");
     t.diagnostic(`retry (stub): 2 calls, 1 failed, 240 in / 60 out, $${tally.costUsd.toFixed(7)}`);
   } finally {
