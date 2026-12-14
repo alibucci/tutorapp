@@ -233,6 +233,25 @@ export function lessonOperation(
 
   if (lesson.review) return reviewRow(lesson, name, now);
 
+  // Founder decision (14 Dec 2026): a child marked absent on the group
+  // lesson it was split from - homework is held for the tutor to assign by
+  // hand, whatever the debrief or summary say, until it is actually sent.
+  if (lesson.attendanceHeld && !lesson.homework?.sentAt) {
+    return {
+      id: `lesson:${lesson.id}`,
+      action: "open",
+      bucket: "send",
+      tone: "warn",
+      icon: "homework",
+      title: `Assign ${name}'s homework by hand`,
+      detail: `${lesson.title} · marked absent - nothing goes out on its own`,
+      href: `${base}/review#homework`,
+      since,
+      studentId: lesson.studentId,
+      lessonId: lesson.id,
+    };
+  }
+
   if (lesson.kind === "practice") {
     if (lesson.homework?.sentAt) return null;
     return notSentRow(lesson, name, lesson.module ? "story" : "extra homework");

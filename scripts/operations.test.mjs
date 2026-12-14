@@ -128,6 +128,26 @@ test("homework waiting to go out offers the send that resolves it", () => {
   assert.match(extra.title, /extra homework/);
 });
 
+test("a child held for attendance is the tutor's to assign, whatever the debrief or summary say", () => {
+  // Founder decision (14 Dec 2026): split out of a group lesson, marked
+  // absent on it - no debrief, no summary, nothing built yet. Without the
+  // explicit check this would read as "record the debrief" instead.
+  const held = rowOf(lesson({ attendanceHeld: { at: AT }, endedAt: AT }));
+  assert.equal(held.bucket, "send");
+  assert.equal(held.action, "open");
+  assert.match(held.title, /Assign Mia's homework by hand/);
+  assert.match(held.detail, /marked absent/);
+  assert.equal(held.href, "/lesson/l1/review#homework");
+
+  // Still held even once there is a debrief and a summary to work from.
+  const withSummary = rowOf(taught({ attendanceHeld: { at: AT } }));
+  assert.match(withSummary.title, /Assign Mia's homework by hand/);
+
+  // Once it is actually sent, it is done like any other homework - not held.
+  const sent = rowOf(taught({ attendanceHeld: { at: AT }, homework: hw({ sentAt: AT }) }));
+  assert.equal(sent, null);
+});
+
 test("a built homework that sends itself is not the tutor's to-do", () => {
   assert.equal(rowOf(taught({ homework: hw() })), null, "new lesson homework: on its way");
   assert.equal(rowOf(taught({ homework: hw({ sentAt: AT }) })), null, "already sent");

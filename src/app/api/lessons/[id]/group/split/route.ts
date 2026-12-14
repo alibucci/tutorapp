@@ -1,5 +1,6 @@
 import { NextResponse, after } from "next/server";
 import { lessonFor } from "@/lib/access";
+import { attendanceOf } from "@/lib/attendance";
 import { debriefForChild, linesForChild } from "@/lib/groupLesson";
 import { LIMIT, readJson } from "@/lib/http";
 import { createLesson, getStudent, updateLesson } from "@/lib/store";
@@ -60,6 +61,11 @@ export async function POST(request: Request, { params }: Params) {
       const student = await getStudent(studentId);
       // Archived since the lesson began: nobody is there to send it to.
       if (!student || student.archivedAt) continue;
+      // Founder decision (14 Dec 2026): a child marked absent gets their own
+      // lesson like anyone else, but homework for it is the tutor's to
+      // assign by hand - held here, not in the pipeline, so the tutor's own
+      // "Assign homework" button (HomeworkPanel) still runs normally.
+      const held = attendanceOf(lesson, studentId) === "absent";
       made.push(
         await createLesson({
           title: lesson.title,
@@ -78,6 +84,7 @@ export async function POST(request: Request, { params }: Params) {
           recordedMs: lesson.recordedMs,
           transcript: linesForChild(transcript, studentId),
           debrief: debriefForChild(lesson, studentId),
+          ...(held && { attendanceHeld: { at: new Date().toISOString() } }),
         }),
       );
     }
@@ -85,8 +92,9 @@ export async function POST(request: Request, { params }: Params) {
       transcript,
       groupLessonIds: made.map((l) => l.id),
     });
-    // Each child's own summary and homework, made and sent one after another.
-    autoHomeworkAfter(...made.map((l) => l.id));
+    // Each child's own summary and homework, made and sent one after another -
+    // except a child held for attendance, whose tutor assigns it by hand.
+    autoHomeworkAfter(...made.filter((l) => !l.attendanceHeld).map((l) => l.id));
     // Taught from a plan: one check for the whole group, on the shared lesson.
     if (lesson.planCard) after(() => runPlanCheck(id).then(() => undefined));
     return NextResponse.json({ lesson: updated, lessons: made });

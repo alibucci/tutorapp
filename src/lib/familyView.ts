@@ -94,6 +94,7 @@ export const LESSON_FIELDS = {
   // The tutor's own names and archiving in Materials (UI/UX V2): never the family's.
   materialMeta: "tutor",
   attendance: "tutor", // who was in the room, by child id (UI/UX V2)
+  attendanceHeld: "tutor", // homework held for an absent child - the tutor's to assign, not the family's to see
 } as const satisfies Record<keyof Lesson, Visibility>;
 
 /** Profile fields the family pages use: how the homework looks, whether a voice check is offered. */
