@@ -165,6 +165,25 @@ test("a summary written before the debrief was last saved is out of date", () =>
   assert.equal(summaryBehindDebrief({ debriefAt: "2026-12-06T11:00:00.000Z" }), false);
 });
 
+test("homework built before the summary was last rewritten is out of date too", async () => {
+  const { homeworkBehindSummary } = await import("../src/lib/homework.ts");
+  const summary = { generatedAt: "2026-12-06T10:00:00.000Z" };
+  assert.equal(
+    homeworkBehindSummary({ summary, homework: { focus: "", builtAt: "2026-12-06T09:00:00.000Z" } }),
+    true,
+  );
+  assert.equal(
+    homeworkBehindSummary({ summary, homework: { focus: "", builtAt: "2026-12-06T11:00:00.000Z" } }),
+    false,
+  );
+  assert.equal(homeworkBehindSummary({ summary, homework: { focus: "" } }), false, "no builtAt: not claimed stale");
+  assert.equal(
+    homeworkBehindSummary({ homework: { focus: "", builtAt: "2026-12-06T09:00:00.000Z" } }),
+    false,
+    "no summary: not claimed stale",
+  );
+});
+
 test("the summary call hands back where the debrief and the recording disagree, names restored", async () => {
   const { summarizeLesson } = await import("../src/lib/summarize.ts");
   const saved = globalThis.fetch;

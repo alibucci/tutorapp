@@ -1405,6 +1405,17 @@ export type Homework = {
    * apart from the games.
    */
   reading?: HomeworkReading;
+  /**
+   * When these games were last built from the lesson's summary (buildGames,
+   * autoHomework.ts). Compared against `summary.generatedAt` to tell the
+   * tutor their homework now predates a summary they rewrote (debrief.ts's
+   * `homeworkBehindSummary`) - the pipeline never rebuilds sent homework by
+   * itself (F11-T04: "corrections do not silently rewrite completed work"),
+   * so without this the tutor has no way to notice. Absent on homework built
+   * before this field existed, and on anything not built by buildGames
+   * (a Bible story, a Smart Review, a drawn picture alone).
+   */
+  builtAt?: string;
 };
 
 /**

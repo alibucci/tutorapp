@@ -223,6 +223,9 @@ async function buildGames(id: string, lesson: Lesson, student: Student): Promise
         // the tutor. Nothing left out means the note goes, not the old one.
         qualityNotes: checked.qualityNotes.length ? checked.qualityNotes : undefined,
         ...(track.read && !homework.read ? { read: track.read } : {}),
+        // So a later summary rewrite can be told apart from these games
+        // (homework.ts's homeworkBehindSummary).
+        builtAt: new Date().toISOString(),
       };
       if (redo.length) next.redo = redo.length;
       else delete next.redo;

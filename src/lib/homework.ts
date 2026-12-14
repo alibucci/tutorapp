@@ -31,6 +31,24 @@ export function sendsItself(lesson: Pick<Lesson, "createdAt" | "module" | "revie
   return autoEligible(lesson);
 }
 
+/**
+ * These games were built from a summary that has since been rewritten -
+ * typically the tutor edited the debrief and regenerated it (debrief.ts's
+ * `summaryBehindDebrief` is the same check one step earlier). The pipeline
+ * never rebuilds homework once it is sent (F11-T04: corrections do not
+ * silently rewrite completed work), so only the tutor taking it back and
+ * building again brings it in line - this just says so, same as
+ * `summaryBehindDebrief` does for the summary itself. `builtAt` is absent on
+ * anything not built by buildGames (a Bible story, a Smart Review, a drawn
+ * picture alone) and on homework built before this field existed; neither
+ * case claims to be stale.
+ */
+export function homeworkBehindSummary(lesson: Pick<Lesson, "homework" | "summary">): boolean {
+  const builtAt = lesson.homework?.builtAt;
+  const generatedAt = lesson.summary?.generatedAt;
+  return Boolean(builtAt && generatedAt && builtAt < generatedAt);
+}
+
 /** XP a finished quest is worth, and how much a level takes. */
 export const XP_PER_QUEST = 30;
 export const XP_PER_LEVEL = 90;
