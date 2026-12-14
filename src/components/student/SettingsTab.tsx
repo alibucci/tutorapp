@@ -1,3 +1,4 @@
+import { SectionNav } from "@/components/SectionNav";
 import { ArchiveStudent } from "@/components/ArchiveStudent";
 import { FamilyLogin } from "@/components/FamilyLogin";
 import { RecordingConsent } from "@/components/student/RecordingConsent";
@@ -64,13 +65,7 @@ export async function SettingsTab({
 
   return (
     <div className="v2-settings">
-      <nav aria-label="Settings sections" className="v2-settings-nav">
-        {sections.map((s) => (
-          <a key={s.id} href={`#${s.id}`}>
-            {s.label}
-          </a>
-        ))}
-      </nav>
+      <SectionNav sections={sections} label="Settings sections" className="v2-settings-nav" />
 
       <div className="stack-lg min-w-0">
         <section id="settings-profile" aria-label="Student profile" className="v2-settings-section">

@@ -40,6 +40,7 @@ export default async function PlansPage() {
         href: `/plans/${p.id}`,
         name: group?.name ?? kids[0]?.name ?? "Plan",
         kind: p.groupId ? ("group" as const) : ("one" as const),
+        studentIds: kids.map((k) => k.id),
         detail: group
           ? `Group · ${kids.map((k) => k.name.split(/\s+/)[0]).join(", ") || "no children"}`
           : [p.goals?.find((g) => !g.retiredAt)?.text, level].filter(Boolean).join(" · ") || "One child",
@@ -52,6 +53,18 @@ export default async function PlansPage() {
       };
     }),
   );
+
+  // The Students filter (FF-006): every child with a plan, in name order.
+  // Two children with the same name are told apart by age and level.
+  const withPlans = new Set(items.flatMap((i) => i.studentIds ?? []));
+  const named = students.filter((s) => withPlans.has(s.id)).sort((a, b) => a.name.localeCompare(b.name));
+  const roster = named.map((s) => ({
+    id: s.id,
+    name: s.name,
+    ...(named.filter((o) => o.name === s.name).length > 1 && {
+      hint: [s.profile?.age ? `${s.profile.age} y` : "", levelOf(s.profile?.level) ?? "", s.archivedAt ? "archived" : ""].filter(Boolean).join(" · ") || `added ${s.createdAt.slice(0, 10)}`,
+    }),
+  }));
 
   // Who has an open plan already: New plan says so, and opens that one.
   const taken = plans.filter(isOpenPlan).flatMap((p) => [p.studentId, p.groupId].filter((x): x is string => Boolean(x)));
@@ -78,7 +91,7 @@ export default async function PlansPage() {
         />
       )}
 
-      <PlansBrowser items={items} />
+      <PlansBrowser items={items} roster={roster} />
 
       <p className="t-small t-muted">
         <Link href="/library" className="underline">Lesson library</Link> - every lesson you have had written, to use

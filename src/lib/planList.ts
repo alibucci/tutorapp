@@ -54,6 +54,8 @@ export type PlanItem = {
   href: string;
   name: string;
   kind: "one" | "group";
+  /** Who the plan is for, by id: the child, or every child in the group (FF-006). */
+  studentIds?: string[];
   /** "Group · Mia, Tom, Leo" or "A1". */
   detail: string;
   shelf: PlanShelf;
@@ -67,11 +69,15 @@ export type PlanItem = {
 
 export function filterPlans(
   items: PlanItem[],
-  opts: { shelf: PlanShelf; query?: string; kind?: "all" | "one" | "group" },
+  opts: { shelf: PlanShelf; query?: string; kind?: "all" | "one" | "group"; students?: string[] },
 ): PlanItem[] {
   const q = opts.query?.trim().toLowerCase() ?? "";
+  // Picked children (FF-006): a plan for any of them, or a group with any of
+  // them in it. None picked is everyone.
+  const picked = new Set(opts.students ?? []);
   return items
     .filter((p) => p.shelf === opts.shelf)
+    .filter((p) => !picked.size || (p.studentIds ?? []).some((id) => picked.has(id)))
     .filter((p) => !opts.kind || opts.kind === "all" || p.kind === opts.kind)
     .filter((p) => !q || `${p.name} ${p.detail} ${p.next?.topic ?? ""}`.toLowerCase().includes(q))
     .sort((a, b) => a.name.localeCompare(b.name));

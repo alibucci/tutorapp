@@ -5,7 +5,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import { StudentFinder, type FinderStudent } from "@/components/StudentFinder";
 
-type Item = { href: string; label: string; icon: React.ReactNode };
+/** `also`: other subtrees this item stands for, so it stays current there. */
+type Item = { href: string; label: string; icon: React.ReactNode; also?: string[] };
 
 const svg = (path: React.ReactNode) => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -60,10 +61,15 @@ export function TutorShell({
       ? [
           { href: "/plans", label: "Learning plans", icon: ICONS.plans },
           { href: "/groups", label: "Groups", icon: ICONS.groups },
-          { href: "/library", label: "Lesson library", icon: ICONS.library },
+          // One Resources place with Teaching resources and Lesson library as
+          // its tabs (FF-010); the library keeps its own entry only for a
+          // tutor without resources, who would otherwise lose it.
+          ...(open.resources ? [] : [{ href: "/library", label: "Lesson library", icon: ICONS.library }]),
         ]
       : []),
-    ...(open.resources ? [{ href: "/resources", label: "Resources", icon: ICONS.resources }] : []),
+    ...(open.resources
+      ? [{ href: "/resources", label: "Resources", icon: ICONS.resources, also: open.plans ? ["/library"] : [] }]
+      : []),
   ];
   const extra: Item[] = [
     ...(open.copilot ? [{ href: "/copilot", label: "Aloudli Copilot", icon: ICONS.copilot }] : []),
@@ -75,7 +81,7 @@ export function TutorShell({
   ];
 
   const link = (item: Item) => (
-    <Link key={item.href} href={item.href} aria-current={isCurrent(pathname, item.href) ? "page" : undefined}>
+    <Link key={item.href} href={item.href} aria-current={[item.href, ...(item.also ?? [])].some((h) => isCurrent(pathname, h)) ? "page" : undefined}>
       {item.icon}
       <span>{item.label}</span>
     </Link>

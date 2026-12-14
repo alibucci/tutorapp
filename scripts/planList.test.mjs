@@ -39,3 +39,23 @@ test("the list filters by shelf, who it is for, and words, in name order", () =>
   assert.deepEqual(filterPlans(items, { shelf: "active", query: "kai" }).map((p) => p.name), ["Saturday club"], "a group is found by a child in it");
   assert.deepEqual(filterPlans(items, { shelf: "paused" }).map((p) => p.name), ["Kai"]);
 });
+
+test("picked students (FF-006): their own plans and any group they are in, once each; none picked is all", () => {
+  const item = (id, name, kind, studentIds, shelf = "active") => ({ id, href: `/plans/${id}`, name, kind, studentIds, detail: "", shelf, taught: 0, planned: 0, createdAt: "2026-12-01T00:00:00.000Z" });
+  const items = [
+    item("1", "Pip", "one", ["pip"]),
+    item("2", "Saturday club", "group", ["pip", "kai"]),
+    item("3", "Kai", "one", ["kai"]),
+    item("4", "Mia", "one", ["mia"]),
+    item("5", "Pip (old)", "one", ["pip"], "archived"),
+    item("6", "Legacy", "one", undefined),
+  ];
+  const names = (opts) => filterPlans(items, { shelf: "active", ...opts }).map((p) => p.name);
+  assert.deepEqual(names({ students: ["pip"] }), ["Pip", "Saturday club"]);
+  assert.deepEqual(names({ students: ["pip", "kai"] }), ["Kai", "Pip", "Saturday club"], "a group with both is listed once");
+  assert.deepEqual(names({ students: [] }), ["Kai", "Legacy", "Mia", "Pip", "Saturday club"]);
+  assert.deepEqual(names({ students: ["pip"], kind: "one" }), ["Pip"], "combines with One child / Groups");
+  assert.deepEqual(names({ students: ["kai"], query: "club" }), ["Saturday club"], "combines with the search");
+  assert.deepEqual(filterPlans(items, { shelf: "archived", students: ["pip"] }).map((p) => p.name), ["Pip (old)"], "and with the shelf");
+  assert.deepEqual(names({ students: ["nobody"] }), []);
+});

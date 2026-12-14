@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { StudentFilter, type RosterEntry } from "@/components/plans/StudentFilter";
 import { PLAN_SHELVES, filterPlans, type PlanItem, type PlanShelf } from "@/lib/planList";
 
 /**
@@ -10,11 +12,33 @@ import { PLAN_SHELVES, filterPlans, type PlanItem, type PlanShelf } from "@/lib/
  * for, the next lesson and whether it is ready, and how many lessons have
  * been taught - lessons given, not what was learned.
  */
-export function PlansBrowser({ items }: { items: PlanItem[] }) {
+export function PlansBrowser({
+  items,
+  roster = [],
+}: {
+  items: PlanItem[];
+  roster?: RosterEntry[];
+}) {
+  // Read from the address, not the server's render: coming back from a plan
+  // restores a cached page drawn before the pick was made.
+  const params = useSearchParams();
   const [shelf, setShelf] = useState<PlanShelf>("active");
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState<"all" | "one" | "group">("all");
-  const shown = filterPlans(items, { shelf, query, kind });
+  const [students, setStudents] = useState<string[]>(() =>
+    (params.get("students") ?? "").split(",").filter((id) => roster.some((r) => r.id === id)),
+  );
+  const shown = filterPlans(items, { shelf, query, kind, students });
+  const filtering = Boolean(query.trim()) || kind !== "all" || students.length > 0;
+
+  // In the address, so opening a plan and coming back keeps the pick (FF-006).
+  function pickStudents(ids: string[]) {
+    setStudents(ids);
+    const url = new URL(window.location.href);
+    if (ids.length) url.searchParams.set("students", ids.join(","));
+    else url.searchParams.delete("students");
+    window.history.replaceState(null, "", url);
+  }
   const count = (s: PlanShelf) => items.filter((p) => p.shelf === s).length;
   const hasGroups = items.some((p) => p.kind === "group");
 
@@ -37,7 +61,7 @@ export function PlansBrowser({ items }: { items: PlanItem[] }) {
         ))}
       </div>
 
-      {items.length > 3 && (
+      {(items.length > 3 || roster.length > 1) && (
         <div className="v2-mat-tools">
           <input
             type="search"
@@ -47,6 +71,7 @@ export function PlansBrowser({ items }: { items: PlanItem[] }) {
             aria-label="Search plans"
             className="field"
           />
+          {roster.length > 1 && <StudentFilter roster={roster} value={students} onChange={pickStudents} />}
           {hasGroups && (
             <div className="v2-seg" role="group" aria-label="Who the plans are for">
               {(
@@ -67,8 +92,8 @@ export function PlansBrowser({ items }: { items: PlanItem[] }) {
 
       {shown.length === 0 ? (
         <p className="note note-quiet">
-          {query.trim() || kind !== "all"
-            ? "No plan matches. Clear the search to see them all."
+          {filtering
+            ? "No plan matches. Clear the search and filters to see them all."
             : shelf === "active"
               ? "No active plans yet. Start one with New plan."
               : `No ${PLAN_SHELVES.find((s) => s.id === shelf)!.label.toLowerCase()} plans.`}
