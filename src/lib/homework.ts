@@ -49,6 +49,22 @@ export function homeworkBehindSummary(lesson: Pick<Lesson, "homework" | "summary
   return Boolean(builtAt && generatedAt && builtAt < generatedAt);
 }
 
+/**
+ * The homework's focus as the tutor's panel sent it. The panel's Send posts
+ * the box's text whether or not it was touched, so only a real change counts
+ * as the tutor naming a focus (`focusEditedAt`, read by exercises.ts's
+ * tutorNamedFocus); an untouched pre-fill from the summary stays a pre-fill.
+ */
+export function withTutorFocus(
+  homework: Pick<Homework, "focus" | "focusEditedAt">,
+  text: string,
+  now = new Date().toISOString(),
+): Pick<Homework, "focus" | "focusEditedAt"> {
+  const focus = text.trim().slice(0, 300);
+  const changed = focus !== (homework.focus ?? "").trim();
+  return { focus, focusEditedAt: changed ? now : homework.focusEditedAt };
+}
+
 /** XP a finished quest is worth, and how much a level takes. */
 export const XP_PER_QUEST = 30;
 export const XP_PER_LEVEL = 90;

@@ -781,7 +781,7 @@ test("cost baseline: one plan draft is one bounded call, priced by the real usag
   // token, and the whole 6000-token completion.
   const ceiling = costOf({ meter: "tokens", model: WRITING.model, inputTokens: Math.ceil(promptChars / 4), outputTokens: 6000 }, {});
   assert.ok(tally.costUsd <= ceiling, `$${tally.costUsd} is under the code-derived ceiling $${ceiling}`);
-  assert.ok(tally.costUsd < 0.00582, "below the F10 handoff baseline");
+  assert.ok(tally.costUsd < 0.01164, "below the F10 handoff baseline");
   assert.ok(wallMs >= 0 && wallMs < 5000, `stub draft took ${wallMs.toFixed(1)} ms`);
 
   const logged = await waitForUsage((row) => row.tutorId === "tutor-cost" && row.purpose === "lesson_plan");

@@ -48,6 +48,8 @@ const { summaryBehindDebrief } = await import("../src/lib/debrief.ts");
 let modelCalls = [];
 /** Called once per LessonSummary model call, before the stub answers it. */
 let onSummaryCall = null;
+/** Called once per Homework (games) model call, before the stub answers it. */
+let onGamesCall = null;
 
 const json = (content) =>
   new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(content) } }], usage: {} }), {
@@ -95,6 +97,7 @@ globalThis.fetch = async (url, init) => {
   if (/"ParentMessage"/.test(system)) return json({ en: "A short message.", zh: "一条消息。" });
   if (/"Homework"/.test(system)) {
     modelCalls.push("games");
+    if (onGamesCall) await onGamesCall();
     return json(GAMES());
   }
   return json({});
@@ -103,6 +106,7 @@ globalThis.fetch = async (url, init) => {
 afterEach(() => {
   modelCalls = [];
   onSummaryCall = null;
+  onGamesCall = null;
 });
 
 async function makeTutor() {
@@ -222,4 +226,44 @@ test("debrief keeps moving on every attempt: never saves a stale summary, even o
   const final = await store.getLesson(lesson.id);
   assert.equal(final.debriefAt, lastEditAt);
   assert.equal(summaryBehindDebrief(final), false);
+});
+
+test("debrief edited while the games are being built: the retry re-summarises and rebuilds before anything is sent (H184 follow-up)", async () => {
+  const tutor = await makeTutor();
+  const student = await makeStudent(tutor.id);
+  const lesson = await makeDebriefedLesson(student.id, [{ promptId: "covered", text: "We did general stuff" }], T1);
+
+  let editedAt;
+  let sentAtEdit;
+  onGamesCall = async () => {
+    // The summary from the first debrief is already saved by now; the
+    // correction lands while the games built from it are on the model.
+    if (editedAt) return;
+    editedAt = new Date().toISOString();
+    await store.updateLesson(lesson.id, {
+      debrief: [{ promptId: "covered", text: "We did past tense" }],
+      debriefAt: editedAt,
+    });
+    sentAtEdit = (await store.getLesson(lesson.id)).homework?.sentAt;
+  };
+
+  const run = await runAutoHomework(lesson.id);
+  assert.equal(run.ok, true, run.ok ? "" : run.error);
+  assert.equal(sentAtEdit, undefined, "nothing had gone out when the correction landed");
+
+  const saved = await store.getLesson(lesson.id);
+  assert.deepEqual(modelCalls, ["summary", "games", "summary", "games"], "summary and games both written again on the retry");
+  assert.equal(saved.summary.whatMatters, "Past tense", "the summary is the corrected debrief's");
+  assert.equal(summaryBehindDebrief(saved), false);
+  assert.ok(saved.homework.builtAt >= saved.summary.generatedAt, "the games sent are built from the corrected summary");
+  assert.ok(saved.homework.sentAt, "and they went out, once, after the rebuild");
+});
+
+test("no concurrent edit: the games are built exactly once (no spurious rebuild)", async () => {
+  const tutor = await makeTutor();
+  const student = await makeStudent(tutor.id);
+  const lesson = await makeDebriefedLesson(student.id, [{ promptId: "covered", text: "We did past tense" }], T1);
+  const run = await runAutoHomework(lesson.id);
+  assert.equal(run.ok, true);
+  assert.deepEqual(modelCalls, ["summary", "games"]);
 });

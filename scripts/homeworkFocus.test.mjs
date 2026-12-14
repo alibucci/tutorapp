@@ -138,7 +138,7 @@ const robin = student("stu-focus", "Robin");
 
 test("a focus the tutor edited on the homework panel sends the words it names and the rule that beats the wider defaults", async () => {
   games = usualGames();
-  await buildExercises(lesson({ homework: { focus: "Practise just go/went and eat/ate." } }), robin);
+  await buildExercises(lesson({ homework: { focus: "Practise just go/went and eat/ate.", focusEditedAt: ago(1) } }), robin);
   const asked = lastBuild();
 
   assert.match(asked.user, /The tutor asked for exactly: Practise just go\/went and eat\/ate\./);
@@ -177,7 +177,7 @@ test("adding a focus inserts only the focus rules: the two prompts differ by not
   games = usualGames();
   await buildExercises(lesson({ summary: summary("") }), robin);
   const without = lastBuild();
-  await buildExercises(lesson({ summary: summary(""), homework: { focus: "Practise just go/went." } }), robin);
+  await buildExercises(lesson({ summary: summary(""), homework: { focus: "Practise just go/went.", focusEditedAt: ago(1) } }), robin);
   const withFocus = lastBuild();
 
   // The rule block, and nothing else, in the system prompt.
@@ -243,4 +243,14 @@ test("a group child's focus comes from their own attributed debrief answer, and 
   assert.match(askB.user, /Repeat just buy\/bought\./);
   assert.doesNotMatch(askB.user, /go\/went/);
   for (const ask of [askA, askB]) assert.equal(ask.system.includes(NAMED_FOCUS_RULES), true);
+});
+
+test("withTutorFocus: Send with the untouched pre-fill is not a tutor edit; a real change is", async () => {
+  const { withTutorFocus } = await import("../src/lib/homework.ts");
+  const prefill = { focus: "Practise go/went." };
+  // The panel's Send posts the box's text even when the tutor never touched it.
+  assert.deepEqual(withTutorFocus(prefill, "Practise go/went.  ", "T"), { focus: "Practise go/went.", focusEditedAt: undefined });
+  assert.deepEqual(withTutorFocus(prefill, "Just eat/ate.", "T"), { focus: "Just eat/ate.", focusEditedAt: "T" });
+  // An earlier tutor edit keeps its stamp when sent unchanged.
+  assert.deepEqual(withTutorFocus({ focus: "Just eat/ate.", focusEditedAt: "E" }, "Just eat/ate.", "T"), { focus: "Just eat/ate.", focusEditedAt: "E" });
 });

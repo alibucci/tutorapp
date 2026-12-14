@@ -6,7 +6,8 @@ import { wordPoint } from "./coverage";
 import { labelSpeakers } from "./diarize";
 import { buildExercisesChecked } from "./exercises";
 import { sentStyle, styleFor } from "./gameStyles";
-import { autoEligible, homeworkDone, sendsItself } from "./homework";
+import { summaryBehindDebrief } from "./debrief";
+import { autoEligible, homeworkBehindSummary, homeworkDone, sendsItself } from "./homework";
 import { writeParentMessage } from "./parentMessage";
 import { getLesson, getStudent, updateLesson, updateStudent } from "./store";
 import { summarizeLesson } from "./summarize";
@@ -367,15 +368,21 @@ async function pipeline(id: string, retried = false): Promise<Outcome<Homework |
     return fail(error, status);
   };
 
-  if (!lesson.summary && lesson.kind !== "practice") {
+  // On the retry (H184 follow-up): the debrief may have moved on AFTER this
+  // run's first attempt had already saved its summary - while the games were
+  // being built. That summary, and the games built from it, describe the old
+  // debrief; both are written again before anything is sent.
+  const staleSummary = retried && lesson.kind !== "practice" && summaryBehindDebrief(lesson);
+  if ((!lesson.summary || staleSummary) && lesson.kind !== "practice") {
     const current = lesson;
+    const before = lesson.summary?.generatedAt;
     const written = await withUsage({ purpose: "lesson_summary", ...who }, () => summarizeOnce(id, current, student));
     if (!written.ok) return failed(written.error, written.status);
     // updateLesson's own "leave it alone" convention hands back the record
     // UNCHANGED, not null, when writeSummary's guard declines to save - so a
-    // summary still missing here (it was missing going into this block) is
-    // what actually proves the save was discarded, not written.value itself.
-    if (!written.value?.summary) {
+    // summary still missing (or still the one from before) here is what
+    // actually proves the save was discarded, not written.value itself.
+    if (!written.value?.summary || written.value.summary.generatedAt === before) {
       // Discarded by writeSummary's own debriefAt guard, not a real move to
       // another child: the edit that caused this is still unprocessed, so
       // pick it up once from a fresh read rather than reporting a failure.
@@ -390,7 +397,10 @@ async function pipeline(id: string, retried = false): Promise<Outcome<Homework |
   if (lesson.module && !lesson.homework?.exercises?.length) {
     return failed("This item was not built. Build it again from the student's page.", 409);
   }
-  if (!lesson.homework?.exercises?.length) {
+  // Games built before the summary they rest on was rewritten (the retry
+  // above) are rebuilt too; never on a first run, which sends what it has.
+  const staleGames = retried && !lesson.module && homeworkBehindSummary(lesson);
+  if (!lesson.homework?.exercises?.length || staleGames) {
     const current = lesson;
     const built = await withUsage({ purpose: games, ...who }, () => buildGamesOnce(id, current, student));
     if (!built.ok) return failed(built.error, built.status);

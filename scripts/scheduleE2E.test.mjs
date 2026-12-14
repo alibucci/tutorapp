@@ -444,10 +444,10 @@ test("cost/latency: the pure decision path makes no model call and writes nothin
   assert.ok(entries.every((x) => x.purpose === "smart_review"), "counted as Smart Review");
   const summary = summariseUsage(entries);
   assert.equal(summary.total.calls, 2);
-  assert.ok(Math.abs(summary.total.costUsd - 0.0009) < 1e-9, "2 × (1000 in × 0.15 + 500 out × 0.60) / 1e6");
+  assert.ok(Math.abs(summary.total.costUsd - 0.0018) < 1e-9, "2 × (1000 in × 0.30 + 500 out × 1.20) / 1e6 (peak rate)");
   const perReview = smartReviewCost(entries);
   assert.equal(perReview.lessons, 1);
-  assert.ok(Math.abs(perReview.averageUsd - 0.0009) < 1e-9);
+  assert.ok(Math.abs(perReview.averageUsd - 0.0018) < 1e-9);
 });
 
 // ---------------------------------------------------------------------------
