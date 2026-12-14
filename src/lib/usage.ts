@@ -94,6 +94,12 @@ function currentUsage(): Partial<UsageContext> {
   return contexts.getStore() ?? {};
 }
 
+/** Who and what the paid call about to be made is for (billingGuard.ts). */
+export function usageNow(): { purpose?: UsagePurpose; studentId?: string } {
+  const { purpose, studentId } = currentUsage();
+  return { purpose, studentId };
+}
+
 /** What a provider module knows about one call. */
 export type UsageCall = {
   provider: UsageProvider;

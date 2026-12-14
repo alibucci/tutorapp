@@ -247,6 +247,22 @@ export const TENANT_DOORS: readonly TenantDoor[] = [
 
   // --- API routes: superadmin only ------------------------------------------
   route(
+    `${APP}/api/admin/billing/route.ts`,
+    ["POST"],
+    ["superadmin"],
+    "admin",
+    "the operator enrols a learner in the pilot (E1/E5); absent while PILOT_BILLING is off",
+    "getSession",
+  ),
+  route(
+    `${APP}/api/admin/billing/[studentId]/route.ts`,
+    ["POST"],
+    ["superadmin"],
+    "admin",
+    "the operator records payments, refunds, pauses and referral changes (E4/E5)",
+    "getSession",
+  ),
+  route(
     `${APP}/api/admin/learning/route.ts`,
     ["PUT"],
     ["superadmin"],
@@ -911,6 +927,7 @@ export const TENANT_DOORS: readonly TenantDoor[] = [
   page(`${APP}/(admin)/admin/learning/page.tsx`, "superadmin", "admin", "the learning policy: requireAdmin", "requireAdmin"),
   page(`${APP}/(admin)/admin/tutors/[id]/page.tsx`, "superadmin", "admin", "one tutor's account: requireAdmin", "requireAdmin"),
   page(`${APP}/(admin)/admin/usage/page.tsx`, "superadmin", "admin", "usage: requireAdmin", "requireAdmin"),
+  page(`${APP}/(admin)/admin/billing/page.tsx`, "superadmin", "admin", "the pilot's billing records: requireAdmin", "requireAdmin"),
 
   // --- pages: agency admin ---------------------------------------------------
   page(
@@ -998,6 +1015,7 @@ export const TENANT_DOORS: readonly TenantDoor[] = [
   // --- background jobs: no session, the record names its tenant -------------
   job("src/lib/scheduler.ts", "runSchedule", "the learning scheduler: the student's own tutor and agency"),
   job("src/lib/scheduler.ts", "runSchedules", "the scheduler's pass: each learner through runSchedule"),
+  job("src/lib/billingService.ts", "sendDay11Email", "the trial's Day 11 email: the learner's own tutor"),
   job("src/lib/notices.ts", "noticeHomeworkDone", "homework notices: the lesson's student's tutor"),
   job("src/lib/notices.ts", "noticeReviewWaiting", "waiting-review notice: the lesson's student's tutor"),
   job("src/lib/autoHomework.ts", "runAutoHomework", "the homework pipeline: the lesson's own student and tutor"),

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { assertPaidWorkAllowed } from "./billingGuard";
 import { recordUsage } from "./usage";
 
 /**
@@ -236,6 +237,8 @@ export async function complete<T>(opts: {
   /** How long the fallback model may take. Default TIMEOUT_MS. */
   fallbackTimeoutMs?: number;
 }): Promise<T> {
+  // E4: nothing is spent for a learner whose access is paused.
+  await assertPaidWorkAllowed();
   const first = opts.model ?? MODEL;
   const models =
     opts.fallbackModel && opts.fallbackModel !== first ? [first, opts.fallbackModel] : [first];

@@ -1,3 +1,4 @@
+import { assertPaidWorkAllowed } from "./billingGuard";
 import { recordUsage } from "./usage";
 
 /**
@@ -99,6 +100,7 @@ export async function transcribe(
   mimeType: string,
   languageTag: string,
 ): Promise<string> {
+  await assertPaidWorkAllowed();
   return DEEPGRAM_KEY()
     ? transcribeDeepgram(audio, mimeType, languageTag)
     : transcribeQwen(audio, mimeType, languageTag);
@@ -129,6 +131,7 @@ export async function transcribeLines(
   mimeType: string,
   languageTag: string,
 ): Promise<SpokenLine[]> {
+  await assertPaidWorkAllowed();
   if (DEEPGRAM_KEY()) {
     const body = await askDeepgram(audio, mimeType, languageTag, { utterances: "true" });
     return (body.results?.utterances ?? [])

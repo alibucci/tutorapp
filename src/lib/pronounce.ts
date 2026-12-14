@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from "crypto";
 import type { Pronounced, PronouncedWord } from "./types";
+import { assertPaidWorkAllowed } from "./billingGuard";
 import { recordUsage } from "./usage";
 
 /**
@@ -66,6 +67,7 @@ type Reply = {
 export async function scoreLine(wav: Uint8Array, line: string): Promise<Pronounced> {
   const { app, secret } = keys();
   if (!app || !secret) throw new PronounceError("Pronunciation checks are switched off.", 503);
+  await assertPaidWorkAllowed();
 
   const timestamp = String(Math.floor(Date.now() / 1000));
   // A fixed id: the service has no reason to tell one learner from another.
