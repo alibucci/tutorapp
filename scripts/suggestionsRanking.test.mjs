@@ -38,7 +38,7 @@ const step = (kind, over = {}) => ({
   kind,
   text: "Debrief: Lesson l2",
   why: "The newest lesson is waiting for this.",
-  href: `/lesson/l2/${kind === "review" ? "review#homework" : "debrief"}`,
+  href: `/lesson/l2/${kind === "review" ? "review?view=homework" : "debrief"}`,
   ...over,
 });
 
@@ -186,7 +186,7 @@ test("deep links point at the pages the app already has", () => {
   const r = rank({ queue: { pending: [level], dismissed: [] }, steps });
   const byKind = Object.fromEntries(r.items.map((i) => [i.kind, i]));
   assert.equal(byKind.lesson.href, "/lesson/l1/review");
-  assert.equal(byKind.review.href, "/lesson/r1/review#homework");
+  assert.equal(byKind.review.href, "/lesson/r1/review?view=homework");
   assert.equal(byKind.level.href, "/student/s1?tab=settings#suggestions");
   for (const item of r.items) assert.match(item.href, /^\/(student|lesson|plans|copilot)\b/);
 });

@@ -38,6 +38,8 @@ import { copilotOpenTo, learningCoreOpenTo, plansOpenTo, resourcesOpenTo } from 
 import { CopilotLauncher } from "@/components/copilot/CopilotLauncher";
 import { isOpenPlan, todayCard } from "@/lib/plans";
 import { NextLessonCard } from "@/components/review/NextLessonCard";
+import { HomeworkPreviewFrame } from "@/components/review/HomeworkPreviewFrame";
+import { previewNote, previewVersion } from "@/lib/homeworkPreview";
 import { WhyHomework } from "@/components/review/WhyHomework";
 
 export const dynamic = "force-dynamic";
@@ -54,6 +56,8 @@ export default async function ReviewPage({
   const { id } = await params;
   // Came from the group's "one by one" (UI/UX V2 group results 5).
   const walking = (await searchParams).walk === "1";
+  // Opened to look at the homework (FF-013): the homework itself leads.
+  const homeworkView = (await searchParams).view === "homework";
   const found = await lessonFor(id);
   if (!found) notFound();
   const { lesson, student, session } = found;
@@ -104,9 +108,10 @@ export default async function ReviewPage({
       : undefined;
   const skillTopics = Object.fromEntries(student.skills.filter((k) => k.id).map((k) => [k.id!, k.topic]));
 
-  return (
-    <div className="stack-lg">
-      {!practice && <LessonCycle stages={lessonCycle(lesson, "assign")} />}
+
+  // Something the child can open: games, a picture, or both (QuestPage).
+  const previewable = Boolean(lesson.homework && (lesson.homework.imageFile || lesson.homework.exercises?.length));
+  const head = (
       <header className="flex items-center gap-2 -ml-3">
         <Link
           href={student ? `/student/${student.id}` : "/"}
@@ -129,6 +134,164 @@ export default async function ReviewPage({
           </p>
         </span>
       </header>
+  );
+  const info = story ? (
+        <section className="card card-pad space-y-2">
+          <p className="t-eyebrow">Christianity · story {story.order + 1} of {PROGRAMME.length}</p>
+          <p className="font-semibold">
+            {story.title} <span className="font-normal t-muted">· {story.reference}</span>
+          </p>
+          <p className="t-small">
+            Today&rsquo;s rule: <span className="font-semibold">{story.value.rule}</span>
+          </p>
+          {recapOf && <p className="t-small t-muted">Starts with a short recap of &ldquo;{recapOf.title}&rdquo;, which was not passed.</p>}
+          {!story.approved && (
+            <p className="note note-warn">
+              This story&rsquo;s card is not approved yet. You can preview it, but it cannot be sent.
+            </p>
+          )}
+        </section>
+      ) : practice && lesson.review ? (
+        <section className="card card-pad space-y-2">
+          <p className="t-eyebrow">
+            Why this Smart Review · about {lesson.review.minutes} min · {lesson.review.by === "schedule" ? "made by the schedule" : "made by you"}
+          </p>
+          <ul className="list-disc pl-5 space-y-1 t-small">
+            {lesson.review.reason.split(" · ").map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+          {lesson.review.comment && <p className="t-small t-muted">You asked: {lesson.review.comment}</p>}
+          {why && (
+            <p
+              className={`t-small ${
+                why.tone === "warn" ? "text-warn" : why.tone === "accent" ? "text-accent" : "t-muted"
+              }`}
+            >
+              <b>Why now:</b> {why.text}
+            </p>
+          )}
+          <p className="hint">New questions on these skills, from what the lessons covered. Nothing reaches the child until it is sent.</p>
+          {!lesson.homework?.sentAt && reviewOutdated(lesson.review, student.skills) && (
+            <p className="note note-warn t-small">
+              New results came in after this was made. &ldquo;Build different ones&rdquo; makes it again from them.
+            </p>
+          )}
+          <ReviewActions lessonId={lesson.id} state={lesson.review.state} />
+        </section>
+      ) : practice ? (
+        <section className="card card-pad space-y-1">
+          <p className="t-eyebrow">What you asked for</p>
+          <p>{lesson.request}</p>
+        </section>
+      ) : null;
+  const side = (
+    <>
+      {(lesson.summary || practice) && (
+        <HomeworkPanel
+          key={student.id}
+          lesson={lesson}
+          previewHref={homeworkView && previewable ? null : `/lesson/${lesson.id}/review?view=homework`}
+          studentName={student?.name ?? "the student"}
+          styleName={styleFor(student).name}
+          canDraw={canDrawPictures()}
+          redo={redoState(student, lesson.id)}
+          skillTopics={skillTopics}
+          sendOn={
+            copyBlocked(lesson)
+              ? []
+              : (await listStudents(student.tutorId))
+                  .filter((s) => s.id !== student.id)
+                  .map((s) => ({ id: s.id, name: s.name }))
+          }
+        />
+      )}
+
+      {lesson.homework && !story && (
+        <WhyHomework homework={lesson.homework} summaryFocus={lesson.summary?.homeworkFocus} skillTopics={skillTopics} />
+      )}
+
+      {/* Reading or watching with the homework (D34, F09-T06): for tutors with teaching resources open. */}
+      {lesson.homework && session.role === "tutor" && student.tutorId === session.id && (await resourcesOpenTo(session.id)) && (
+        <HomeworkReadingPanel
+          key={`reading-${lesson.id}`}
+          lessonId={lesson.id}
+          initial={lesson.homework.reading}
+          steps={await (async () => {
+            const plan = lesson.planCard ? await getPlan(lesson.planCard.planId) : null;
+            if (!plan || plan.tutorId !== session.id) return [];
+            return (await stepViewsFor(plan))
+              .filter((s) => s.basis)
+              .map((s) => ({ value: s.id, label: `${s.n}. ${s.title}, ${s.part}${s.coverage === "covered" ? " (done)" : ""}` }));
+          })()}
+          resources={(await offeredFor({ tutorId: session.id, studentId: student.id })).map((r) => ({
+            value: r.id,
+            label: `${r.title} (${kindOf(r)})`,
+          }))}
+        />
+      )}
+
+      {bible && (
+        <StoryNext studentId={student.id} studentName={student.name} status={bible} />
+      )}
+    </>
+  );
+  const parentBlock = parent && (!practice || story) && (
+        <div id="parent" className="scroll-mt-20 stack-sm">
+          {walking && lesson.groupId && <ParentWalk lesson={lesson} />}
+          <ParentMessagePanel key={student.id} lesson={lesson} parentLink={parentLink} />
+        </div>
+      );
+  const bottom = (
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        {!practice && <ChangeStudent {...await moveOptions(lesson, student)} quiet />}
+        <DeleteLesson lessonId={lesson.id} backHref={`/student/${student.id}`} />
+      </div>
+  );
+  const copilot = !student.archivedAt && (await learningCoreOpenTo(student.tutorId)) && (await copilotOpenTo(session.id)) && (
+        <CopilotLauncher studentId={student.id} name={student.name} />
+      );
+
+  // FF-013: the homework leads - the real game in the middle, what it is and
+  // its controls on the right, the parent message below. The whole review
+  // stays one link away.
+  // Nothing to look at yet (not built): the ordinary review, at the homework.
+  if (homeworkView && !previewable) redirect(`/lesson/${lesson.id}/review#homework`);
+  if (homeworkView && previewable) {
+    return (
+      <div className="stack-lg">
+        {head}
+        {!practice && (
+          <p className="t-small">
+            <Link href={`/lesson/${lesson.id}/review`} className="text-accent font-semibold">
+              The whole lesson review
+            </Link>{" "}
+            <span className="t-muted">- summary, skills and the transcript.</span>
+          </p>
+        )}
+        <div className="v2-hw-layout">
+          <HomeworkPreviewFrame
+            lessonId={lesson.id}
+            learner={student.name}
+            version={previewVersion(lesson.homework!)}
+            note={previewNote(lesson.homework!, student.name)}
+          />
+          <div className="stack-lg min-w-0">
+            {info}
+            {side}
+          </div>
+        </div>
+        {parentBlock}
+        {bottom}
+        {copilot}
+      </div>
+    );
+  }
+
+  return (
+    <div className="stack-lg">
+      {!practice && <LessonCycle stages={lessonCycle(lesson, "assign")} />}
+      {head}
 
       {/* Each part's own state, one line, not a second numbered strip: the
           lesson's five steps above are the only progress the page shows. */}
@@ -188,66 +351,12 @@ export default async function ReviewPage({
 
       {/* Founder decision (14 Dec 2026): the parent message leads the
           consolidated post-lesson screen, ahead of the summary/homework pair. */}
-      {parent && (!practice || story) && (
-        <div id="parent" className="scroll-mt-20 stack-sm">
-          {walking && lesson.groupId && <ParentWalk lesson={lesson} />}
-          <ParentMessagePanel key={student.id} lesson={lesson} parentLink={parentLink} />
-        </div>
-      )}
+      {parentBlock}
 
       {/* Phone: one column in step order. Desktop: what to read on the
           left, what to do on the right. */}
       <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_26rem] lg:items-start">
-      {story ? (
-        <section className="card card-pad space-y-2">
-          <p className="t-eyebrow">Christianity · story {story.order + 1} of {PROGRAMME.length}</p>
-          <p className="font-semibold">
-            {story.title} <span className="font-normal t-muted">· {story.reference}</span>
-          </p>
-          <p className="t-small">
-            Today&rsquo;s rule: <span className="font-semibold">{story.value.rule}</span>
-          </p>
-          {recapOf && <p className="t-small t-muted">Starts with a short recap of &ldquo;{recapOf.title}&rdquo;, which was not passed.</p>}
-          {!story.approved && (
-            <p className="note note-warn">
-              This story&rsquo;s card is not approved yet. You can preview it, but it cannot be sent.
-            </p>
-          )}
-        </section>
-      ) : practice && lesson.review ? (
-        <section className="card card-pad space-y-2">
-          <p className="t-eyebrow">
-            Why this Smart Review · about {lesson.review.minutes} min · {lesson.review.by === "schedule" ? "made by the schedule" : "made by you"}
-          </p>
-          <ul className="list-disc pl-5 space-y-1 t-small">
-            {lesson.review.reason.split(" · ").map((line) => (
-              <li key={line}>{line}</li>
-            ))}
-          </ul>
-          {lesson.review.comment && <p className="t-small t-muted">You asked: {lesson.review.comment}</p>}
-          {why && (
-            <p
-              className={`t-small ${
-                why.tone === "warn" ? "text-warn" : why.tone === "accent" ? "text-accent" : "t-muted"
-              }`}
-            >
-              <b>Why now:</b> {why.text}
-            </p>
-          )}
-          <p className="hint">New questions on these skills, from what the lessons covered. Nothing reaches the child until it is sent.</p>
-          {!lesson.homework?.sentAt && reviewOutdated(lesson.review, student.skills) && (
-            <p className="note note-warn t-small">
-              New results came in after this was made. &ldquo;Build different ones&rdquo; makes it again from them.
-            </p>
-          )}
-          <ReviewActions lessonId={lesson.id} state={lesson.review.state} />
-        </section>
-      ) : practice ? (
-        <section className="card card-pad space-y-1">
-          <p className="t-eyebrow">What you asked for</p>
-          <p>{lesson.request}</p>
-        </section>
-      ) : (
+      {info ?? (
       <div className="stack-lg min-w-0">
       <div id="summary" className="scroll-mt-20">
         {/* Keyed by student: after a move, each starts again from nothing. */}
@@ -269,53 +378,7 @@ export default async function ReviewPage({
       )}
 
       <div className="stack-lg min-w-0">
-      {(lesson.summary || practice) && (
-        <HomeworkPanel
-          key={student.id}
-          lesson={lesson}
-          studentName={student?.name ?? "the student"}
-          studentKey={student?.studentKey ?? ""}
-          styleName={styleFor(student).name}
-          canDraw={canDrawPictures()}
-          redo={redoState(student, lesson.id)}
-          skillTopics={skillTopics}
-          sendOn={
-            copyBlocked(lesson)
-              ? []
-              : (await listStudents(student.tutorId))
-                  .filter((s) => s.id !== student.id)
-                  .map((s) => ({ id: s.id, name: s.name }))
-          }
-        />
-      )}
-
-      {lesson.homework && !story && (
-        <WhyHomework homework={lesson.homework} summaryFocus={lesson.summary?.homeworkFocus} skillTopics={skillTopics} />
-      )}
-
-      {/* Reading or watching with the homework (D34, F09-T06): for tutors with teaching resources open. */}
-      {lesson.homework && session.role === "tutor" && student.tutorId === session.id && (await resourcesOpenTo(session.id)) && (
-        <HomeworkReadingPanel
-          key={`reading-${lesson.id}`}
-          lessonId={lesson.id}
-          initial={lesson.homework.reading}
-          steps={await (async () => {
-            const plan = lesson.planCard ? await getPlan(lesson.planCard.planId) : null;
-            if (!plan || plan.tutorId !== session.id) return [];
-            return (await stepViewsFor(plan))
-              .filter((s) => s.basis)
-              .map((s) => ({ value: s.id, label: `${s.n}. ${s.title}, ${s.part}${s.coverage === "covered" ? " (done)" : ""}` }));
-          })()}
-          resources={(await offeredFor({ tutorId: session.id, studentId: student.id })).map((r) => ({
-            value: r.id,
-            label: `${r.title} (${kindOf(r)})`,
-          }))}
-        />
-      )}
-
-      {bible && (
-        <StoryNext studentId={student.id} studentName={student.name} studentKey={student.studentKey} status={bible} />
-      )}
+      {side}
 
       </div>
       </div>
@@ -407,14 +470,8 @@ export default async function ReviewPage({
         </p>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        {!practice && <ChangeStudent {...await moveOptions(lesson, student)} quiet />}
-        <DeleteLesson lessonId={lesson.id} backHref={`/student/${student.id}`} />
-      </div>
-      {/* UI/UX V2: the copilot beside this lesson, on its student, in a side panel. */}
-      {!student.archivedAt && (await learningCoreOpenTo(student.tutorId)) && (await copilotOpenTo(session.id)) && (
-        <CopilotLauncher studentId={student.id} name={student.name} />
-      )}
+      {bottom}
+      {copilot}
     </div>
   );
 }

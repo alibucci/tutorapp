@@ -92,7 +92,7 @@ const at = (iso: string | undefined): number => {
  * send failed. On its way otherwise - nothing to do.
  */
 function notSentRow(lesson: Lesson, name: string, what: string): OperationRow | null {
-  const href = `/lesson/${lesson.id}/review#homework`;
+  const href = `/lesson/${lesson.id}/review?view=homework`;
   // A story is written by the model from a fixed card and read by the tutor
   // before it goes anywhere; it opens rather than sending in one tap.
   const story = Boolean(lesson.module || lesson.planCard?.storyId);
@@ -163,7 +163,7 @@ function reviewRow(lesson: Lesson, name: string, now: number): OperationRow | nu
   if (review.state === "skipped" || review.state === "archived") return null;
   const assignment = assignmentOf(lesson);
   if (!assignment || assignment.status === "scheduled") return null;
-  const href = `/lesson/${lesson.id}/review#homework`;
+  const href = `/lesson/${lesson.id}/review?view=homework`;
   const hw = lesson.homework;
   const id = `lesson:${lesson.id}`;
   const title = `${name}'s Smart Review`;
@@ -246,7 +246,7 @@ export function lessonOperation(
       icon: "homework",
       title: `Assign ${name}'s homework by hand`,
       detail: `${lesson.title} · marked absent - nothing goes out on its own`,
-      href: `${base}/review#homework`,
+      href: `${base}/review?view=homework`,
       since,
       studentId: lesson.studentId,
       lessonId: lesson.id,

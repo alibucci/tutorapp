@@ -137,7 +137,7 @@ test("a child held for attendance is the tutor's to assign, whatever the debrief
   assert.equal(held.action, "open");
   assert.match(held.title, /Assign Mia's homework by hand/);
   assert.match(held.detail, /marked absent/);
-  assert.equal(held.href, "/lesson/l1/review#homework");
+  assert.equal(held.href, "/lesson/l1/review?view=homework");
 
   // Still held even once there is a debrief and a summary to work from.
   const withSummary = rowOf(taught({ attendanceHeld: { at: AT } }));

@@ -15,10 +15,13 @@ export async function QuestPage({
   lessonId,
   linkKey,
   backHref,
+  embedded,
 }: {
   lessonId: string;
   linkKey?: string;
   backHref: string;
+  /** Inside the tutor's review page (FF-013): the tutor's preview only. */
+  embedded?: boolean;
 }) {
   const found = await homeworkFor(lessonId, linkKey ?? null);
   // The child's own homework that is not open right now gets a kind word,
@@ -72,6 +75,7 @@ export async function QuestPage({
       results={game.results}
       // A tutor is looking at the child's screen, not doing the homework.
       preview={found.tutor}
+      embedded={embedded && found.tutor}
       voiceCheck={{
         offered: canScoreVoice() && mayScoreVoice(found.student),
         agreed: hasVoiceConsent(found.student),

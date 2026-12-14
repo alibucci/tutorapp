@@ -62,7 +62,7 @@ export function recentActivity(
       studentName: name,
       what: done ? `${name} finished the homework` : `${name} is doing the homework`,
       detail: [lesson.title, ...parts].join(" · "),
-      href: `/lesson/${lesson.id}/review#homework`,
+      href: `/lesson/${lesson.id}/review?view=homework`,
       done,
     });
   }

@@ -51,7 +51,7 @@ async function toJpeg(file: File): Promise<Blob> {
 export function HomeworkPanel({
   lesson,
   studentName,
-  studentKey,
+  previewHref,
   styleName,
   canDraw,
   redo,
@@ -60,8 +60,11 @@ export function HomeworkPanel({
 }: {
   lesson: Lesson;
   studentName: string;
-  /** The child's private link key, for previewing their screen. */
-  studentKey: string;
+  /**
+   * Where the homework is seen as the learner sees it (FF-013): the review's
+   * homework view. Null when the preview is already on the page.
+   */
+  previewHref: string | null;
   /** The student's game style, for the button's wording. */
   styleName: string;
   /** Whether this server can draw pictures (an image API key is set). */
@@ -530,7 +533,7 @@ export function HomeworkPanel({
           {!story && redo.usedIn ? (
             <p className="note note-quiet">
               ✓ These mistakes went into a later homework.{" "}
-              <a href={`/lesson/${redo.usedIn}/review#homework`} className="font-semibold text-accent">
+              <a href={`/lesson/${redo.usedIn}/review?view=homework`} className="font-semibold text-accent">
                 See it
               </a>
             </p>
@@ -705,16 +708,11 @@ export function HomeworkPanel({
 
         {/* The homework itself, as the learner gets it. The look is picked
             on the student's page. */}
-        {(homework?.imageFile || exercises.length > 0) && (
+        {previewHref && (homework?.imageFile || exercises.length > 0) && (
           <div className="space-y-2 border-t border-line pt-4">
-            <a
-              href={`/s/${studentKey}/quest/${lesson.id}`}
-              target="_blank"
-              rel="noopener"
-              className="btn btn-soft btn-block"
-            >
+            <a href={previewHref} className="btn btn-soft btn-block">
               <EyeIcon />
-              Overview of the homework
+              Preview the homework
             </a>
             <p className="hint">
               Opens it as {studentName} sees it. Nothing you tap there is

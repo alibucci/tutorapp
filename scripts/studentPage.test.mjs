@@ -101,7 +101,7 @@ test("the newest lesson waiting comes first, then Smart Reviews to approve; prac
   assert.deepEqual(steps.map((s) => s.kind), ["lesson", "review"]);
   assert.equal(steps[0].text, "Debrief: Lesson l2");
   assert.equal(steps[0].href, "/lesson/l2/debrief");
-  assert.equal(steps[1].href, "/lesson/r1/review#homework");
+  assert.equal(steps[1].href, "/lesson/r1/review?view=homework");
   for (const s of steps) assert.ok(s.why, "every suggestion says where it comes from");
 });
 

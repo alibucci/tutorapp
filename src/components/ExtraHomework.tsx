@@ -42,7 +42,7 @@ export function ExtraHomework({
       setError(result.error);
       return;
     }
-    router.push(`/lesson/${result.data.id}/review#homework`);
+    router.push(`/lesson/${result.data.id}/review?view=homework`);
   }
 
   return (

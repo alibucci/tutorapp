@@ -17,13 +17,11 @@ const DATE = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" }
 export function StoryNext({
   studentId,
   studentName,
-  studentKey,
   status,
   framed = true,
 }: {
   studentId: string;
   studentName: string;
-  studentKey: string;
   status: StoryStatus;
   /** Its own card (the lesson page), or inside another one (the student page). */
   framed?: boolean;
@@ -103,14 +101,9 @@ export function StoryNext({
           </p>
           {status.recap && <p className="t-small t-muted">Starts with a short recap of &ldquo;{status.recap}&rdquo;.</p>}
         </div>
-        <a
-          href={`/s/${studentKey}/quest/${status.lessonId}`}
-          target="_blank"
-          rel="noopener"
-          className="btn btn-soft btn-block"
-        >
+        <a href={`/lesson/${status.lessonId}/review?view=homework`} className="btn btn-soft btn-block">
           <EyeIcon />
-          Overview of the homework
+          Preview the homework
         </a>
         {status.approved ? (
           <button
@@ -125,7 +118,7 @@ export function StoryNext({
         )}
         <p className="hint">
           Not sent until you tap Send.{" "}
-          <Link href={`/lesson/${status.lessonId}/review#homework`} className="font-semibold text-accent">
+          <Link href={`/lesson/${status.lessonId}/review?view=homework`} className="font-semibold text-accent">
             Open it
           </Link>{" "}
           to read the story or write it again.
@@ -139,7 +132,7 @@ export function StoryNext({
         <p className="font-semibold">{status.title}</p>
         <p className="t-small t-muted">
           Sent {DATE.format(new Date(status.sentAt))} · not finished yet ·{" "}
-          <Link href={`/lesson/${status.lessonId}/review#homework`} className="font-semibold text-accent">
+          <Link href={`/lesson/${status.lessonId}/review?view=homework`} className="font-semibold text-accent">
             See it
           </Link>
         </p>
