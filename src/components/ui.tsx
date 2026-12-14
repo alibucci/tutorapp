@@ -1,3 +1,5 @@
+import { AvatarFace } from "@/components/AvatarFace";
+import { initialOf, type Face } from "@/lib/avatarLook";
 import type { GameStyle } from "@/lib/gameStyles";
 
 /**
@@ -20,17 +22,33 @@ function tileFor(name: string) {
   return TILE_COLOURS[hash % TILE_COLOURS.length];
 }
 
-export function Avatar({ name, size = "md" }: { name: string; size?: "md" | "lg" }) {
-  const { bg, fg } = tileFor(name);
+/**
+ * A face in any frame (FF-003, FF-014): the drawn face or the photo filling
+ * it, else the first letter. `className` is the frame's own look.
+ */
+export function FaceIcon({ face, className, style }: { face: Face; className: string; style?: React.CSSProperties }) {
+  if (face.look || face.photo) {
+    return (
+      <span aria-hidden className={`${className} has-face`}>
+        {face.look ? (
+          <AvatarFace look={face.look} />
+        ) : (
+          // eslint-disable-next-line @next/next/no-img-element -- a private, per-user photo route
+          <img src={face.photo} alt="" />
+        )}
+      </span>
+    );
+  }
   return (
-    <span
-      aria-hidden
-      className={`avatar avatar-${size}`}
-      style={{ background: bg, color: fg }}
-    >
-      {name.trim().charAt(0).toUpperCase() || "?"}
+    <span aria-hidden className={className} style={style}>
+      {initialOf(face.name)}
     </span>
   );
+}
+
+export function Avatar({ name, size = "md", face }: { name: string; size?: "md" | "lg"; face?: Face }) {
+  const { bg, fg } = tileFor(name);
+  return <FaceIcon face={face ?? { name }} className={`avatar avatar-${size}`} style={{ background: bg, color: fg }} />;
 }
 
 export function StyleTag({ style }: { style: GameStyle }) {

@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { FaceIcon } from "@/components/ui";
+import { faceOf } from "@/lib/avatarLook";
+import { studentPhotosOpenTo } from "@/lib/tutorList";
 import { notFound } from "next/navigation";
 import { GroupSettings } from "@/components/GroupSettings";
 import { MakeGroupPlan, RestoreButton } from "@/components/GroupsManager";
@@ -46,6 +49,7 @@ export default async function GroupPage({
     listGroupLessons(),
   ]);
   const nameOf = new Map(students.map((s) => [s.id, s.name]));
+  const photos = await studentPhotosOpenTo(group.tutorId);
   const current = students.filter((s) => !s.archivedAt);
   const members = group.studentIds.filter((sid) => current.some((s) => s.id === sid));
   const lessons = allGroupLessons.filter((l) => l.studentGroupId === group.id);
@@ -66,9 +70,7 @@ export default async function GroupPage({
         <div className="v2-group-card">
           <span className="v2-faces" aria-hidden>
             {members.slice(0, 4).map((sid) => (
-              <span key={sid} className="v2-who-avatar">
-                {(nameOf.get(sid) ?? "?").charAt(0).toUpperCase()}
-              </span>
+              <FaceIcon key={sid} face={faceOf("student", students.find((s) => s.id === sid), photos)} className="v2-who-avatar" />
             ))}
           </span>
           <span className="min-w-0">

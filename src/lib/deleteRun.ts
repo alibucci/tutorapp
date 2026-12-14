@@ -19,6 +19,7 @@ import {
   removePlanRecord,
   removePlanRevisions,
   removeStudentRecord,
+  removeAvatarPhotos,
   saveReport,
   updateGroup,
   updateLesson,
@@ -109,6 +110,8 @@ export async function deleteStudentForever(student: Student, session: Session): 
   // check it, so every way in closes at once, and background jobs that look
   // the learner up find nobody.
   await removeStudentRecord(student.id);
+  // Their photo, if one was ever kept (F01-T14): gone with them.
+  await removeAvatarPhotos(student.id);
 
   let images = 0;
   for (const id of plan.lessonIds) {

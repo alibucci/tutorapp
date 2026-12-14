@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { FaceIcon } from "@/components/ui";
+import { faceOf } from "@/lib/avatarLook";
+import { studentPhotosOpenTo } from "@/lib/tutorList";
 import { FamilyTabs } from "@/components/FamilyTabs";
 import { kidFont } from "@/lib/fonts";
 import { requireFamily } from "@/lib/auth";
@@ -35,8 +38,8 @@ export default async function FamilyLayout({
             <img src="/brand/mark.png" alt="Aloudli" />
           </Link>
           <FamilyTabs studentName={student?.name ?? "Student"} parent={student ? hasParent(student) : true} />
-          <Link href="/family/account" className="v2-fam-me" aria-label="Family account" title="Family account">
-            {(student?.name ?? "F").trim().charAt(0).toUpperCase() || "F"}
+          <Link href="/family/account" className="v2-fam-me-link" aria-label="Family account" title="Family account">
+            <FaceIcon face={faceOf("student", student, student ? await studentPhotosOpenTo(student.tutorId) : false)} className="v2-fam-me" />
           </Link>
         </header>
         <main data-density="comfortable" className="flex-1">

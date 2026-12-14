@@ -50,6 +50,7 @@ export const STUDENT_FIELDS = {
   memoryLog: "tutor", // who changed the learner's memory and why
   suggestions: "tutor", // the tutor's queue: unconfirmed, with quotes from lessons
   lessonTimes: "tutor", // the tutor's own timetable
+  avatar: "reduced", // the face or photo; who confirmed the guardian's permission out
 } as const satisfies Record<keyof Student, Visibility>;
 
 export const LESSON_FIELDS = {
@@ -109,7 +110,7 @@ export function forFamily(student: Student): Student {
   const rest = Object.fromEntries(
     Object.entries(tutorOnly(student, STUDENT_FIELDS)).filter(([k]) => k in STUDENT_FIELDS),
   ) as Student;
-  const { profile, schedule, skills, customStyle } = student;
+  const { profile, schedule, skills, customStyle, avatar } = student;
 
   const kept: StudentProfile = {};
   for (const key of PROFILE_KEPT) {
@@ -137,6 +138,10 @@ export function forFamily(student: Student): Student {
     // The week view reads the schedule's days and time; its log is the tutor's.
     ...(schedule && { schedule: { ...schedule, log: undefined } }),
   };
+  if (avatar?.kind === "photo") {
+    // The photo is the family's to see; the record of who confirmed consent is the tutor's.
+    copy.avatar = { kind: "photo", file: avatar.file, at: avatar.at };
+  }
   if (customStyle) {
     // The description it was made from is the tutor's "About them".
     const { madeFrom, ...style } = customStyle;

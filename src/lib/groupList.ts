@@ -1,4 +1,5 @@
 import type { LessonTimes } from "./types";
+import type { Face } from "./avatarLook";
 import type { Readiness } from "./planList";
 
 /**
@@ -15,7 +16,8 @@ import type { Readiness } from "./planList";
 export type GroupItem = {
   id: string;
   name: string;
-  members: { id: string; name: string }[];
+  /** With each child's drawn face or photo, where they have one. */
+  members: { id: string; name: string; face?: Face }[];
   /** "Wed 17:15–18:00", or absent when no times are set. */
   times?: string;
   objectives?: string;

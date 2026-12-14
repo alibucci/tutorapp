@@ -4,7 +4,7 @@ import { groupUsable } from "@/lib/groups";
 import { cardReadiness } from "@/lib/planList";
 import { isOpenPlan, planFor, studentsOf, todayCard } from "@/lib/plans";
 import { listGroups, listPlans, listStudents } from "@/lib/store";
-import { plansOpenTo } from "@/lib/tutorList";
+import { plansOpenTo, studentPhotosOpenTo } from "@/lib/tutorList";
 
 export const dynamic = "force-dynamic";
 
@@ -56,6 +56,7 @@ export default async function NewLessonPage({
   return (
     <NewLessonForm
       students={students}
+      photos={await studentPhotosOpenTo(session.id)}
       groups={groups}
       fromPlan={fromPlan}
       studentId={studentId}

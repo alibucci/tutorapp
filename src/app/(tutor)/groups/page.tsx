@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { faceOf } from "@/lib/avatarLook";
 import { GroupsBrowser } from "@/components/GroupsManager";
 import { requireSession } from "@/lib/auth";
 import { GROUP_MIN } from "@/lib/groupRules";
@@ -7,7 +8,7 @@ import { lessonTimesText } from "@/lib/lessonTimes";
 import { cardReadiness, taughtOf } from "@/lib/planList";
 import { isOpenPlan, todayCard } from "@/lib/plans";
 import { listGroupLessons, listGroups, listPlans, listStudents } from "@/lib/store";
-import { plansOpenTo } from "@/lib/tutorList";
+import { plansOpenTo, studentPhotosOpenTo } from "@/lib/tutorList";
 
 export const dynamic = "force-dynamic";
 
@@ -27,9 +28,11 @@ export default async function GroupsPage() {
   ]);
   const current = students.filter((s) => !s.archivedAt);
   const nameOf = new Map(current.map((s) => [s.id, s.name]));
+  const photos = await studentPhotosOpenTo(session.id);
+  const faceById = new Map(current.map((s) => [s.id, faceOf("student", s, photos)]));
 
   const items: GroupItem[] = groups.map((g) => {
-    const members = g.studentIds.filter((id) => nameOf.has(id)).map((id) => ({ id, name: nameOf.get(id)! }));
+    const members = g.studentIds.filter((id) => nameOf.has(id)).map((id) => ({ id, name: nameOf.get(id)!, face: faceById.get(id) }));
     const plan = plans.find((p) => p.groupId === g.id && isOpenPlan(p));
     const next = plan ? todayCard(plan) : undefined;
     const taught = plan ? taughtOf(plan.cards) : undefined;
