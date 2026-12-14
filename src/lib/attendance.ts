@@ -35,6 +35,34 @@ export function cleanAttendance(
   return out;
 }
 
+/**
+ * Whether a child's own lesson split from a group one is held for the tutor
+ * (founder decision, 14 Dec 2026): marked absent, and the tutor has not yet
+ * lifted the hold by assigning it themselves.
+ */
+export function attendanceHolds(lesson: Pick<Lesson, "attendanceHeld">): boolean {
+  return Boolean(lesson.attendanceHeld && !lesson.attendanceHeld.releasedAt);
+}
+
+/**
+ * What a child's split lesson's hold becomes after the tutor corrects the
+ * group lesson's attendance: `undefined` for no change. Only while the
+ * homework is unsent and the tutor has not already lifted the hold - a
+ * correction never takes back what went out, nor re-holds what the tutor
+ * chose to assign.
+ */
+export function holdAfterCorrection(
+  group: Pick<Lesson, "attendance">,
+  child: Pick<Lesson, "studentId" | "attendanceHeld" | "homework">,
+  now: string,
+): { hold: { at: string } } | { release: true } | undefined {
+  if (child.homework?.sentAt || child.attendanceHeld?.releasedAt) return undefined;
+  const absent = attendanceOf(group, child.studentId) === "absent";
+  if (absent && !child.attendanceHeld) return { hold: { at: now } };
+  if (!absent && child.attendanceHeld) return { release: true };
+  return undefined;
+}
+
 /** Counts for a header: how many of each mark, and how many children in all. */
 export function attendanceCounts(lesson: Pick<Lesson, "attendance" | "groupStudentIds">): Record<Attendance, number> & { total: number } {
   const ids = lesson.groupStudentIds ?? [];

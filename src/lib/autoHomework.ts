@@ -1,5 +1,6 @@
 import { after } from "next/server";
 import { backgroundRecordOpen } from "./agency";
+import { attendanceHolds } from "./attendance";
 import { cardById as characterCardById, characterComprehensionExercises, characterGoal, characterReflectionRead } from "./character";
 import { cardById, moduleOn, storyComprehensionExercises } from "./christianity";
 import { wordPoint } from "./coverage";
@@ -312,6 +313,10 @@ export function buildApplies(lesson: Lesson, student: Pick<Student, "archivedAt"
   if (student.archivedAt || !autoEligible(lesson)) return false;
   // A group lesson becomes each child's own; theirs go out, not it.
   if (lesson.kind === "group") return false;
+  // Marked absent on the group lesson (founder decision, 14 Dec 2026): not
+  // built or sent by itself from any trigger - a debrief save, a summary
+  // rewrite, the review page opening - until the tutor assigns it.
+  if (attendanceHolds(lesson)) return false;
   const homework = lesson.homework;
   if (homework?.sentAt || homework?.takenBackAt || homework?.answers || homeworkDone(homework)) return false;
   // Extra homework is built from the tutor's request; a lesson from its summary,
