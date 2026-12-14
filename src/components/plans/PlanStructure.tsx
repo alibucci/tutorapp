@@ -83,7 +83,7 @@ export function PlanStructure({
 
       {!hasApproved && !plan.proposal && !drafting && !asking && (
         <p className="t-small t-muted">
-          Optional. Set out what the learner works towards, and &ldquo;Suggest a month&rdquo; plans its lessons from it.
+          Optional. Set out what the learner works towards, and &ldquo;Several lessons at once&rdquo; plans its lessons from it.
           Nothing changes until you approve the draft.
         </p>
       )}
@@ -430,7 +430,7 @@ function ApprovedStructure({
     <details>
       <summary className="cursor-pointer t-small">
         {structure.goals.length} goal{structure.goals.length === 1 ? "" : "s"}, {structure.objectives.length} objective
-        {structure.objectives.length === 1 ? "" : "s"} ({required} required). {said.length > 0 && `${said.join(", ")}. `}&ldquo;Suggest a month&rdquo; plans from the next ones.
+        {structure.objectives.length === 1 ? "" : "s"} ({required} required). {said.length > 0 && `${said.join(", ")}. `}&ldquo;Several lessons at once&rdquo; plans from the next ones.
       </summary>
       <div className="mt-3 stack-sm">
         <StructureTree structure={structure} progress={progress} />

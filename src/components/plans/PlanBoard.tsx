@@ -10,8 +10,7 @@ import type { ObjectiveProgress } from "@/lib/objectiveProgress";
 import type { CharacterCategory, LessonPlan, PlanCard } from "@/lib/types";
 import { BriefFields, briefOf, emptyBrief, type BriefDraft } from "./BriefFields";
 import { PlanStructure } from "./PlanStructure";
-
-const MONTH_DEFAULT = 8;
+import { HorizonForm } from "./HorizonForm";
 
 /** While something is being written in the background, look again now and then. */
 export function useRefreshWhile(active: boolean, ms = 3000) {
@@ -31,8 +30,14 @@ export function PlanBoard({
   characters,
   engine,
   objectiveProgress,
+  pace = { perWeek: 1, known: false },
+  adding = "all",
 }: {
   plan: LessonPlan;
+  /** Lessons a week from the learner's or group's usual times (planHorizon.ts). */
+  pace?: { perWeek: number; known: boolean };
+  /** What may be added now (F08 lifecycle): all; by hand only (paused); nothing (completed). */
+  adding?: "all" | "manual" | "none";
   building: string[];
   suggesting: boolean;
   /** Each objective's derived status (F08-T03), read by the page from the stored checks. */
@@ -50,7 +55,6 @@ export function PlanBoard({
   const [topic, setTopic] = useState("");
   const [brief, setBrief] = useState<BriefDraft>(emptyBrief);
   const [planFirst, setPlanFirst] = useState(false);
-  const [count, setCount] = useState(String(MONTH_DEFAULT));
   const [order, setOrder] = useState(plan.cards.map((c) => c.id));
   const [deleting, setDeleting] = useState<PlanCard | null>(null);
   useRefreshWhile(suggesting || building.length > 0 || Boolean(engine?.drafting));
@@ -123,13 +127,15 @@ export function PlanBoard({
             <h2 id="plan-lessons" className="t-title">
               Lessons
             </h2>
-            <button
-              className="btn btn-ghost btn-sm"
-              disabled={busy !== null}
-              onClick={() => void call("blank", `/api/plans/${plan.id}/cards`, { method: "POST", json: { mode: "blank" } })}
-            >
-              Add an empty one
-            </button>
+            {adding !== "none" && (
+              <button
+                className="btn btn-ghost btn-sm"
+                disabled={busy !== null}
+                onClick={() => void call("blank", `/api/plans/${plan.id}/cards`, { method: "POST", json: { mode: "blank" } })}
+              >
+                Add an empty one
+              </button>
+            )}
           </div>
           {cards.length === 0 ? (
             <p className="note note-quiet">No lessons yet. Name a topic, or ask for several at once.</p>
@@ -160,6 +166,7 @@ export function PlanBoard({
       </div>
 
       <aside className="stack-lg min-w-0">
+      {adding === "all" && (
       <section className="card card-pad stack" aria-labelledby="add-lesson">
         <h2 id="add-lesson" className="t-subtitle font-semibold">Add a lesson</h2>
         <form
@@ -202,41 +209,25 @@ export function PlanBoard({
           </button>
           <span className="hint">Words, slides and notes for one lesson, in a minute or two.</span>
         </form>
-        <form
-          className="stack-sm border-t border-line pt-4"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void call("month", `/api/plans/${plan.id}/cards`, { method: "POST", json: { mode: "month", count: Number(count) } });
-          }}
-        >
-          <span className="label">Several lessons at once</span>
-          <label className="flex items-center gap-2 t-small">
-            <input
-              className="field v2-count"
-              type="number"
-              min={1}
-              max={12}
-              value={count}
-              onChange={(e) => setCount(e.target.value)}
-            />
-            lessons - a month is about {MONTH_DEFAULT}
-          </label>
-          <button className="btn btn-quiet" disabled={busy !== null || suggesting}>
-            {suggesting ? "Planning…" : "Suggest lessons"}
-          </button>
-          <span className="hint">
-            {structured
-              ? "From the plan's next objectives, in order. Slides are made when you open a lesson."
-              : "Topics in order, none they have had before. Slides are made when you open a lesson."}
-          </span>
-        </form>
+        <HorizonForm
+          cards={plan.cards}
+          saved={plan.horizon}
+          pace={pace}
+          structured={structured}
+          disabled={busy !== null}
+          suggesting={suggesting}
+          onSuggest={(count, horizon) =>
+            void call("month", `/api/plans/${plan.id}/cards`, { method: "POST", json: { mode: "month", count, horizon } })
+          }
+        />
       </section>
+      )}
 
-      {stories && <StoryTrack stories={stories} busy={busy !== null} onAdd={(storyId) =>
+      {stories && adding === "all" && <StoryTrack stories={stories} busy={busy !== null} onAdd={(storyId) =>
         void call("story", `/api/plans/${plan.id}/cards`, { method: "POST", json: { mode: "story", storyId } })
       } />}
 
-      {characters && (
+      {characters && adding === "all" && (
         <CharacterTrack
           categories={characters.categories}
           busy={busy !== null}

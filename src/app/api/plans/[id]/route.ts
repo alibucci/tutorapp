@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { LIMIT, readJson } from "@/lib/http";
-import { DURATIONS, isOpenPlan, planFor } from "@/lib/plans";
+import { DURATIONS, changePlanLifecycle, isOpenPlan, planFor } from "@/lib/plans";
 import { restorePlanIfSlotFree, updatePlan } from "@/lib/store";
 import type { LessonPlan } from "@/lib/types";
 
@@ -12,7 +12,10 @@ export async function GET(_request: Request, { params }: Params) {
   return NextResponse.json(found.plan);
 }
 
-/** Clearing an older parents' note, the lesson length, the order of the cards, archive. */
+/**
+ * Clearing an older parents' note, the lesson length, the order of the cards,
+ * archive - or, on its own, `{ lifecycle: "pause" | "resume" | "complete" }`.
+ */
 export async function PATCH(request: Request, { params }: Params) {
   const { id } = await params;
   const found = await planFor(id);
@@ -22,8 +25,23 @@ export async function PATCH(request: Request, { params }: Params) {
     durationMinutes?: unknown;
     order?: unknown;
     archived?: unknown;
+    lifecycle?: unknown;
   }>(request, LIMIT.small);
   if (body instanceof Response) return body;
+
+  // A lifecycle change is its own request: checked against the plan as it is
+  // now, logged with who made it (changePlanLifecycle).
+  if (body.lifecycle !== undefined) {
+    if (body.lifecycle !== "pause" && body.lifecycle !== "resume" && body.lifecycle !== "complete") {
+      return NextResponse.json({ error: "Pause, resume or complete." }, { status: 400 });
+    }
+    if (Object.keys(body).some((k) => k !== "lifecycle")) {
+      return NextResponse.json({ error: "Change the plan's state on its own." }, { status: 400 });
+    }
+    const changed = await changePlanLifecycle(id, body.lifecycle, found.session.id);
+    if ("error" in changed) return NextResponse.json({ error: changed.error }, { status: changed.status });
+    return NextResponse.json(changed.plan);
+  }
 
   const patch: Partial<LessonPlan> = {};
   // What the parents require is kept on each child's profile now. A plan's
