@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useClientNow } from "@/lib/useClientNow";
-import { minuteOfDay, type UsualLesson } from "@/lib/lessonTimes";
+import { minuteOfDay, occurrencesOn, ymd, type UsualLesson } from "@/lib/lessonTimes";
+import type { LessonTimes } from "@/lib/types";
 import { Avatar } from "@/components/ui";
 
 /** A student or a saved group, with their usual lessons. */
@@ -13,6 +14,11 @@ export type ScheduleEntry = {
   href: string;
   /** From lessonTimes.ts usualLessons: a day, and a time when one is set. */
   lessons: UsualLesson[];
+  /**
+   * The schedule itself, when set: read per date so a lesson moved,
+   * cancelled or added for one date shows on that date (FF-005).
+   */
+  times?: LessonTimes;
   /** Level and game style, or how many children; already worded. */
   meta: string;
   status?: { text: string; tone: string };
@@ -32,12 +38,18 @@ function weekOf(today: Date): Date[] {
   });
 }
 
-type Row = { entry: ScheduleEntry; lesson: UsualLesson };
+type Row = { entry: ScheduleEntry; lesson: UsualLesson & { once?: boolean } };
 
-/** One day's lessons, earliest first; a day with no time set comes last. */
-function rowsOn(entries: ScheduleEntry[], day: number): Row[] {
+/** One date's lessons, earliest first; a day with no time set comes last. */
+function rowsOn(entries: ScheduleEntry[], date: Date): Row[] {
+  const day = date.getDay();
+  const on = ymd(date);
   return entries
-    .flatMap((entry) => entry.lessons.filter((l) => l.day === day).map((lesson) => ({ entry, lesson })))
+    .flatMap((entry) =>
+      entry.times
+        ? occurrencesOn(entry.times, on).map((o) => ({ entry, lesson: { day, time: o.time, end: o.end, once: o.kind !== "usual" } }))
+        : entry.lessons.filter((l) => l.day === day).map((lesson) => ({ entry, lesson })),
+    )
     .sort((a, b) => minuteOfDay(a.lesson.time) - minuteOfDay(b.lesson.time) || a.entry.name.localeCompare(b.entry.name));
 }
 
@@ -48,7 +60,8 @@ function rowsOn(entries: ScheduleEntry[], day: number): Row[] {
 function nextLesson(entries: ScheduleEntry[], now: Date): (Row & { offset: number }) | undefined {
   const minute = now.getHours() * 60 + now.getMinutes();
   for (let offset = 0; offset < 8; offset++) {
-    const rows = rowsOn(entries, (now.getDay() + offset) % 7).filter(
+    const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
+    const rows = rowsOn(entries, date).filter(
       ({ lesson }) => offset > 0 || !lesson.end || minuteOfDay(lesson.end) > minute || minuteOfDay(lesson.end) < minuteOfDay(lesson.time),
     );
     if (rows.length) return { ...rows[0], offset };
@@ -81,10 +94,12 @@ export function ScheduleCard({ entries }: { entries: ScheduleEntry[] }) {
   const [view, setView] = useState<"today" | "week">("today");
   const [picked, setPicked] = useState<number | null>(null);
 
-  const anyLessons = entries.some((e) => e.lessons.length > 0);
+  const anyLessons = entries.some((e) => e.lessons.length > 0 || Boolean(e.times));
   const weekday = now?.getDay() ?? 0;
   const shownDay = view === "today" ? weekday : (picked ?? weekday);
-  const rows = now ? rowsOn(entries, shownDay) : [];
+  const week = now ? weekOf(now) : [];
+  const shownDate = week.find((d) => d.getDay() === shownDay);
+  const rows = now && shownDate ? rowsOn(entries, shownDate) : [];
   const minute = now ? now.getHours() * 60 + now.getMinutes() : 0;
   const next = now ? nextLesson(entries, now) : undefined;
 
@@ -108,7 +123,7 @@ export function ScheduleCard({ entries }: { entries: ScheduleEntry[] }) {
             {weekOf(now).map((date) => {
               const day = date.getDay();
               const past = date < new Date(now.getFullYear(), now.getMonth(), now.getDate());
-              const count = rowsOn(entries, day).length;
+              const count = rowsOn(entries, date).length;
               return (
                 <button
                   key={day}
@@ -154,7 +169,7 @@ export function ScheduleCard({ entries }: { entries: ScheduleEntry[] }) {
                       <span className={`block truncate t-small ${entry.status?.tone ?? "t-muted"}`}>
                         {/* The time column is hidden on a phone; there the time leads the line. */}
                         {lesson.time && <span className="v2-when-sm">{`${lesson.time}–${lesson.end} · `}</span>}
-                        {[entry.meta, entry.status?.text].filter(Boolean).join(" · ")}
+                        {[lesson.once ? "this date only" : "", entry.meta, entry.status?.text].filter(Boolean).join(" · ")}
                       </span>
                     </span>
                   </Link>

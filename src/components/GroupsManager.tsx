@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { LessonTimesFields, timesComplete, timesDraftOf, timesOf } from "@/components/LessonTimesFields";
+import { ScheduleDates } from "@/components/ScheduleDates";
 import { api } from "@/lib/api";
 import { GROUP_MAX, GROUP_MIN, GROUP_NAME_MAX, GROUP_OBJECTIVES_MAX } from "@/lib/groupRules";
 import { filterGroups, groupOverview, meetsOn, namesText, type GroupItem, type GroupShelf } from "@/lib/groupList";
@@ -285,7 +286,14 @@ export function GroupForm({
       className="stack"
       onSubmit={(e) => {
         e.preventDefault();
-        void save({ name, studentIds: ids, objectives, lessonTimes: timesOf(times) });
+        // Dated changes are made one at a time below the fields; the save
+        // carries the latest ones, never the ones this form first read.
+        void save({
+          name,
+          studentIds: ids,
+          objectives,
+          lessonTimes: timesOf({ ...times, kept: timesDraftOf(group?.lessonTimes).kept }),
+        });
       }}
     >
       <label className="block">
@@ -355,6 +363,7 @@ export function GroupForm({
       <details className="v2-more" open={times.slots.length > 0}>
         <summary>When the group meets</summary>
         <LessonTimesFields draft={times} onChange={setTimes} legend="Usual lesson times (optional)" />
+        {group?.lessonTimes && <ScheduleDates target={{ kind: "group", id: group.id }} times={group.lessonTimes} />}
       </details>
       {tooMany && <p className="note note-warn">At most {GROUP_MAX} children in a group.</p>}
       {error && <p className="note note-warn">{error}</p>}

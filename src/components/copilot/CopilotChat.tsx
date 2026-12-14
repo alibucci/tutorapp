@@ -6,9 +6,10 @@ import { useState } from "react";
 import { ChatHistory, type ChatRow } from "@/components/copilot/ChatHistory";
 import { IntelligencePanel } from "@/components/copilot/IntelligencePanel";
 import { ProposalCard } from "@/components/copilot/ProposalCard";
+import { ScheduleProposalCard } from "@/components/copilot/ScheduleProposalCard";
 import { api } from "@/lib/api";
 import type { IntelligenceAnswer, IntelligenceBrief } from "@/lib/copilot/intelligence";
-import type { CopilotProposal } from "@/lib/types";
+import type { CopilotProposal, CopilotScheduleProposal } from "@/lib/types";
 
 type StudentOption = { id: string; name: string };
 type ConversationRow = ChatRow;
@@ -23,6 +24,12 @@ type LessonOption = { id: string; topic: string; slides: number };
  * clicked. UI/UX V2 (prototype 15): a conversation-first page - chats on the
  * left, the context on top, plain answers, one rounded composer.
  */
+/** The tutor's own date, for "next Sunday"; the server checks it is within a day of its own. */
+function localDay(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
 export function CopilotChat({
   students,
   studentId,
@@ -33,6 +40,7 @@ export function CopilotChat({
   lessonId,
   actionable = false,
   initialProposal,
+  initialSchedule,
   initialQuestion = "",
   intelligence,
   intelligenceOpen = false,
@@ -51,6 +59,8 @@ export function CopilotChat({
   actionable?: boolean;
   /** A draft lesson waiting on the plan for this student. */
   initialProposal?: CopilotProposal;
+  /** A schedule change this chat prepared and the tutor has not decided on. */
+  initialSchedule?: CopilotScheduleProposal;
   /** A question typed in for the tutor (a Home shortcut); nothing is sent until they press Send. */
   initialQuestion?: string;
   /** The deterministic evidence brief, when the intelligence mode is open. */
@@ -70,6 +80,7 @@ export function CopilotChat({
   // Turns sent in this visit, before the page is reloaded from the store.
   const [sent, setSent] = useState<Message[]>([]);
   const [proposals, setProposals] = useState<CopilotProposal[]>(initialProposal ? [initialProposal] : []);
+  const [schedule, setSchedule] = useState<CopilotScheduleProposal | undefined>(initialSchedule);
   const [mode, setMode] = useState<"answer" | "intelligence">("answer");
   // The latest intelligence turn, until the page is reloaded from the store.
   // It is not kept as a record: the conversation stays words, not a new record.
@@ -91,6 +102,7 @@ export function CopilotChat({
       conversationId: string;
       answer: string;
       proposal?: CopilotProposal;
+      scheduleProposal?: CopilotScheduleProposal;
       intelligence?: IntelligenceAnswer;
     }>(
       "/api/copilot",
@@ -102,6 +114,7 @@ export function CopilotChat({
           ...(cid ? { conversationId: cid } : {}),
           ...(actionable && (cardId ?? workingOn) ? { cardId: cardId ?? workingOn } : {}),
           ...(opts.mode === "intelligence" && intelligenceOpen ? { mode: "intelligence" } : {}),
+          today: localDay(),
         },
       },
       "The copilot could not answer. Try again.",
@@ -113,7 +126,14 @@ export function CopilotChat({
     }
     setCid(result.data.conversationId);
     if (result.data.intelligence) setIntel(result.data.intelligence);
-    if (!conversationId && !cid && !result.data.proposal && !result.data.intelligence) {
+    if (result.data.scheduleProposal) setSchedule(result.data.scheduleProposal);
+    if (
+      !conversationId &&
+      !cid &&
+      !result.data.proposal &&
+      !result.data.scheduleProposal &&
+      !result.data.intelligence
+    ) {
       // First turn with nothing to show: the server made the conversation, so
       // read it back. With a proposal, stay here so it is not lost on the way;
       // an intelligence answer is shown in place the same way.
@@ -296,6 +316,15 @@ export function CopilotChat({
                 )}
               </ul>
             </>
+          )}
+
+          {schedule && cid && (
+            <ScheduleProposalCard
+              key={schedule.id}
+              proposal={schedule}
+              conversationId={cid}
+              onResolved={() => router.refresh()}
+            />
           )}
 
           {proposals.length > 0 && (

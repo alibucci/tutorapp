@@ -108,12 +108,16 @@ export const COPILOT_ACTIONS: readonly CopilotActionDefinition[] = [
     refusal: "Reordering the plan is not available in this version. The plan is unchanged.",
   },
   {
+    // FF-001: prepared from the tutor's words and applied only on their
+    // Confirm, through copilot/schedule.ts and the settings page's own
+    // scheduleService - never through a plan approval (it has no EXECUTE
+    // entry here). The tutor can change it back the same way; nothing is sent
+    // to the family.
     kind: "schedule_change",
     label: "Change the schedule",
-    risk: "consequential",
-    executable: false,
+    risk: "reversible",
+    executable: true,
     approval: "preview",
-    refusal: "Scheduling is not available in this version. Nothing was scheduled.",
   },
   {
     kind: "curriculum_change",
@@ -149,7 +153,6 @@ export const REFUSED_COPILOT_KINDS = [
   "publish_lesson",
   "delete_lesson",
   "reorder_plan",
-  "schedule_change",
   "curriculum_change",
 ] as const;
 

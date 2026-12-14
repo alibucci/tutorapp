@@ -9,10 +9,16 @@
  */
 import { z } from "zod";
 import { complete, InvalidOutput, MODEL_FAST, ModelUnavailable } from "../llm";
-import { appendCopilotMessages, createCopilotConversation, getCopilotConversation } from "../store";
+import {
+  appendCopilotMessages,
+  createCopilotConversation,
+  getCopilotConversation,
+  updateCopilotConversation,
+} from "../store";
 import { copilotIntelligenceOpenTo, copilotOpenTo } from "../tutorList";
 import { withUsage } from "../usage";
-import type { CopilotMessage, CopilotProposal, LessonPlan, PlanCard } from "../types";
+import { tutorToday } from "../scheduleService";
+import type { CopilotMessage, CopilotProposal, CopilotScheduleProposal, LessonPlan, PlanCard } from "../types";
 import {
   copilotActionsOpenTo,
   proposeLessonCreation,
@@ -37,6 +43,7 @@ import {
   type IntelligenceAnswer,
 } from "./intelligence";
 import { nameMasks } from "./redact";
+import { groupsOf, proposeSchedule, scheduleBlock, ScheduleIntentSchema } from "./schedule";
 
 /**
  * What the model returns for one turn. One answer, and what it read from the
@@ -61,9 +68,10 @@ const EditIntentSchema = z.object({
 
 const TurnSchema = z.object({
   answer: z.string().min(1),
-  intent: z.enum(["answer", "create_lesson", "edit_lesson"]).default("answer"),
+  intent: z.enum(["answer", "create_lesson", "edit_lesson", "schedule"]).default("answer"),
   lesson: LessonIntentSchema.optional(),
   edit: EditIntentSchema.optional(),
+  schedule: ScheduleIntentSchema.optional(),
 });
 
 export type CopilotTurnResult = {
@@ -71,6 +79,8 @@ export type CopilotTurnResult = {
   answer: string;
   /** What the copilot prepared, when the tutor asked for a change. */
   proposal?: CopilotProposal;
+  /** A prepared schedule change, waiting for the tutor's Confirm (FF-001). */
+  scheduleProposal?: CopilotScheduleProposal;
   /** The labelled evidence, interpretation and recommendation (F07-T04). */
   intelligence?: IntelligenceAnswer;
 };
@@ -152,6 +162,8 @@ export async function answerCopilotTurn(input: {
    * pilots are open; otherwise the copilot answers exactly as before.
    */
   mode?: "intelligence";
+  /** The tutor's own date (YYYY-MM-DD), for "next Sunday"; checked against the server's. */
+  today?: string;
 }): Promise<CopilotTurnResult> {
   const question = input.question.trim();
   if (!question) throw new CopilotRefused(400, "Type a question first.");
@@ -231,10 +243,14 @@ export async function answerCopilotTurn(input: {
   const actionable = await copilotActionsOpenTo(input.tutorId);
   const plan = actionable ? context.plan : null;
   const card = workingCardFor(plan, input.cardId);
+  const today = tutorToday(input.today);
+  const schedule = actionable
+    ? scheduleBlock(context.student, await groupsOf(context.student), today)
+    : undefined;
   const { system, user } = copilotPrompt(
     context,
     history,
-    actionable ? { actions: { plan, ...(card && { card }) } } : {},
+    actionable ? { actions: { plan, ...(card && { card }), schedule } } : {},
   );
 
   // The one and only interpretation call for this turn.
@@ -254,6 +270,7 @@ export async function answerCopilotTurn(input: {
   );
 
   let proposal: CopilotProposal | undefined;
+  let scheduleProposal: CopilotScheduleProposal | undefined;
   let say: string | undefined;
   if (actionable && raw.intent === "create_lesson") {
     if (!plan) {
@@ -273,6 +290,22 @@ export async function answerCopilotTurn(input: {
         proposeLessonEdit({ plan, card: card ?? null, extract: editExtract(raw.edit), request: question }),
       ));
     }
+  } else if (actionable && raw.intent === "schedule") {
+    if (!raw.schedule) {
+      say = "What should change? Say the day and time, and whether it is every week or one date.";
+    } else {
+      try {
+        ({ say, proposal: scheduleProposal } = await proposeSchedule({
+          tutorId: input.tutorId,
+          student: context.student,
+          intent: raw.schedule,
+          today,
+        }));
+      } catch (e) {
+        console.error("[copilot] schedule failed:", e);
+        say = "The schedule could not be prepared just now. Nothing was changed. Try again in a minute.";
+      }
+    }
   }
 
   const answer = (say ?? raw.answer).trim();
@@ -291,8 +324,26 @@ export async function answerCopilotTurn(input: {
         messages,
       });
   if (!conversation) throw new CopilotRefused(404, "No such conversation.");
+  if (scheduleProposal) {
+    // Kept on the chat so Confirm applies exactly what was shown; an older
+    // pending change in this chat is set aside by the newer one.
+    const kept = scheduleProposal;
+    await updateCopilotConversation(conversation.id, (current) => ({
+      scheduleProposals: [
+        ...(current.scheduleProposals ?? [])
+          .map((p) => (p.state === "pending" ? { ...p, state: "discarded" as const, decidedAt: kept.createdAt } : p))
+          .slice(-19),
+        kept,
+      ],
+    }));
+  }
 
-  return { conversationId: conversation.id, answer, ...(proposal && { proposal }) };
+  return {
+    conversationId: conversation.id,
+    answer,
+    ...(proposal && { proposal }),
+    ...(scheduleProposal && { scheduleProposal }),
+  };
 }
 
 /** A ready response for the route, without coupling this module to Next. */
@@ -327,6 +378,7 @@ export async function handleCopilotTurn(
     typeof body.conversationId === "string" ? body.conversationId.trim() || undefined : undefined;
   const cardId = typeof body.cardId === "string" ? body.cardId.trim().slice(0, 80) || undefined : undefined;
   const mode = body.mode === "intelligence" ? ("intelligence" as const) : undefined;
+  const today = typeof body.today === "string" ? body.today.slice(0, 10) : undefined;
 
   let conversation = null;
   if (conversationId) {
@@ -378,6 +430,7 @@ export async function handleCopilotTurn(
       conversationId,
       ...(cardId && { cardId }),
       ...(mode && { mode }),
+      ...(today && { today }),
     });
     return {
       status: 200,
@@ -385,6 +438,7 @@ export async function handleCopilotTurn(
         conversationId: result.conversationId,
         answer: result.answer,
         ...(result.proposal && { proposal: result.proposal }),
+        ...(result.scheduleProposal && { scheduleProposal: result.scheduleProposal }),
         ...(result.intelligence && { intelligence: result.intelligence }),
         student: { id: choice.student.id, name: choice.student.name },
       },
