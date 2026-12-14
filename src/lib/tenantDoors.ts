@@ -938,6 +938,7 @@ export const TENANT_DOORS: readonly TenantDoor[] = [
     "planFor",
   ),
   page(`${APP}/(tutor)/resources/page.tsx`, "tutor-own", "tutor-record", "the tutor's own resources", "requireSession"),
+  page(`${APP}/(tutor)/resources/[id]/page.tsx`, "tutor-own", "tutor-record", "one resource, looked at: the owner's or one shared with their agency", "resourceReaderFor"),
   page(`${APP}/(tutor)/student/new/page.tsx`, "tutor-own", "tutor-record", "the add-student form: requireSession", "requireSession"),
   page(`${APP}/(tutor)/student/[id]/page.tsx`, "tutor-own", "tutor-record", "one student: studentFor", "studentFor"),
   page(

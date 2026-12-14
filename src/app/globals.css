@@ -3057,3 +3057,16 @@ a.v2-kid-tile:active { transform: scale(0.97); }
   .v2-fam-head { margin-bottom: var(--space-6); }
 }
 .v2-fam-pill { display: inline-flex; align-items: center; padding: 0.125rem 0.625rem; border-radius: 999px; background: var(--kid-lilac); color: var(--accent); font-size: var(--text-small); font-weight: 700; }
+
+/* FF-007: a teaching resource looked at in the app. */
+.v2-viewer > *, .v2-viewer .stack-sm > * { min-width: 0; }
+.v2-viewer { display: grid; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); outline: none; }
+.v2-viewer.is-full { padding: var(--space-5); overflow: auto; border-radius: 0; }
+.v2-viewer-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); }
+.v2-viewer-zoom { min-width: 3.25rem; text-align: center; font-variant-numeric: tabular-nums; }
+.v2-viewer-stage { overflow: auto; max-height: 78vh; padding: var(--space-3); border-radius: var(--radius); background: var(--sunken); text-align: center; }
+.v2-viewer.is-full .v2-viewer-stage { max-height: none; }
+.v2-viewer-stage canvas { display: inline-block; background: #fff; box-shadow: var(--shadow); }
+.v2-viewer-stage img { display: inline-block; height: auto; }
+.v2-viewer-text { max-height: 78vh; overflow: auto; padding: var(--space-4); border-radius: var(--radius); background: var(--sunken); white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--font-sans); font-size: var(--text-small); line-height: 1.55; text-align: left; }
+.v2-viewer-empty { display: grid; justify-items: start; gap: var(--space-3); padding: var(--space-5); border-radius: var(--radius); background: var(--sunken); }
