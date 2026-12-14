@@ -177,6 +177,9 @@ export function ResourcePicker({
                   if (pages !== (a.pages ?? "")) void save(list.map((x, k) => (k === i ? { ...x, pages: pages || undefined } : x)));
                 }}
               />
+              <a className="btn btn-quiet btn-sm" href={`/resources/${a.id}`} target="_blank" rel="noopener">
+                View
+              </a>
               <button className="btn btn-ghost btn-sm" disabled={busy || building} onClick={() => void save(list.filter((_, k) => k !== i))}>
                 Remove
               </button>

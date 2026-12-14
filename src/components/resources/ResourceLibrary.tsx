@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
@@ -221,9 +222,14 @@ function BookRow({
             <ArchiveButton r={r} />
           </>
         )}
-        <a className="btn btn-ghost btn-sm" href={`/api/resources/${r.id}/file`}>
-          Download
-        </a>
+        <Link className="btn btn-soft btn-sm" href={`/resources/${r.id}`}>
+          View
+        </Link>
+        {(r.sourceKind ?? "file") === "file" && (
+          <a className="btn btn-ghost btn-sm" href={`/api/resources/${r.id}/file`}>
+            Download
+          </a>
+        )}
         {owned && <DeleteButton r={r} />}
         {share && (canShare || canRevoke) && <ShareButton r={r} share={share} shared={Boolean(r.agencyId)} />}
       </div>
@@ -237,6 +243,9 @@ function BookRow({
               <div key={o.id} className="card card-quiet p-3 stack-sm">
                 <ResourceLine r={o} scopeName={scopeName} share={share} owned={o.owned !== false} />
                 <div className="flex flex-wrap gap-2">
+                  <Link className="btn btn-soft btn-sm" href={`/resources/${o.id}`}>
+                    View
+                  </Link>
                   <a className="btn btn-ghost btn-sm" href={`/api/resources/${o.id}/file`}>
                     Download
                   </a>
@@ -302,7 +311,9 @@ function ResourceLine({
   return (
     <span className="min-w-0 block">
       <span className="block font-semibold">
-        {r.title}
+        <Link href={`/resources/${r.id}`} className="hover:underline">
+          {r.title}
+        </Link>
         {r.edition && <span className="t-muted font-normal"> · {r.edition}</span>}
       </span>
       <span className="block t-small t-muted">
