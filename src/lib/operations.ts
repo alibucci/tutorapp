@@ -1,4 +1,5 @@
 import { assignmentOf } from "./assignment";
+import { attendanceHolds } from "./attendance";
 import { homeworkDone, sendsItself } from "./homework";
 import { tabHref } from "./studentPage";
 import type { Lesson, ParentReport, Student } from "./types";
@@ -236,7 +237,7 @@ export function lessonOperation(
   // Founder decision (14 Dec 2026): a child marked absent on the group
   // lesson it was split from - homework is held for the tutor to assign by
   // hand, whatever the debrief or summary say, until it is actually sent.
-  if (lesson.attendanceHeld && !lesson.homework?.sentAt) {
+  if (attendanceHolds(lesson) && !lesson.homework?.sentAt) {
     return {
       id: `lesson:${lesson.id}`,
       action: "open",

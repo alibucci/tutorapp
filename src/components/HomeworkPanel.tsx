@@ -9,6 +9,7 @@ import { ExerciseEditor } from "@/components/ExerciseEditor";
 import { SendToAnother } from "@/components/SendToAnother";
 import { editableKind } from "@/lib/exerciseEdit";
 import { assignmentOf, assignmentTag } from "@/lib/assignment";
+import { attendanceHolds } from "@/lib/attendance";
 import { autoEligible, homeworkBehindSummary, homeworkDone, resultForGame, resultScore, sendsItself, unassessed } from "@/lib/homework";
 import { ADJECTIVES_TASK, HOMEWORK_TASKS, type EarlierAttempt, type EnglishKind, type Exercise, type ExerciseResult, type Lesson } from "@/lib/types";
 
@@ -113,7 +114,7 @@ export function HomeworkPanel({
   // Founder decision (14 Dec 2026): this child was marked absent on the
   // group lesson it was split from - nothing builds or sends itself, the
   // tutor assigns it by hand (see group/split/route.ts).
-  const held = Boolean(lesson.attendanceHeld) && !sent;
+  const held = attendanceHolds(lesson) && !sent;
   // Homework goes out by itself - not a Bible story, which the tutor checks
   // and sends. Once the tutor takes it back, sending it is theirs again.
   const waiting = sendsItself(lesson) && !sent && !finished && !takenBack && !held;
@@ -159,13 +160,14 @@ export function HomeworkPanel({
   }
 
   /** Join the server's own run (or start one): summary, games, send. */
-  async function sendByItself() {
+  async function sendByItself(release = false) {
     setSeconds(0);
     setBusy("auto");
     setError(null);
     const result = await api(
       `/api/lessons/${lesson.id}/homework/auto`,
-      { method: "POST" },
+      // release: the tutor's own Assign on a child held as absent.
+      release ? { method: "POST", json: { release: true } } : { method: "POST" },
       "Could not make the homework. Try again.",
     );
     setBusy(null);
@@ -369,7 +371,7 @@ export function HomeworkPanel({
               <p className="t-small t-muted">
                 {studentName} was marked absent, so nothing was built or sent on its own.
               </p>
-              <button onClick={() => void sendByItself()} disabled={busy !== null} className="btn btn-primary btn-block">
+              <button onClick={() => void sendByItself(true)} disabled={busy !== null} className="btn btn-primary btn-block">
                 {busy === "auto" ? `Building… ${seconds}s` : `Assign ${studentName}'s homework`}
               </button>
             </div>

@@ -200,10 +200,13 @@ export type Lesson = {
    * 2026): this child was marked `absent` on the group lesson, so homework
    * is not built or sent by itself - nothing is fabricated from a lesson the
    * child was not at. The tutor assigns it by hand from the review page
-   * (HomeworkPanel), which runs the same pipeline on demand. Left in place
-   * once set; irrelevant after `homework.sentAt`.
+   * (HomeworkPanel), which runs the same pipeline on demand. The hold stays
+   * on the record once the tutor lifts it (`releasedAt`), as evidence that
+   * the child was marked absent; a later attendance correction to anything
+   * but absent removes it, and marking absent after the split adds it, while
+   * the homework is still unsent. Irrelevant after `homework.sentAt`.
    */
-  attendanceHeld?: { at: string };
+  attendanceHeld?: { at: string; releasedAt?: string };
   /** The tutor's names and archiving for this lesson's materials, by material (UI/UX V2). */
   materialMeta?: Partial<Record<LessonMaterial, MaterialMeta>>;
   /** Taught from this card of a lesson plan; `storyId` for a Bible story, `characterId` for a Character Development card. */

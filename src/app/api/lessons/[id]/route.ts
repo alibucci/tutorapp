@@ -1,6 +1,7 @@
 import { LIMIT, readJson } from "@/lib/http";
 import { NextResponse } from "next/server";
 import { cleanAttendance } from "@/lib/attendance";
+import { syncAttendanceHolds } from "@/lib/attendanceSync";
 import { lessonFor } from "@/lib/access";
 import { autoHomeworkAfter } from "@/lib/autoHomework";
 import { deleteLessonForever } from "@/lib/deleteRun";
@@ -149,6 +150,13 @@ export async function PATCH(request: Request, { params }: Params) {
   // themselves, whether or not the tutor opens the review page. Autosaves of
   // the spoken debrief carry only its transcript, so they do not start this.
   if (lesson && patch.debrief?.length) autoHomeworkAfter(id);
+  // Attendance corrected after the children's own lessons were made: their
+  // absence holds follow it, and a child no longer absent gets homework the
+  // usual way.
+  if (lesson && patch.attendance) {
+    const released = await syncAttendanceHolds(lesson);
+    if (released.length) autoHomeworkAfter(...released);
+  }
   return NextResponse.json(lesson);
 }
 
