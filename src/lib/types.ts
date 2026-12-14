@@ -809,14 +809,38 @@ export type Student = {
 };
 
 /** One usual lesson: 0 Sunday to 6 Saturday, and "HH:MM" on the tutor's clock. */
-export type LessonSlot = { day: number; time: string };
+/** `minutes`: this slot's own length, when it differs from the usual one (FF-005). */
+export type LessonSlot = { day: number; time: string; minutes?: number };
+
+/** One usual lesson that does not happen on this date ("YYYY-MM-DD", the tutor's clock). */
+export type ScheduleCancel = { date: string; time: string };
+
+/**
+ * A lesson on this date only, outside the weekly pattern - or the new place
+ * of a usual one moved (`movedFrom`, which is also in `cancelled`).
+ */
+export type ScheduleExtra = { date: string; time: string; minutes: number; movedFrom?: ScheduleCancel };
 
 /** A learner's or a group's usual lessons (lessonTimes.ts). */
 export type LessonTimes = {
-  /** Sorted Monday first, then by time; one day may hold more than one. */
+  /**
+   * Sorted Monday first, then by time; one day may hold more than one. May
+   * be empty for a flexible schedule with dated lessons only (FF-005).
+   */
   slots: LessonSlot[];
-  /** How long a lesson lasts, in minutes. */
+  /** How long a lesson usually lasts, in minutes; a slot may say otherwise. */
   minutes: number;
+  /**
+   * Lessons a week the tutor plans, when the week has no fixed pattern:
+   * a plan, never a booking - nothing shows on a day from it (FF-005).
+   */
+  perWeek?: number;
+  /** Usual lessons that do not happen on one date (FF-005). */
+  cancelled?: ScheduleCancel[];
+  /** Lessons on one date only (FF-005). */
+  extra?: ScheduleExtra[];
+  /** A new weekly pattern from a date on; before it, `slots` still hold (FF-005). */
+  next?: { from: string; slots: LessonSlot[]; minutes: number };
   updatedAt: string;
 };
 
@@ -1571,6 +1595,32 @@ export type CopilotConversation = {
    * brought back. Deleting a chat removes the record instead.
    */
   archivedAt?: string;
+  /** Schedule changes the copilot prepared in this chat, and what the tutor decided (FF-001). */
+  scheduleProposals?: CopilotScheduleProposal[];
+};
+
+/**
+ * A change to one student's or group's lessons that the copilot prepared
+ * and the tutor must confirm (FF-001). Nothing is saved until they do. `ops`
+ * are scheduleOps.ts ScheduleOps, checked again when applied; `base` is the
+ * schedule's updatedAt they were prepared against (null: none set), so a
+ * schedule changed since is never overwritten by an old preview.
+ */
+export type CopilotScheduleProposal = {
+  id: string;
+  target: { kind: "student" | "group"; id: string };
+  name: string;
+  ops: unknown[];
+  /** What will change, line by line, as the tutor read it. */
+  lines: string[];
+  /** Clashes with the tutor's other lessons, already worded. */
+  conflicts: string[];
+  base: string | null;
+  /** The day the change was prepared on, on the tutor's clock. */
+  today: string;
+  state: "pending" | "applied" | "discarded";
+  createdAt: string;
+  decidedAt?: string;
 };
 
 // ---------------------------------------------------------------------------

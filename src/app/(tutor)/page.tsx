@@ -88,17 +88,19 @@ export default async function Home() {
       name: student.name,
       href: `/student/${student.id}`,
       lessons: usualLessons(student),
+      ...(student.lessonTimes && { times: student.lessonTimes }),
       meta: [student.profile?.level, styleFor(student).name].filter(Boolean).join(" · "),
       status: statusFor(latest.get(student.id)),
     })),
     // Saved groups are part of plans: only where that is open to the tutor.
     ...(plans ? savedGroups : [])
-      .filter((g) => !g.archivedAt && g.lessonTimes?.slots.length)
+      .filter((g) => !g.archivedAt && g.lessonTimes)
       .map((g) => ({
         id: g.id,
         name: g.name,
         href: "/groups",
         lessons: usualLessons(g),
+        times: g.lessonTimes,
         meta: `Group · ${g.studentIds.filter((id) => names.has(id)).length} children`,
       })),
   ];

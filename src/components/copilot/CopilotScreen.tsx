@@ -94,6 +94,8 @@ export async function CopilotScreen({
   // A proposal the copilot prepared and the tutor has not decided on yet.
   const pending = plan ? pendingCopilotProposal(plan) : undefined;
   const draft = pending ? proposalView(pending) : undefined;
+  // A schedule change this chat prepared and the tutor has not decided on (FF-001).
+  const pendingSchedule = selected?.scheduleProposals?.findLast((p) => p.state === "pending");
 
   // F07-T04: the evidence panel is built from records only, with no model call
   // and nothing stored. It needs both pilots: the copilot's and learning's.
@@ -137,6 +139,7 @@ export async function CopilotScreen({
       {...(actionable && lessonId && { lessonId })}
       actionable={actionable}
       {...(draft && { initialProposal: draft })}
+      {...(pendingSchedule && { initialSchedule: pendingSchedule })}
       {...(ask && { initialQuestion: ask })}
       {...(intelligence && { intelligence })}
       intelligenceOpen={intelligenceOpen}

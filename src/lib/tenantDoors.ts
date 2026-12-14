@@ -298,9 +298,11 @@ export const TENANT_DOORS: readonly TenantDoor[] = [
   // --- API routes: tutor-own -------------------------------------------------
   route(`${APP}/api/copilot/route.ts`, ["POST"], ["tutor-own"], "tutor-record", "handleCopilotTurn resolves the child from the tutor's own roster", "handleCopilotTurn"),
   route(`${APP}/api/copilot/conversations/[id]/route.ts`, ["PATCH", "DELETE"], ["tutor-own"], "tutor-record", "a chat is changed only by the tutor who owns it, on a Copilot open to them", "manageCopilotConversation"),
+  route(`${APP}/api/copilot/schedule/route.ts`, ["POST"], ["tutor-own"], "tutor-record", "a schedule change stored on the tutor's own chat; changeSchedule re-checks the student or group is theirs", "decideScheduleProposal"),
   route(`${APP}/api/copilot/proposal/route.ts`, ["POST"], ["tutor-own"], "tutor-record", "a stored proposal: approval.ts re-checks the plan, student and both pilots", "applyCopilotProposal"),
   route(`${APP}/api/groups/route.ts`, ["GET", "POST"], ["tutor-own"], "tutor-record", "the tutor's own saved groups", "getSession"),
   route(`${APP}/api/groups/[id]/route.ts`, ["GET", "PATCH"], ["tutor-own"], "tutor-record", "one saved group: groupFor", "groupFor"),
+  route(`${APP}/api/schedule/route.ts`, ["POST"], ["tutor-own"], "tutor-record", "one student's or group's lessons: studentFor / groupFor, then changeSchedule re-checks the owner", "studentFor"),
   route(`${APP}/api/lessons/route.ts`, ["GET", "POST"], ["tutor-own"], "tutor-record", "lessons of the tutor's own students: studentFor and listStudents(session.id)", "studentFor"),
   route(
     `${APP}/api/lessons/[id]/route.ts`,
