@@ -2964,3 +2964,96 @@ textarea.field { line-height: var(--leading-normal); }
   .v2-stufilter-list label:hover { background: var(--sunken); }
   .v2-stufilter-chip:hover { background: color-mix(in oklab, var(--accent-soft) 80%, var(--accent)); }
 }
+
+/* ===========================================================================
+   UI/UX V2 — the family's pages (prototypes 22 Quest, 24 Parent, 25 Family)
+   ---------------------------------------------------------------------------
+   The tutor's lavender and purple on a warm cream page, round headings.
+   Scoped to .ui-fam, which only the family and private-link layouts set.
+   =========================================================================== */
+.ui-fam {
+  --background: #fbf7f2;
+  --surface: #ffffff;
+  --sunken: #f4efe8;
+  --border: #efe9e0;
+  --border-strong: #e2dacd;
+  --foreground: #211d33;
+  --muted: #5e5873;
+  --accent: #6d4fd8;
+  --accent-hover: #5a3dc2;
+  --accent-soft: #efebfd;
+  --kid-yellow: #fde7ad;
+  --kid-lilac: #e2d9ff;
+  --kid-pink: #fcd7d2;
+  --kid-green: #d8f0dd;
+  --radius: 0.875rem;
+  --radius-lg: 1.125rem;
+  --radius-xl: 1.5rem;
+  --shadow: 0 1px 3px rgb(48 32 110 / 0.06), 0 12px 32px -16px rgb(48 32 110 / 0.18);
+  --shadow-clay: 0 2px 0 rgb(48 32 110 / 0.06), 0 14px 28px -14px rgb(48 32 110 / 0.28), inset 0 -4px 0 rgb(48 32 110 / 0.06);
+  background: var(--background);
+  color: var(--foreground);
+  min-height: 100vh;
+}
+.ui-fam .t-display, .ui-fam .t-title, .ui-fam .v2-fam-lead, .ui-fam .v2-fam-fact b, .ui-fam .v2-kid-hi, .ui-fam .v2-kid-tile {
+  font-family: var(--font-kid), var(--font-sans);
+}
+.v2-fam-wrap { max-width: 44rem; margin-inline: auto; padding: var(--space-5) var(--space-5) 3rem; }
+.v2-fam-wrap:has(.v2-kid-hero) { max-width: 60rem; }
+.v2-fam-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-8); }
+.v2-fam-head img { height: 2.25rem; width: auto; }
+.v2-fam-tabs { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: rgb(255 255 255 / 0.85); border: 1px solid var(--border); }
+.v2-fam-tabs a { padding: 0.375rem 1rem; border-radius: 999px; font-size: var(--text-small); font-weight: 700; color: var(--muted); white-space: nowrap; }
+.v2-fam-tabs a[aria-current="page"] { background: var(--accent); color: #fff; }
+.v2-fam-tabs a:not([aria-current="page"]):hover { color: var(--foreground); background: var(--sunken); }
+.v2-fam-me { display: grid; place-items: center; height: 2.5rem; width: 2.5rem; border-radius: 999px; background: var(--kid-lilac); color: var(--accent); font-weight: 700; }
+.v2-fam-me:hover { box-shadow: var(--ring, 0 0 0 2px var(--accent)); }
+.v2-fam-lead { font-size: 1.625rem; line-height: 1.3; font-weight: 800; letter-spacing: -0.01em; }
+.v2-fam-signed { display: flex; align-items: center; gap: var(--space-2); margin-top: var(--space-4); font-size: var(--text-small); color: var(--muted); }
+.v2-fam-signed .v2-fam-initial { display: grid; place-items: center; height: 1.75rem; width: 1.75rem; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: var(--text-caption); font-weight: 700; }
+.v2-fam-wins { background: #fff4d6; border-color: #f7e6b8; }
+.v2-fam-list { margin: var(--space-2) 0 0; padding: 0; list-style: none; }
+.v2-fam-list li { display: flex; gap: var(--space-3); padding: var(--space-2) 0; line-height: 1.45; }
+.v2-fam-list li > span:first-child { flex-shrink: 0; width: 1.5rem; text-align: center; }
+.v2-fam-home { background: var(--accent-soft); border-color: color-mix(in oklab, var(--accent) 25%, var(--border)); box-shadow: var(--shadow); }
+.v2-fam-home ol { margin: var(--space-4) 0 0; padding: 0; list-style: none; }
+.v2-fam-home li { display: flex; gap: var(--space-3); align-items: flex-start; line-height: 1.45; }
+.v2-fam-home li + li { margin-top: var(--space-4); }
+.v2-fam-home .badge { background: var(--accent); color: #fff; }
+.v2-fam-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
+.v2-fam-fact { padding: var(--space-4); border-radius: var(--radius-lg); background: var(--surface); border: 1px solid var(--border); }
+.v2-fam-fact b { display: block; margin-top: var(--space-1); font-size: 1.25rem; font-weight: 800; line-height: 1.2; }
+.v2-fam-rows { border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+.v2-fam-rows > div { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-4); }
+.v2-fam-rows > div + div { border-top: 1px solid var(--border); }
+/* The child's home (prototype 22). */
+.v2-kid-hero { position: relative; display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-4); }
+.v2-kid-hero img { height: 9rem; width: auto; margin-bottom: -1.75rem; position: relative; z-index: 1; filter: drop-shadow(0 14px 20px rgb(48 32 110 / 0.2)); }
+.v2-kid-hi { font-size: 2.5rem; font-weight: 900; letter-spacing: -0.01em; line-height: 1.1; }
+.v2-kid-board { background: rgb(255 255 255 / 0.65); border: 1px solid var(--border); border-radius: var(--radius-xl); padding: var(--space-5); box-shadow: var(--shadow); }
+.v2-kid-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); }
+.v2-kid-tile { position: relative; display: flex; flex-direction: column; justify-content: space-between; min-height: 9rem; padding: var(--space-5); border-radius: var(--radius-xl); box-shadow: var(--shadow-clay); font-weight: 900; font-size: 1.375rem; line-height: 1.1; color: var(--foreground); transition: transform 120ms ease-out; }
+a.v2-kid-tile:hover { transform: translateY(-2px); }
+a.v2-kid-tile:active { transform: scale(0.97); }
+.v2-kid-tile small { display: block; margin-top: var(--space-1); font-size: 1rem; font-weight: 700; color: color-mix(in oklab, var(--foreground) 70%, transparent); }
+.v2-kid-tile .v2-kid-emoji { font-size: 2.5rem; line-height: 1; align-self: flex-end; }
+.v2-kid-tile .v2-kid-count { position: absolute; top: var(--space-4); right: var(--space-4); display: grid; place-items: center; min-width: 1.75rem; height: 1.75rem; padding: 0 0.4rem; border-radius: 999px; background: #e5484d; color: #fff; font-size: 0.875rem; font-weight: 800; }
+.v2-kid-yellow { background: var(--kid-yellow); }
+.v2-kid-lilac { background: var(--kid-lilac); }
+.v2-kid-pink { background: var(--kid-pink); }
+.v2-kid-next { display: flex; align-items: center; gap: var(--space-4); margin-top: var(--space-4); padding: var(--space-4); border-radius: var(--radius-lg); background: var(--surface); border: 1px solid var(--border); }
+.v2-kid-next > div { flex: 1; min-width: 0; }
+.v2-kid-next .btn { font-size: 1.125rem; padding-inline: var(--space-6); border-radius: 999px; }
+.v2-kid-note { padding: var(--space-5); border-radius: var(--radius-lg); background: var(--surface); border: 1px solid var(--border); }
+.v2-kid-note blockquote { margin: var(--space-3) 0 0; font-size: 1.125rem; font-weight: 600; line-height: 1.4; }
+@media (max-width: 720px) {
+  .v2-fam-facts { grid-template-columns: minmax(0, 1fr); }
+  .v2-fam-lead { font-size: 1.375rem; }
+  .v2-kid-tiles { grid-template-columns: minmax(0, 1fr); }
+  .v2-kid-tile { min-height: 6.5rem; flex-direction: row; align-items: center; }
+  .v2-kid-hi { font-size: 2rem; }
+  .v2-kid-hero img { height: 6rem; margin-bottom: -1rem; }
+  .v2-kid-next { flex-wrap: wrap; }
+  .v2-fam-head { margin-bottom: var(--space-6); }
+}
+.v2-fam-pill { display: inline-flex; align-items: center; padding: 0.125rem 0.625rem; border-radius: 999px; background: var(--kid-lilac); color: var(--accent); font-size: var(--text-small); font-weight: 700; }

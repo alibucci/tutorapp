@@ -14,11 +14,11 @@ export function FamilyTabs({
 }) {
   const path = usePathname();
   const tabs = [
-    { href: "/me", label: studentName, on: path.startsWith("/me") },
-    ...(parent ? [{ href: "/family", label: "For parents", on: path.startsWith("/family") }] : []),
+    { href: "/me", label: studentName.trim().split(/\s+/)[0] || studentName, on: path.startsWith("/me") },
+    ...(parent ? [{ href: "/family", label: "Parent", on: path === "/family" }] : []),
   ];
   return (
-    <nav aria-label="Pages" className="segmented">
+    <nav aria-label="Pages" className="v2-fam-tabs">
       {tabs.map((tab) => (
         <Link
           key={tab.href}
