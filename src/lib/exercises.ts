@@ -221,7 +221,7 @@ type Parsed = {
  * three games, word for word as it was. It works; the others are built around
  * it rather than replacing it.
  */
-const KID_SCHOOL = `You build three small practice games for one child, from the
+export const KID_SCHOOL = `You build three small practice games for one child, from the
 mistakes they made in today's English lesson. The child plays them alone, at
 home, with no adult to explain anything - so every word on the screen has to
 make sense to them on its own.
@@ -363,31 +363,40 @@ Rules for everything you write:
 - British or American spelling, consistently, matching the lesson.`;
 
 /**
- * When the tutor's debrief already names the one thing to practise, that line
- * has to beat the prompts' wider defaults ("practise the idea through many
- * different words", "vocabulary from the lesson"). Added only when there is
- * such a line, so a lesson without one gets exactly the prompt it always had
- * (F11-T02).
+ * What the tutor themselves asked to be drilled: a focus they edited on the
+ * homework panel, or their own answer to "What should happen next lesson?".
+ * The summary's own homeworkFocus is NOT this (F11-T02 correction, 14 Dec
+ * 2026, Option B/PR #38) - the model writes one for nearly every lesson,
+ * with example words in it, so gating narrowing on it over-narrowed almost
+ * every homework; it stays guidance only, in the "tutor wants them to
+ * practise" background line.
  */
-export const HOMEWORK_FOCUS_RULES = `THE TUTOR HAS ALREADY NAMED WHAT TO PRACTISE. The learner note below has a line
-in the tutor's own words - "The tutor wants them to practise: ...". That line is what today's
-homework is about, and it beats the defaults above wherever they disagree:
-- It beats "many different words". Drill the words and forms it names in every round, even
-  when that is only two or three words; vary the sentences, people and places around them
-  instead. Do not add other verbs or vocabulary just to make the answers look varied.
-- It beats "vocabulary from the lesson". The lesson covered more than this; words the focus
-  line does not name stay out of what the learner must choose or produce, however well the
-  lesson taught them.
-- It beats TOPIC WORDS' "words from the lesson": that game's words come from the focus too.
-If the line names only an idea and no words, keep to that idea and the words the lesson
-actually used for it, and do not wander into the rest of the topic.
-Everything the learner must answer with comes from the focus line. The lesson's covered and
-struggles notes are background - they show where it came from, not permission to widen it.
-This is practice of what the tutor named, never new material: nothing from a later lesson or
-a textbook list, and no word treated as taught just because it shares the pattern.`;
+export function tutorNamedFocus(lesson: Pick<Lesson, "homework" | "summary" | "debrief">): string {
+  const edited = lesson.homework?.focus?.trim() ?? "";
+  if (edited && edited !== (lesson.summary?.homeworkFocus ?? "").trim()) return edited;
+  return lesson.debrief
+    .filter((a) => a.promptId === "next")
+    .map((a) => a.text.trim())
+    .filter(Boolean)
+    .join(" ");
+}
+
+/**
+ * Added to the prompt only when the tutor named the thing to drill. It
+ * narrows the words, never the mistakes the tutor asked to see again.
+ */
+export const NAMED_FOCUS_RULES = `The tutor asked for exactly one thing to practise (the "The tutor asked for
+exactly" line). That IS the one mistake: use only the words and sentences it
+names, not other vocabulary the lesson also taught. Vary the sentences around
+those words, not the words themselves - this replaces the "many different
+words" and "vocabulary from the lesson" rules above. TOPIC WORDS tasks take
+words from that named thing, not the whole topic list.
+EXCEPTION: mistakes from earlier homework that the tutor asked to see again
+(the "Mistakes from their earlier homework" block) still get their own rounds,
+as that block says. The named focus never replaces them.`;
 
 /** The prompt for any learner and any mix of tasks. */
-function systemFor(formats: EnglishKind[], child: boolean): string {
+export function systemFor(formats: EnglishKind[], child: boolean): string {
   const n = formats.length === 2 ? "two" : formats.length === 3 ? "three" : String(formats.length);
   const intro = child
     ? `You build ${n} small practice tasks for one child, from the mistakes they made
@@ -586,7 +595,7 @@ export async function interestsOf(student: Student): Promise<string> {
  * taught from a plan also says which of the plan it reached: the summary
  * stays the source of truth, the plan only keeps out what was never taught.
  */
-function describeLesson(
+export function describeLesson(
   lesson: Lesson,
   student: Student,
   interests: string,
@@ -599,6 +608,7 @@ function describeLesson(
     .map((k) => `- ${k.topic}: ${k.note}`)
     .join("\n");
   const preferences = describePreferences(student.profile);
+  const named = tutorNamedFocus(lesson);
 
   return [
     describeLearner(student.name, student.profile, interests),
@@ -616,6 +626,7 @@ function describeLesson(
     "",
     `Topics covered: ${s?.covered.join(", ") || "general English"}`,
     s?.homeworkFocus ? `The tutor wants them to practise: ${s.homeworkFocus}` : "",
+    named ? `\nThe tutor asked for exactly: ${named}` : "",
     context ? `\n${describeLessonContext(context)}` : "",
     weak ? `\nStill weak from earlier lessons:\n${weak}` : "",
     redo.length ? `\n${describeRedo(redo)}` : "",
@@ -705,14 +716,14 @@ export async function buildExercisesChecked(
   const context = practice ? null : await lessonContext(lesson);
   // The rules for the programme and the plan go in only when there is one to
   // follow: a learner with neither gets exactly the prompt they always had.
-  // The same for a debrief that named what to practise (F11-T02): with no
-  // focus line, the prompt stays the one it was before this rule existed.
-  const focus = practice ? "" : lesson.summary?.homeworkFocus?.trim() ?? "";
+  // The same for a focus the tutor actually named (F11-T02, Option B): with
+  // nothing named, the prompt stays the one it was before this rule existed.
+  const focus = practice ? "" : tutorNamedFocus(lesson);
   const rules = [
     describePreferences(student.profile) ? PREFERENCE_RULES : "",
     context ? LESSON_CONTEXT_RULES : "",
     practice ? PER_GAME_RULES : "",
-    focus ? HOMEWORK_FOCUS_RULES : "",
+    focus ? NAMED_FOCUS_RULES : "",
   ].filter(Boolean);
   const base = practice ? systemForPractice(formats, child) : usual ? KID_SCHOOL : systemFor(formats, child);
 
