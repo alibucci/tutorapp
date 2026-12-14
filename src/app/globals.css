@@ -3129,3 +3129,8 @@ a.v2-kid-tile:active { transform: scale(0.97); }
 .v2-plan-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .v2-group-mats { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); }
 .v2-group-mat { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+
+/* CheerPlay pilot (E3): the parent's trial and payment card. */
+.v2-bill-info { background: var(--accent-soft); border-color: color-mix(in oklab, var(--accent) 25%, var(--border)); }
+.v2-bill-warn { background: var(--warn-soft); border-color: color-mix(in oklab, var(--warn) 30%, var(--border)); }
+.v2-bill-id { user-select: all; }

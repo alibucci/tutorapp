@@ -10,5 +10,8 @@ export async function register() {
     // Does nothing unless TRANSCRIPT_RETENTION_DAYS is set (retention.ts).
     const { startRetention } = await import("./lib/retentionRun");
     startRetention();
+    // Does nothing unless PILOT_BILLING is on (billing.ts): the Day 11 emails.
+    const { startBillingTicker } = await import("./lib/billingService");
+    startBillingTicker();
   }
 }

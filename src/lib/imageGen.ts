@@ -1,3 +1,4 @@
+import { assertPaidWorkAllowed } from "./billingGuard";
 import { recordUsage } from "./usage";
 
 /**
@@ -149,6 +150,7 @@ async function download(url: string): Promise<DrawnImage | null> {
 /** Draw `count` pictures of one scene. Takes from ten seconds to a minute or two. */
 export async function drawPictures(prompt: string, count: number): Promise<DrawnImage[]> {
   if (!canDrawPictures()) throw new PictureError("Picture drawing is not set up on this server.");
+  await assertPaidWorkAllowed();
   const deadline = Date.now() + 180_000;
   // Drawn is what is paid for, whether or not the download then works; a
   // refused or failed task draws nothing.

@@ -1,3 +1,4 @@
+import { FamilyBillingCard } from "@/components/billing/FamilyBillingCard";
 import { gameScore, homeworkDone, homeworkImageUrl, progressByTopic, resultScore } from "@/lib/homework";
 import { forFamily, forFamilyLesson } from "@/lib/familyView";
 import {
@@ -122,6 +123,9 @@ export async function ParentHome({
           )}
         </h1>
       </header>
+
+      {/* E3: the pilot's trial and payment card; nothing for a learner not in it. */}
+      <FamilyBillingCard studentId={record.id} />
 
       {!latest ? (
         <p className={homework.length ? "t-small t-muted" : "empty"}>

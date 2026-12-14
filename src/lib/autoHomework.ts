@@ -1,4 +1,5 @@
 import { after } from "next/server";
+import { trialFromLesson } from "./billingService";
 import { backgroundRecordOpen } from "./agency";
 import { attendanceHolds } from "./attendance";
 import { cardById as characterCardById, characterComprehensionExercises, characterGoal, characterReflectionRead } from "./character";
@@ -113,6 +114,9 @@ async function writeSummary(id: string, lesson: Lesson, student: Student): Promi
           },
     );
     if (saved) await recordCovered(saved, summary.covered).catch(() => {});
+    // E1: the first genuine processed lesson of an enrolled learner starts
+    // their free trial. Never fails the summary.
+    if (saved) await trialFromLesson(saved, student).catch((e) => console.error("[billing]", e));
     // What the summary heard about the learner, as suggestions for the tutor.
     // After the save and never failing it: homework does not wait on these.
     if (saved) await raiseFromLesson(saved, profileSignals).catch((e) => console.error("[suggestions]", e));

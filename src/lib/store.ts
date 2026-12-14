@@ -17,6 +17,7 @@ import type { Resource, ResourceText } from "./types";
 import type { CardRevisions } from "./slideRevisions";
 import type { LiveSession } from "./liveSession";
 import type { SupportMessage } from "./support";
+import type { BillingRecord } from "./billing";
 
 /**
  * File-backed store. One JSON file per record, plus homework pictures.
@@ -37,6 +38,8 @@ const AGENCY_DIR = path.join(DATA_DIR, "agencies");
 const AUDIT_DIR = path.join(DATA_DIR, "audit");
 const LIVE_SESSION_DIR = path.join(DATA_DIR, "live-sessions");
 const SUPPORT_DIR = path.join(DATA_DIR, "support");
+/** The CheerPlay pilot's commercial records (billing.ts): one per enrolled learner. */
+const BILLING_DIR = path.join(DATA_DIR, "billing");
 /** Profile photos (FF-003, FF-014): private, served only through their route. */
 const AVATAR_DIR = path.join(DATA_DIR, "avatars");
 
@@ -441,6 +444,73 @@ export async function updateAgency(id: string, change: Change<Agency>): Promise<
 export async function listAgencies(): Promise<Agency[]> {
   const agencies = await readAll<Agency>(AGENCY_DIR);
   return agencies.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+// --- pilot billing (E1-E5) ----------------------------------------------------
+
+/**
+ * Enrol a learner: written only if they have no record yet, under the
+ * record's lock, so two operators enrolling at once make one record.
+ */
+export async function createBilling(record: BillingRecord): Promise<BillingRecord | null> {
+  const file = recordPath(BILLING_DIR, record.id);
+  if (!file) return null;
+  await fs.mkdir(BILLING_DIR, { recursive: true });
+  return withLock(file, async () => {
+    if (await readJson<BillingRecord>(file)) return null;
+    await writeJson(file, record);
+    return record;
+  });
+}
+
+export async function getBilling(studentId: string): Promise<BillingRecord | null> {
+  return readJson<BillingRecord>(recordPath(BILLING_DIR, studentId));
+}
+
+export async function updateBilling(studentId: string, change: Change<BillingRecord>): Promise<BillingRecord | null> {
+  return updateRecord<BillingRecord>(BILLING_DIR, studentId, change);
+}
+
+export async function listBilling(): Promise<BillingRecord[]> {
+  try {
+    await fs.access(BILLING_DIR);
+  } catch {
+    return [];
+  }
+  return readAll<BillingRecord>(BILLING_DIR);
+}
+
+/**
+ * An append-only line per commercial event: enrolment, trial start, payment,
+ * refund, pause, restore, referral change, notice. Ids, amounts, references
+ * and the actor only - never a child's or parent's name. Old lines are never
+ * rewritten; a correction is a new line.
+ */
+export async function logBillingEvent(entry: {
+  event: string;
+  studentId: string;
+  by: string;
+  [field: string]: string | number | boolean | undefined;
+}): Promise<void> {
+  await fs.mkdir(AUDIT_DIR, { recursive: true });
+  await fs.appendFile(path.join(AUDIT_DIR, "billing.jsonl"), `${JSON.stringify({ at: new Date().toISOString(), ...entry })}\n`);
+}
+
+/** The billing log, newest first, for one learner or all. */
+export async function readBillingEvents(studentId?: string): Promise<Record<string, unknown>[]> {
+  const text = await fs.readFile(path.join(AUDIT_DIR, "billing.jsonl"), "utf8").catch(() => "");
+  const rows = text
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => {
+      try {
+        return JSON.parse(line) as Record<string, unknown>;
+      } catch {
+        return null;
+      }
+    })
+    .filter((r): r is Record<string, unknown> => Boolean(r) && (!studentId || r!.studentId === studentId));
+  return rows.reverse();
 }
 
 // --- students --------------------------------------------------------------

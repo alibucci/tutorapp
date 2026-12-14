@@ -4,6 +4,7 @@ import { faceOf } from "@/lib/avatarLook";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ArchiveStudent } from "@/components/ArchiveStudent";
+import { TutorBillingNote } from "@/components/billing/TutorBillingNote";
 import { GameStylePicker } from "@/components/GameStylePicker";
 import { ClassicOverview } from "@/components/student/ClassicOverview";
 import { MaterialsTab } from "@/components/student/MaterialsTab";
@@ -155,6 +156,8 @@ export default async function StudentPage({
           </div>
           {archived && <ArchiveStudent studentId={student.id} studentName={student.name} archived />}
         </header>
+        {/* E2: a pilot learner's trial, for the tutor; nothing for anyone else. */}
+        {!archived && <TutorBillingNote studentId={student.id} />}
         {tab === "settings" ? (
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="t-title">Settings</h2>
