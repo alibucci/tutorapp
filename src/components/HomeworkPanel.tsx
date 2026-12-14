@@ -9,7 +9,7 @@ import { ExerciseEditor } from "@/components/ExerciseEditor";
 import { SendToAnother } from "@/components/SendToAnother";
 import { editableKind } from "@/lib/exerciseEdit";
 import { assignmentOf, assignmentTag } from "@/lib/assignment";
-import { autoEligible, homeworkDone, resultForGame, resultScore, sendsItself, unassessed } from "@/lib/homework";
+import { autoEligible, homeworkBehindSummary, homeworkDone, resultForGame, resultScore, sendsItself, unassessed } from "@/lib/homework";
 import { ADJECTIVES_TASK, HOMEWORK_TASKS, type EarlierAttempt, type EnglishKind, type Exercise, type ExerciseResult, type Lesson } from "@/lib/types";
 
 /** Longest side of a stored picture. Plenty for a phone screen. */
@@ -106,6 +106,10 @@ export function HomeworkPanel({
     .reduce((n, r) => n + (r.rounds ?? []).filter((x) => !x.right && !unassessed(r.kind, x)).length, 0);
   const [seconds, setSeconds] = useState(0);
   const takenBack = Boolean(homework?.takenBackAt);
+  // Sent from a summary the tutor has since rewritten (debrief edited,
+  // regenerated): the pipeline never rebuilds sent homework by itself, so
+  // say so rather than leaving it silently out of date.
+  const behindSummary = Boolean(homework?.sentAt) && !takenBack && homeworkBehindSummary(lesson);
   // Homework goes out by itself - not a Bible story, which the tutor checks
   // and sends. Once the tutor takes it back, sending it is theirs again.
   const waiting = sendsItself(lesson) && !sent && !finished && !takenBack;
@@ -268,6 +272,11 @@ export function HomeworkPanel({
       {tag.error && !building && busy !== "auto" && (
         <p className="note note-warn">
           It did not go out by itself: {tag.error}
+        </p>
+      )}
+      {behindSummary && (
+        <p className="note note-warn">
+          You changed the summary after this was sent. Take it back to build it again from your changes.
         </p>
       )}
 
