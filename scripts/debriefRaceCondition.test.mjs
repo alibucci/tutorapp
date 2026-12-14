@@ -48,6 +48,8 @@ const { summaryBehindDebrief } = await import("../src/lib/debrief.ts");
 let modelCalls = [];
 /** Called once per LessonSummary model call, before the stub answers it. */
 let onSummaryCall = null;
+/** Called once per Homework (games) model call, before the stub answers it. */
+let onGamesCall = null;
 
 const json = (content) =>
   new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(content) } }], usage: {} }), {
@@ -95,6 +97,7 @@ globalThis.fetch = async (url, init) => {
   if (/"ParentMessage"/.test(system)) return json({ en: "A short message.", zh: "一条消息。" });
   if (/"Homework"/.test(system)) {
     modelCalls.push("games");
+    if (onGamesCall) await onGamesCall();
     return json(GAMES());
   }
   return json({});
@@ -103,6 +106,7 @@ globalThis.fetch = async (url, init) => {
 afterEach(() => {
   modelCalls = [];
   onSummaryCall = null;
+  onGamesCall = null;
 });
 
 async function makeTutor() {
@@ -222,4 +226,45 @@ test("debrief keeps moving on every attempt: never saves a stale summary, even o
   const final = await store.getLesson(lesson.id);
   assert.equal(final.debriefAt, lastEditAt);
   assert.equal(summaryBehindDebrief(final), false);
+});
+
+test("debrief edited AFTER the summary saved but DURING the games build: the stale summary and games are discarded, not just the send (H184 games-build follow-up)", async () => {
+  const tutor = await makeTutor();
+  const student = await makeStudent(tutor.id);
+  const lesson = await makeDebriefedLesson(student.id, [{ promptId: "covered", text: "We did general stuff" }], T1);
+
+  let edited = false;
+  let editedAt;
+  onGamesCall = async () => {
+    // The summary has already been saved (under T1) by the time this fires -
+    // only the games call is still in flight. Exactly once.
+    if (edited) return;
+    edited = true;
+    editedAt = new Date().toISOString();
+    await store.updateLesson(lesson.id, {
+      debrief: [{ promptId: "covered", text: "We did past tense" }],
+      debriefAt: editedAt,
+    });
+  };
+
+  const run = await runAutoHomework(lesson.id);
+  assert.equal(run.ok, true, run.ok ? "" : run.error);
+
+  assert.equal(
+    modelCalls.filter((c) => c === "summary").length,
+    2,
+    "the stale summary (built under T1) plus a real rebuild once the clear notices debriefAt moved past it",
+  );
+  assert.equal(
+    modelCalls.filter((c) => c === "games").length,
+    2,
+    "the stale games build (its own save has no debriefAt guard, so it succeeds under the old summary) plus a rebuild from the corrected summary",
+  );
+
+  const saved = await store.getLesson(lesson.id);
+  assert.equal(saved.debriefAt, editedAt, "the edit that landed during the games call is still the one that counts");
+  assert.equal(saved.summary.whatMatters, "Past tense", "the SAVED summary reflects the edited debrief, not the one in flight when it landed");
+  assert.equal(summaryBehindDebrief(saved), false, "not left looking stale once correctly rebuilt");
+  assert.ok(saved.homework?.exercises?.length, "games were rebuilt, not left as the stale set the first build saved");
+  assert.ok(saved.homework?.sentAt, "the corrected homework still goes out - this is not a second 409, just one extra round inside the same run");
 });

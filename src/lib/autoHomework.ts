@@ -2,6 +2,7 @@ import { after } from "next/server";
 import { backgroundRecordOpen } from "./agency";
 import { cardById as characterCardById, characterComprehensionExercises, characterGoal, characterReflectionRead } from "./character";
 import { cardById, moduleOn, storyComprehensionExercises } from "./christianity";
+import { summaryBehindDebrief } from "./debrief";
 import { wordPoint } from "./coverage";
 import { labelSpeakers } from "./diarize";
 import { buildExercisesChecked } from "./exercises";
@@ -366,6 +367,46 @@ async function pipeline(id: string, retried = false): Promise<Outcome<Homework |
     );
     return fail(error, status);
   };
+
+  // H184 follow-up: a debrief edit that lands AFTER the summary was saved
+  // but BEFORE (or during) the games build leaves a summary written from an
+  // older debrief than the one now on the lesson. buildGames has nothing of
+  // its own to notice this - it only guards against the lesson being
+  // answered, sent or moved to another child, the same as every other save
+  // here - so without this it would quietly build games from that stale
+  // summary; the blocks below would then see a summary and exercises that
+  // already exist and skip rebuilding either, and the retry this run takes
+  // for the edit (supersededByNewerDebrief, below) would just re-check the
+  // send lock and ship the stale games once debriefAt catches up. Clearing
+  // both under the lock - guarded exactly like buildApplies already is -
+  // makes "exists" mean "built from the debrief now on record," so the two
+  // blocks below rebuild both instead of skipping past them.
+  if (lesson.summary && summaryBehindDebrief(lesson) && lesson.kind !== "practice") {
+    const cleared = await updateLesson(id, (current) => {
+      if (
+        current.studentId !== student.id ||
+        current.homework?.sentAt ||
+        current.homework?.answers ||
+        !summaryBehindDebrief(current)
+      ) {
+        return null;
+      }
+      return {
+        summary: undefined,
+        homework: current.homework && {
+          ...current.homework,
+          exercises: undefined,
+          builtAt: undefined,
+          qualityNotes: undefined,
+          read: undefined,
+        },
+      };
+    });
+    // "Leave it alone" still hands back the record unchanged, not null - a
+    // summary still present here is what actually shows the clear declined
+    // (sent, answered or moved meanwhile), not cleared?.summary by itself.
+    if (cleared && !cleared.summary) lesson = cleared;
+  }
 
   if (!lesson.summary && lesson.kind !== "practice") {
     const current = lesson;
