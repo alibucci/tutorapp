@@ -372,8 +372,13 @@ Rules for everything you write:
  * practise" background line.
  */
 export function tutorNamedFocus(lesson: Pick<Lesson, "homework" | "summary" | "debrief">): string {
-  const edited = lesson.homework?.focus?.trim() ?? "";
-  if (edited && edited !== (lesson.summary?.homeworkFocus ?? "").trim()) return edited;
+  // focusEditedAt is the only honest signal: focus itself starts out
+  // pre-filled from the summary's own guess (not a tutor edit), and a later
+  // summary regeneration can change that guess without the tutor touching
+  // anything - comparing focus against the CURRENT summary.homeworkFocus
+  // then wrongly reads the stale pre-fill as if the tutor had just named it.
+  const edited = lesson.homework?.focusEditedAt ? (lesson.homework.focus?.trim() ?? "") : "";
+  if (edited) return edited;
   return lesson.debrief
     .filter((a) => a.promptId === "next")
     .map((a) => a.text.trim())
@@ -393,7 +398,13 @@ words" and "vocabulary from the lesson" rules above. TOPIC WORDS tasks take
 words from that named thing, not the whole topic list.
 EXCEPTION: mistakes from earlier homework that the tutor asked to see again
 (the "Mistakes from their earlier homework" block) still get their own rounds,
-as that block says. The named focus never replaces them.`;
+as that block says. The named focus never replaces them.
+This is practice of what the tutor named, never new material: when the named
+line is the tutor's own answer to "What should happen next lesson?", it often
+names something the lesson has not taught yet (a future topic, a harder
+tense). Drill only the words and forms today's lesson actually covered for
+that thing; never introduce the untaught thing itself, and no word treated
+as taught just because it shares the pattern.`;
 
 /** The prompt for any learner and any mix of tasks. */
 export function systemFor(formats: EnglishKind[], child: boolean): string {

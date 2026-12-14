@@ -41,13 +41,25 @@ test("the summary model's own homeworkFocus never counts as the tutor naming wor
 });
 
 test("a focus the tutor edited on the homework panel counts", () => {
-  const l = lesson({ homework: { focus: "Just go/went and eat/ate." } });
+  const l = lesson({
+    homework: { focus: "Just go/went and eat/ate.", focusEditedAt: "2026-12-14T00:00:00Z" },
+  });
   assert.equal(tutorNamedFocus(l), "Just go/went and eat/ate.");
   assert.match(describeLesson(l, student, "", [], null), /The tutor asked for exactly: Just go\/went and eat\/ate\./);
 });
 
-test("an untouched homework focus (same as the summary's) does not count", () => {
+test("an untouched, pre-filled homework focus does not count, even when it happens to match the summary's", () => {
   const l = lesson({ homework: { focus: "Tell me what you did yesterday: ate, swam, went." } });
+  assert.equal(tutorNamedFocus(l), "");
+});
+
+test("F11-T02 follow-up (14 Dec 2026): a stale pre-filled focus left over from BEFORE the summary was regenerated does not count, even though it now differs from the summary's current guess", () => {
+  // homework.focus was pre-filled from the first summary's homeworkFocus and
+  // the tutor never touched it (no focusEditedAt) - only the summary moved on.
+  const l = lesson({
+    summary: summary("A brand new guess after regenerating."),
+    homework: { focus: "Tell me what you did yesterday: ate, swam, went." },
+  });
   assert.equal(tutorNamedFocus(l), "");
 });
 
@@ -74,4 +86,21 @@ test("the named-focus rules narrow the words but keep earlier mistakes the tutor
   assert.match(rules, /EXCEPTION: mistakes from earlier homework that the tutor asked to see again/);
   assert.match(rules, /still get their own rounds/);
   assert.match(rules, /TOPIC WORDS tasks take words from that named thing/);
+});
+
+test("F11-T02 follow-up (14 Dec 2026): the named-focus rules still forbid untaught material, even when the named line is the tutor's own 'next lesson' answer", () => {
+  const rules = NAMED_FOCUS_RULES.replace(/\s+/g, " ");
+  assert.match(rules, /practice of what the tutor named, never new material/);
+  assert.match(rules, /What should happen next lesson.*often names something the lesson has not taught yet/);
+  assert.match(rules, /Drill only the words and forms today's lesson actually covered/);
+  assert.match(rules, /never introduce the untaught thing itself/);
+
+  // A "next lesson" answer naming something untaught still narrows via the
+  // debrief path, but the system prompt sent for it must carry this guard.
+  const l = lesson({
+    debrief: [{ promptId: "next", text: "Start the future tense with will." }],
+  });
+  assert.equal(tutorNamedFocus(l), "Start the future tense with will.");
+  const out = describeLesson(l, student, "", [], null);
+  assert.match(out, /The tutor asked for exactly: Start the future tense with will\./);
 });
