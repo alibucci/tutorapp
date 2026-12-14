@@ -2332,7 +2332,8 @@ textarea.field { line-height: var(--leading-normal); }
   color: var(--accent);
   font-weight: 700;
 }
-.v2-me:focus-visible { outline: none; box-shadow: var(--ring); }
+.v2-me-link { flex-shrink: 0; border-radius: var(--radius-pill); }
+.v2-me-link:focus-visible { outline: none; box-shadow: var(--ring); }
 .v2-content { width: 100%; max-width: 76rem; margin-inline: auto; padding: var(--space-6) var(--space-6) var(--space-14); flex: 1; }
 
 /* Find a student: one box, the tutor's own students only. */
@@ -3007,7 +3008,9 @@ textarea.field { line-height: var(--leading-normal); }
 .v2-fam-tabs a[aria-current="page"] { background: var(--accent); color: #fff; }
 .v2-fam-tabs a:not([aria-current="page"]):hover { color: var(--foreground); background: var(--sunken); }
 .v2-fam-me { display: grid; place-items: center; height: 2.5rem; width: 2.5rem; border-radius: 999px; background: var(--kid-lilac); color: var(--accent); font-weight: 700; }
-.v2-fam-me:hover { box-shadow: var(--ring, 0 0 0 2px var(--accent)); }
+.v2-fam-me-link { flex: none; border-radius: 999px; }
+.v2-fam-me-link:hover .v2-fam-me, .v2-fam-me-link:focus-visible .v2-fam-me { box-shadow: var(--ring, 0 0 0 2px var(--accent)); }
+.v2-fam-me-link:focus-visible { outline: none; }
 .v2-fam-lead { font-size: 1.625rem; line-height: 1.3; font-weight: 800; letter-spacing: -0.01em; }
 .v2-fam-signed { display: flex; align-items: center; gap: var(--space-2); margin-top: var(--space-4); font-size: var(--text-small); color: var(--muted); }
 .v2-fam-signed .v2-fam-initial { display: grid; place-items: center; height: 1.75rem; width: 1.75rem; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: var(--text-caption); font-weight: 700; }
@@ -3080,3 +3083,24 @@ a.v2-kid-tile:active { transform: scale(0.97); }
 .v2-finder-list { display: grid; gap: var(--space-2); }
 .v2-finder-hit { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-radius: var(--radius); background: var(--sunken); }
 .v2-finder-hit > div:first-child { flex: 1 1 18rem; }
+
+/* FF-003/FF-014: a drawn face or a photo filling any avatar frame. */
+.has-face { overflow: hidden; padding: 0; background: var(--sunken); }
+.has-face > svg, .has-face > img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.v2-face-button { position: relative; flex: none; padding: 0; border: 0; background: none; border-radius: var(--radius-pill); cursor: pointer; }
+.v2-face-button:focus-visible { outline: none; box-shadow: var(--ring); }
+.v2-face-button .avatar:not(.has-face) { background: var(--accent-soft); color: var(--accent); }
+.v2-face-pen { position: absolute; right: -0.25rem; bottom: -0.25rem; display: grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: var(--radius-pill); background: var(--surface); box-shadow: var(--shadow); font-size: 0.8rem; color: var(--accent); }
+.v2-face-dialog { width: min(32rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); overflow: auto; padding: var(--space-5); border: 0; border-radius: var(--radius-lg); background: var(--surface); color: var(--foreground); box-shadow: var(--shadow-lg, var(--shadow)); }
+.v2-face-dialog::backdrop { background: rgb(20 16 40 / 0.45); }
+.v2-face-dialog { margin: auto; }
+.v2-face-group + .v2-face-group { padding-top: var(--space-4); border-top: 1px solid var(--border); }
+.v2-face-select { width: auto; min-width: 10rem; }
+.v2-face-preview { display: grid; place-items: center; flex: none; width: 5rem; height: 5rem; border-radius: var(--radius-pill); background: var(--accent-soft); color: var(--accent); font-size: 2rem; font-weight: 700; }
+.v2-face-presets { display: grid; grid-template-columns: repeat(auto-fill, minmax(3.25rem, 1fr)); gap: var(--space-2); }
+.v2-face-preset { aspect-ratio: 1; padding: 0; overflow: hidden; border: 2px solid transparent; border-radius: var(--radius-pill); background: none; cursor: pointer; }
+.v2-face-preset[aria-pressed="true"] { border-color: var(--accent); }
+.v2-face-preset:focus-visible, .v2-face-swatch:focus-visible { outline: none; box-shadow: var(--ring); }
+.v2-face-swatch { width: 1.75rem; height: 1.75rem; border: 2px solid var(--border); border-radius: var(--radius-pill); cursor: pointer; }
+.v2-face-swatch[aria-checked="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--surface) inset; }
+.v2-face-video { width: 100%; max-height: 50vh; border-radius: var(--radius); background: #000; transform: scaleX(-1); }

@@ -1,5 +1,6 @@
 import { SectionNav } from "@/components/SectionNav";
 import { ArchiveStudent } from "@/components/ArchiveStudent";
+import { AvatarEditor } from "@/components/AvatarEditor";
 import { FamilyLogin } from "@/components/FamilyLogin";
 import { RecordingConsent } from "@/components/student/RecordingConsent";
 import { LearningPanel } from "@/components/LearningPanel";
@@ -8,7 +9,9 @@ import { ProfilePanel } from "@/components/ProfilePanel";
 import { SchedulePanel } from "@/components/SchedulePanel";
 import { SuggestionsPanel } from "@/components/SuggestionsPanel";
 import type { Session } from "@/lib/auth";
+import { faceOf } from "@/lib/avatarLook";
 import { styleFor } from "@/lib/gameStyles";
+import { studentPhotosOpenTo } from "@/lib/tutorList";
 import { hasParent } from "@/lib/profile";
 import { scheduleView } from "@/lib/schedule";
 import { nextPracticeInZone, whyNow } from "@/lib/scheduleControls";
@@ -37,11 +40,12 @@ export async function SettingsTab({
   lessons: Lesson[];
   learning: boolean;
 }) {
-  const [tutor, groups, policy] = await Promise.all([
+  const [tutor, groups, policy, photos] = await Promise.all([
     // The tutor's own teaching defaults, shown in this learner's empty boxes.
     getTutor(student.tutorId),
     savedGroupsOf(student),
     learning ? getLearningPolicy() : Promise.resolve(null),
+    studentPhotosOpenTo(student.tutorId),
   ]);
   const archived = Boolean(student.archivedAt);
   // The two forms are keyed on what each saves, so saving one never resets the other.
@@ -68,7 +72,27 @@ export async function SettingsTab({
       <SectionNav sections={sections} label="Settings sections" className="v2-settings-nav" />
 
       <div className="stack-lg min-w-0">
-        <section id="settings-profile" aria-label="Student profile" className="v2-settings-section">
+        <section id="settings-profile" aria-label="Student profile" className="v2-settings-section stack">
+          {!archived && (
+            <div className="card card-pad flex items-center gap-4">
+              <AvatarEditor
+                endpoint={`/api/students/${student.id}/avatar`}
+                name={student.name}
+                face={faceOf("student", student, photos)}
+                photos={photos ? { needsConsent: true } : null}
+                frameClass="avatar avatar-lg"
+                label={`Change ${student.name}'s picture`}
+              />
+              <div className="min-w-0">
+                <p className="font-semibold">Picture</p>
+                <p className="t-small t-muted">
+                  {photos
+                    ? "An illustrated face, a photo with the family's permission, or initials."
+                    : "An illustrated face or initials. Shown to you and the family."}
+                </p>
+              </div>
+            </div>
+          )}
           <ProfilePanel
             // Saved values in the key: a save from elsewhere starts the form again.
             // Not the learning programme's: saving that must not reset this form.

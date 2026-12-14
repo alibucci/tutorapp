@@ -1,3 +1,4 @@
+import type { AvatarLook } from "./avatarLook";
 export type LessonMode = "online" | "classroom";
 
 /**
@@ -638,6 +639,8 @@ export type Tutor = {
    */
   email: string;
   name: string;
+  /** How they appear in their own workspace (FF-014): a drawn face or their own photo. Absent: initials. */
+  avatar?: AvatarLook;
   /**
    * A new account, or one the administrator reset, holds a hash of a random
    * password nobody knows until the tutor opens `passwordLink`.
@@ -763,6 +766,12 @@ export type Student = {
   archivedAt?: string;
   /** Who this learner is, so the homework can fit them. See profile.ts. */
   profile?: StudentProfile;
+  /**
+   * How the learner appears to their tutor and their family (FF-003,
+   * F01-T14): a drawn face, or a photo only where photos are open and the
+   * guardian's permission was confirmed. Absent: initials.
+   */
+  avatar?: AvatarLook;
   /**
    * A theme made for this learner from what the tutor wrote about them. Used
    * when `gameStyle` is "custom". Same shape as a ready-made theme.

@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { FaceIcon } from "@/components/ui";
+import { faceOf } from "@/lib/avatarLook";
 import { notFound } from "next/navigation";
 import { PlanBoard } from "@/components/plans/PlanBoard";
 import { PlanMenu } from "@/components/plans/PlanMenu";
@@ -7,7 +9,7 @@ import { PROGRAMME } from "@/lib/christianity";
 import { nextLiveStory, storyOpen } from "@/lib/storySlides";
 import { characterOpenTo } from "@/lib/character";
 import { objectiveProgress } from "@/lib/objectiveProgress";
-import { planEngineOpenTo, resourcesOpenTo } from "@/lib/tutorList";
+import { planEngineOpenTo, resourcesOpenTo, studentPhotosOpenTo } from "@/lib/tutorList";
 import { SourceSteps } from "@/components/resources/SourceSteps";
 import { offeredFor } from "@/lib/resources";
 import { basisOf, kindOf, stepViewsFor } from "@/lib/sourceSteps";
@@ -40,9 +42,10 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
   return (
     <div className="stack-lg">
       <header className="v2-plan-head">
-        <span className="v2-who-avatar v2-lesson-avatar" aria-hidden>
-          {name.charAt(0).toUpperCase()}
-        </span>
+        <FaceIcon
+          face={group || !students[0] ? { name } : faceOf("student", students[0], await studentPhotosOpenTo(plan.tutorId))}
+          className="v2-who-avatar v2-lesson-avatar"
+        />
         <div className="min-w-0 flex-1">
           <h1 className="t-display truncate">{name}</h1>
           <p className="t-small t-muted mt-1">

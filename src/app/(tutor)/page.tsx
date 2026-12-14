@@ -5,7 +5,8 @@ import { ScheduleCard, type ScheduleEntry } from "@/components/home/ScheduleCard
 import { OperationsList } from "@/components/OperationsList";
 import { StudentRoster } from "@/components/StudentRoster";
 import { requireSession } from "@/lib/auth";
-import { copilotOpenTo, plansOpenTo } from "@/lib/tutorList";
+import { copilotOpenTo, plansOpenTo, studentPhotosOpenTo } from "@/lib/tutorList";
+import { faceOf } from "@/lib/avatarLook";
 import { styleFor } from "@/lib/gameStyles";
 import { recentActivity, timeAgo } from "@/lib/feed";
 import { homeworkDone } from "@/lib/homework";
@@ -81,11 +82,12 @@ export default async function Home() {
     if (!latest.has(lesson.studentId)) latest.set(lesson.studentId, lesson);
   }
 
-  const [copilot, plans] = await Promise.all([copilotOpenTo(session.id), plansOpenTo(session.id)]);
+  const [copilot, plans, photos] = await Promise.all([copilotOpenTo(session.id), plansOpenTo(session.id), studentPhotosOpenTo(session.id)]);
   const schedule: ScheduleEntry[] = [
     ...students.map((student) => ({
       id: student.id,
       name: student.name,
+      face: faceOf("student", student, photos),
       href: `/student/${student.id}`,
       lessons: usualLessons(student),
       ...(student.lessonTimes && { times: student.lessonTimes }),
@@ -240,7 +242,7 @@ export default async function Home() {
                   href={`/student/${student.id}`}
                   className="card card-press flex h-full min-h-[10.5rem] flex-col gap-3 p-4"
                 >
-                  <Avatar name={student.name} />
+                  <Avatar name={student.name} face={faceOf("student", student, photos)} />
                   <span className="flex flex-col items-start gap-1">
                     <span className="block max-w-full truncate text-[1.0625rem] font-semibold">
                       {student.name}

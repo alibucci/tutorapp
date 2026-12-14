@@ -213,6 +213,22 @@ export const TENANT_DOORS: readonly TenantDoor[] = [
     "getSession",
   ),
   route(
+    `${APP}/api/avatar/route.ts`,
+    ["PUT", "POST"],
+    ["tutor-own"],
+    "tutor-record",
+    "the signed-in tutor's own picture (FF-014): their session only",
+    "getSession",
+  ),
+  route(
+    `${APP}/api/avatar/[kind]/[id]/route.ts`,
+    ["GET"],
+    ["tutor-own", "public"],
+    "public",
+    "a profile photo: avatarPhotoFor - the tutor themselves; a learner's tutor or family session, while learner photos are open",
+    "avatarPhotoFor",
+  ),
+  route(
     `${APP}/api/account/teaching/route.ts`,
     ["PUT", "DELETE"],
     ["tutor-own"],
@@ -835,6 +851,14 @@ export const TENANT_DOORS: readonly TenantDoor[] = [
     ["tutor-own"],
     "tutor-record",
     "a student's suggestions: studentFor",
+    "studentFor",
+  ),
+  route(
+    `${APP}/api/students/[id]/avatar/route.ts`,
+    ["PUT", "POST"],
+    ["tutor-own"],
+    "tutor-record",
+    "a learner's picture (FF-003): studentFor; a photo also needs STUDENT_PHOTOS_TUTORS and the guardian's consent",
     "studentFor",
   ),
   route(

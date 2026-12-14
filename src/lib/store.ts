@@ -37,10 +37,12 @@ const AGENCY_DIR = path.join(DATA_DIR, "agencies");
 const AUDIT_DIR = path.join(DATA_DIR, "audit");
 const LIVE_SESSION_DIR = path.join(DATA_DIR, "live-sessions");
 const SUPPORT_DIR = path.join(DATA_DIR, "support");
+/** Profile photos (FF-003, FF-014): private, served only through their route. */
+const AVATAR_DIR = path.join(DATA_DIR, "avatars");
 
 async function ensureDirs() {
   await Promise.all(
-    [LESSON_DIR, STUDENT_DIR, TUTOR_DIR, REPORT_DIR, IMAGE_DIR, GROUP_DIR, PLAN_DIR, PLAN_IMAGE_DIR, COPILOT_DIR, AGENCY_DIR, LIVE_SESSION_DIR, SUPPORT_DIR].map((d) =>
+    [LESSON_DIR, STUDENT_DIR, TUTOR_DIR, REPORT_DIR, IMAGE_DIR, GROUP_DIR, PLAN_DIR, PLAN_IMAGE_DIR, COPILOT_DIR, AGENCY_DIR, LIVE_SESSION_DIR, SUPPORT_DIR, AVATAR_DIR].map((d) =>
       fs.mkdir(d, { recursive: true }),
     ),
   );
@@ -162,6 +164,33 @@ export const removeLessonRecord = (id: string) => removeRecord(LESSON_DIR, id);
 export const removePlanRecord = (id: string) => removeRecord(PLAN_DIR, id);
 /** A lesson's homework pictures, the chosen one and the ones not picked. */
 export const removeLessonImages = (lessonId: string) => removeByPrefix(IMAGE_DIR, lessonId);
+/** Every profile photo of one tutor or learner: on deletion, nothing is left behind. */
+export const removeAvatarPhotos = (ownerId: string) => removeByPrefix(AVATAR_DIR, ownerId);
+
+const AVATAR_NAME = /^[\w-]+\.jpg$/;
+
+/** A photo already checked and cleaned (jpegClean.ts); a fresh name per upload. */
+export async function saveAvatarPhoto(ownerId: string, bytes: Uint8Array): Promise<string> {
+  if (!SAFE_ID.test(ownerId)) throw new Error("Bad id.");
+  await ensureDirs();
+  const name = `${ownerId}-${randomBytes(6).toString("hex")}.jpg`;
+  await fs.writeFile(path.join(AVATAR_DIR, name), bytes);
+  return name;
+}
+
+export async function readAvatarPhoto(name: string): Promise<Buffer | null> {
+  if (!AVATAR_NAME.test(name)) return null;
+  try {
+    return await fs.readFile(path.join(AVATAR_DIR, name));
+  } catch {
+    return null;
+  }
+}
+
+export async function deleteAvatarPhoto(name: string | undefined): Promise<void> {
+  if (!name || !AVATAR_NAME.test(name)) return;
+  await fs.rm(path.join(AVATAR_DIR, name), { force: true });
+}
 /** A plan's slide pictures. */
 export const removePlanImages = (planId: string) => removeByPrefix(PLAN_IMAGE_DIR, planId);
 

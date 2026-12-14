@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { AvatarEditor } from "@/components/AvatarEditor";
+import { faceOf } from "@/lib/avatarLook";
 import { EmailNotices } from "@/components/EmailNotices";
 import { PasswordForm } from "@/components/PasswordForm";
 import { TelegramConnect } from "@/components/TelegramConnect";
@@ -35,13 +37,19 @@ export default async function AccountPage({
   // Back from an email link: open where the email is.
   const section = readAccountSection(asked ?? (email ? "notices" : undefined), opts);
   const sections = accountSections(opts);
+  const face = faceOf("tutor", tutor ? { ...tutor, name: session.name } : null);
 
   return (
     <div className="stack-lg max-w-4xl">
       <header className="v2-group-card" style={{ gridTemplateColumns: "auto minmax(0, 1fr)" }}>
-        <span className="v2-who-avatar v2-avatar-lg" aria-hidden>
-          {session.name.charAt(0).toUpperCase()}
-        </span>
+        <AvatarEditor
+          endpoint="/api/avatar"
+          name={session.name}
+          face={face}
+          photos={{ needsConsent: false }}
+          frameClass="v2-who-avatar v2-avatar-lg"
+          label="Change your picture"
+        />
         <span className="min-w-0">
           <h1 className="t-title">{session.name}</h1>
           <span className="block t-small t-muted truncate">{tutor ? (confirmedEmail(tutor) ?? tutor.email) : null}</span>
@@ -82,6 +90,19 @@ export default async function AccountPage({
               <h2 id="profile-title" className="t-subtitle">
                 Personal profile
               </h2>
+              <div className="flex items-center gap-4">
+                <AvatarEditor
+                  endpoint="/api/avatar"
+                  name={session.name}
+                  face={face}
+                  photos={{ needsConsent: false }}
+                  frameClass="v2-who-avatar v2-avatar-lg"
+                  label="Change your picture"
+                />
+                <p className="t-small t-muted">
+                  Your picture: an illustrated face, your own photo, or your initials. It shows in your workspace; families do not see it.
+                </p>
+              </div>
               <dl className="v2-facts">
                 <dt>Name</dt>
                 <dd>{session.name}</dd>

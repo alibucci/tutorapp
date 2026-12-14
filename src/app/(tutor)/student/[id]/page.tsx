@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { AvatarEditor } from "@/components/AvatarEditor";
+import { faceOf } from "@/lib/avatarLook";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ArchiveStudent } from "@/components/ArchiveStudent";
@@ -17,7 +19,7 @@ import { activePlan } from "@/lib/plans";
 import { canScoreVoice } from "@/lib/pronounce";
 import { listLessons } from "@/lib/store";
 import { planHref, readTab, tabHref } from "@/lib/studentPage";
-import { learningCoreOpenTo, learningOpenTo, plansOpenTo, copilotOpenTo } from "@/lib/tutorList";
+import { learningCoreOpenTo, learningOpenTo, plansOpenTo, copilotOpenTo, studentPhotosOpenTo } from "@/lib/tutorList";
 import { CopilotLauncher } from "@/components/copilot/CopilotLauncher";
 import { hasVoiceConsent, mayScoreVoice } from "@/lib/voice";
 
@@ -46,12 +48,13 @@ export default async function StudentPage({
   const found = await studentFor(id);
   if (!found) notFound();
   const { student, session } = found;
-  const [lessons, learning, pilot, query] = await Promise.all([
+  const [lessons, learning, pilot, query, photos] = await Promise.all([
     listLessons(id),
     learningCoreOpenTo(student.tutorId),
     // The pilot report stays with the pilot (FF-009): learning itself does not.
     learningOpenTo(student.tutorId),
     searchParams,
+    studentPhotosOpenTo(student.tutorId),
   ]);
   // The child's open plan, for the one link out of this page that the tabs
   // do not cover (F14-T02: profile, evidence, states, plans, history).
@@ -94,7 +97,18 @@ export default async function StudentPage({
       <div className="space-y-6">
         <header className="v2-student-head">
           <div className="v2-student-id">
-            <Avatar name={student.name} size="lg" />
+            {student.archivedAt ? (
+              <Avatar name={student.name} size="lg" face={faceOf("student", student, photos)} />
+            ) : (
+              <AvatarEditor
+                endpoint={`/api/students/${student.id}/avatar`}
+                name={student.name}
+                face={faceOf("student", student, photos)}
+                photos={photos ? { needsConsent: true } : null}
+                frameClass="avatar avatar-lg"
+                label={`Change ${student.name}'s picture`}
+              />
+            )}
             <div className="min-w-0 flex-1">
               <h1 className="t-display truncate">{student.name}</h1>
               <p className="t-small t-muted mt-1">{meta.join(" · ")}</p>

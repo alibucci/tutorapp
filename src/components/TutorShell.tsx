@@ -4,6 +4,8 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import { StudentFinder, type FinderStudent } from "@/components/StudentFinder";
+import { FaceIcon } from "@/components/ui";
+import type { Face } from "@/lib/avatarLook";
 
 /** `also`: other subtrees this item stands for, so it stays current there. */
 type Item = { href: string; label: string; icon: React.ReactNode; also?: string[] };
@@ -42,11 +44,14 @@ function isCurrent(pathname: string, href: string): boolean {
  */
 export function TutorShell({
   name,
+  face,
   open,
   students,
   children,
 }: {
   name: string;
+  /** The tutor's own drawn face or photo (FF-014); initials without one. */
+  face: Face;
   open: { plans: boolean; resources: boolean; copilot: boolean; agency: boolean };
   students: FinderStudent[];
   children: React.ReactNode;
@@ -125,8 +130,8 @@ export function TutorShell({
             {ICONS.plus}
             New lesson
           </Link>
-          <Link href="/account" className="v2-me" aria-label={`Your account: ${name}`} title="Settings">
-            {name.trim().charAt(0).toUpperCase() || "?"}
+          <Link href="/account" className="v2-me-link" aria-label={`Your account: ${name}`} title="Settings">
+            <FaceIcon face={face} className="v2-me" />
           </Link>
         </header>
         <main className="v2-content">{children}</main>

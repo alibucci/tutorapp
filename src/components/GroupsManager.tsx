@@ -1,5 +1,6 @@
 "use client";
 
+import { FaceIcon } from "@/components/ui";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -111,9 +112,7 @@ function GroupCard({ group: g, today }: { group: GroupItem; today: { meets: bool
       <div className="v2-group-card">
         <span className="v2-faces" aria-hidden>
           {g.members.slice(0, 4).map((m) => (
-            <span key={m.id} className="v2-who-avatar">
-              {m.name.charAt(0).toUpperCase()}
-            </span>
+            <FaceIcon key={m.id} face={m.face ?? { name: m.name }} className="v2-who-avatar" />
           ))}
           {g.members.length > 4 && <span className="v2-who-avatar">+{g.members.length - 4}</span>}
         </span>

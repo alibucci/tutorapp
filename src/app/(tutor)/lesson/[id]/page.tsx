@@ -1,4 +1,7 @@
 import { notFound, redirect } from "next/navigation";
+import { FaceIcon } from "@/components/ui";
+import { faceOf } from "@/lib/avatarLook";
+import { studentPhotosOpenTo } from "@/lib/tutorList";
 import { LessonMaterials, LessonRecorder } from "@/components/LessonRecorder";
 import { LessonCycle } from "@/components/LessonCycle";
 import { AttendanceRoster } from "@/components/AttendanceRoster";
@@ -73,9 +76,10 @@ export default async function LessonPage({
         stages={lesson.kind === "group" ? groupLessonCycle(lesson, [], "teach") : lessonCycle(lesson, "teach")}
       />
       <header className="v2-lesson-head">
-        <span className="v2-who-avatar v2-lesson-avatar" aria-hidden>
-          {(who ?? "?").charAt(0).toUpperCase()}
-        </span>
+        <FaceIcon
+          face={lesson.kind === "group" ? { name: who ?? "" } : faceOf("student", student, await studentPhotosOpenTo(student.tutorId))}
+          className="v2-who-avatar v2-lesson-avatar"
+        />
         <div className="min-w-0">
           <h1 className="t-display">{who ?? "Unknown student"}</h1>
           <p className="t-body t-muted mt-1">

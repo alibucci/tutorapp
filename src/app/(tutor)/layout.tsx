@@ -3,6 +3,7 @@ import { OfflineSync } from "@/components/OfflineSync";
 import { TutorShell } from "@/components/TutorShell";
 import { agencyTenantsEnabled } from "@/lib/agency";
 import { requireSession } from "@/lib/auth";
+import { faceOf } from "@/lib/avatarLook";
 import { getTutor, listStudents } from "@/lib/store";
 import { plansOpenTo, resourcesOpenTo, copilotOpenTo } from "@/lib/tutorList";
 
@@ -22,8 +23,8 @@ export default async function TutorLayout({
   // The agency overview is only for an agency admin, and only while the
   // feature is open. Everyone else's nav looks exactly as it did.
   const tenants = agencyTenantsEnabled();
-  const me = tenants ? await getTutor(session.id) : null;
-  const agencyAdmin = Boolean(tenants && me?.agencyRole === "admin" && me.agencyId);
+  const me = await getTutor(session.id);
+  const agencyAdmin = Boolean(tenants && me?.agencyRole === "admin" && me?.agencyId);
 
   const [plans, resources, copilot, students] = await Promise.all([
     plansOpenTo(session.id),
@@ -35,6 +36,7 @@ export default async function TutorLayout({
   return (
     <TutorShell
       name={session.name}
+      face={faceOf("tutor", me ? { ...me, name: session.name } : null)}
       open={{ plans, resources, copilot, agency: agencyAdmin }}
       students={students.map((s) => ({ id: s.id, name: s.name }))}
     >

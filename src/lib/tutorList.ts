@@ -106,3 +106,12 @@ export function copilotOpenTo(tutorId: string): Promise<boolean> {
 export async function copilotIntelligenceOpenTo(tutorId: string): Promise<boolean> {
   return (await copilotOpenTo(tutorId)) && (await learningCoreOpenTo(tutorId));
 }
+
+/**
+ * Real photos of learners (F01-T14): off for everyone until the child-data
+ * requirements are checked and Alibi opens it (STUDENT_PHOTOS_TUTORS).
+ * Drawn faces and initials do not need it; a tutor's own photo never does.
+ */
+export function studentPhotosOpenTo(tutorId: string): Promise<boolean> {
+  return tutorListed("STUDENT_PHOTOS_TUTORS", tutorId);
+}

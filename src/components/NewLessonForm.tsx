@@ -1,5 +1,7 @@
 "use client";
 
+import { FaceIcon } from "@/components/ui";
+import { faceOf } from "@/lib/avatarLook";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -24,8 +26,11 @@ export function NewLessonForm({
   studentId: firstStudent,
   groupId,
   plans,
+  photos = false,
 }: {
   students: Student[];
+  /** Whether learners' photos may show (F01-T14); drawn faces always do. */
+  photos?: boolean;
   /** Saved groups; undefined where the feature is not open to this tutor. */
   groups?: SavedGroup[];
   /** Taught from a plan card: its children and title, filled in. */
@@ -220,9 +225,7 @@ export function NewLessonForm({
               }}
               className="v2-who-card"
             >
-              <span className="v2-who-avatar" aria-hidden>
-                {s.name.charAt(0).toUpperCase()}
-              </span>
+              <FaceIcon face={faceOf("student", s, photos)} className="v2-who-avatar" />
               <span className="min-w-0">
                 <span className="block font-semibold truncate">{s.name}</span>
                 <span className="block t-caption t-muted truncate">

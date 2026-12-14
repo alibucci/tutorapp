@@ -6,11 +6,14 @@ import { useClientNow } from "@/lib/useClientNow";
 import { minuteOfDay, occurrencesOn, ymd, type UsualLesson } from "@/lib/lessonTimes";
 import type { LessonTimes } from "@/lib/types";
 import { Avatar } from "@/components/ui";
+import type { Face } from "@/lib/avatarLook";
 
 /** A student or a saved group, with their usual lessons. */
 export type ScheduleEntry = {
   id: string;
   name: string;
+  /** A learner's drawn face or photo; a group has none. */
+  face?: Face;
   href: string;
   /** From lessonTimes.ts usualLessons: a day, and a time when one is set. */
   lessons: UsualLesson[];
@@ -163,7 +166,7 @@ export function ScheduleCard({ entries }: { entries: ScheduleEntry[] }) {
                     {lesson.time ? `${lesson.time} – ${lesson.end}` : view === "today" ? "Today" : SHORT[shownDay]}
                   </span>
                   <Link href={entry.href} className="flex min-w-0 items-center gap-3">
-                    <Avatar name={entry.name} />
+                    <Avatar name={entry.name} face={entry.face} />
                     <span className="min-w-0">
                       <span className="block truncate font-semibold">{entry.name}</span>
                       <span className={`block truncate t-small ${entry.status?.tone ?? "t-muted"}`}>
@@ -190,7 +193,7 @@ export function ScheduleCard({ entries }: { entries: ScheduleEntry[] }) {
             <span className="v2-pill">{whenWords(next.offset, next.lesson, now)}</span>
           </div>
           <div className="mt-3 flex items-center gap-3">
-            <Avatar name={next.entry.name} size="md" />
+            <Avatar name={next.entry.name} size="md" face={next.entry.face} />
             <div className="min-w-0 flex-1">
               <p className="truncate t-subtitle font-semibold">{next.entry.name}</p>
               <p className="truncate t-small t-muted">
