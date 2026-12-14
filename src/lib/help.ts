@@ -347,10 +347,11 @@ export const HELP_FILMS: HelpFilm[] = [
       "Open \"Plans\". Under \"New plan\" choose one child, a saved group or several children, then \"Open the plan\".",
       "Set the \"Lesson length\" and, if you like, \"What the parents want\".",
       "\"I'll name a topic\": type a topic, or leave it empty, and click \"Make the lesson\". It is written in a minute or two.",
-      "\"Suggest a month\": choose how many lessons and click \"Suggest lessons\". Their slides are written when you open one and click \"Make the slides\".",
+      "\"Several lessons at once\": choose how far ahead - the next 2 weeks, a month, two months, a term, a number of lessons, or \"Ongoing\" to keep a few ahead - and click \"Suggest\". The count comes from the usual lesson times and the lessons already planned. Their slides are written when you open one and click \"Make the slides\".",
       "Drag a lesson by its handle (⋮⋮) to move it, or use ↑ ↓. The ⋯ menu marks it done or moved, duplicates or removes it. \"Next\" is the first one not yet taught.",
+      "The plan's own ⋯ menu at the top pauses it (nothing new is suggested until you click \"Resume\"), marks it completed, or archives it.",
     ],
-    tip: "A month never repeats a topic the children have already had.",
+    tip: "Suggested lessons never repeat a topic the children have already had.",
   },
   {
     id: "P3", title: "Showing the slides", needs: ["plans"],

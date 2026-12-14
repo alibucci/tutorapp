@@ -4,7 +4,9 @@ import { faceOf } from "@/lib/avatarLook";
 import { notFound } from "next/navigation";
 import { PlanBoard } from "@/components/plans/PlanBoard";
 import { PlanMenu } from "@/components/plans/PlanMenu";
-import { isBuilding, isDrafting, isSuggesting, planFor, studentsOf, taughtLessonsOf } from "@/lib/plans";
+import { PlanStateNote } from "@/components/plans/PlanStateNote";
+import { lessonsPerWeek } from "@/lib/planHorizon";
+import { isBuilding, isDrafting, isSuggesting, lifecycleActions, planFor, studentsOf, taughtLessonsOf } from "@/lib/plans";
 import { PROGRAMME } from "@/lib/christianity";
 import { nextLiveStory, storyOpen } from "@/lib/storySlides";
 import { characterOpenTo } from "@/lib/character";
@@ -38,6 +40,9 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
   const progress = engineOpen ? objectiveProgress(shown, await taughtLessonsOf(shown)) : undefined;
   // Book and video steps (D33, F09-T06): with teaching resources, for the same pilot tutors.
   const stepsOpen = await resourcesOpenTo(plan.tutorId);
+  // F08 lifecycle: a paused plan takes lessons by hand only; a completed one takes none.
+  const closed = plan.lifecycle === "completed" || plan.lifecycle === "superseded";
+  const state = plan.archivedAt ? undefined : plan.lifecycle === "completed" || plan.lifecycle === "superseded" || plan.lifecycle === "paused" ? plan.lifecycle : undefined;
 
   return (
     <div className="stack-lg">
@@ -58,8 +63,9 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
         <Link href="/plans" className="btn btn-ghost btn-sm">
           All plans
         </Link>
-        <PlanMenu planId={plan.id} archived={Boolean(plan.archivedAt)} restorable={plan.lifecycle !== "completed" && plan.lifecycle !== "superseded"} />
+        <PlanMenu planId={plan.id} archived={Boolean(plan.archivedAt)} restorable={!closed} actions={lifecycleActions(plan)} />
       </header>
+      {state && <PlanStateNote planId={plan.id} state={state} />}
       <PlanBoard
         plan={shown}
         stories={
@@ -76,6 +82,8 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
         suggesting={isSuggesting(plan)}
         engine={engineOpen ? { drafting: isDrafting(plan) } : undefined}
         objectiveProgress={progress}
+        pace={lessonsPerWeek(group ? group.lessonTimes : students[0]?.lessonTimes)}
+        adding={closed ? "none" : plan.lifecycle === "paused" ? "manual" : "all"}
       />
       {/* Source steps become mandatory plan structure, so an agency-shared resource is not offered here:
           it stays a supplement on a card instead (F17-T04). */}

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
+import { SUGGEST_MAX, cleanHorizon } from "@/lib/planHorizon";
 import { LIMIT, readJson } from "@/lib/http";
-import { MONTH_DEFAULT, MONTH_MAX, fullBoardMessage, generationOpen, isSuggesting, roomOn, newCard, planFor, startBuild, startMonth, studentsOf } from "@/lib/plans";
+import { MONTH_DEFAULT, fullBoardMessage, generationOpen, isSuggesting, roomOn, newCard, planFor, startBuild, startMonth, studentsOf } from "@/lib/plans";
 import { nextLiveStory, storyFor, storyOpen } from "@/lib/storySlides";
 import { cardById as characterCardById, characterOpenTo, nextCardInCategory } from "@/lib/character";
 import { updatePlan } from "@/lib/store";
@@ -23,7 +24,8 @@ type Params = { params: Promise<{ id: string }> };
  * Add to the board:
  * - `{ mode: "topic", topic? }`  one lesson on the tutor's topic (or one the
  *   model picks), with its slides written straight away;
- * - `{ mode: "month", count? }`  a month of cards suggested by the model;
+ * - `{ mode: "month", count?, horizon? }`  lessons suggested by the model, up to
+ *   SUGGEST_MAX in turns; `horizon` is the stretch the tutor chose, kept;
  * - `{ mode: "blank" }`          an empty card to fill in by hand;
  * - `{ duplicate: cardId }`      a copy of a card, materials and all.
  */
@@ -43,26 +45,40 @@ export async function POST(request: Request, { params }: Params) {
     cardId?: unknown;
     brief?: unknown;
     outline?: unknown;
+    horizon?: unknown;
   }>(
     request,
     LIMIT.small,
   );
   if (body instanceof Response) return body;
+  // A completed (or replaced) plan takes no new lessons; a paused one takes
+  // ones added by hand but nothing written by the model - before a card is
+  // added, so a paused plan never gets a lesson that cannot be built (F08).
+  const closed = plan.lifecycle === "completed" || plan.lifecycle === "superseded";
+  if (closed && !plan.archivedAt) {
+    return NextResponse.json({ error: "This plan is completed. Start a new plan to add lessons." }, { status: 409 });
+  }
+  const writes = body.mode === "month" || body.mode === "topic" || body.mode === "story" || body.mode === "character";
+  if (writes && !closed && !generationOpen(plan)) {
+    const why = plan.archivedAt ? "This plan is archived. Restore it to build more lessons." : "This plan is paused. Resume it to build more lessons.";
+    return NextResponse.json({ error: why }, { status: 409 });
+  }
   const room = roomOn(plan);
   if (room <= 0) return NextResponse.json({ error: fullBoardMessage(plan) }, { status: 409 });
 
   if (body.mode === "month") {
-    // A paused plan builds nothing; say so instead of answering with silence (F08-T06 finding).
-    if (!generationOpen(plan)) return NextResponse.json({ error: "This plan is paused. Resume it to build more lessons." }, { status: 409 });
     if (isSuggesting(plan)) return NextResponse.json(plan, { status: 202 });
     const count = Number(body.count ?? MONTH_DEFAULT);
-    if (!Number.isInteger(count) || count < 1 || count > MONTH_MAX) {
-      return NextResponse.json({ error: `From 1 to ${MONTH_MAX} lessons.` }, { status: 400 });
+    if (!Number.isInteger(count) || count < 1 || count > SUGGEST_MAX) {
+      return NextResponse.json({ error: `From 1 to ${SUGGEST_MAX} lessons at a time.` }, { status: 400 });
     }
     if (count > room) {
       return NextResponse.json({ error: `There is room for ${room} more lesson${room === 1 ? "" : "s"} on this plan. Ask for ${room === 1 ? "one" : `${room} or fewer`}.` }, { status: 400 });
     }
-    return NextResponse.json(await startMonth(plan, count), { status: 202 });
+    // The horizon the tutor chose, remembered for next time (planHorizon.ts); optional.
+    const horizon = body.horizon === undefined ? undefined : cleanHorizon(body.horizon);
+    if (horizon === null) return NextResponse.json({ error: "Choose how far ahead to plan." }, { status: 400 });
+    return NextResponse.json(await startMonth(plan, count, horizon), { status: 202 });
   }
 
   let card: PlanCard;

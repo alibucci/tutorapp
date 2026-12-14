@@ -46,6 +46,7 @@ import { sourceGapsAfter } from "./resourceGrounding";
 import { buildStorySlides, storyFor, storyOpen } from "./storySlides";
 import { teachingFor, type Teaching } from "./teaching";
 import { planEngineOpenTo, plansOpenTo } from "./tutorList";
+import { SUGGEST_BATCH, type PlanHorizon } from "./planHorizon";
 import type { BuildStats, Lesson, LessonBlueprint, LessonMaterials, LessonPlan, LiveCheck, PlanAdaptation, PlanBrief, PlanCard, Slide, Student, StudentGroup } from "./types";
 import { newTally, tallied, withUsage } from "./usage";
 import { lessonProposal, proposedSlide, rewrittenLesson, type LessonProposal } from "./slideProposal";
@@ -175,6 +176,60 @@ export function isOpenPlan(p: Pick<LessonPlan, "archivedAt" | "lifecycle">): boo
  */
 export function generationOpen(p: Pick<LessonPlan, "archivedAt" | "lifecycle">): boolean {
   return isOpenPlan(p) && p.lifecycle !== "paused";
+}
+
+export type LifecycleAction = "pause" | "resume" | "complete";
+
+/**
+ * Which lifecycle changes a plan offers now (F08, prototype 12 change 8):
+ * pause an open plan, resume a paused one, complete either. An archived
+ * plan is restored first; a completed or replaced one is closed for good; a
+ * draft is approved or archived, never completed.
+ */
+export function lifecycleActions(p: Pick<LessonPlan, "archivedAt" | "lifecycle">): LifecycleAction[] {
+  if (p.archivedAt || p.lifecycle === "completed" || p.lifecycle === "superseded") return [];
+  if (p.lifecycle === "paused") return ["resume", "complete"];
+  if (p.lifecycle === "draft") return ["pause"];
+  return ["pause", "complete"];
+}
+
+const LIFECYCLE_REFUSED: Record<LifecycleAction, string> = {
+  pause: "Only an open plan can be paused.",
+  resume: "Only a paused plan can be resumed.",
+  complete: "Only an open or paused plan can be completed. A draft can be archived instead.",
+};
+
+/**
+ * Pause, resume or complete a plan, in one write that checks the plan as it
+ * is now. Every change is logged with who made it. Resuming returns the plan
+ * to what it was before the pause (a draft stays a draft). Completing is
+ * final, as restore already treats it: the plan keeps its lessons, frees its
+ * child's or group's slot for a new plan, and is never reopened.
+ */
+export async function changePlanLifecycle(
+  id: string,
+  action: LifecycleAction,
+  by: string,
+): Promise<{ plan: LessonPlan } | { error: string; status: number }> {
+  const refused = { error: "" };
+  const at = new Date().toISOString();
+  const plan = await updatePlan(id, (current) => {
+    if (!lifecycleActions(current).includes(action)) {
+      refused.error = LIFECYCLE_REFUSED[action];
+      return null;
+    }
+    const before = current.lifecycle;
+    const lastPause = [...(current.lifecycleLog ?? [])].reverse().find((e) => e.to === "paused");
+    const to: NonNullable<LessonPlan["lifecycle"]> =
+      action === "pause" ? "paused" : action === "complete" ? "completed" : (lastPause?.from ?? "active");
+    return {
+      lifecycle: to,
+      lifecycleLog: [...(current.lifecycleLog ?? []), { from: before ?? "active", to, at, by }].slice(-50),
+    };
+  });
+  if (refused.error) return { error: refused.error, status: 409 };
+  if (!plan) return { error: "No such plan.", status: 404 };
+  return { plan };
 }
 
 function matchesWho(p: LessonPlan, who: { studentId?: string; groupId?: string }): boolean {
@@ -329,61 +384,89 @@ function message(e: unknown): string {
   return e instanceof Error ? e.message : "Something went wrong. Try again.";
 }
 
-/** Suggest `count` more cards, after the request has answered. */
-export async function startMonth(plan: LessonPlan, count: number): Promise<LessonPlan | null> {
+/**
+ * Suggest `count` more cards, after the request has answered. A horizon
+ * longer than one call's worth (SUGGEST_BATCH) is asked for in turns, each
+ * landing on the board as it comes and each knowing what the turn before
+ * added; the plan is read again before every turn, so a pause or archive
+ * meanwhile stops the rest. `horizon` is remembered as the tutor's choice.
+ */
+export async function startMonth(plan: LessonPlan, count: number, horizon?: PlanHorizon): Promise<LessonPlan | null> {
   // A paused plan builds nothing until the tutor resumes it (F08-T06 finding).
   if (!generationOpen(plan)) return null;
-  const marked = await updatePlan(plan.id, { suggesting: { since: new Date().toISOString() }, suggestError: undefined });
+  const marked = await updatePlan(plan.id, {
+    suggesting: { since: new Date().toISOString() },
+    suggestError: undefined,
+    ...(horizon && { horizon }),
+  });
   after(() =>
     once(`month:${plan.id}`, plan, async () => {
       try {
-        const fresh = (await getPlan(plan.id)) ?? plan;
-        // F17-T05: the plan's own tutor and agency, verified as the job runs.
-        if (!(await backgroundRecordOpen(fresh.tutorId))) return;
-        const { students, group } = await studentsOf(fresh);
-        // A plan with an approved structure plans its lessons from its next
-        // objectives (F08-T02), for tutors the engine is open to.
-        const structured = hasStructure(fresh) && (await planEngineOpenTo(fresh.tutorId));
-        // The tutor may have typed a child's name into an objective: masked before it goes out.
-        const names = students.map((s) => s.name);
-        const objectives = structured
-          ? nextObjectives(fresh, count).map((o) => ({
-              ...o,
-              text: maskNames(o.text, names),
-              ...(o.successCriteria && { successCriteria: maskNames(o.successCriteria, names) }),
-            }))
-          : undefined;
-        if (objectives && !objectives.length) {
-          throw new Error("Every objective in this plan already has its lessons. Draft the next part of the plan first.");
+        let left = count;
+        while (left > 0) {
+          const batch = Math.min(SUGGEST_BATCH, left);
+          // Each turn is fresh work: the "Planning…" state must not go stale between turns.
+          if (left < count) await updatePlan(plan.id, { suggesting: { since: new Date().toISOString() } });
+          const added = await suggestTurn(plan, batch);
+          left -= batch;
+          if (added === 0) break;
         }
-        const cards = await suggestMonth({
-          groupObjectives: group?.objectives,
-          learners: await learnersOf(students),
-          count,
-          minutes: fresh.durationMinutes,
-          parentWishes: legacyPlanWishes(fresh.parentWishes, students.map((s) => s.profile)),
-          had: await topicsHad(fresh, students),
-          teaching: await teachingOf(fresh.tutorId, students),
-          ...(objectives && { objectives }),
-        });
-        if (!cards.length) throw new Error("No lesson came back that fits the plan. Try again.");
-        await updatePlan(plan.id, (current) => {
-          // Room is counted again here: the board may have changed meanwhile.
-          const kept = cards.slice(0, roomOn(current)).map((c) => newCard({ ...c, source: "ai" }));
-          const board = [...current.cards, ...kept];
-          const left = cards.length - kept.length;
-          return {
-            cards: board,
-            suggesting: undefined,
-            ...(left > 0 && { suggestError: `${left} suggested lesson${left === 1 ? " was" : "s were"} left out: ${fullBoardMessage({ cards: board })}` }),
-          };
-        });
+        await updatePlan(plan.id, { suggesting: undefined });
       } catch (e) {
         await updatePlan(plan.id, { suggesting: undefined, suggestError: message(e) });
       }
     }),
   );
   return marked;
+}
+
+/** One model call's worth of suggestions, written to the board. Returns how many were kept. */
+async function suggestTurn(plan: LessonPlan, count: number): Promise<number> {
+  const fresh = (await getPlan(plan.id)) ?? plan;
+  // Paused, archived or completed since the request: nothing more is added.
+  if (!generationOpen(fresh)) return 0;
+  // F17-T05: the plan's own tutor and agency, verified as the job runs.
+  if (!(await backgroundRecordOpen(fresh.tutorId))) return 0;
+  const { students, group } = await studentsOf(fresh);
+  // A plan with an approved structure plans its lessons from its next
+  // objectives (F08-T02), for tutors the engine is open to.
+  const structured = hasStructure(fresh) && (await planEngineOpenTo(fresh.tutorId));
+  // The tutor may have typed a child's name into an objective: masked before it goes out.
+  const names = students.map((s) => s.name);
+  const objectives = structured
+    ? nextObjectives(fresh, count).map((o) => ({
+        ...o,
+        text: maskNames(o.text, names),
+        ...(o.successCriteria && { successCriteria: maskNames(o.successCriteria, names) }),
+      }))
+    : undefined;
+  if (objectives && !objectives.length) {
+    throw new Error("Every objective in this plan already has its lessons. Draft the next part of the plan first.");
+  }
+  const cards = await suggestMonth({
+    groupObjectives: group?.objectives,
+    learners: await learnersOf(students),
+    count,
+    minutes: fresh.durationMinutes,
+    parentWishes: legacyPlanWishes(fresh.parentWishes, students.map((s) => s.profile)),
+    had: await topicsHad(fresh, students),
+    teaching: await teachingOf(fresh.tutorId, students),
+    ...(objectives && { objectives }),
+  });
+  if (!cards.length) throw new Error("No lesson came back that fits the plan. Try again.");
+  let keptCount = 0;
+  await updatePlan(plan.id, (current) => {
+    // Room is counted again here: the board may have changed meanwhile.
+    const kept = cards.slice(0, roomOn(current)).map((c) => newCard({ ...c, source: "ai" }));
+    keptCount = kept.length;
+    const board = [...current.cards, ...kept];
+    const left = cards.length - kept.length;
+    return {
+      cards: board,
+      ...(left > 0 && { suggestError: `${left} suggested lesson${left === 1 ? " was" : "s were"} left out: ${fullBoardMessage({ cards: board })}` }),
+    };
+  });
+  return keptCount;
 }
 
 // ---------------------------------------------------------------------------

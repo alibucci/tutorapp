@@ -1,4 +1,5 @@
 import type { AvatarLook } from "./avatarLook";
+import type { PlanHorizon } from "./planHorizon";
 export type LessonMode = "online" | "classroom";
 
 /**
@@ -2624,6 +2625,10 @@ export type LessonPlan = {
    * objectiveIds and the objectives they point at always change together.
    */
   lifecycle?: PlanLifecycle;
+  /** Every pause, resume and completion, by whom and when: never rewritten. */
+  lifecycleLog?: { from: PlanLifecycle; to: PlanLifecycle; at: string; by: string }[];
+  /** How far ahead lessons are suggested, as the tutor last chose (planHorizon.ts). */
+  horizon?: PlanHorizon;
   goals?: PlanGoal[];
   milestones?: PlanMilestone[];
   objectives?: PlanObjective[];
