@@ -69,6 +69,9 @@ async function writeSummary(id: string, lesson: Lesson, student: Student): Promi
   if (!lesson.transcript.length && !lesson.debrief.length) {
     return fail("Nothing to summarise yet - record a lesson or a debrief.", 400);
   }
+  // Snapshotted before the model call: a debrief saved while this run is on
+  // the model must not be allowed to join it (H184) - checked again at save.
+  const debriefAt = lesson.debriefAt;
   try {
     // Speaker labels only mean something when the student is in the same room
     // as the microphone. Online, their voice comes out of a speaker and the
@@ -96,7 +99,7 @@ async function writeSummary(id: string, lesson: Lesson, student: Student): Promi
     // Decided against the record as it is now, under its lock: the tutor may
     // have edited the message meanwhile, or moved the lesson to another child.
     const saved = await updateLesson(id, (current) =>
-      current.studentId !== student.id
+      current.studentId !== student.id || current.debriefAt !== debriefAt
         ? null
         : {
             ...(working.transcript !== lesson.transcript && { transcript: working.transcript }),
@@ -331,7 +334,7 @@ export function runAutoHomework(id: string): Promise<Outcome<Homework | undefine
   return once(`auto:${id}`, () => pipeline(id));
 }
 
-async function pipeline(id: string): Promise<Outcome<Homework | undefined>> {
+async function pipeline(id: string, retried = false): Promise<Outcome<Homework | undefined>> {
   let lesson = await getLesson(id);
   const student = lesson ? await getStudent(lesson.studentId) : null;
   if (!lesson || !student) return fail("No such lesson.", 404);
@@ -339,6 +342,15 @@ async function pipeline(id: string): Promise<Outcome<Homework | undefined>> {
   // default, so the pipeline runs exactly as before while AGENCY_TENANTS is off.
   if (!(await backgroundRecordOpen(student.tutorId))) return fail("No such lesson.", 404);
   if (!buildApplies(lesson, student)) return { ok: true, value: lesson.homework };
+  // Snapshotted at the top of this run (H184): a second debrief save while
+  // this run is still on the model joins this same dedup'd job rather than
+  // starting its own, so this run alone is responsible for noticing it and
+  // picking it up - never silently finishing on what the first save saw.
+  const debriefAt = lesson.debriefAt;
+  const supersededByNewerDebrief = async (): Promise<boolean> => {
+    const fresh = await getLesson(id);
+    return Boolean(fresh && fresh.studentId === student.id && fresh.debriefAt !== debriefAt);
+  };
   // Whose the calls below are. Extra homework is told apart from a lesson's
   // own: it is priced as a thing of its own.
   const who = { lessonId: id, studentId: student.id, tutorId: student.tutorId };
@@ -356,7 +368,17 @@ async function pipeline(id: string): Promise<Outcome<Homework | undefined>> {
     const current = lesson;
     const written = await withUsage({ purpose: "lesson_summary", ...who }, () => summarizeOnce(id, current, student));
     if (!written.ok) return failed(written.error, written.status);
-    if (!written.value) return fail("This lesson changed in the meantime.", 409);
+    // updateLesson's own "leave it alone" convention hands back the record
+    // UNCHANGED, not null, when writeSummary's guard declines to save - so a
+    // summary still missing here (it was missing going into this block) is
+    // what actually proves the save was discarded, not written.value itself.
+    if (!written.value?.summary) {
+      // Discarded by writeSummary's own debriefAt guard, not a real move to
+      // another child: the edit that caused this is still unprocessed, so
+      // pick it up once from a fresh read rather than reporting a failure.
+      if (!retried && (await supersededByNewerDebrief())) return pipeline(id, true);
+      return fail("This lesson changed in the meantime.", 409);
+    }
     lesson = written.value;
   }
 
@@ -378,8 +400,11 @@ async function pipeline(id: string): Promise<Outcome<Homework | undefined>> {
   const characterOpen = lesson.planCard?.characterId ? await characterOpenTo(sendingTo.tutorId) : true;
   const sent = await updateLesson(id, (current) => {
     // Decided again under the lock: the tutor may have sent, taken back or
-    // moved it while the model was working.
-    if (current.studentId !== student.id || !autoApplies(current, sendingTo)) return null;
+    // moved it while the model was working - or (H184) corrected the debrief,
+    // in which case what was just built must not go out under the new one.
+    if (current.studentId !== student.id || current.debriefAt !== debriefAt || !autoApplies(current, sendingTo)) {
+      return null;
+    }
     const result = markSent(current, sendingTo, characterOpen);
     if ("error" in result) {
       problem = result;
@@ -391,6 +416,10 @@ async function pipeline(id: string): Promise<Outcome<Homework | undefined>> {
     const { error, status } = problem;
     return failed(error, status);
   }
+  // Same "leave it alone" convention: sent comes back as the record
+  // UNCHANGED, not null, when the lock-time guard declines - so still
+  // missing sentAt is what shows this run's send did not go through.
+  if (!sent?.homework?.sentAt && !retried && (await supersededByNewerDebrief())) return pipeline(id, true);
   if (sent?.homework?.sentAt) console.log(`[auto] lesson ${id}: homework sent`);
   return { ok: true, value: (sent ?? (await getLesson(id)))?.homework };
 }
