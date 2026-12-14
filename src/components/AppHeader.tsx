@@ -22,7 +22,7 @@ export function AppHeader({
 }) {
   return (
     <header className="border-b border-line bg-surface">
-      <div className="page page-wide flex items-center justify-between gap-4 py-3">
+      <div className="page page-wide flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
         <Link href={homeHref} className="flex min-w-0 items-center gap-2.5">
           <span
             aria-hidden
@@ -37,7 +37,7 @@ export function AppHeader({
             {context && <span className="t-eyebrow block mt-0.5">{context}</span>}
           </span>
         </Link>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
           {/* On a phone the home screen carries this as its big bottom button. */}
           {/* The wrapper does the hiding: .btn sets its own display, which
               would beat a `hidden` utility on the link itself. */}

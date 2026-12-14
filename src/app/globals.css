@@ -2424,12 +2424,12 @@ textarea.field { line-height: var(--leading-normal); }
 /* Home ------------------------------------------------------------------- */
 
 .v2-home { display: grid; grid-template-columns: minmax(0, 1fr) 20rem; gap: var(--space-5); align-items: start; }
-.v2-home-main { display: grid; gap: var(--space-5); min-width: 0; }
+.v2-home-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); min-width: 0; }
 .v2-home-side { position: sticky; top: var(--space-4); display: grid; gap: var(--space-4); }
 .v2-hello { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-4); }
 .v2-hello img { height: 5.5rem; width: auto; margin-bottom: -0.5rem; filter: drop-shadow(0 10px 18px rgb(48 32 110 / 0.18)); }
 .v2-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-5); }
-.v2-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.v2-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .v2-pill {
   display: inline-flex;
   align-items: center;
@@ -2541,6 +2541,8 @@ textarea.field { line-height: var(--leading-normal); }
 }
 .v2-icon-btn { width: 2.5rem; padding-inline: 0; justify-content: center; }
 .v2-student-id { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); }
+/* The name keeps room for itself: short of it, the actions move to a line of their own. */
+.v2-student-name { flex: 1 1 16rem; }
 .v2-student-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .v2-student-actions .btn { gap: var(--space-2); }
 .v2-student-actions .btn[aria-current="page"] { border-color: var(--accent); color: var(--accent); }
@@ -3134,3 +3136,17 @@ a.v2-kid-tile:active { transform: scale(0.97); }
 .v2-bill-info { background: var(--accent-soft); border-color: color-mix(in oklab, var(--accent) 25%, var(--border)); }
 .v2-bill-warn { background: var(--warn-soft); border-color: color-mix(in oklab, var(--warn) 30%, var(--border)); }
 .v2-bill-id { user-select: all; }
+
+/*
+ * Touch screens (cross-device responsiveness, UI/UX V2): the small controls
+ * get a finger-sized target, aiming at 44 CSS px. A mouse keeps the compact
+ * layout as designed. Target size only: nothing moves to a new place.
+ */
+@media (pointer: coarse) {
+  select,
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]):not([type="file"]) { min-height: 44px; }
+  input[type="checkbox"], input[type="radio"] { width: 1.375rem; height: 1.375rem; }
+  summary { padding-block: 0.625rem; }
+  .btn-sm, .v2-seg button { min-height: 44px; }
+  .v2-cycle a { display: inline-flex; align-items: center; min-height: 44px; }
+}
