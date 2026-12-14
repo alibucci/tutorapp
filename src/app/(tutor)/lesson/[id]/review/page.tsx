@@ -76,12 +76,14 @@ export default async function ReviewPage({
   // Green when done, amber on the first one still waiting.
   // An adult has no parent to write to: two steps, not three.
   const parent = hasParent(student);
+  // Founder decision (14 Dec 2026): the parent message leads the consolidated
+  // post-lesson screen, so its step comes first.
   const steps = [
-    { href: "#summary", label: "Summary", done: Boolean(lesson.summary), doneText: "written", waitText: "not written yet" },
-    { href: "#homework", label: "Homework", done: homeworkSent, doneText: "sent", waitText: "not sent yet" },
     ...(parent
       ? [{ href: "#parent", label: "Parent message", done: messageSent, doneText: "copied", waitText: "not copied yet" }]
       : []),
+    { href: "#summary", label: "Summary", done: Boolean(lesson.summary), doneText: "written", waitText: "not written yet" },
+    { href: "#homework", label: "Homework", done: homeworkSent, doneText: "sent", waitText: "not sent yet" },
   ];
   const next = steps.findIndex((s) => !s.done);
   // The parent's page shows approved weekly notes and nothing else: before the
@@ -182,6 +184,15 @@ export default async function ReviewPage({
             trusting the summary.
           </p>
         </section>
+      )}
+
+      {/* Founder decision (14 Dec 2026): the parent message leads the
+          consolidated post-lesson screen, ahead of the summary/homework pair. */}
+      {parent && (!practice || story) && (
+        <div id="parent" className="scroll-mt-20 stack-sm">
+          {walking && lesson.groupId && <ParentWalk lesson={lesson} />}
+          <ParentMessagePanel key={student.id} lesson={lesson} parentLink={parentLink} />
+        </div>
       )}
 
       {/* Phone: one column in step order. Desktop: what to read on the
@@ -309,14 +320,7 @@ export default async function ReviewPage({
       </div>
       </div>
 
-      {/* Below the pair: the parent update, then learning progress beside the next lesson. */}
-      {parent && (!practice || story) && (
-        <div id="parent" className="scroll-mt-20 stack-sm">
-          {walking && lesson.groupId && <ParentWalk lesson={lesson} />}
-          <ParentMessagePanel key={student.id} lesson={lesson} parentLink={parentLink} />
-        </div>
-      )}
-
+      {/* Below the pair: learning progress beside the next lesson. */}
       {!practice && !story && (
         <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_26rem] lg:items-start">
           <div className="min-w-0">
