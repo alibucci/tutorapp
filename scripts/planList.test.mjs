@@ -59,3 +59,18 @@ test("picked students (FF-006): their own plans and any group they are in, once 
   assert.deepEqual(filterPlans(items, { shelf: "archived", students: ["pip"] }).map((p) => p.name), ["Pip (old)"], "and with the shelf");
   assert.deepEqual(names({ students: ["nobody"] }), []);
 });
+
+// --- the plan card's cover (UI/UX V2 screen 05) -------------------------------
+
+test("the cover is the next lesson's first slide: its picture, its story art, or its title and emoji", async () => {
+  const { slideCover } = await import("../src/lib/planList.ts");
+  const card = (first) => ({ materials: { slides: first ? [first, { title: "Second" }] : [] } });
+  assert.equal(slideCover(undefined), undefined);
+  assert.equal(slideCover({}), undefined, "no slides written yet: no made-up cover");
+  assert.equal(slideCover(card(null)), undefined);
+  assert.deepEqual(slideCover(card({ title: "Pets", emoji: "🐶" })), { title: "Pets", emoji: "🐶" });
+  assert.deepEqual(slideCover(card({ title: "Zoo", image: "plan-1/a b.png" })), { title: "Zoo", src: "/api/plan-images/plan-1%2Fa%20b.png" });
+  assert.equal(slideCover(card({ title: "Noah", art: "/christianity/noah-ark.svg" })).src, "/christianity/noah-ark.svg");
+  // Only the programme's own art folder: anything else is not served as a cover.
+  assert.equal(slideCover(card({ title: "X", art: "https://example.com/a.svg" })).src, undefined);
+});

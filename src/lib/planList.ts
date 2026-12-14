@@ -1,3 +1,4 @@
+import type { Face } from "./avatarLook";
 import type { LessonPlan, PlanCard } from "./types";
 
 /**
@@ -49,6 +50,25 @@ export function taughtOf(cards: Pick<PlanCard, "status">[]): { taught: number; p
   };
 }
 
+/**
+ * The next lesson's first slide, as the plan card's cover (UI/UX V2 screen
+ * 05): its drawn picture or story art where there is one, else its title and
+ * emoji as the slide shows them. None before the slides are written - never
+ * a made-up cover.
+ */
+export type SlideCover = { title: string; emoji?: string; src?: string };
+
+export function slideCover(card: Pick<PlanCard, "materials"> | undefined): SlideCover | undefined {
+  const first = card?.materials?.slides?.[0];
+  if (!first) return undefined;
+  const src = first.image
+    ? `/api/plan-images/${encodeURIComponent(first.image)}`
+    : first.art && /^\/christianity\/[\w-]+\.svg$/.test(first.art)
+      ? first.art
+      : undefined;
+  return { title: first.title, ...(first.emoji && { emoji: first.emoji }), ...(src && { src }) };
+}
+
 export type PlanItem = {
   id: string;
   href: string;
@@ -61,7 +81,9 @@ export type PlanItem = {
   shelf: PlanShelf;
   /** "Draft", "Replaced": a word about the plan's state where the shelf does not say it. */
   note?: string;
-  next?: { topic: string; ready: Readiness };
+  next?: { topic: string; ready: Readiness; cover?: SlideCover };
+  /** The child's face (avatarLook.ts); a group shows its name's initial. */
+  face?: Face;
   taught: number;
   planned: number;
   createdAt: string;

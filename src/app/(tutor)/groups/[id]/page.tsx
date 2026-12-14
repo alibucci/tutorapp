@@ -10,11 +10,13 @@ import { GROUP_MIN } from "@/lib/groupRules";
 import { GROUP_TABS, namesText, readGroupTab } from "@/lib/groupList";
 import { homeworkDone } from "@/lib/homework";
 import { lessonTimesText } from "@/lib/lessonTimes";
-import { cardReadiness, taughtOf } from "@/lib/planList";
+import { cardReadiness, slideCover, taughtOf } from "@/lib/planList";
 import { isOpenPlan, todayCard } from "@/lib/plans";
 import { getLesson, listGroupLessons, listPlans, listStudents } from "@/lib/store";
-import { plansOpenTo } from "@/lib/tutorList";
-import type { Lesson } from "@/lib/types";
+import { plansOpenTo, resourcesOpenTo } from "@/lib/tutorList";
+import { visibleLibraryOf } from "@/lib/resources";
+import { kindOf } from "@/lib/sourceSteps";
+import type { Lesson, LessonPlan } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -345,6 +347,14 @@ export default async function GroupPage({
 
       {tab === "homework" && <HomeworkTab lessons={lessons.slice(0, HOMEWORK_LESSONS)} nameOf={nameOf} />}
 
+      {tab === "materials" && (
+        <MaterialsTab
+          plans={plans.filter((p) => p.groupId === group.id)}
+          tutorId={group.tutorId}
+          openPlanId={plan?.id}
+        />
+      )}
+
       {tab === "settings" && (
         <section className="card card-pad stack" aria-labelledby="settings-title">
           <h2 id="settings-title" className="t-subtitle">
@@ -414,5 +424,91 @@ async function HomeworkTab({ lessons, nameOf }: { lessons: Lesson[]; nameOf: Map
           ))
       )}
     </section>
+  );
+}
+
+/**
+ * The group's materials (UI/UX V2 Groups 6 and 12): the lessons prepared in
+ * its plans, with their first slide, and the teaching resources those lessons
+ * use - links to what is already there, never a copy. Resources only where
+ * they are open to this tutor and still visible to them.
+ */
+async function MaterialsTab({ plans, tutorId, openPlanId }: { plans: LessonPlan[]; tutorId: string; openPlanId?: string }) {
+  // The open plan first, then older ones, newest first.
+  const ordered = [...plans].sort((a, b) => Number(b.id === openPlanId) - Number(a.id === openPlanId) || b.createdAt.localeCompare(a.createdAt));
+  const prepared = ordered.flatMap((p) =>
+    p.cards
+      .filter((c) => c.materials?.slides?.length)
+      .map((c) => ({ plan: p, card: c, cover: slideCover(c)! })),
+  );
+  const library = (await resourcesOpenTo(tutorId)) ? await visibleLibraryOf(tutorId) : [];
+  const byId = new Map(library.map((r) => [r.id, r]));
+  const usedIds = [...new Set(prepared.flatMap(({ card }) => (card.resources ?? []).filter((a) => a.use !== "excluded").map((a) => a.id)))];
+  const resources = usedIds.flatMap((rid) => {
+    const r = byId.get(rid);
+    return r && !r.deletedAt ? [r] : [];
+  });
+
+  return (
+    <div className="stack-lg">
+      <section className="card card-pad stack" aria-labelledby="prepared-title">
+        <div>
+          <h2 id="prepared-title" className="t-subtitle">
+            Prepared lessons
+          </h2>
+          <p className="t-small t-muted">Lessons with their slides written, from this group&rsquo;s plans.</p>
+        </div>
+        {prepared.length ? (
+          <ul className="v2-group-mats">
+            {prepared.map(({ plan, card, cover }) => (
+              <li key={`${plan.id}:${card.id}`} className="v2-group-mat">
+                <Link href={`/plans/${plan.id}/${card.id}`} className="v2-plan-cover" aria-label={`Open "${card.topic || "Untitled lesson"}"`}>
+                  {cover.src ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={cover.src} alt="" loading="lazy" />
+                  ) : (
+                    <>
+                      {cover.emoji && <span className="v2-lib-emoji" aria-hidden>{cover.emoji}</span>}
+                      <span className="v2-lib-cover-title">{cover.title}</span>
+                    </>
+                  )}
+                </Link>
+                <span className="block font-semibold truncate">{card.topic || "Untitled lesson"}</span>
+                <span className="block t-caption t-muted">
+                  {card.materials!.slides.length} slides · {card.status === "done" ? "taught" : "not taught yet"}
+                  {plan.id !== openPlanId ? " · an earlier plan" : ""}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="t-small t-muted">No lesson has its slides yet. They are written when a lesson in the plan is opened.</p>
+        )}
+      </section>
+      {library.length > 0 || resources.length > 0 ? (
+        <section className="card card-pad stack" aria-labelledby="group-res-title">
+          <div>
+            <h2 id="group-res-title" className="t-subtitle">
+              Teaching resources
+            </h2>
+            <p className="t-small t-muted">Books, files and videos these lessons use. They live in Resources; nothing is copied.</p>
+          </div>
+          {resources.length ? (
+            <ul className="rows">
+              {resources.map((r) => (
+                <li key={r.id} className="row py-3">
+                  <Link href={`/resources/${r.id}`} className="font-semibold hover:underline min-w-0 truncate">
+                    {r.title}
+                  </Link>
+                  <span className="t-caption t-muted">{kindOf(r)}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="t-small t-muted">None of these lessons uses a resource yet. Attach one to a lesson in the plan.</p>
+          )}
+        </section>
+      ) : null}
+    </div>
   );
 }

@@ -4,11 +4,12 @@ import { NewPlanPicker } from "@/components/plans/NewPlanPicker";
 import { PlansBrowser } from "@/components/plans/PlansBrowser";
 import { requireSession } from "@/lib/auth";
 import { groupUsable } from "@/lib/groups";
-import { cardReadiness, planShelf, taughtOf, type PlanItem } from "@/lib/planList";
+import { cardReadiness, planShelf, slideCover, taughtOf, type PlanItem } from "@/lib/planList";
+import { faceOf } from "@/lib/avatarLook";
 import { isOpenPlan, studentsOf, todayCard } from "@/lib/plans";
 import { LEVELS } from "@/lib/profile";
 import { listGroups, listPlans, listStudents } from "@/lib/store";
-import { plansOpenTo } from "@/lib/tutorList";
+import { plansOpenTo, studentPhotosOpenTo } from "@/lib/tutorList";
 
 export const dynamic = "force-dynamic";
 
@@ -29,6 +30,7 @@ export default async function PlansPage() {
     listGroups(session.id),
   ]);
 
+  const photos = await studentPhotosOpenTo(session.id);
   const items: PlanItem[] = await Promise.all(
     plans.map(async (p) => {
       const { students: kids, group } = await studentsOf(p);
@@ -47,7 +49,8 @@ export default async function PlansPage() {
         shelf: planShelf(p),
         ...(p.lifecycle === "draft" && { note: "Draft" }),
         ...(p.lifecycle === "superseded" && { note: "Replaced by a newer plan" }),
-        ...(next && ready && { next: { topic: next.topic, ready } }),
+        ...(next && ready && { next: { topic: next.topic, ready, ...(slideCover(next) && { cover: slideCover(next) }) } }),
+        ...(!group && kids[0] && { face: faceOf("student", kids[0], photos) }),
         ...taughtOf(p.cards),
         createdAt: p.createdAt,
       };
