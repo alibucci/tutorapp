@@ -753,7 +753,7 @@ test("the handoff is traceable, and its cost is arithmetic on a fixed fixture", 
 
   // One fixture: the stub reports 2000 prompt / 500 completion tokens for
   // every call; prices are usageCost.ts's placeholders (env overrides unset):
-  // pro $0.55/$2.20, flash $0.14/$0.28 per 1M. No live call, no live figure.
+  // pro $0.66/$1.98, flash $0.15/$0.60 per 1M. No live call, no live figure.
   const month = new Date().toISOString().slice(0, 7);
   const mine = async () => (await readUsage(month)).filter((e) => e.studentId === student.id);
   assert.ok(await waitFor(async () => (await mine()).length >= 4), "the calls were recorded");
@@ -771,8 +771,8 @@ test("the handoff is traceable, and its cost is arithmetic on a fixed fixture", 
   assert.doesNotMatch(JSON.stringify(usage), /Zara|PRIVATE-TUTOR-NOTE|PIANO/);
 
   // Each recorded amount is costOf() on the same fixture, and the sum is
-  // the handoff's cost: summary 0.0022 + plan check 0.00042 + parent 0.0022
-  // + homework 0.00042 = 0.00524 USD.
+  // the handoff's cost: summary 0.00231 + plan check 0.0006 + parent 0.00231
+  // + homework 0.0006 = 0.00582 USD.
   for (const entry of usage) {
     const expected =
       Math.round(
@@ -784,7 +784,7 @@ test("the handoff is traceable, and its cost is arithmetic on a fixed fixture", 
   const summary = summariseUsage(usage);
   assert.equal(summary.total.calls, 4);
   assert.equal(summary.total.failed, 0);
-  assert.ok(Math.abs(summary.total.costUsd - 0.00524) < 1e-12, `got ${summary.total.costUsd}`);
+  assert.ok(Math.abs(summary.total.costUsd - 0.00582) < 1e-12, `got ${summary.total.costUsd}`);
 
   // The latency measured here is the stub pipeline's own wall clock, not a
   // model's: no real call is made, so this is a harness number, reported as
