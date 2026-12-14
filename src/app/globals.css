@@ -121,6 +121,29 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* A pointing hand on everything that can be pressed (FF-002). Tailwind's
+   preflight resets buttons to the arrow, so a button without .btn - the
+   Copilot launcher, a tab, a chip, an icon button - read as not clickable.
+   In the base layer, so a utility such as cursor-grab still wins; a disabled
+   control says so instead. */
+@layer base {
+  :where(button, [role="button"], [role="tab"], [role="menuitem"], [role="option"], [role="switch"], summary, select,
+    input[type="checkbox"], input[type="radio"], input[type="file"], input[type="color"], input[type="range"],
+    label:has(> input[type="checkbox"], > input[type="radio"])) {
+    cursor: pointer;
+  }
+  :where(button, [role="button"], select, input):is(:disabled, [aria-disabled="true"]) {
+    cursor: not-allowed;
+  }
+}
+
+/* An icon in a button is the size of its text and never shrinks: without a
+   size an inline svg takes 300px and pushes the label onto two lines. In a
+   layer, so a size utility on the svg still wins. */
+@layer components {
+  .btn > svg { width: 1.125em; height: 1.125em; flex-shrink: 0; }
+}
+
 /* One visible focus ring for every interactive thing, not just inputs. */
 :where(a, button, input, select, textarea, [tabindex]):focus-visible {
   outline: none;
@@ -292,7 +315,14 @@ body {
   font-size: var(--text-body);
   font-weight: 600;
   line-height: 1.2;
-  white-space: nowrap;
+  /* A long label (a story title, a child's name) wraps inside the button
+     rather than running out of its card (FF-012). flex-shrink: 0 keeps a
+     button in a row at its full label, as nowrap did; only one wider than
+     its whole container (max-width) wraps. */
+  flex-shrink: 0;
+  max-width: 100%;
+  text-align: center;
+  overflow-wrap: break-word;
   cursor: pointer;
   transition:
     background-color var(--dur-hover) ease,
@@ -2637,7 +2667,9 @@ textarea.field { line-height: var(--leading-normal); }
 .v2-first-steps { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 
 /* ---- UI/UX V2: the lesson's five steps, and New lesson ------------------ */
-.v2-cycle { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0; padding: 0; list-style: none; font-size: var(--text-small); }
+/* position: relative keeps the screen-reader labels (absolutely placed) inside
+   the strip, so on a phone they cannot widen the page past its scroll box. */
+.v2-cycle { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0; padding: 0; list-style: none; font-size: var(--text-small); }
 .v2-cycle li { display: flex; align-items: center; gap: var(--space-2); font-weight: 600; color: var(--muted); }
 .v2-cycle li + li::before { content: ""; width: 1.25rem; height: 2px; border-radius: 2px; background: var(--border-strong); }
 .v2-cycle b { display: grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: var(--radius-pill); background: var(--sunken); font-size: var(--text-caption); }
@@ -2656,7 +2688,11 @@ textarea.field { line-height: var(--leading-normal); }
 .v2-who-card[aria-checked="true"] { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
 .v2-who-card:focus-visible { outline: none; box-shadow: var(--ring); }
 .v2-who-avatar { display: grid; place-items: center; flex: none; width: 2.5rem; height: 2.5rem; border-radius: var(--radius-pill); background: var(--accent-soft); color: var(--accent); font-weight: 700; }
-.v2-who-new { border-style: dashed; }
+.v2-who-new { border: 1.5px dashed color-mix(in oklab, var(--accent) 55%, var(--border)); background: color-mix(in oklab, var(--accent-soft) 45%, var(--surface)); color: var(--accent); }
+.v2-who-new .v2-who-avatar { background: var(--accent); color: #fff; font-size: 1.25rem; }
+/* New lesson: wider than a form, never a stretched line (FF-015). */
+.v2-newlesson { max-width: 70rem; }
+.v2-newlesson .v2-who { grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); }
 .v2-where-card { min-height: 4rem; }
 /* What recording will do, said where the tutor can't miss it (prototype: New lesson). */
 .v2-tip { padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); background: #fdf0c8; color: #4a3a10; font-size: var(--text-small); line-height: 1.45; }
@@ -2677,8 +2713,12 @@ textarea.field { line-height: var(--leading-normal); }
 .v2-tabs button:hover { color: var(--foreground); }
 .v2-tabs button[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
 .v2-tabs button:focus-visible { outline: none; box-shadow: var(--ring); border-radius: 6px; }
-.v2-plan-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
+/* margin-inline/bottom, not margin: a full reset also wiped the stack's gap
+   above, so the cards touched the search row (FF-011). */
+.v2-plan-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: var(--space-5); margin-inline: 0; margin-bottom: 0; padding: 0; list-style: none; }
 .v2-plan-card { display: flex; flex-direction: column; gap: var(--space-3); }
+/* Open plan sits on the same line in every card of a row, whatever the title. */
+.v2-plan-card > :last-child { margin-top: auto; }
 .v2-progress { display: block; height: 0.375rem; border-radius: var(--radius-pill); background: var(--sunken); overflow: hidden; }
 .v2-progress > span { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
 .v2-chips button.v2-chip:focus-visible { outline: none; box-shadow: var(--ring); }
@@ -2717,7 +2757,7 @@ textarea.field { line-height: var(--leading-normal); }
 .v2-count { width: 5.5rem; }
 
 /* ---- UI/UX V2: Lesson library ------------------------------------------- */
-.v2-lib-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
+.v2-lib-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: var(--space-5); margin-inline: 0; margin-bottom: 0; padding: 0; list-style: none; }
 .v2-lib-card { display: flex; flex-direction: column; overflow: hidden; }
 .v2-lib-cover {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-2);
@@ -2835,7 +2875,9 @@ textarea.field { line-height: var(--leading-normal); }
 
 /* UI/UX V2 - Copilot beside the page (prototype 15): a launcher and a resizable side panel */
 .v2-panel-page { padding: var(--space-4); min-height: 100vh; background: var(--background); color: var(--foreground); }
-.v2-cp-launch { position: fixed; right: var(--space-5); bottom: var(--space-5); z-index: 40; display: inline-flex; align-items: center; gap: var(--space-2); min-height: 2.75rem; padding: 0 var(--space-5); border-radius: 999px; background: var(--accent); color: #fff; font-weight: 600; box-shadow: var(--shadow-lg, var(--shadow)); }
+.v2-cp-launch { position: fixed; right: var(--space-5); bottom: var(--space-5); z-index: 40; display: inline-flex; align-items: center; gap: var(--space-2); min-height: 2.75rem; padding: 0 var(--space-5); border-radius: 999px; background: var(--accent); color: #fff; font-weight: 600; box-shadow: var(--shadow-lg, var(--shadow)); transition: background-color var(--dur-hover) ease, transform var(--dur-press) var(--ease-out); }
+.v2-cp-launch:active { transform: scale(0.96); }
+.v2-cp-launch:focus-visible { outline: none; box-shadow: var(--ring); }
 .v2-cp-panel { position: fixed; top: 0; right: 0; bottom: 0; z-index: 45; display: flex; flex-direction: column; width: 100vw; background: var(--background); border-left: 1px solid var(--border); box-shadow: var(--shadow-lg, var(--shadow)); }
 .v2-cp-panel[hidden] { display: none; }
 @media (min-width: 900px) {
@@ -2863,3 +2905,51 @@ textarea.field { line-height: var(--leading-normal); }
 .v2-create-menu button:hover:not(:disabled) { background: var(--sunken); }
 .v2-mat-more .v2-create-menu { width: 13rem; }
 .v2-mat-reuse { display: grid; gap: var(--space-2); margin-top: var(--space-2); padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius); background: var(--sunken); }
+
+/* ---- Shared interaction states (FF-002) ------------------------------------
+   Hover only behind a real pointer (a tap would leave it stuck); press
+   feedback everywhere. Cards and segments that had no hover at all. */
+.v2-who-card, .v2-seg button, .v2-tabs button, .v2-tabs a, .v2-settings-nav a {
+  transition: background-color var(--dur-hover) ease, border-color var(--dur-hover) ease, color var(--dur-hover) ease, transform var(--dur-press) var(--ease-out);
+}
+.v2-who-card:active { transform: scale(0.99); }
+@media (hover: hover) and (pointer: fine) {
+  .v2-cp-launch:hover { background: var(--accent-hover); }
+  .v2-who-card:not([aria-checked="true"]):hover { border-color: var(--border-strong); background: color-mix(in oklab, var(--sunken) 50%, var(--surface)); }
+  .v2-who-new:not([aria-checked="true"]):hover { border-color: var(--accent); background: var(--accent-soft); }
+  .v2-seg button:not([aria-pressed="true"]):hover { color: var(--foreground); background: color-mix(in oklab, var(--surface) 70%, transparent); }
+}
+
+/* ---- Readability (FF-004) --------------------------------------------------
+   Tutor V2 only, through its tokens: labels 14px, helper text 13px and a
+   darker muted ink (7.4:1 on white, was 6.3:1). Section headings in Settings
+   read as headings: one size, above the 15px body. */
+.ui-v2 {
+  --text-small: 0.875rem;
+  --text-caption: 0.8125rem;
+  --muted: #57526d;
+}
+.ui-v2 .label { color: var(--foreground); }
+.ui-v2 .hint { line-height: 1.45; }
+.ui-v2 .field::placeholder { color: color-mix(in oklab, var(--muted) 62%, transparent); }
+.v2-settings-section h2 { font-size: 1.1875rem; font-weight: 700; line-height: 1.3; letter-spacing: -0.01em; }
+.v2-settings-section h3 { font-size: 1.0625rem; font-weight: 650; }
+.v2-settings-nav a { font-size: 0.9375rem; color: var(--muted); border-left: 3px solid transparent; border-radius: 0 var(--radius) var(--radius) 0; }
+.v2-settings-nav a[aria-current="true"] { color: var(--accent); background: var(--accent-soft); border-left-color: var(--accent); }
+@media (max-width: 900px) {
+  .v2-settings-nav a { border-left: 1px solid var(--border); border-radius: 999px; }
+  .v2-settings-nav a[aria-current="true"] { border-color: var(--accent); }
+}
+
+/* Plans: the Students filter (FF-006). */
+.v2-stufilter { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.v2-stufilter-pop { position: absolute; top: calc(100% + var(--space-2)); left: 0; z-index: 30; width: min(20rem, 90vw); padding: var(--space-3); box-shadow: var(--shadow); display: grid; gap: var(--space-2); }
+.v2-stufilter-list { list-style: none; margin: 0; padding: 0; max-height: 16rem; overflow-y: auto; }
+.v2-stufilter-list label { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2); border-radius: var(--radius-sm); }
+.v2-stufilter-list input { width: 1.125rem; height: 1.125rem; accent-color: var(--accent); flex: none; }
+.v2-stufilter-chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); list-style: none; margin: 0; padding: 0; }
+.v2-stufilter-chip { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 2rem; padding: 0 var(--space-3); border-radius: var(--radius-pill); background: var(--accent-soft); color: var(--accent); font-size: var(--text-small); font-weight: 600; }
+@media (hover: hover) and (pointer: fine) {
+  .v2-stufilter-list label:hover { background: var(--sunken); }
+  .v2-stufilter-chip:hover { background: color-mix(in oklab, var(--accent-soft) 80%, var(--accent)); }
+}

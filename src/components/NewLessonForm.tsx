@@ -53,6 +53,16 @@ export function NewLessonForm({
   const [error, setError] = useState<string | null>(null);
 
   const addingStudent = studentId === "" || students.length === 0;
+  /** New student, from the tile or the button by the heading: the name field, in view. */
+  function startNewStudent() {
+    setIsGroup(false);
+    setStudentId("");
+    window.requestAnimationFrame(() => {
+      const field = document.getElementById("new-student-name");
+      field?.scrollIntoView({ block: "center", behavior: "smooth" });
+      field?.focus({ preventScroll: true });
+    });
+  }
   const selected = students.find((s) => s.id === studentId);
   const groupIds = isGroup ? [studentId, ...others.filter((id) => id !== studentId)] : [];
   const inGroup = students.filter((s) => groupIds.includes(s.id));
@@ -137,7 +147,7 @@ export function NewLessonForm({
   const languageLabel = LESSON_LANGUAGES.find((l) => l.tag === language)?.label ?? language;
 
   return (
-    <form onSubmit={submit} className="stack-lg v2-narrow">
+    <form onSubmit={submit} className="stack-lg v2-newlesson">
       <LessonCycle stages={lessonCycle(null, "prepare")} />
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
@@ -154,11 +164,20 @@ export function NewLessonForm({
           <h2 id="who-title" className="t-title">
             Who
           </h2>
-          {groups && (
-            <Link href="/groups" className="t-small underline">
-              {usableGroups.length ? "Manage groups" : "Make a group"}
-            </Link>
-          )}
+          <div className="flex flex-wrap items-center gap-3">
+            {groups && (
+              <Link href="/groups" className="t-small underline">
+                {usableGroups.length ? "Manage groups" : "Make a group"}
+              </Link>
+            )}
+            {/* The same New student as the last tile, up here once the list is
+                long enough for that tile to be out of sight (FF-015). */}
+            {students.length > 3 && (
+              <button type="button" className="btn btn-soft btn-sm" aria-pressed={addingStudent} onClick={startNewStudent}>
+                + New student
+              </button>
+            )}
+          </div>
         </div>
         {students.length > 6 && (
           <input
@@ -216,10 +235,7 @@ export function NewLessonForm({
             type="button"
             role="radio"
             aria-checked={addingStudent}
-            onClick={() => {
-              setIsGroup(false);
-              setStudentId("");
-            }}
+            onClick={startNewStudent}
             className="v2-who-card v2-who-new"
           >
             <span className="v2-who-avatar" aria-hidden>
@@ -263,7 +279,7 @@ export function NewLessonForm({
         {addingStudent && (
           <label className="block">
             <span className="label">Name</span>
-            <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Aigerim" required className="field" />
+            <input id="new-student-name" value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Aigerim" required className="field" />
             <span className="hint">
               Just the name for now.{" "}
               <Link href="/student/new" className="underline">
