@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { lessonFor } from "@/lib/access";
 import { reopened } from "@/lib/assignment";
 import { markSent } from "@/lib/autoHomework";
+import { withTutorFocus } from "@/lib/homework";
 import { deleteImage, saveImage, updateLesson } from "@/lib/store";
 import { characterOpenTo } from "@/lib/tutorList";
 import type { Homework } from "@/lib/types";
@@ -131,10 +132,7 @@ export async function PATCH(request: Request, { params }: Params) {
       next.imageFile = body.pick;
       next.candidates = [];
     }
-    if (typeof body.focus === "string") {
-      next.focus = body.focus.trim().slice(0, 300);
-      next.focusEditedAt = new Date().toISOString();
-    }
+    if (typeof body.focus === "string") Object.assign(next, withTutorFocus(next, body.focus));
     if (body.send === true) {
       // Sending again what the tutor took back, or a programme story.
       const result = markSent({ ...current, homework: next }, found.student, characterOpen);
