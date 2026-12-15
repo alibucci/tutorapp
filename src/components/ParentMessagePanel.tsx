@@ -85,7 +85,7 @@ export function ParentMessagePanel({
 
   return (
     <section className="space-y-3">
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <h2 className="t-title">Message to the parent</h2>
         {message.copiedAt && <span className="tag tag-done">Copied</span>}
       </div>

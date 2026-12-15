@@ -74,7 +74,8 @@ export function StudentRoster({
           )}
         </div>
       )}
-      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+      {/* One column when a larger browser font leaves no room for two (min-[20em] scales with it). */}
+      <ul className="grid grid-cols-1 gap-3 min-[20em]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4">
         {shown.map((c) => (
           <li key={c.id}>{c.card}</li>
         ))}

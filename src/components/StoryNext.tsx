@@ -181,7 +181,7 @@ export function StoryNext({
   if (!framed) return <div className="space-y-2">{content}</div>;
   return (
     <section id="story" className="card card-pad space-y-3 scroll-mt-20">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <p className="font-semibold">Bible story for {studentName}</p>
         {status.state === "ready" && <span className="tag tag-warn">Not sent</span>}
         {status.state === "with" && <span className="tag tag-info">Sent · waiting</span>}

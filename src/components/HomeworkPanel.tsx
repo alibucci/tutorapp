@@ -270,7 +270,7 @@ export function HomeworkPanel({
 
   return (
     <section id="homework" className="space-y-3 scroll-mt-20">
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <h2 className="t-title">Homework</h2>
         <span className={`tag tag-${tag.tone}`}>{tag.label}</span>
       </div>
@@ -340,7 +340,7 @@ export function HomeworkPanel({
         )}
 
         <div className="space-y-2">
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
             <p className="t-eyebrow">{story ? "Tasks about the story" : "Practice games"}</p>
             {!finished && exercises.length > 0 && !homework?.results?.length && (
               <button
@@ -422,7 +422,7 @@ export function HomeworkPanel({
                 const first = result && resultScore(result, "first");
                 return (
                   <li key={`${exercise.kind}-${index}`} className="rounded-[var(--radius)] bg-sunken p-3">
-                    <div className="flex items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                       <span className="t-small font-semibold">{exercise.title}</span>
                       {result && result.kind === "kindness" ? (
                         // "What would you do?": no score, only that it was played.
@@ -461,6 +461,8 @@ export function HomeworkPanel({
                         onClick={() => setEditing(index)}
                         disabled={busy !== null || editing !== null}
                         className="btn btn-ghost btn-sm mt-1"
+                        // One per game: a screen reader hears which game it changes.
+                        aria-label={`Change words and answers: ${exercise.title}`}
                       >
                         Change words and answers
                       </button>

@@ -136,7 +136,7 @@ export function PlansBrowser({
                 )}
               </p>
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                   <span className="t-caption t-muted">
                     {p.planned ? `${p.taught} of ${p.planned} lessons taught` : `${p.taught} taught`}
                   </span>

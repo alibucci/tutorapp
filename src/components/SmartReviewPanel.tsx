@@ -94,7 +94,7 @@ export function SmartReviewPanel({
         </p>
       )}
 
-      <div className="flex gap-2" role="radiogroup" aria-label="How long">
+      <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="How long">
         {[5, 10, 15].map((m) => (
           <button
             key={m}

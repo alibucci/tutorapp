@@ -182,7 +182,7 @@ export function TutorAdmin({
                 </span>
                 {tutor.detail && <span className="block truncate t-caption t-muted">{tutor.detail}</span>}
               </Link>
-              <span className="flex shrink-0 gap-2">
+              <span className="flex max-w-full shrink-0 flex-wrap gap-2">
                 <button
                   onClick={() => {
                     if (
