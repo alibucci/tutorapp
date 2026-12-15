@@ -30,7 +30,7 @@ export function GameStylePicker({
   }
 
   return (
-    <label className="inline-flex">
+    <label className="inline-flex max-w-full">
       <span className="sr-only">Game style for homework</span>
       <select
         value={value ?? ""}

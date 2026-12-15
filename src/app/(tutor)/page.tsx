@@ -243,11 +243,11 @@ export default async function Home() {
                   className="card card-press flex h-full min-h-[10.5rem] flex-col gap-3 p-4"
                 >
                   <Avatar name={student.name} face={faceOf("student", student, photos)} />
-                  <span className="flex flex-col items-start gap-1">
+                  <span className="flex min-w-0 flex-col items-start gap-1">
                     <span className="block max-w-full truncate text-[1.0625rem] font-semibold">
                       {student.name}
                     </span>
-                    <span className="flex flex-wrap items-center gap-1">
+                    <span className="flex min-w-0 max-w-full flex-wrap items-center gap-1">
                       <StyleTag style={styleFor(student)} />
                       {student.schedule?.enabled && student.schedule.pausedAt && (
                         <span className="tag tag-warn t-caption" title="Nothing will be made by the schedule until you resume.">

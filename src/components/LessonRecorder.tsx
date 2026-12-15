@@ -556,7 +556,10 @@ export function LessonRecorder({ lesson, autoStart = false }: { lesson: Lesson; 
                     : paused
                       ? "Paused"
                       : rec.state === "idle"
-                        ? "Getting the microphone ready"
+                        ? // Refused or missing: say so here, not only in the note further down.
+                          rec.error
+                          ? "The microphone is not available - see below"
+                          : "Getting the microphone ready"
                         : "Ready to start"}
           </span>
           <span className="font-mono t-num t-small t-muted">
