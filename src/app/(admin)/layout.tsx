@@ -1,7 +1,7 @@
 import { AppHeader } from "@/components/AppHeader";
 import { IssuedLinks } from "@/components/IssuedLinks";
 import { requireAdmin } from "@/lib/auth";
-import { billingEnabled } from "@/lib/billing";
+import { adminDestinations } from "@/lib/adminView";
 
 /** Superadmin only. Nobody signs themselves up anywhere in this app. */
 export default async function AdminLayout({
@@ -18,12 +18,8 @@ export default async function AdminLayout({
         name={session.name}
         context="Administration"
         homeHref="/admin"
-        links={[
-          { href: "/admin/learning", label: "Learning" },
-          { href: "/admin/usage", label: "Usage" },
-          // The pilot's billing (E1-E5): only with PILOT_BILLING on.
-          ...(billingEnabled() ? [{ href: "/admin/billing", label: "Billing" }] : []),
-        ]}
+        // The five Admin destinations (UI/UX V2, screen 26); the first is home.
+        links={adminDestinations().slice(1)}
       />
       <div className="page page-wide flex-1 py-8">
         <IssuedLinks>{children}</IssuedLinks>

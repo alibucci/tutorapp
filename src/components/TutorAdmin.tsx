@@ -13,9 +13,20 @@ type Row = {
   /** Where the account stands, if it is not the tutor's own yet. */
   status: string | null;
   students: number;
+  /** One more line: agency, recent lessons, the latest one. */
+  detail?: string;
 };
 
-export function TutorAdmin({ tutors }: { tutors: Row[] }) {
+export function TutorAdmin({
+  tutors,
+  filters,
+  empty = "No tutors yet.",
+}: {
+  tutors: Row[];
+  /** Search and filters, between the create form and the list (Admin V2 directory). */
+  filters?: React.ReactNode;
+  empty?: string;
+}) {
   const router = useRouter();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -140,11 +151,13 @@ export function TutorAdmin({ tutors }: { tutors: Row[] }) {
         </button>
       </form>
 
+      {filters}
+
       {listError && <p className="note note-warn">{listError}</p>}
 
       {tutors.length === 0 ? (
         <p className="card border-dashed p-8 text-center t-small t-muted">
-          No tutors yet.
+          {empty}
         </p>
       ) : (
         <ul className="card divide-y divide-line">
@@ -167,6 +180,7 @@ export function TutorAdmin({ tutors }: { tutors: Row[] }) {
                   {tutor.students === 1 ? "student" : "students"}
                   {tutor.status && ` · ${tutor.status}`}
                 </span>
+                {tutor.detail && <span className="block truncate t-caption t-muted">{tutor.detail}</span>}
               </Link>
               <span className="flex shrink-0 gap-2">
                 <button
