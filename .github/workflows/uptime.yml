@@ -1,0 +1,35 @@
+# Is aloudli.com answering? Checked from outside, so it still says something
+# when the server itself is down - which the server's own health.sh cannot
+# (it went down on expiry once, 6 Dec 2026). A failed run is the alert: GitHub
+# emails it to whoever last changed this file's schedule.
+#
+# Public repository, public logs: no secrets, it only fetches the login page.
+name: Uptime
+
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: uptime
+  cancel-in-progress: false
+
+jobs:
+  site:
+    name: site answers
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fetch the login page (3 tries over a minute)
+        run: |
+          for attempt in 1 2 3; do
+            code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 https://aloudli.com/login || true)"
+            if [ "$code" = "200" ]; then echo "aloudli.com answered 200"; exit 0; fi
+            echo "attempt ${attempt}: HTTP ${code:-none}"
+            sleep 25
+          done
+          echo "::error::aloudli.com/login did not answer 200 in three tries. Check the server (expiry, service, Caddy)."
+          exit 1

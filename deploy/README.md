@@ -170,6 +170,31 @@ deploy, not a dead disk.
 
 Restoring is `tar xzf` over an empty `data/`.
 
+## Alerts
+
+Two watchers, so one of them still speaks when the other cannot:
+
+- **On the server**, `deploy/health.sh` every 15 minutes checks the service, the
+  app on its own port, the public site through Caddy, last night's backup
+  (there, under 26 h old, not empty), the disk (warns from 85%), the DeepSeek
+  balance once an hour (warns under US$5) and, if `PAID_UNTIL` is set, the
+  server's prepaid term (warns 10 days ahead). It emails through Resend once
+  when something goes wrong, reminds daily while it lasts, and says when it is
+  fixed. Silent while all is well. Log: `/var/log/tutorapp-health.log`.
+
+  ```bash
+  install -m 755 deploy/health.sh /opt/tutorapp/deploy/health.sh
+  echo '*/15 * * * * root /opt/tutorapp/deploy/health.sh >> /var/log/tutorapp-health.log 2>&1' > /etc/cron.d/tutorapp-health
+  # optional settings: ALERT_EMAIL (default SUPERADMIN_EMAIL), DEEPSEEK_MIN_USD, PAID_UNTIL=YYYY-MM-DD
+  printf 'PAID_UNTIL=2027-01-06\n' > /etc/tutorapp-health.env
+  DRY_RUN=1 /opt/tutorapp/deploy/health.sh   # prints what it would send
+  ```
+
+- **From outside**, `.github/workflows/uptime.yml` fetches the login page four
+  times an hour. When the whole server is gone (expired, powered off) only this
+  one can notice; a failed run is emailed by GitHub to whoever last changed the
+  workflow.
+
 ## After deploying
 
 - Open `/check` on the device that will record and run it.
