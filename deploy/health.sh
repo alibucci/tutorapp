@@ -4,11 +4,14 @@
 # A check that goes wrong sends one email; it reminds once a day while it
 # stays wrong, and says so once it is right again. Nothing is sent while all
 # is well. Run as root (it reads the backups and the app's env file).
+# Alerts go to Telegram through the app's own bot, and/or to an email address.
 #
 #   */15 * * * *  root /opt/tutorapp/deploy/health.sh >> /var/log/tutorapp-health.log 2>&1
 #
 # Settings, all optional, in /etc/tutorapp-health.env (KEY=value lines):
-#   ALERT_EMAIL        who is told (default: SUPERADMIN_EMAIL from the app's env)
+#   ALERT_TELEGRAM     Telegram chat ids to tell, comma-separated (the app's bot
+#                      sends them; each person presses Start in the bot once)
+#   ALERT_EMAIL        an email address to tell as well (sent through Resend)
 #   DEEPSEEK_MIN_USD   warn below this AI balance (default 5)
 #   PAID_UNTIL         the server's prepaid end, YYYY-MM-DD; warn 10 days ahead
 #   DRY_RUN=1          print the emails instead of sending them
@@ -36,7 +39,7 @@ setting() {
 }
 
 ALERT_EMAIL="$(setting "$SETTINGS" ALERT_EMAIL)"
-[ -n "$ALERT_EMAIL" ] || ALERT_EMAIL="$(setting "$ENV_FILE" SUPERADMIN_EMAIL)"
+ALERT_TELEGRAM="$(setting "$SETTINGS" ALERT_TELEGRAM)"
 DEEPSEEK_MIN_USD="$(setting "$SETTINGS" DEEPSEEK_MIN_USD)"
 DEEPSEEK_MIN_USD="${DEEPSEEK_MIN_USD:-5}"
 PAID_UNTIL="$(setting "$SETTINGS" PAID_UNTIL)"
@@ -47,26 +50,47 @@ now="$(date -u +%s)"
 stamp() { date -u +%FT%TZ; }
 
 send() {
-	local subject="$1" body="$2"
+	local subject="$1" body="$2" sent=0
 	if [ "${DRY_RUN:-}" = "1" ]; then
-		echo "$(stamp) DRY RUN would email: ${subject} | ${body}"
+		echo "$(stamp) DRY RUN would send: ${subject} | ${body}"
 		return 0
 	fi
-	local key
-	key="$(setting "$ENV_FILE" RESEND_API_KEY)"
-	if [ -z "$key" ] || [ -z "$ALERT_EMAIL" ]; then
-		echo "$(stamp) cannot email (no RESEND_API_KEY or ALERT_EMAIL): ${subject}" >&2
+	if [ -n "$ALERT_TELEGRAM" ]; then
+		local tg chat code
+		tg="$(setting "$ENV_FILE" TELEGRAM_BOT_TOKEN)"
+		if [ -n "$tg" ]; then
+			for chat in ${ALERT_TELEGRAM//,/ }; do
+				# The token is part of the URL: handed to curl in a config on a
+				# file descriptor, never on its command line.
+				code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 \
+					-K <(printf 'url = "https://api.telegram.org/bot%s/sendMessage"\n' "$tg") \
+					--data-urlencode "chat_id=${chat}" --data-urlencode "text=${subject}
+${body}")"
+				echo "$(stamp) telegram '${subject}' -> HTTP ${code}"
+				[ "$code" = "200" ] && sent=1
+			done
+		else
+			echo "$(stamp) ALERT_TELEGRAM is set but the app has no TELEGRAM_BOT_TOKEN" >&2
+		fi
+	fi
+	if [ -n "$ALERT_EMAIL" ]; then
+		local key json code
+		key="$(setting "$ENV_FILE" RESEND_API_KEY)"
+		if [ -n "$key" ]; then
+			json="$(SUBJECT="$subject" BODY="$body" TO="$ALERT_EMAIL" python3 -c '
+import json, os
+print(json.dumps({"from": "aloudli server <notices@aloudli.com>", "to": [a.strip() for a in os.environ["TO"].split(",") if a.strip()],
+  "subject": os.environ["SUBJECT"], "text": os.environ["BODY"]}))')"
+			code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 -X POST https://api.resend.com/emails \
+				-H @<(printf 'Authorization: Bearer %s' "$key") -H 'Content-Type: application/json' --data "$json")"
+			echo "$(stamp) emailed '${subject}' -> HTTP ${code}"
+			[ "$code" = "200" ] && sent=1
+		fi
+	fi
+	if [ "$sent" = "0" ]; then
+		echo "$(stamp) NOT DELIVERED (set ALERT_TELEGRAM or ALERT_EMAIL in ${SETTINGS}): ${subject}" >&2
 		return 1
 	fi
-	local json
-	json="$(SUBJECT="$subject" BODY="$body" TO="$ALERT_EMAIL" python3 -c '
-import json, os
-print(json.dumps({"from": "aloudli server <notices@aloudli.com>", "to": [os.environ["TO"]],
-  "subject": os.environ["SUBJECT"], "text": os.environ["BODY"]}))')"
-	local code
-	code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 -X POST https://api.resend.com/emails \
-		-H @<(printf 'Authorization: Bearer %s' "$key") -H 'Content-Type: application/json' --data "$json")"
-	echo "$(stamp) emailed '${subject}' -> HTTP ${code}"
 }
 
 # One check's outcome: emails only on a change, or as a daily reminder.
@@ -84,14 +108,16 @@ It had been failing since $(date -u -d "@${since}" +%FT%TZ 2>/dev/null || echo "
 		return
 	fi
 	echo "$(stamp) FAIL ${name}: ${detail}"
+	# Written down as told only once it really went out: an alert that could
+	# not be delivered is tried again on the next run.
 	if [ "$before" != "fail" ]; then
 		send "Aloudli server problem: ${name}" "${detail}
-Checked $(stamp) on $(hostname). You will be reminded every ${REMIND_HOURS} h while it lasts."
-		echo "fail ${now} ${now}" > "$file"
+Checked $(stamp) on $(hostname). You will be reminded every ${REMIND_HOURS} h while it lasts." \
+			&& echo "fail ${now} ${now}" > "$file"
 	elif [ $((now - ${last_sent:-0})) -ge $((REMIND_HOURS * 3600)) ]; then
 		send "Aloudli server problem (still): ${name}" "${detail}
-Failing since $(date -u -d "@${since}" +%FT%TZ 2>/dev/null || echo "$since")."
-		echo "fail ${since} ${now}" > "$file"
+Failing since $(date -u -d "@${since}" +%FT%TZ 2>/dev/null || echo "$since")." \
+			&& echo "fail ${since} ${now}" > "$file"
 	fi
 }
 
