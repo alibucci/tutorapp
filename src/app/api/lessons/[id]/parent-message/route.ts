@@ -1,5 +1,6 @@
 import { LIMIT, readJson } from "@/lib/http";
 import { NextResponse } from "next/server";
+import { failureStatus } from "@/lib/billingGuard";
 import { lessonFor } from "@/lib/access";
 import { keepParentLine } from "@/lib/christianity";
 import { MODEL } from "@/lib/llm";
@@ -67,6 +68,6 @@ export async function PUT(request: Request, { params }: Params) {
     return NextResponse.json(lesson?.parentMessage);
   } catch (e) {
     const message = e instanceof Error ? e.message : "Translation failed.";
-    return NextResponse.json({ error: message }, { status: 502 });
+    return NextResponse.json({ error: message }, { status: failureStatus(e) });
   }
 }

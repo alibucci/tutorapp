@@ -1,5 +1,6 @@
 import { LIMIT, readJson } from "@/lib/http";
 import { NextResponse } from "next/server";
+import { failureStatus } from "@/lib/billingGuard";
 import { studentFor } from "@/lib/access";
 import { listLessons, listReports, saveReport } from "@/lib/store";
 import {
@@ -49,6 +50,6 @@ export async function POST(request: Request, { params }: Params) {
     return NextResponse.json(await saveReport(report), { status: 201 });
   } catch (e) {
     const message = e instanceof Error ? e.message : "Could not draft the report.";
-    return NextResponse.json({ error: message }, { status: 502 });
+    return NextResponse.json({ error: message }, { status: failureStatus(e) });
   }
 }

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { failureStatus } from "@/lib/billingGuard";
 import { studentFor } from "@/lib/access";
 import { LIMIT, readJson } from "@/lib/http";
 import { MergeGroupsIn, applyMemoryWrite, tutorActor } from "@/lib/memoryPolicy";
@@ -21,7 +22,7 @@ export async function POST(_request: Request, { params }: Params) {
   try {
     return NextResponse.json({ groups: await proposeMerges(found.student) });
   } catch (e) {
-    return NextResponse.json({ error: e instanceof Error ? e.message : "Could not read the skills." }, { status: 502 });
+    return NextResponse.json({ error: e instanceof Error ? e.message : "Could not read the skills." }, { status: failureStatus(e) });
   }
 }
 

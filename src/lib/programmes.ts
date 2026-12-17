@@ -1,4 +1,5 @@
 import { after } from "next/server";
+import { failureStatus } from "./billingGuard";
 import { backgroundRecordOpen } from "./agency";
 import type { Outcome } from "./autoHomework";
 import { PROGRAMME, StoryNotBuilt, buildStoryHomework, cardById, christianityOpenTo, moduleOf, nextStory } from "./christianity";
@@ -123,8 +124,9 @@ async function attempt(student: Student): Promise<Outcome<string | null>> {
     return { ok: true, value: lesson.id };
   } catch (e) {
     console.error("[christianity] build", e);
-    const message = e instanceof StoryNotBuilt ? e.message : "Could not build it. Try again.";
-    return { ok: false, error: message, status: 502 };
+    const paused = failureStatus(e) === 409;
+    const message = e instanceof StoryNotBuilt || paused ? (e as Error).message : "Could not build it. Try again.";
+    return { ok: false, error: message, status: failureStatus(e) };
   }
 }
 
