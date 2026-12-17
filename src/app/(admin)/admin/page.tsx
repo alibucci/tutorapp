@@ -32,6 +32,23 @@ export const metadata = { title: "Administration" };
 
 type Search = Record<string, string | undefined>;
 
+const svg = (path: React.ReactNode) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    {path}
+  </svg>
+);
+const PLUS_ICON = svg(<path d="M12 5v14M5 12h14" />);
+const CHEVRON_ICON = svg(<path d="m9 6 6 6-6 6" />);
+const WARN_ICON = svg(<><path d="M12 3.5 21.5 20h-19z" /><path d="M12 9.5v4.5M12 17v.1" /></>);
+const MESSAGE_ICON = svg(<path d="M4 4.5h16v11H9l-4 3.5v-3.5H4z" />);
+const STAT_ICONS = {
+  tutors: svg(<><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5" /><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c1.9.7 3.1 2.6 3.5 5.2" /></>),
+  clock: svg(<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3.5 2" /></>),
+  suspended: svg(<><circle cx="12" cy="12" r="9" /><path d="m5 5 14 14" /></>),
+  learners: svg(<path d="M12 3 2 8l10 5 8-4v6M6 10.5V16c0 1.5 2.7 3 6 3s6-1.5 6-3v-5.5" />),
+  lessons: svg(<><rect x="3.5" y="4.5" width="17" height="16" rx="2" /><path d="M3.5 9h17M8 3v3M16 3v3" /></>),
+} as const;
+
 /**
  * Tutors and agencies (UI/UX V2, screen 26): an overview of what is really on
  * the records, the tutor directory with search, filters, sorting and pages,
@@ -64,11 +81,17 @@ export default async function AdminPage({
 
   return (
     <div className="stack-lg">
-      <header>
-        <h1 className="t-display">Tutors and agencies</h1>
-        <p className="t-body t-muted mt-2">
-          Nobody signs up on their own. Every account starts here.
-        </p>
+      <header className="v2-admin-head">
+        <div>
+          <h1 className="t-display">Tutors and agencies</h1>
+          <p className="t-body t-muted mt-2">
+            Nobody signs up on their own. Every account starts here.
+          </p>
+        </div>
+        <Link href="/admin?tab=tutors" className="btn btn-primary">
+          {PLUS_ICON}
+          Invite tutor
+        </Link>
       </header>
       <nav className="v2-tabs" aria-label="Tutors and agencies">
         {tabs.map((t) => (
@@ -92,13 +115,16 @@ function Stat({
   value,
   label,
   href,
+  icon,
 }: {
   value: number | string;
   label: string;
   href?: string;
+  icon: React.ReactNode;
 }) {
   const body = (
     <>
+      <span className="v2-admin-stat-icon">{icon}</span>
       <b>{value}</b>
       <span className="t-small t-muted">{label}</span>
     </>
@@ -129,30 +155,36 @@ async function Overview({
           </h2>
           <div className="v2-admin-stats">
             <Stat
+              icon={STAT_ICONS.tutors}
               value={o.tutors.active}
               label="tutors ready"
               href="/admin?tab=tutors&status=active"
             />
             <Stat
+              icon={STAT_ICONS.clock}
               value={o.tutors.setup}
               label="setting up"
               href="/admin?tab=tutors&status=setup"
             />
             <Stat
+              icon={STAT_ICONS.suspended}
               value={o.tutors.suspended}
               label="suspended"
               href="/admin?tab=tutors&status=suspended"
             />
             <Stat
+              icon={STAT_ICONS.learners}
               value={o.learners.active}
               label={`learners (${o.learners.archived} archived)`}
             />
             <Stat
+              icon={STAT_ICONS.lessons}
               value={o.lessons.last7}
               label={`lessons in 7 days (${o.lessons.last30} in 30)`}
             />
             {o.agencies && (
               <Stat
+                icon={STAT_ICONS.tutors}
                 value={o.agencies.open}
                 label={`agencies (${o.agencies.archived} archived)`}
                 href="/admin?tab=agencies"
@@ -160,6 +192,7 @@ async function Overview({
             )}
             {o.pilot && (
               <Stat
+                icon={STAT_ICONS.lessons}
                 value={o.pilot.enrolled}
                 label={`pilot learners · ${o.pilot.trial} trial · ${o.pilot.paid} paid · ${o.pilot.grace + o.pilot.paused} unpaid`}
                 href="/admin/billing"
@@ -173,7 +206,8 @@ async function Overview({
         </section>
 
         <section aria-labelledby="attention-title" className="stack-sm">
-          <h2 id="attention-title" className="t-title">
+          <h2 id="attention-title" className="t-title v2-admin-section-title">
+            <span className="v2-admin-section-icon v2-admin-section-icon-warn">{WARN_ICON}</span>
             Needs attention
           </h2>
           {o.attention.length === 0 ? (
@@ -184,6 +218,7 @@ async function Overview({
                 <li key={a.href + a.text}>
                   <Link href={a.href} className="row row-link">
                     {a.text}
+                    {CHEVRON_ICON}
                   </Link>
                 </li>
               ))}
@@ -193,8 +228,9 @@ async function Overview({
 
         {/* "Write to us" (support.ts): the inbox. Answer at the tutor's confirmed email. */}
         <section className="stack-sm" aria-labelledby="support-title">
-          <h2 id="support-title" className="t-title">
-            Written to us{" "}
+          <h2 id="support-title" className="t-title v2-admin-section-title">
+            <span className="v2-admin-section-icon">{MESSAGE_ICON}</span>
+            Messages from tutors{" "}
             {messages.length > 0 && (
               <span className="t-muted">({messages.length})</span>
             )}
