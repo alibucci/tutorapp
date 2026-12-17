@@ -993,8 +993,9 @@ test("cost baseline: a drafted lesson is three calls, a slide edit two, both bel
 
   const buildCalls = calls.slice(-3);
   assert.deepEqual(buildCalls.map((call) => call.schema), ["CopilotTurn", "LessonBlueprint", "LessonMaterials"]);
-  assert.equal(buildCalls[1].body.max_tokens, 12000);
-  assert.equal(buildCalls[2].body.max_tokens, 12000);
+  // Room for the answer plus the thinking: 12000 cut the slides off on production (14-15 Dec).
+  assert.equal(buildCalls[1].body.max_tokens, 24000);
+  assert.equal(buildCalls[2].body.max_tokens, 24000);
   assert.ok(
     buildCalls[0].user.length <= context.MAX_CONTEXT_CHARS + context.MAX_QUESTION_CHARS + 6000,
     `the action prompt is bounded (${buildCalls[0].user.length} chars)`,
