@@ -1,5 +1,6 @@
 import { LIMIT, readJson } from "@/lib/http";
 import { NextResponse } from "next/server";
+import { failureStatus } from "@/lib/billingGuard";
 import { studentFor } from "@/lib/access";
 import { getReport, listLessons, logReportAccess, saveReport } from "@/lib/store";
 import { draftParentReport, lessonsInWeek } from "@/lib/parentReport";
@@ -53,7 +54,7 @@ export async function PATCH(request: Request, { params }: Params) {
       fresh = { body: draft.body, model: draft.model };
     } catch (e) {
       const message = e instanceof Error ? e.message : "Could not write the note again.";
-      return NextResponse.json({ error: message }, { status: 502 });
+      return NextResponse.json({ error: message }, { status: failureStatus(e) });
     }
   }
 

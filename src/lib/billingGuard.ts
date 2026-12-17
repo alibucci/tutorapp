@@ -31,6 +31,16 @@ export class LearnerPaused extends Error {
 }
 
 /**
+ * The HTTP status for a failed piece of paid work: 409 when the learner is
+ * paused (a known state, not a server fault, so clients must not retry it as
+ * one), the fallback otherwise. Checked by name as well, so an error that
+ * crossed a bundle boundary still counts.
+ */
+export function failureStatus(e: unknown, fallback = 502): number {
+  return e instanceof LearnerPaused || (e instanceof Error && e.name === "LearnerPaused") ? 409 : fallback;
+}
+
+/**
  * Called before every paid model, picture, speech and pronunciation call. The
  * learner and purpose come from the work's usage context, so a route that
  * forgot to check still cannot spend for a paused learner.

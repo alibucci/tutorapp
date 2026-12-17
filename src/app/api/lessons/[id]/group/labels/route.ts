@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { failureStatus } from "@/lib/billingGuard";
 import { lessonFor } from "@/lib/access";
 import { labelGroupLines } from "@/lib/diarize";
 import { getStudent, updateLesson } from "@/lib/store";
@@ -26,6 +27,6 @@ export async function POST(_request: Request, { params }: Params) {
   } catch (e) {
     console.error("[group labels]", e);
     const message = e instanceof Error ? e.message : "Could not read the lesson.";
-    return NextResponse.json({ error: message }, { status: 502 });
+    return NextResponse.json({ error: message }, { status: failureStatus(e) });
   }
 }

@@ -1,4 +1,5 @@
 import { after } from "next/server";
+import { failureStatus } from "./billingGuard";
 import { trialFromLesson } from "./billingService";
 import { backgroundRecordOpen } from "./agency";
 import { attendanceHolds } from "./attendance";
@@ -122,7 +123,7 @@ async function writeSummary(id: string, lesson: Lesson, student: Student): Promi
     if (saved) await raiseFromLesson(saved, profileSignals).catch((e) => console.error("[suggestions]", e));
     return { ok: true, value: saved };
   } catch (e) {
-    return fail(e instanceof Error ? e.message : "Summary failed.", 502);
+    return fail(e instanceof Error ? e.message : "Summary failed.", failureStatus(e));
   }
 }
 
@@ -244,7 +245,7 @@ async function buildGames(id: string, lesson: Lesson, student: Student): Promise
     return { ok: true, value: updated?.homework };
   } catch (e) {
     console.error("[exercises]", e);
-    return fail(e instanceof Error ? e.message : "Could not build the games.", 502);
+    return fail(e instanceof Error ? e.message : "Could not build the games.", failureStatus(e));
   }
 }
 

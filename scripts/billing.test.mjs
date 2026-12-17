@@ -314,3 +314,12 @@ test("E2 in the app: the Day 11 email is claimed once and its real outcome recor
   const states = Object.entries(rec.reminders).map(([k, v]) => `${k.split("|").slice(1).join(" ")}=${v.state}`).sort();
   assert.deepEqual(states, ["day11 parent-app=shown", "day11 tutor-email=no-address"]);
 });
+
+test("a paused learner's refused work answers 409, not a server fault", async () => {
+  const { failureStatus, LearnerPaused } = await import("../src/lib/billingGuard.ts");
+  assert.equal(failureStatus(new LearnerPaused()), 409);
+  const crossed = Object.assign(new Error("Paused: ..."), { name: "LearnerPaused" });
+  assert.equal(failureStatus(crossed), 409, "recognised by name across bundles");
+  assert.equal(failureStatus(new Error("The model is down")), 502);
+  assert.equal(failureStatus("odd", 503), 503);
+});

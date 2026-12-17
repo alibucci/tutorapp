@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { failureStatus } from "@/lib/billingGuard";
 import { studentFor } from "@/lib/access";
 import { writeBrief } from "@/lib/brief";
 import { listLessons, updateStudent } from "@/lib/store";
@@ -17,6 +18,6 @@ export async function POST(_request: Request, { params }: Params) {
     await updateStudent(found.student.id, { brief });
     return NextResponse.json(brief);
   } catch (e) {
-    return NextResponse.json({ error: e instanceof Error ? e.message : "The brief could not be written." }, { status: 502 });
+    return NextResponse.json({ error: e instanceof Error ? e.message : "The brief could not be written." }, { status: failureStatus(e) });
   }
 }

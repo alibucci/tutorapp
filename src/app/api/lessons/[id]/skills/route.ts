@@ -1,5 +1,6 @@
 import { LIMIT, readJson } from "@/lib/http";
 import { NextResponse } from "next/server";
+import { failureStatus } from "@/lib/billingGuard";
 import { lessonFor } from "@/lib/access";
 import { NAME_STAND_IN, maskNameDeep, unmaskNameDeep } from "@/lib/redact";
 import { TRANSCRIPT_CLEARED } from "@/lib/retention";
@@ -50,7 +51,7 @@ export async function POST(_request: Request, { params }: Params) {
     return NextResponse.json({ changes: unmaskNameDeep(changes, student.name) });
   } catch (e) {
     const message = e instanceof Error ? e.message : "Could not read the lesson.";
-    return NextResponse.json({ error: message }, { status: 502 });
+    return NextResponse.json({ error: message }, { status: failureStatus(e) });
   }
 }
 
