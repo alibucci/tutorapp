@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { deletePiece, savePiece, type StoredPiece } from "@/lib/offlineAudio";
+import { transcribeUrl } from "@/lib/transcribeUrl";
 import { toSpeechWav } from "@/lib/wav";
 import type { TranscriptSegment } from "@/lib/types";
 
@@ -82,6 +83,7 @@ export function useClipTranscriber(
     lines = false,
     autoRetry = false,
     keepFor,
+    lessonId,
   }: {
     /** Ask for each sentence separately: a group lesson credits them one by one. */
     lines?: boolean;
@@ -89,6 +91,8 @@ export function useClipTranscriber(
     autoRetry?: boolean;
     /** The lesson whose failed pieces may be kept on this device. */
     keepFor?: string;
+    /** The lesson the clips are from, so their cost is put down against it. */
+    lessonId?: string;
   } = {},
 ) {
   const [segments, setSegmentsState] = useState<TranscriptSegment[]>([]);
@@ -135,7 +139,7 @@ export function useClipTranscriber(
       let res: Response;
       try {
         res = await fetch(
-          `/api/transcribe?lang=${encodeURIComponent(language)}${lines ? "&lines=1" : ""}`,
+          transcribeUrl(language, { lines, lessonId }),
           {
             method: "POST",
             headers: { "Content-Type": type },
@@ -161,7 +165,7 @@ export function useClipTranscriber(
       }
       return data;
     },
-    [language, lines],
+    [language, lines, lessonId],
   );
 
   /** Send one piece until it lands or the attempts run out. */

@@ -885,7 +885,7 @@ export const TENANT_DOORS: readonly TenantDoor[] = [
     "a student's teaching defaults: studentFor",
     "studentFor",
   ),
-  route(`${APP}/api/transcribe/route.ts`, ["POST"], ["tutor-own"], "tutor-record", "paid transcription: any signed-in staff session", "getSession"),
+  route(`${APP}/api/transcribe/route.ts`, ["POST"], ["tutor-own"], "tutor-record", "paid transcription: any signed-in staff session; a named lesson is used for cost attribution only when lessonFor says it is the tutor's own", "getSession"),
 
   // --- pages: public ---------------------------------------------------------
   page(`${APP}/login/page.tsx`, "public", "public", "sign-in", "getSession"),
