@@ -13,9 +13,19 @@ set -euo pipefail
 APP_DIR="${APP_DIR:-/opt/tutorapp}"
 BACKUP_DIR="${BACKUP_DIR:-/var/backups/tutorapp}"
 KEEP_DAYS="${KEEP_DAYS:-30}"
-# Optional: an rclone remote, e.g. "b2:aloudli-backups". A backup on the
-# same machine survives a bad deploy but not a dead disk.
-REMOTE="${BACKUP_REMOTE:-}"
+# The copy elsewhere (a backup on the same disk survives a bad deploy, not a
+# dead disk), set in /etc/tutorapp-backup.env as KEY=value lines:
+#   BACKUP_REMOTE         an rclone destination, e.g. "oss:aloudli-backups/tutorapp"
+#   BACKUP_AGE_RECIPIENT  the age public key the copy is encrypted to. The archive
+#                         holds children's records and the app's secrets, so it
+#                         never leaves this machine unencrypted; the private key
+#                         is kept off the server.
+SETTINGS="${BACKUP_SETTINGS:-/etc/tutorapp-backup.env}"
+setting() { [ -r "$SETTINGS" ] && grep -E "^$1=" "$SETTINGS" | tail -n 1 | cut -d= -f2- | sed -e 's/^"//' -e 's/"$//'; }
+REMOTE="${BACKUP_REMOTE:-$(setting BACKUP_REMOTE || true)}"
+RECIPIENT="${BACKUP_AGE_RECIPIENT:-$(setting BACKUP_AGE_RECIPIENT || true)}"
+# health.sh reads this to know the offsite copy is fresh.
+OFFSITE_MARK="${OFFSITE_MARK:-/var/lib/tutorapp-health/offsite-at}"
 
 stamp="$(date -u +%Y%m%dT%H%M%SZ)"
 archive="${BACKUP_DIR}/tutorapp-${stamp}.tar.gz"
@@ -43,8 +53,26 @@ if ! tar -tzf "$archive" > /dev/null; then
 fi
 
 if [ -n "$REMOTE" ]; then
-	rclone copy "$archive" "$REMOTE" && \
-		echo "$(date -u +%FT%TZ) copied offsite to ${REMOTE}"
+	if [ -z "$RECIPIENT" ]; then
+		echo "$(date -u +%FT%TZ) NOT COPIED OFFSITE: BACKUP_AGE_RECIPIENT is not set, and the archive never leaves unencrypted" >&2
+		exit 1
+	fi
+	sealed="${archive}.age"
+	age -r "$RECIPIENT" -o "$sealed" "$archive"
+	chmod 600 "$sealed"
+	# Write only: the key on this server may add files but not list, read or
+	# delete them, so a broken-into server cannot wipe the copies too.
+	if rclone copyto "$sealed" "${REMOTE}/$(basename "$sealed")" \
+		--s3-no-check-bucket --s3-no-head --no-check-dest --retries 3; then
+		echo "$(date -u +%FT%TZ) copied offsite to ${REMOTE} (encrypted)"
+		mkdir -p "$(dirname "$OFFSITE_MARK")"
+		date -u +%s > "$OFFSITE_MARK"
+		rm -f "$sealed"
+	else
+		rm -f "$sealed"
+		echo "$(date -u +%FT%TZ) OFFSITE COPY FAILED to ${REMOTE}" >&2
+		exit 1
+	fi
 fi
 
 find "$BACKUP_DIR" -name 'tutorapp-*.tar.gz' -mtime "+${KEEP_DAYS}" -delete
