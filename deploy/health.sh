@@ -168,6 +168,20 @@ else
 	fi
 fi
 
+# 2b. The encrypted copy elsewhere, when one is set up (backup.sh marks it).
+if grep -qE '^BACKUP_REMOTE=.+' /etc/tutorapp-backup.env 2>/dev/null; then
+	mark="${OFFSITE_MARK:-/var/lib/tutorapp-health/offsite-at}"
+	at="$(cat "$mark" 2>/dev/null || echo 0)"
+	age_h=$(( (now - ${at:-0}) / 3600 ))
+	if [ "${at:-0}" -eq 0 ]; then
+		report offsite fail "No offsite backup copy has been made yet. See /var/log/tutorapp-backup.log."
+	elif [ "$age_h" -ge "$BACKUP_MAX_HOURS" ]; then
+		report offsite fail "The last offsite backup copy is ${age_h} h old. See /var/log/tutorapp-backup.log."
+	else
+		report offsite ok "Offsite backup copy ${age_h} h old."
+	fi
+fi
+
 # 3. Disk.
 used="$(df -P / | awk 'NR==2 {gsub("%","",$5); print $5}')"
 if [ "${used:-0}" -ge "$DISK_MAX_PERCENT" ]; then

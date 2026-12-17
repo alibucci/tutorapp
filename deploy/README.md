@@ -164,11 +164,30 @@ crontab -e
 
 It archives `data/` plus `.env.local` (the session secret and the API key are in
 there; losing them locks every tutor out), verifies the archive is readable
-rather than assuming, keeps 30 days, and copies offsite if `BACKUP_REMOTE` is
-set to an rclone target. **Set it.** A backup on the same disk survives a bad
-deploy, not a dead disk.
+rather than assuming, and keeps 30 days.
 
-Restoring is `tar xzf` over an empty `data/`.
+**Offsite copy.** A backup on the same disk survives a bad deploy, not a dead
+disk, so each night's archive is also encrypted with
+[age](https://age-encryption.org) and sent to Alibaba OSS with rclone. Settings
+in `/etc/tutorapp-backup.env`:
+
+```bash
+BACKUP_REMOTE=oss:<bucket>/tutorapp          # rclone remote "oss" in /root/.config/rclone/rclone.conf
+BACKUP_AGE_RECIPIENT=age1...                  # public key; the private key never goes on the server
+```
+
+- Without a recipient the archive is **not** sent: it holds children's records
+  and the app's secrets, and never leaves the server unencrypted.
+- The OSS key on the server is write-only (RAM policy `oss:PutObject` on the
+  bucket's `tutorapp/*`), so a broken-into server cannot read or delete the
+  copies. Old copies are removed by the bucket's lifecycle rule, not by the server.
+- `health.sh` warns when the last offsite copy is older than 26 h.
+- `apt install age rclone` on the server.
+
+Restoring is `tar xzf` over an empty `data/`. From the offsite copy, download the
+`.tar.gz.age` file from the OSS console, then
+`age -d -i aloudli-backup-key.txt tutorapp-<stamp>.tar.gz.age > tutorapp.tar.gz`
+with the private key (kept by Alibi, not on the server or in this repository).
 
 ## Alerts
 
