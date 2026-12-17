@@ -178,9 +178,16 @@ BACKUP_AGE_RECIPIENT=age1...                  # public key; the private key neve
 
 - Without a recipient the archive is **not** sent: it holds children's records
   and the app's secrets, and never leaves the server unencrypted.
-- The OSS key on the server is write-only (RAM policy `oss:PutObject` on the
-  bucket's `tutorapp/*`), so a broken-into server cannot read or delete the
-  copies. Old copies are removed by the bucket's lifecycle rule, not by the server.
+- The OSS key on the server is write-only: a RAM user whose only policy is
+  `oss:PutObject` and `oss:PutObjectAcl` on the bucket's `tutorapp/*`, so a
+  broken-into server cannot list, read or delete the copies. `PutObjectAcl` is
+  there because rclone always sends `x-amz-acl: private`; with the bucket's
+  Block Public Access on, it cannot make anything public. Old copies are
+  removed by the bucket's lifecycle rule (prefix `tutorapp/`), not by the server.
+- The remote in `/root/.config/rclone/rclone.conf` (chmod 600, root only):
+  `[oss]` with `type = s3`, `provider = Alibaba`, `endpoint =
+  oss-cn-hongkong.aliyuncs.com` and the key pair. OSS refuses the old V1
+  signature, so test with rclone or `curl --aws-sigv4`, not hand-signed requests.
 - `health.sh` warns when the last offsite copy is older than 26 h.
 - `apt install age rclone` on the server.
 
