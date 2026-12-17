@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { lessonFor } from "@/lib/access";
 import { getSession } from "@/lib/auth";
 import { readBytes } from "@/lib/http";
 import {
@@ -54,8 +55,21 @@ export async function POST(request: Request) {
   if (audio instanceof Response) return audio;
   if (audio.byteLength === 0) return NextResponse.json({ text: "" });
 
-  // The clip does not say which lesson it is from; the tutor is known.
-  const usage = { purpose: "speech" as const, tutorId: session.role === "tutor" ? session.id : undefined };
+  // Who pays for the clip. The tutor is known; the lesson only when the page
+  // says which one and it is this tutor's own - then the cost lands on that
+  // lesson and its child too (V3). Anything else is simply not attributed:
+  // the clip is still read.
+  const tutorId = session.role === "tutor" ? session.id : undefined;
+  const lessonId = query.get("lesson");
+  const found = lessonId ? await lessonFor(lessonId) : null;
+  const usage = found
+    ? {
+        purpose: "speech" as const,
+        tutorId: found.student.tutorId,
+        lessonId: found.lesson.id,
+        studentId: found.student.id,
+      }
+    : { purpose: "speech" as const, tutorId };
   try {
     // A group lesson wants each sentence separately, to credit it to someone.
     if (query.get("lines")) {

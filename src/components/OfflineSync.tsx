@@ -11,13 +11,14 @@ import {
   waiting,
   type StoredPiece,
 } from "@/lib/offlineAudio";
+import { transcribeUrl } from "@/lib/transcribeUrl";
 import { toSpeechWav } from "@/lib/wav";
 
 type Line = { t: number; text: string; tag?: string };
 
 /** One kept piece to text. Null when the connection failed; [] when there was nothing to read. */
 async function transcribe(piece: StoredPiece): Promise<Line[] | null> {
-  const url = `/api/transcribe?lang=${encodeURIComponent(piece.language)}${piece.lines ? "&lines=1" : ""}`;
+  const url = transcribeUrl(piece.language, { lines: piece.lines, lessonId: piece.lessonId });
   const post = (body: Blob, type: string) =>
     fetch(url, { method: "POST", headers: { "Content-Type": type }, body, signal: AbortSignal.timeout(90_000) });
   let res: Response;

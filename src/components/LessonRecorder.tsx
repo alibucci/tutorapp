@@ -168,6 +168,7 @@ export function LessonRecorder({ lesson, autoStart = false }: { lesson: Lesson; 
     lines: isGroup,
     autoRetry: true,
     keepFor: capturesStudent ? lesson.id : undefined,
+    lessonId: lesson.id,
   });
   /** The end could not be saved: it is kept on this device and goes later. */
   const [keptEnd, setKeptEnd] = useState(false);

@@ -105,7 +105,7 @@ export function DebriefRecorder({
   const onePerChild = children.length > 0 && PROMPTS.every((p) => PROMPTS.filter((q) => q.child === p.child).length === 1);
   const router = useRouter();
   const rec = useTutorRecorder();
-  const speech = useClipTranscriber(lesson.language);
+  const speech = useClipTranscriber(lesson.language, { lessonId: lesson.id });
   const wakeLock = useWakeLock();
 
   // A debrief that was under way when the page died comes back on the review
