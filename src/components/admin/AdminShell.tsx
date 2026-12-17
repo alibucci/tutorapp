@@ -21,9 +21,11 @@ const NAV_ICONS: Record<string, React.ReactNode> = {
 };
 const OUT_ICON = svg(<><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path d="m16 17 5-5-5-5M21 12H9" /></>);
 
-/** Which destination a path belongs to: Overview only for exactly "/admin", the rest for their whole subtree. */
+/** Which destination a path belongs to: Tutors and agencies also covers its detail subpages, the rest their whole subtree. */
 function isCurrent(pathname: string, href: string): boolean {
-  if (href === "/admin") return pathname === "/admin";
+  if (href === "/admin") {
+    return pathname === "/admin" || pathname.startsWith("/admin/tutors") || pathname.startsWith("/admin/agencies");
+  }
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
@@ -70,12 +72,17 @@ export function AdminShell({
             </Link>
           ))}
         </nav>
-        <nav className="v2-nav v2-foot" aria-label="Account">
-          <button type="button" onClick={() => void signOut()} disabled={leaving} title={`Signed in as ${name}`}>
-            {OUT_ICON}
-            <span>{leaving ? "Signing out…" : "Sign out"}</span>
-          </button>
-        </nav>
+        <div className="v2-foot">
+          <div className="v2-admin-me" title={`Signed in as ${name}`}>
+            {name}
+          </div>
+          <nav className="v2-nav" aria-label="Account">
+            <button type="button" onClick={() => void signOut()} disabled={leaving}>
+              {OUT_ICON}
+              <span>{leaving ? "Signing out…" : "Sign out"}</span>
+            </button>
+          </nav>
+        </div>
       </aside>
       <div className="v2-main">
         <header className="v2-topbar">
