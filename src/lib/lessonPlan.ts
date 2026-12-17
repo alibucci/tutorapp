@@ -662,7 +662,10 @@ export async function buildBlueprint(opts: {
     schemaName: "LessonBlueprint",
     // 6000 was cut off on real lessons (H019): a fuller plan for a long
     // lesson, plus the thinking a reasoning model does first, did not fit.
-    maxTokens: 12000,
+    // 12000 came within 2200 of the limit on production in December
+    // (9818 out): flash answers up to ~24000 there (diarize), and only the
+    // tokens used are paid for.
+    maxTokens: 24000,
     effort: "low",
     timeoutMs: 90_000,
     ...WRITING,
@@ -1047,7 +1050,11 @@ export async function buildMaterials(opts: {
     user,
     schema: MaterialsSchema,
     schemaName: "LessonMaterials",
-    maxTokens: 12000,
+    // 12000 cut the slides off on production (14-15 Dec: 4 attempts at
+    // exactly 12000 out, from about 9500 in), each costing a retry and then
+    // the slow fallback, which sometimes timed out too and failed the build.
+    // Answers that fit ran to 10400. Only the tokens used are paid for.
+    maxTokens: 24000,
     effort: "low",
     timeoutMs: 110_000,
     ...WRITING,
