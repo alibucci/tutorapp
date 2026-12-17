@@ -47,6 +47,7 @@ const STAT_ICONS = {
   suspended: svg(<><circle cx="12" cy="12" r="9" /><path d="m5 5 14 14" /></>),
   learners: svg(<path d="M12 3 2 8l10 5 8-4v6M6 10.5V16c0 1.5 2.7 3 6 3s6-1.5 6-3v-5.5" />),
   lessons: svg(<><rect x="3.5" y="4.5" width="17" height="16" rx="2" /><path d="M3.5 9h17M8 3v3M16 3v3" /></>),
+  agencies: svg(<><path d="M4 21V6.5L12 3l8 3.5V21" /><path d="M9 21v-6h6v6M9 10h.01M15 10h.01M9 14h.01M15 14h.01" /></>),
 } as const;
 
 /**
@@ -184,7 +185,7 @@ async function Overview({
             />
             {o.agencies && (
               <Stat
-                icon={STAT_ICONS.tutors}
+                icon={STAT_ICONS.agencies}
                 value={o.agencies.open}
                 label={`agencies (${o.agencies.archived} archived)`}
                 href="/admin?tab=agencies"

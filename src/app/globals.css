@@ -2407,7 +2407,7 @@ textarea.field { line-height: var(--leading-normal); }
     overflow-x: auto;
     scrollbar-width: none;
   }
-  .v2-side .v2-brand, .v2-side .v2-sep { display: none; }
+  .v2-side .v2-brand, .v2-side .v2-sep, .v2-side .v2-admin-me { display: none; }
   .v2-nav { flex-direction: row; }
   .v2-nav a, .v2-nav button { width: auto; white-space: nowrap; padding: var(--space-2) var(--space-3); }
   .v2-foot { margin-top: 0; }
@@ -3163,6 +3163,15 @@ a.v2-kid-tile:active { transform: scale(0.97); }
 
 /* Internal Admin V2 (screens 26-32). */
 .v2-admin-eyebrow { display: block; margin-top: var(--space-1); }
+.v2-admin-me {
+  padding: 0 var(--space-3) var(--space-2);
+  font-size: var(--text-small);
+  font-weight: 600;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .v2-admin-head { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: var(--space-4); }
 .v2-admin-section-title { display: flex; align-items: center; gap: var(--space-2); }
 .v2-admin-section-icon {
