@@ -117,6 +117,15 @@ step:
 ssh-copy-id admin@47.238.158.217
 ```
 
+It ships only a clean checkout of `origin/main`: with local changes, untracked
+files, or any other commit checked out it stops before building. Each release
+carries a `REVISION` file (commit, stamp, who released) and adds a line to
+`/opt/tutorapp/releases.log`, so what is live is one command away:
+
+```bash
+ssh admin@47.238.158.217 'cat /opt/tutorapp/current/REVISION; tail -5 /opt/tutorapp/releases.log'
+```
+
 Typecheck, lint, build, package, upload, switch the `current` symlink, restart,
 and verify the app answers — rolling back to the previous release if it does
 not. Downtime is a restart, not a build.

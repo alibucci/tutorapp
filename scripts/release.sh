@@ -24,6 +24,27 @@ APP_USER="${DEPLOY_USER:-tutorapp}"
 stamp="$(date -u +%Y%m%dT%H%M%SZ)"
 tarball="/tmp/aloudli-${stamp}.tar.gz"
 
+# Only main ships, and only what is committed there: the build reads this
+# folder, so a local edit or another branch would go live unreviewed. Untracked
+# files count too - a new file under src/ is built just the same.
+echo "==> preflight"
+git fetch -q origin main
+if [ -n "$(git status --porcelain)" ]; then
+	echo "!!! local changes - release only from a clean checkout of origin/main" >&2
+	git status --short >&2
+	exit 1
+fi
+rev="$(git rev-parse HEAD)"
+if [ "$rev" != "$(git rev-parse origin/main)" ]; then
+	echo "!!! HEAD is not origin/main - run: git switch --detach origin/main" >&2
+	exit 1
+fi
+# Who released, for the server's log. Kept to safe characters because it is
+# passed through ssh below.
+who="$(git config user.name 2>/dev/null || true)"
+who="$(printf '%s' "${who:-$USER}" | tr -cd 'A-Za-z0-9 ._-')"
+echo "    $rev"
+
 echo "==> checking"
 npx tsc --noEmit
 npx eslint src
@@ -47,6 +68,10 @@ if [ -e .next/standalone/data ]; then
 	exit 1
 fi
 
+# What is live, readable on the server: cat /opt/tutorapp/current/REVISION.
+# server.js serves only public/, so this file is not reachable from outside.
+printf 'sha %s\nstamp %s\nby %s\n' "$rev" "$stamp" "$who" > .next/standalone/REVISION
+
 # macOS writes its own extended attributes into the archive and GNU tar on the
 # far side warns about every single file, burying the output that matters.
 echo "==> packaging"
@@ -58,7 +83,7 @@ scp -q "$tarball" "$HOST:/tmp/release.tar.gz"
 rm -f "$tarball"
 
 echo "==> switching over"
-ssh "$HOST" "sudo APP_DIR='$APP_DIR' APP_USER='$APP_USER' STAMP='$stamp' bash -s" <<'REMOTE'
+ssh "$HOST" "sudo APP_DIR='$APP_DIR' APP_USER='$APP_USER' STAMP='$stamp' REV='$rev' WHO='$who' bash -s" <<'REMOTE'
 set -euo pipefail
 
 release="$APP_DIR/releases/$STAMP"
@@ -86,9 +111,12 @@ if [ "$code" != "200" ]; then
 	echo "!!! new release answers $code - rolling back" >&2
 	[ -n "$previous" ] && ln -sfn "$previous" "$APP_DIR/current"
 	systemctl restart tutorapp
+	echo "$STAMP $REV $WHO rolled-back ($code)" >> "$APP_DIR/releases.log"
 	exit 1
 fi
 echo "    serving $STAMP, HTTP $code"
+# One line per release, kept when old releases are pruned below.
+echo "$STAMP $REV $WHO live" >> "$APP_DIR/releases.log"
 
 # Keep the last three so a rollback is a symlink away.
 ls -1dt "$APP_DIR"/releases/*/ 2>/dev/null | tail -n +4 | xargs -r rm -rf
