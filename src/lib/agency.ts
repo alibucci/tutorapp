@@ -1,4 +1,5 @@
 import type { Session } from "./auth";
+import { inviteHoursFor, newPasswordLink, passwordLinkUrl } from "./accountEmail";
 import {
   createAgency,
   getAgency,
@@ -247,7 +248,7 @@ export async function archiveAgencyAs(session: Session, id: string): Promise<Age
 
 // --- a tutor's place in an agency -------------------------------------------
 
-export type TutorResult = { tutor: Tutor } | Denied;
+export type TutorResult = { tutor: Tutor; invite?: { link: string; expiresAt: string } } | Denied;
 
 function readRole(value: unknown): AgencyRole | null | undefined {
   if (value === undefined) return undefined;
@@ -282,6 +283,7 @@ export async function attachTutorToAgency(
   }
   // Re-attaching with no role must not silently demote an existing admin.
   if (tutor.agencyId === agencyId && role === undefined) return { tutor };
+  const wasIndependent = !tutor.agencyId;
   const alreadyIn = tutor.agencyId === agencyId;
   const nextRole = readRole(role) ?? "member";
   const updated = await updateTutor(tutorId, { agencyId, agencyRole: nextRole });
@@ -292,6 +294,16 @@ export async function attachTutorToAgency(
     event: alreadyIn ? "tutor.role" : "tutor.attached",
     tutorId,
   });
+
+  // A tutor invited before anyone knew they'd be agency staff got the longer
+  // independent length. Mid-onboarding and newly attached, that unused
+  // invitation is reissued now at the agency's own 7 days, not left to run on
+  // the 14 it started with until someone happens to resend it.
+  if (wasIndependent && updated.passwordLink?.kind === "invite" && updated.mustChangePassword) {
+    const { token, record } = newPasswordLink("invite", inviteHoursFor(updated) * 3600_000);
+    const reissued = await updateTutor(tutorId, { passwordLink: record });
+    if (reissued) return { tutor: reissued, invite: { link: passwordLinkUrl(token), expiresAt: record.expiresAt } };
+  }
   return { tutor: updated };
 }
 
