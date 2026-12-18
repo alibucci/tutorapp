@@ -26,12 +26,15 @@ tarball="/tmp/aloudli-${stamp}.tar.gz"
 
 # Only main ships, and only what is committed there: the build reads this
 # folder, so a local edit or another branch would go live unreviewed. Untracked
-# files count too - a new file under src/ is built just the same.
+# files count too - a new file under src/ is built just the same. Claude Code's
+# own untracked .claude/ settings are the one exception: they never reach the
+# build.
 echo "==> preflight"
 git fetch -q origin main
-if [ -n "$(git status --porcelain)" ]; then
+dirty="$(git status --porcelain | grep -v '^?? \.claude/' || true)"
+if [ -n "$dirty" ]; then
 	echo "!!! local changes - release only from a clean checkout of origin/main" >&2
-	git status --short >&2
+	echo "$dirty" >&2
 	exit 1
 fi
 rev="$(git rev-parse HEAD)"
