@@ -109,8 +109,9 @@ the approval is the formal GitHub review; for routine releases it is the
 
 ## Releases (shared, both founders)
 
-Adopted by both founders on [date / D-number — fill in at adoption]. The
-step-by-step runbook is deploy/README.md, "Releasing".
+Adopted by both founders: in force from the merge of the PR that added this
+section (#187), and recorded in the Decision Log as "Shared founder release
+authority". The step-by-step runbook is deploy/README.md, "Releasing".
 
 A release ships everything on main since the release that is live now, not
 just one PR. Either founder (or their Claude Code, on that founder's
