@@ -34,7 +34,7 @@ import {
   updatePlan,
 } from "./store";
 import * as memoryRules from "./memory";
-import { drawForCard, dropUnused, picturesOn } from "./planImages";
+import { canDrawSlides, drawForCard, dropUnused, picturesOn } from "./planImages";
 import { childMemory } from "./planMemory";
 import { learnerFacts, plannerLearner } from "./learnerContext";
 import { approvedPlan, discardedPlan, draftPlan, editedProposal, maskNames } from "./planEngine";
@@ -1265,7 +1265,7 @@ export async function lessonDeliveryFor(lesson: Lesson): Promise<Delivery | null
 /** A new picture for one slide, after the request has answered. */
 export async function startRedraw(plan: LessonPlan, card: PlanCard, slideId: string): Promise<boolean> {
   const slide = card.materials?.slides.find((s) => s.id === slideId);
-  if (!slide?.picture || !picturesOn()) return false;
+  if (!slide?.picture || !(await canDrawSlides(plan, card))) return false;
   const old = slide.image;
   await updateCard(plan.id, card.id, (c) =>
     c.materials

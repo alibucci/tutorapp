@@ -1,7 +1,8 @@
 import { PictureError, canDrawPictures, drawPictures } from "./imageGen";
 import { deletePlanImage, getPlan, getTutor, listPlanRevisions, listPlans, savePlanImage, updateTutor } from "./store";
-import { updateCard } from "./plans";
-import type { LessonMaterials, PlanCard } from "./types";
+import { themeFor } from "./deckTheme";
+import { studentsOf, updateCard } from "./plans";
+import type { DeckTheme, LessonMaterials, LessonPlan, PlanCard } from "./types";
 import { withUsage } from "./usage";
 
 /**
@@ -12,14 +13,17 @@ import { withUsage } from "./usage";
  *   PLAN_IMAGES_PER_MONTH a month;
  * - one picture at a time for the whole server (2 cores, 2 GB);
  * - a picture that fails is simply not there: the slide shows its emoji, the
- *   colouring page its word in outline. The lesson never waits for one.
+ *   colouring page its word in outline. The lesson never waits for one;
+ * - slides are drawn for children only (the young and primary looks,
+ *   decision D46): teenagers and adults get photographs from another
+ *   source, never a drawing made for a child.
  */
 
 const PER_CARD = Number(process.env.PLAN_IMAGES_PER_CARD ?? 6);
 const PER_MONTH = Number(process.env.PLAN_IMAGES_PER_MONTH ?? 150);
 
 const SLIDE_STYLE = (picture: string) =>
-  `A simple, friendly picture for young children learning English: ${picture}. Flat bright colours, clean shapes, plain background. No text, no letters, no numbers.`;
+  `A simple, friendly picture for children learning English: ${picture}. Flat bright colours, clean shapes, plain background. No text, no letters, no numbers.`;
 const COLORING_STYLE = (picture: string) =>
   `A black and white colouring page for young children: ${picture}. Thick clean black outlines on a white background, no shading, no colour, no text.`;
 
@@ -58,15 +62,34 @@ export function picturesOn(): boolean {
   return canDrawPictures();
 }
 
-/** What still wants a picture on this card, in the order it is drawn. */
-function wanted(m: LessonMaterials): { kind: "slide" | "sheet"; id: string; prompt: string }[] {
+/** Whether a lesson in this look gets drawn slide pictures: children's looks only. */
+export function slidePicturesFor(theme: DeckTheme | undefined): boolean {
+  return theme === "young" || theme === "primary";
+}
+
+/** The look a card's pictures are drawn for: as its deck is drawn (deckFor.ts). */
+async function themeOf(plan: Pick<LessonPlan, "studentId" | "groupId">, card: PlanCard): Promise<DeckTheme | undefined> {
+  const { students } = await studentsOf(plan);
+  return themeFor(card, students.map((s) => s.profile?.age).filter((a): a is number => typeof a === "number"));
+}
+
+/** Whether the tutor can ask for a slide picture on this card at all. */
+export async function canDrawSlides(plan: Pick<LessonPlan, "studentId" | "groupId">, card: PlanCard): Promise<boolean> {
+  return picturesOn() && slidePicturesFor(await themeOf(plan, card));
+}
+
+/**
+ * What still wants a picture on this card, in the order it is drawn: the
+ * colouring page, then the slides when the lesson is for children.
+ */
+export function wanted(m: LessonMaterials, theme?: DeckTheme): { kind: "slide" | "sheet"; id: string; prompt: string }[] {
   const out: { kind: "slide" | "sheet"; id: string; prompt: string }[] = [];
   for (const sheet of m.sheets) {
     if (sheet.kind === "coloring" && sheet.picture && !sheet.image) {
       out.push({ kind: "sheet", id: sheet.id, prompt: COLORING_STYLE(sheet.picture) });
     }
   }
-  for (const slide of m.slides) {
+  for (const slide of slidePicturesFor(theme) ? m.slides : []) {
     if (slide.picture && !slide.image) out.push({ kind: "slide", id: slide.id, prompt: SLIDE_STYLE(slide.picture) });
   }
   const already = m.slides.filter((s) => s.image).length + m.sheets.filter((s) => s.image).length;
@@ -82,7 +105,7 @@ export async function drawForCard(planId: string, cardId: string, only?: string)
   const plan = await getPlan(planId);
   const card = plan?.cards.find((c) => c.id === cardId);
   if (!plan || !card?.materials) return;
-  const todo = wanted(card.materials).filter((w) => !only || w.id === only);
+  const todo = wanted(card.materials, await themeOf(plan, card)).filter((w) => !only || w.id === only);
   for (let i = 0; i < todo.length; i++) {
     const item = todo[i];
     if (!(await spend(plan.tutorId))) {
