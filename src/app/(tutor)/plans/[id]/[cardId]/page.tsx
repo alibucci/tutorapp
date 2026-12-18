@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { CardEditor } from "@/components/plans/CardEditor";
 import { ResourcePicker } from "@/components/resources/ResourcePicker";
 import { resourcesOpenTo } from "@/lib/tutorList";
-import { picturesOn } from "@/lib/planImages";
+import { canDrawSlides } from "@/lib/planImages";
 import { checkLesson, programmeOf } from "@/lib/lessonCheck";
 import { deckVersion } from "@/lib/deckQuality";
 import { themeFor } from "@/lib/deckTheme";
@@ -64,7 +64,7 @@ export default async function PlanCardPage({ params }: { params: Promise<{ id: s
         planId={id}
         card={card}
         building={isBuilding(card)}
-        canDraw={picturesOn()}
+        canDraw={await canDrawSlides(found.plan, card)}
         group={Boolean(group)}
         start={start}
         checks={checks}

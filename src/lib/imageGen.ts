@@ -30,6 +30,15 @@ export function canDrawPictures(): boolean {
   return process.env.HOMEWORK_PICTURE_AI === "on" && KEY().length > 0;
 }
 
+/**
+ * Every drawn picture carries the service's visible "AI Generated" mark
+ * (decision D46, China's AI-content labelling rule in force since 1 Sep
+ * 2025): a child never sees an unlabelled AI picture. Whether this mark
+ * alone meets GB 45438-2025 is still being confirmed, so drawing stays off
+ * on the server (HOMEWORK_PICTURE_AI) until it is.
+ */
+const AI_LABEL = true;
+
 /** Things the picture must never be, whatever the scene says. */
 const NEGATIVE =
   "text, letters, words, captions, logos, watermark, signature, violence, blood, weapons, scary, horror, nudity, blurry, distorted faces, extra limbs";
@@ -73,13 +82,13 @@ async function createTask(prompt: string, count: number): Promise<string> {
           size: "1472*1104",
           negative_prompt: NEGATIVE,
           prompt_extend: true,
-          watermark: false,
+          watermark: AI_LABEL,
         },
       }
     : {
         model,
         input: { prompt, negative_prompt: NEGATIVE },
-        parameters: { n: count, size: "1280*960", prompt_extend: true, watermark: false },
+        parameters: { n: count, size: "1280*960", prompt_extend: true, watermark: AI_LABEL },
       };
   const path = usesNewProtocol(model)
     ? "/api/v1/services/aigc/image-generation/generation"
