@@ -13,12 +13,13 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Two founders: Viktor — product, business strategy, sales, partnerships,
 product acceptance, and (as of D29, 3 Dec 2026) authorized technical
 implementation alongside Alibi. Alibi — technical architecture, engineering
-implementation, technical testing, release execution, and sole technical
-ownership: architecture, release authorization and conflict resolution stay
-his regardless of who implements a task. D29 lets Viktor's Claude Code take
+implementation, technical testing, and sole technical ownership:
+architecture, conflict resolution and the authorization of sensitive
+releases stay his regardless of who implements a task. Routine releases
+are shared between both founders under "Releases" below. D29 lets Viktor's Claude Code take
 and implement authorized engineering tasks under the same rules as Alibi's
 (task claiming, isolated branches, evidence, no unilateral merge/deploy) —
-it does not transfer any of Alibi's architecture or release authority, and
+it does not transfer any of Alibi's architecture authority, and
 it does not grant either founder's Claude standing permission to touch a
 task the other has already claimed. Each founder's Claude Code session
 follows its own CLAUDE.local.md for role-specific scope; this file is
@@ -72,8 +73,8 @@ production engineering work, but claiming a task the other founder is
 already working, or one without the authorization this paragraph requires,
 is still not allowed. Alibi's authorization is still required for anything
 materially altering approved product behavior; architecture, cross-feature
-contracts, schema/migrations and release execution still route through him
-regardless of who wrote the code.
+contracts, schema/migrations and sensitive releases (see "Releases") still
+route through him regardless of who wrote the code.
 
 Branch/worktree isolation: one branch (or worktree) per task, following
 the existing worktree-agent-* convention; no direct edits to main.
@@ -102,7 +103,55 @@ Never report Done/merged/deployed without verified evidence (passing
 test, commit SHA, or a live check against the actual environment).
 
 Founder approval required for: scope, architecture, commercial terms,
-merges, deployment, and any change touching production data.
+merges, deployment, and any change touching production data. For merges
+the approval is the formal GitHub review; for routine releases it is the
+"Releases" checklist below, not a separate per-release permission.
+
+## Releases (shared, both founders)
+
+Adopted by both founders: in force from the merge of the PR that added this
+section (#187), and recorded in the Decision Log as "Shared founder release
+authority". The step-by-step runbook is deploy/README.md, "Releasing".
+
+A release ships everything on main since the release that is live now, not
+just one PR. Either founder (or their Claude Code, on that founder's
+instruction) may run a routine release without asking the other each time,
+when every point holds:
+
+1. It is built from a clean checkout of origin/main, at a commit SHA that
+   is named in the release record. No local changes, no other branch.
+2. The `checks` run is green on that SHA.
+3. Every PR merged since the live release has a formal GitHub approval on
+   its final commit from someone other than its author who actually
+   reviewed it. A PR that went in through the admin bypass without that
+   approval makes the release non-routine (see below).
+4. No blocking review or QA finding is open on any of those PRs.
+5. None of them is sensitive (list below), and every product change in
+   them is either accepted by Viktor or behind a feature flag that is off
+   on the server.
+6. The release lock is taken (runbook) and no pilot lesson is under way.
+
+If any point fails, the release is not routine: it waits, or Alibi
+authorizes it explicitly. If no independent reviewer is available, the
+release waits. Urgent security or production fixes keep their existing
+path: Alibi decides.
+
+Sensitive (never routine, Alibi's authorization needed for merge and
+release; product-facing ones also Viktor's acceptance): schema, data
+format or migrations; authentication, authorization and security policy;
+billing and payments; anything that reads or changes production data;
+infrastructure, server configuration, scripts/release.sh, deploy/, CI and
+repository settings; activating a feature flag; server secrets;
+destructive operations; anything that sends more personal data to an
+outside AI service.
+
+Unchanged by this section: main stays protected (PR, green `checks`, one
+approval); nobody approves their own PR or uses a second account, shared
+credentials or tokens to supply an approval; the ruleset and CI are not
+weakened. Either founder may roll back to the previous release at once if
+the post-release check fails, then tells the other. The founder who
+released owns any incident it causes until it is handed over in the AI
+Handoff Log; production data and infrastructure incidents go to Alibi.
 
 Before starting, check Tasks Tracker and the AI Handoff Log (08) for
 in-flight work by the other founder or their AI, to avoid duplicate or
