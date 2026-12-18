@@ -1,7 +1,7 @@
 import { LIMIT, readJson } from "@/lib/http";
 import { NextResponse } from "next/server";
 import { randomBytes } from "crypto";
-import { INVITE_HOURS, newPasswordLink, passwordLinkUrl } from "@/lib/accountEmail";
+import { RESET_MINUTES, inviteHoursFor, newPasswordLink, passwordLinkUrl } from "@/lib/accountEmail";
 import { getSession, hashPassword, notAdminMessage } from "@/lib/auth";
 import { getTutor, updateTutor } from "@/lib/store";
 
@@ -29,11 +29,12 @@ export async function PATCH(request: Request, { params }: Params) {
   if (body.resetPassword) {
     // The old password stops working and every session ends now; the link
     // is the only way back in. A link that was not used yet is replaced, so
-    // this is also how to send an invitation again.
-    const { token, record } = newPasswordLink(
-      current.passwordLink?.kind === "invite" ? "invite" : "reset",
-      INVITE_HOURS * 3600_000,
-    );
+    // this is also how to send an invitation again - at its own invitation
+    // length, not a reset's: an account only ever carries an unused "invite"
+    // kind here while it is still mid-onboarding (using one clears it).
+    const kind = current.passwordLink?.kind === "invite" ? "invite" : "reset";
+    const validForMs = kind === "invite" ? inviteHoursFor(current) * 3600_000 : RESET_MINUTES * 60_000;
+    const { token, record } = newPasswordLink(kind, validForMs);
     const tutor = await updateTutor(id, {
       passwordHash: hashPassword(randomBytes(24).toString("hex")),
       passwordLink: record,

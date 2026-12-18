@@ -459,6 +459,125 @@ test("each link email stands alone: its own Gmail thread, and the link written o
   assert.notEqual(visible(a), visible(b));
 });
 
+test("a new independent tutor's invitation lasts 14 days, not the old 72 hours", async () => {
+  const admin = await adminBrowser();
+  const before = Date.now();
+  const created = await invite(admin, "Fortnight", "fortnight@example.test");
+  const ms = Date.parse(created.expiresAt) - before;
+  assert.ok(Math.abs(ms - 14 * 24 * 3600_000) < 5000, `expected ~14 days, got ${ms}ms`);
+});
+
+test("reissuing an unused invitation follows the tutor's own invitation class: 7 days in an agency, 14 days independent", async () => {
+  process.env.AGENCY_TENANTS = "1";
+  try {
+    const { POST: createAgencyRoute } = await import("../src/app/api/agencies/route.ts");
+    const { PATCH: agencyRoute } = await import("../src/app/api/agencies/[id]/route.ts");
+    const admin = await adminBrowser();
+
+    actAs(admin);
+    const agencyRes = await route(createAgencyRoute, json("/api/agencies", "POST", { name: "Test Agency" }));
+    assert.equal(agencyRes.status, 201, JSON.stringify(agencyRes.body));
+    const agencyId = agencyRes.body.id;
+
+    const indep = await invite(admin, "Solo Tutor", "solo.tutor@example.test");
+    const staff = await invite(admin, "Staff Tutor", "staff.tutor@example.test");
+
+    actAs(admin);
+    const attach = await route(
+      agencyRoute,
+      json(`/api/agencies/${agencyId}`, "PATCH", { tutorId: staff.id, attach: true }),
+      { id: agencyId },
+    );
+    assert.equal(attach.status, 200, JSON.stringify(attach.body));
+    assert.equal(record(staff.id).agencyId, agencyId);
+
+    actAs(admin);
+    const beforeStaff = Date.now();
+    const staffReissue = await route(
+      tutorRoute,
+      json(`/api/tutors/${staff.id}`, "PATCH", { resetPassword: true }),
+      { id: staff.id },
+    );
+    assert.equal(staffReissue.status, 200, JSON.stringify(staffReissue.body));
+    const staffMs = Date.parse(staffReissue.body.expiresAt) - beforeStaff;
+    assert.ok(Math.abs(staffMs - 7 * 24 * 3600_000) < 5000, `expected ~7 days for an agency tutor, got ${staffMs}ms`);
+
+    actAs(admin);
+    const beforeIndep = Date.now();
+    const indepReissue = await route(
+      tutorRoute,
+      json(`/api/tutors/${indep.id}`, "PATCH", { resetPassword: true }),
+      { id: indep.id },
+    );
+    assert.equal(indepReissue.status, 200);
+    const indepMs = Date.parse(indepReissue.body.expiresAt) - beforeIndep;
+    assert.ok(Math.abs(indepMs - 14 * 24 * 3600_000) < 5000, `expected ~14 days for an independent tutor, got ${indepMs}ms`);
+  } finally {
+    delete process.env.AGENCY_TENANTS;
+  }
+});
+
+test("an administrator's reset of an already active account lasts 60 minutes, not a reissued invitation's length", async () => {
+  const admin = await adminBrowser();
+  const t = await onboard(admin, "Active Already", "active.already@example.test", "active.already.own@example.test");
+
+  actAs(admin);
+  const before = Date.now();
+  const r = await route(tutorRoute, json(`/api/tutors/${t.id}`, "PATCH", { resetPassword: true }), { id: t.id });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const ms = Date.parse(r.body.expiresAt) - before;
+  assert.ok(Math.abs(ms - 60 * 60_000) < 5000, `expected ~60 minutes for an activated account's reset, got ${ms}ms`);
+  assert.equal(record(t.id).passwordLink.kind, "reset");
+});
+
+test("a reissue ignores any caller-supplied kind, duration or agency: classification is server-side only", async () => {
+  const admin = await adminBrowser();
+  const created = await invite(admin, "No Override", "no.override@example.test");
+
+  actAs(admin);
+  const before = Date.now();
+  const r = await route(
+    tutorRoute,
+    json(`/api/tutors/${created.id}`, "PATCH", {
+      resetPassword: true,
+      kind: "reset",
+      expiresAt: "2099-01-01T00:00:00.000Z",
+      validForMs: 1,
+      agencyId: "not-a-real-agency",
+    }),
+    { id: created.id },
+  );
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(record(created.id).passwordLink.kind, "invite");
+  assert.equal(record(created.id).agencyId, undefined);
+  const ms = Date.parse(r.body.expiresAt) - before;
+  assert.ok(Math.abs(ms - 14 * 24 * 3600_000) < 5000, `expected the server's own 14 days, got ${ms}ms`);
+});
+
+test("a password-setup link's exact expiry boundary, and that looking it up never consumes it", async () => {
+  const { tutorByPasswordToken } = await import("../src/lib/accountEmail.ts");
+  const admin = await adminBrowser();
+  const created = await invite(admin, "Boundary", "boundary@example.test");
+  const token = tokenOf(created.link);
+
+  // A read-only lookup, run twice, changes nothing on disk - the same check
+  // the /password page's GET does before it ever shows a form.
+  const before = record(created.id);
+  assert.ok(await tutorByPasswordToken(token));
+  assert.ok(await tutorByPasswordToken(token));
+  assert.deepEqual(record(created.id), before);
+
+  // Still live just before its own expiry, gone once past it - a strict
+  // "later than now", not "on or after".
+  const live = record(created.id);
+  await store.updateTutor(created.id, {
+    passwordLink: { ...live.passwordLink, expiresAt: new Date(Date.now() + 50).toISOString() },
+  });
+  assert.ok(await tutorByPasswordToken(token), "still live just before its own expiry");
+  await new Promise((r) => setTimeout(r, 150));
+  assert.equal(await tutorByPasswordToken(token), null, "gone once past its own expiry");
+});
+
 test("signing out on all other devices ends their sessions and keeps this one", async () => {
   const admin = await adminBrowser();
   const t = await onboard(admin, "Two Devices", "two.devices@example.test", "two.own@example.test");
