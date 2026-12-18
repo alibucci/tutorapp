@@ -69,7 +69,7 @@ export default async function UsagePage({
   return (
     <div className="stack-lg">
       <header>
-        <Link href="/admin" className="t-small t-muted">
+        <Link href="/admin" className="t-small t-muted touch-link">
           ← Tutors
         </Link>
         <h1 className="t-display mt-2">Usage</h1>

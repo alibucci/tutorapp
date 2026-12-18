@@ -106,7 +106,7 @@ export function LoginForm() {
       </button>
 
       <p className="t-small t-muted text-center">
-        <Link href="/forgot" className="font-semibold text-accent">
+        <Link href="/forgot" className="font-semibold text-accent touch-link">
           Forgot your password?
         </Link>
         <br />
