@@ -29,7 +29,7 @@ export default async function LearningAdminPage() {
   return (
     <div className="stack-lg">
       <header>
-        <Link href="/admin" className="t-small t-muted">
+        <Link href="/admin" className="t-small t-muted touch-link">
           &larr; Tutors
         </Link>
         <h1 className="t-display mt-2">Learning</h1>

@@ -3159,6 +3159,11 @@ a.v2-kid-tile:active { transform: scale(0.97); }
   summary { padding-block: 0.625rem; }
   .btn-sm, .v2-seg button, .v2-chip { min-height: 44px; }
   .v2-cycle a { display: inline-flex; align-items: center; min-height: 44px; }
+  /* The side menu (a strip on a phone, as in Admin) and the logo link home. */
+  .v2-nav a, .v2-nav button { min-height: 44px; }
+  .v2-brand, .v2-topbar .v2-mobile-brand { min-height: 44px; padding-block: 4px; }
+  /* A link that stands alone on its line, like "← Tutors" or "Forgot your password?". */
+  .touch-link { display: inline-flex; align-items: center; min-height: 44px; }
 }
 
 /* Internal Admin V2 (screens 26-32). */

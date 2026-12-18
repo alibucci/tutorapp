@@ -45,7 +45,7 @@ export default async function TutorPage({
   return (
     <div className="stack-lg">
       <header>
-        <Link href="/admin?tab=tutors" className="t-small t-muted">
+        <Link href="/admin?tab=tutors" className="t-small t-muted touch-link">
           ← Tutors
         </Link>
         <h1 className="t-display mt-2">{tutor.name}</h1>
