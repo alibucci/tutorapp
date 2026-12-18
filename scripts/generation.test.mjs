@@ -300,6 +300,16 @@ test("a check slide prints as a worksheet, answers kept for the tutor's part of 
   assert.equal(checkSheet({ id: "c3", version: 1, mode: "check", exercise: { ...ex, rounds: [ex.rounds[0]] } }), null, "an unplayable quiz is not printed");
 });
 
+test("a lesson for young children prints the match page too, until the tutor chooses", () => {
+  const sheets = ["wordcards", "worksheet", "coloring", "match", "reading"].map((kind) => ({ id: kind, kind, title: kind, items: ["cow"] }));
+  const kinds = (card, theme) => sheetsToPrint(card, sheets, theme).map((s) => s.kind);
+  assert.deepEqual(kinds({ audience: { ages: [5] } }), ["wordcards", "worksheet", "coloring", "match"], "young by the card's audience");
+  assert.deepEqual(kinds({}, "young"), ["wordcards", "worksheet", "coloring", "match"], "young by the deck's look");
+  assert.deepEqual(kinds({ audience: { ages: [10] } }), ["wordcards", "worksheet", "coloring"], "older children keep the three");
+  assert.deepEqual(kinds({}), ["wordcards", "worksheet", "coloring"], "no ages known: the three");
+  assert.deepEqual(kinds({ audience: { ages: [5] }, sheetKinds: ["coloring"] }), ["coloring"], "the tutor's ticks win");
+});
+
 // ---------------------------------------------------------------------------
 // A build: one bad slide repaired on its own, the rest kept, the cost counted
 // ---------------------------------------------------------------------------

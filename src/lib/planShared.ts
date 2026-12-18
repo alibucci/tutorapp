@@ -1,6 +1,7 @@
-import { bandOf } from "./deckTheme";
+import { bandOf, themeFor } from "./deckTheme";
 import {
   DEFAULT_SHEETS,
+  YOUNG_SHEETS,
   DECK_THEMES,
   LIVE_KINDS,
   SHEET_KINDS,
@@ -111,9 +112,13 @@ export function sheetKindsFor(card: Pick<PlanCard, "story">): SheetKind[] {
   return card.story ? STORY_SHEETS : SHEET_KINDS.filter((k) => k !== "order");
 }
 
-/** The kinds this card prints: the tutor's ticks, or the ones it always had. */
-export function chosenKinds(card: Pick<PlanCard, "sheetKinds" | "story">): SheetKind[] {
-  return card.sheetKinds ?? (card.story ? STORY_SHEETS : DEFAULT_SHEETS);
+/**
+ * The kinds this card prints: the tutor's ticks, or the ones it always had -
+ * with the match page added for young children. `theme` is the look the
+ * deck is drawn in when the caller knows it; otherwise the card's own.
+ */
+export function chosenKinds(card: Pick<PlanCard, "sheetKinds" | "story" | "theme" | "audience">, theme = themeFor(card)): SheetKind[] {
+  return card.sheetKinds ?? (card.story ? STORY_SHEETS : theme === "young" ? YOUNG_SHEETS : DEFAULT_SHEETS);
 }
 
 /**
@@ -124,10 +129,11 @@ export function chosenKinds(card: Pick<PlanCard, "sheetKinds" | "story">): Sheet
  * the tutor changed prints as changed.
  */
 export function sheetsToPrint(
-  card: Pick<PlanCard, "sheetKinds" | "story"> & { materials?: { slides: Pick<Slide, "check">[] } },
+  card: Pick<PlanCard, "sheetKinds" | "story" | "theme" | "audience"> & { materials?: { slides: Pick<Slide, "check">[] } },
   sheets: Sheet[],
+  theme?: DeckTheme,
 ): Sheet[] {
-  const on = chosenKinds(card);
+  const on = chosenKinds(card, theme);
   const checks = card.story ? [] : checkSheets(card.materials?.slides ?? []);
   return SHEET_KINDS.filter((k) => on.includes(k)).flatMap((k) => [
     ...sheets.filter((s) => s.kind === k),

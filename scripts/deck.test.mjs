@@ -9,7 +9,9 @@
  * what it drew. Fictional lessons only. Run with `npm test`.
  */
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { test } from "node:test";
 import { renderDeck } from "../src/lib/deck.ts";
 import { bandOf, deckPalette, themeFor, themeForAges } from "../src/lib/deckTheme.ts";
@@ -323,4 +325,73 @@ test("with the real live script, a check slide plays in both windows and the cla
   if (typeof round.answer === "number" && round.why) {
     assert.ok(!shown.includes(round.why), "no explanation on the class's screen before the tutor shows it");
   }
+});
+
+// --- printed sheets for young children (CheerPlay, 8 Dec) ---------------------
+
+const FARM = {
+  title: "Farm animals",
+  card: { topic: "Farm animals", words: ["cow", "pig", "duck", "sheep"], goal: "Name farm animals" },
+  slides: [{ id: "s1", title: "Farm animals", points: ["cow"] }],
+  wordPictures: { cow: "🐄", pig: "🐖", duck: "🦆", sheep: "🐑" },
+};
+const FARM_SHEETS = [
+  { id: "c", kind: "wordcards", title: "Farm animals: word cards", items: ["cow", "pig", "Tractor"] },
+  { id: "w", kind: "worksheet", title: "Farm animals: fill the gaps", items: ["The ___ says moo.", "The ___ says quack."], answers: ["cow", "duck"] },
+  { id: "r", kind: "reading", title: "Farm animals: read and answer", text: "The cow is big. The duck is small.", items: ["Is the cow big?", "Is the duck big?"], answers: ["big", "small"] },
+];
+const sheetsOf = (html) => html.slice(html.indexOf('<div class="sheets'));
+
+test("young children's sheets: pictures on word cards, circles instead of writing", () => {
+  const html = sheetsOf(renderDeck(deckInput(FARM, { theme: "young", sheets: FARM_SHEETS })));
+  assert.match(html, /<div class="wcard"><span>🐄<\/span><b>cow<\/b><\/div>/, "a word card shows the word's picture");
+  assert.match(html, /<div class="wcard"><b>Tractor<\/b><\/div>/, "a word without a picture is the word alone");
+  assert.match(html, /Circle the right word\./);
+  const line = html.slice(html.indexOf("says moo."), html.indexOf("says quack."));
+  const options = [...line.matchAll(/<span>(?:<i>[^<]*<\/i>)?([^<]+)<\/span>/g)].map((m) => m[1]);
+  assert.equal(options.length, 3, "the answer and two other lesson words");
+  assert.ok(options.includes("cow"), "the answer is among them");
+  assert.equal(new Set(options).size, 3, "no word twice");
+  assert.match(html, /Circle the answer\./, "the reading questions get choices from the page's own answers");
+  assert.ok(!html.includes('<div class="write"></div>'), "no line to write on");
+  assert.match(html, /For the tutor: 1\. cow/, "the tutor's answers stay");
+  assert.equal(sheetsOf(renderDeck(deckInput(FARM, { theme: "young", sheets: FARM_SHEETS }))), html, "the same page every time");
+});
+
+test("older children and adults print as before; primary gets pictures on word cards only", () => {
+  const primary = sheetsOf(renderDeck(deckInput(FARM, { theme: "primary", sheets: FARM_SHEETS })));
+  assert.match(primary, /<span>🐄<\/span><b>cow<\/b>/);
+  assert.ok(!primary.includes("Circle the"), "primary children still write");
+  for (const theme of ["teen", "adult", undefined]) {
+    const html = sheetsOf(renderDeck(deckInput(FARM, { theme, sheets: FARM_SHEETS })));
+    assert.ok(!html.includes("🐄"), `no emoji on ${theme ?? "unthemed"} word cards`);
+    assert.ok(!html.includes("Circle the"), `${theme ?? "unthemed"} learners write their answers`);
+  }
+});
+
+test("a young child's page writes when there is nothing to choose between", () => {
+  const same = [{ ...FARM_SHEETS[2], answers: ["big", "big"] }];
+  const html = sheetsOf(renderDeck(deckInput(FARM, { theme: "young", sheets: same })));
+  assert.ok(!html.includes("Circle the answer"), "one answer for every question is no choice");
+  const alone = [{ ...FARM_SHEETS[1] }];
+  const lonely = sheetsOf(renderDeck(deckInput({ ...FARM, card: { ...FARM.card, words: ["cow"] } }, { theme: "young", sheets: alone })));
+  assert.ok(!lonely.includes("Circle the right word"), "a one-word lesson has no other words to offer");
+});
+
+test("in the app, a young lesson's word cards take their pictures from the match list, printed or not", async () => {
+  process.chdir(mkdtempSync(path.join(tmpdir(), "aloudli-sheets-")));
+  const store = await import("../src/lib/store.ts");
+  const { deckFor } = await import("../src/lib/deckFor.ts");
+  const plan = await store.createPlan({ tutorId: "tutor-sheets", studentId: "stu-pip", durationMinutes: 30 });
+  const match = { id: "m", kind: "match", title: "Farm animals: match", items: ["cow", "pig"], pairs: [{ word: "Cow", emoji: "🐄" }, { word: "pig", emoji: "🐖" }] };
+  const card = {
+    id: "card-1", topic: "Farm animals", goal: "", words: ["cow", "pig"], updatedAt: new Date(0).toISOString(),
+    materials: { slides: FARM.slides, sheets: [FARM_SHEETS[0], match], videos: [], builtAt: new Date(0).toISOString() },
+  };
+  const young = sheetsOf(await deckFor(plan, card, false, { theme: "young" }));
+  assert.match(young, /<span>🐄<\/span><b>cow<\/b>/, "the word card has the match list's picture");
+  assert.match(young, /Farm animals: match/, "and the match page prints by default for young children");
+  const ticked = sheetsOf(await deckFor(plan, { ...card, sheetKinds: ["wordcards"] }, false, { theme: "young" }));
+  assert.match(ticked, /<span>🐖<\/span><b>pig<\/b>/, "the picture is there with the match page unticked");
+  assert.ok(!ticked.includes("Farm animals: match"));
 });
