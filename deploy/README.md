@@ -103,6 +103,47 @@ curl -s -X POST https://api.globalping.io/v1/measurements \
 
 ## Releasing
 
+Who may release, and when, is set in AGENTS.md, "Releases": either founder
+may run a routine release; sensitive changes need Alibi's authorization.
+Everything on main since the live release goes out together.
+
+### Checklist for a routine release
+
+1. **Lock.** Look in the AI Handoff Log for an open `RELEASE LOCK`. If
+   there is none, add one (`RELEASE LOCK — <name> — <SHA> — <time, TZ>`) and
+   tell the other founder. One release at a time.
+2. **Clean main.** In a checkout with no local changes:
+   `git fetch origin && git switch --detach origin/main && git status --short`
+   (must print nothing). Note `git rev-parse HEAD`: this is the release SHA.
+3. **What goes out.** List the PRs merged since the live release (its SHA
+   is in the last release report in Notion → Engineering Reports):
+   ```bash
+   gh pr list --repo alibucci/tutorapp --state merged \
+     --search "merged:>=<time of the last release, UTC>" \
+     --json number,title,author,reviewDecision,mergedBy
+   ```
+   Every one must show `APPROVED`. A `REVIEW_REQUIRED` entry was merged
+   through the admin bypass and makes the release non-routine. Check none
+   is on the sensitive list and that product changes are accepted by
+   Viktor or behind a flag that is off.
+4. **Checks.** `gh api repos/alibucci/tutorapp/commits/<SHA>/check-runs
+   --jq '.check_runs[]|{name,conclusion}'` shows `checks` = `success`.
+5. **Release.** `npm run release` (below). It runs the typecheck and lint
+   again, builds, uploads, switches over and rolls back by itself if the
+   new release does not answer.
+6. **Check it live.** `https://<domain>/login` answers 200, `/check` shows
+   Secure context OK, and a test account (never a real student) signs in
+   and opens a lesson.
+7. **Record.** A release report in Notion → Engineering Reports: stamp,
+   SHA, the PR list from step 3 with reviewers, who released, the checks
+   from steps 4 and 6. Then close the lock in the AI Handoff Log.
+
+**Roll back** if step 6 fails (either founder, at once, then tell the
+other): point `current` at the previous release and restart, as shown
+below. A rollback never touches `.env.local` or `data/`.
+
+### Running it
+
 From your own machine, in the project root:
 
 ```bash
