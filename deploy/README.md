@@ -115,8 +115,11 @@ Everything on main since the live release goes out together.
 2. **Clean main.** In a checkout with no local changes:
    `git fetch origin && git switch --detach origin/main && git status --short`
    (must print nothing). Note `git rev-parse HEAD`: this is the release SHA.
-3. **What goes out.** List the PRs merged since the live release (its SHA
-   is in the last release report in Notion → Engineering Reports):
+3. **What goes out.** List the PRs merged since the live release. Its SHA
+   is in `/opt/tutorapp/current/REVISION` on the server once release.sh
+   records it, and in the last release report in Notion → Engineering
+   Reports. `git log --oneline --merges <live SHA>..origin/main` gives the
+   same list by commit; by PR:
    ```bash
    gh pr list --repo alibucci/tutorapp --state merged \
      --search "merged:>=<time of the last release, UTC>" \
