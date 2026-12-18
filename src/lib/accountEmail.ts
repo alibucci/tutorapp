@@ -13,10 +13,26 @@ import type { Tutor } from "./types";
  * Nobody passes a password to anybody.
  */
 
-/** How long the administrator's link works: long enough to reach someone over a weekend. */
-export const INVITE_HOURS = 72;
-/** How long a self-service reset works: the person asking is at the screen now. */
+/** A new independent tutor's or a prospective customer's demo invitation: long enough to reach someone over days, not a weekend. */
+export const INVITE_HOURS_INDEPENDENT = 24 * 14;
+/** An agency staff invitation, where the existing agency flow supports it: shorter, inside one organization (D-onboarding, 18 Dec 2026). */
+export const INVITE_HOURS_AGENCY = 24 * 7;
+/**
+ * How long a self-service reset, or an administrator's reset of an already
+ * active account, works: the person asking is at the screen now. Reissuing
+ * an unused onboarding invite is not this - see inviteHoursFor.
+ */
 export const RESET_MINUTES = 60;
+
+/**
+ * Which invitation length a tutor's onboarding link gets: by agency
+ * membership alone, read from the tutor's own record, never from the
+ * caller. Absent agencyId (every tutor while AGENCY_TENANTS is off, and any
+ * independent tutor once it is on) gets the independent length.
+ */
+export function inviteHoursFor(tutor: Pick<Tutor, "agencyId">): number {
+  return tutor.agencyId ? INVITE_HOURS_AGENCY : INVITE_HOURS_INDEPENDENT;
+}
 
 /**
  * Whether this server can get a link to a mailbox. In development it always

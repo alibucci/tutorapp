@@ -1,9 +1,9 @@
 import { LIMIT, readJson } from "@/lib/http";
 import { NextResponse } from "next/server";
 import {
-  INVITE_HOURS,
   accountStatus,
   confirmedEmail,
+  inviteHoursFor,
   loginProblem,
   loginTaken,
   newPasswordLink,
@@ -75,7 +75,7 @@ export async function POST(request: Request) {
     name,
     passwordHash: hashPassword(randomBytes(24).toString("hex")),
   });
-  const { token, record } = newPasswordLink("invite", INVITE_HOURS * 3600_000);
+  const { token, record } = newPasswordLink("invite", inviteHoursFor(created) * 3600_000);
   const tutor = (await updateTutor(created.id, { passwordLink: record })) ?? created;
 
   // Shown once, so the administrator can pass it on.
