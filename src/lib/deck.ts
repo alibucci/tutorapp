@@ -43,6 +43,12 @@ export type DeckInput = {
   card: Pick<PlanCard, "topic" | "words" | "goal"> & { id?: string };
   slides: Slide[];
   sheets: Sheet[];
+  /**
+   * A lesson word (lower case) to the emoji that shows it, from the lesson's
+   * match list. Drawn on word cards and on a young child's choices; absent
+   * or without a word, the card is the word alone, as it always was.
+   */
+  wordPictures?: Record<string, string>;
   videos: VideoIdea[];
   style: Pick<GameStyle, "palette" | "name">;
   /** Picture file name to what an <img> loads: a server URL, or a data: URI. */
@@ -288,6 +294,9 @@ ${art ? ART_CSS : ""}
 .cards{display:grid;grid-template-columns:1fr 1fr;gap:6mm}
 .wcard{border:2px dashed #555;border-radius:4mm;height:58mm;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3mm}
 .wcard b{font-size:26pt}.wcard span{font-size:34pt}.wcard img{max-height:32mm;max-width:70mm}
+.sheets.th-young .wcard span{font-size:52pt}.sheets.th-young .wcard b{font-size:30pt}
+.sheets.th-young .pick{font-size:22pt}.sheets.th-young .pick span{border:1.5pt solid #000;border-radius:99px;padding:1.5mm 5mm}
+.pick i{font-style:normal;margin-right:2mm}
 .line{font-size:18pt;margin:0 0 9mm;line-height:1.6}
 .colour{display:flex;flex-direction:column;align-items:center;gap:8mm}
 .colour img{max-width:100%;max-height:200mm}
@@ -754,14 +763,49 @@ function hash(s: string): number {
   return h;
 }
 
-/** One A4 page. A picture that is missing becomes a word to colour in, never a hole. */
+/**
+ * A young child's choices under a line: the answer and up to two other
+ * words, in an order that is the same every time for the same line. Empty
+ * when there is nothing to choose between.
+ */
+export function choicesFor(answer: string, pool: readonly string[], seed: string): string[] {
+  const a = answer.trim();
+  const others = [...new Set(pool.map((w) => w.trim()).filter((w) => w && w.toLowerCase() !== a.toLowerCase()))]
+    .sort((x, y) => hash(seed + x) - hash(seed + y))
+    .slice(0, 2);
+  if (!a || !others.length) return [];
+  return [a, ...others].sort((x, y) => hash(seed + "|" + x) - hash(seed + "|" + y));
+}
+
+/**
+ * One A4 page. A picture that is missing becomes a word to colour in, never a hole.
+ *
+ * For young children (the "young" look) the pages that ask for writing ask
+ * for a circle instead: a fill-the-gaps line and a reading question get the
+ * words to choose from under them. Word cards for children (young and
+ * primary) carry the word's picture when the lesson has one.
+ */
 function renderSheet(sheet: Sheet, input: DeckInput): string {
   const img = sheet.image ? input.imageSrc(sheet.image) : undefined;
   const head = `<h3>${esc(sheet.title)}</h3><div class="who">Name: ______________________</div>`;
+  const young = input.theme === "young";
+  const child = young || input.theme === "primary";
+  const pic = (w: string) => input.wordPictures?.[w.trim().toLowerCase()];
+  const picks = (options: string[]) =>
+    `<p class="pick">${options.map((o) => `<span>${young && pic(o) ? `<i>${esc(pic(o)!)}</i>` : ""}${esc(o)}</span>`).join("")}</p>`;
   if (sheet.kind === "wordcards") {
     return `<section class="sheet">${head}<div class="cards">${sheet.items
-      .map((w) => `<div class="wcard"><b>${esc(w)}</b></div>`)
+      .map((w) => `<div class="wcard">${child && pic(w) ? `<span>${esc(pic(w)!)}</span>` : ""}<b>${esc(w)}</b></div>`)
       .join("")}</div></section>`;
+  }
+  // The lesson's own fill-the-gaps page; a check slide's page already lists its options.
+  if (sheet.kind === "worksheet" && young && !sheet.id.startsWith("check-") && sheet.answers?.length === sheet.items.length) {
+    const lines = sheet.items.map((line, n) => ({ line, options: choicesFor(sheet.answers![n], input.card.words, line) }));
+    if (lines.every((l) => l.options.length)) {
+      return `<section class="sheet">${head}<p class="hint-line">Circle the right word.</p>${lines
+        .map(({ line, options }, n) => `<p class="line">${n + 1}. ${esc(line).replace(/_{2,}/g, "______________")}</p>${picks(options)}`)
+        .join("")}<div class="answers">For the tutor: ${sheet.answers!.map((a, n) => `${n + 1}. ${esc(a)}`).join(" &nbsp; ")}</div></section>`;
+    }
   }
   if (sheet.kind === "worksheet") {
     return `<section class="sheet">${head}${sheet.items
@@ -806,12 +850,17 @@ function renderSheet(sheet: Sheet, input: DeckInput): string {
   if (sheet.kind === "reading") {
     // A story's questions come with answers to circle: a beginner can read
     // them long before writing one.
-    const under = (n: number) =>
-      sheet.choices?.[n]?.length
-        ? `<p class="pick">${sheet.choices[n].map((c) => `<span>${esc(c)}</span>`).join("")}</p>`
-        : `<div class="write"></div>`;
+    // A young child's page gets its choices from the page's own answers,
+    // when they differ: "big" and "small" to circle, never a line to write on.
+    const own = sheet.answers ?? [];
+    const made =
+      !sheet.choices?.length && young && own.length === sheet.items.length && new Set(own.map((a) => a.trim().toLowerCase())).size >= 2
+        ? own.map((a, n) => choicesFor(a, own, sheet.items[n]))
+        : undefined;
+    const choices = sheet.choices?.length ? sheet.choices : made;
+    const under = (n: number) => (choices?.[n]?.length ? picks(choices[n]) : `<div class="write"></div>`);
     return `<section class="sheet">${head}<div class="read">${esc(sheet.text ?? "")}</div>${
-      sheet.choices?.length ? `<p class="hint-line">Circle the answer.</p>` : ""
+      choices?.length ? `<p class="hint-line">Circle the answer.</p>` : ""
     }${sheet.items
       .map((q, n) => `<p class="q">${n + 1}. ${esc(q)}</p>${under(n)}`)
       .join("")}${

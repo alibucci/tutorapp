@@ -2029,6 +2029,12 @@ export type SheetKind = (typeof SHEET_KINDS)[number];
 /** What a card prints when the tutor has not chosen: the three it always had. */
 export const DEFAULT_SHEETS: SheetKind[] = ["wordcards", "worksheet", "coloring"];
 /**
+ * What a lesson for young children (the "young" look, under 8) prints when
+ * the tutor has not chosen: the match page in place of nothing, since a
+ * child who cannot write yet can still draw a line (CheerPlay, 8 Dec).
+ */
+export const YOUNG_SHEETS: SheetKind[] = ["wordcards", "worksheet", "coloring", "match"];
+/**
  * What a Bible story prints: made by code from the story card as written,
  * never by the model - the same rule as its slides.
  */
