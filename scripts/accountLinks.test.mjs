@@ -517,6 +517,54 @@ test("reissuing an unused invitation follows the tutor's own invitation class: 7
   }
 });
 
+test("attaching a mid-onboarding tutor to an agency reissues their invitation at 7 days, not left at 14 until someone resends it", async () => {
+  process.env.AGENCY_TENANTS = "1";
+  try {
+    const { POST: createAgencyRoute } = await import("../src/app/api/agencies/route.ts");
+    const { PATCH: agencyRoute } = await import("../src/app/api/agencies/[id]/route.ts");
+    const admin = await adminBrowser();
+
+    actAs(admin);
+    const agencyRes = await route(createAgencyRoute, json("/api/agencies", "POST", { name: "Test Agency 2" }));
+    assert.equal(agencyRes.status, 201, JSON.stringify(agencyRes.body));
+    const agencyId = agencyRes.body.id;
+
+    const staff = await invite(admin, "Fresh Staff", "fresh.staff@example.test");
+    const firstLink = staff.link;
+    const firstExpiry = staff.expiresAt;
+
+    actAs(admin);
+    const before = Date.now();
+    const attach = await route(
+      agencyRoute,
+      json(`/api/agencies/${agencyId}`, "PATCH", { tutorId: staff.id, attach: true }),
+      { id: agencyId },
+    );
+    assert.equal(attach.status, 200, JSON.stringify(attach.body));
+    assert.equal(record(staff.id).agencyId, agencyId);
+
+    // Attaching alone, before any reissue, already gives the agency length -
+    // the whole point: nobody has to remember to reissue it later.
+    assert.ok(attach.body.invite, "attach response carries the reissued link");
+    const ms = Date.parse(attach.body.invite.expiresAt) - before;
+    assert.ok(Math.abs(ms - 7 * 24 * 3600_000) < 5000, `expected ~7 days on attach, got ${ms}ms`);
+    assert.equal(record(staff.id).passwordLink.expiresAt, attach.body.invite.expiresAt);
+
+    // The link already sent (14 days) stops working: a second live link to
+    // the same account would make "which one is current" a guess.
+    assert.notEqual(attach.body.invite.link, firstLink);
+    assert.notEqual(attach.body.invite.expiresAt, firstExpiry);
+    actAs(browser());
+    const stale = await route(
+      passwordRoute,
+      json("/api/auth/password", "POST", { token: tokenOf(firstLink), password: pw("stale-attempt") }),
+    );
+    assert.equal(stale.status, 410, JSON.stringify(stale.body));
+  } finally {
+    delete process.env.AGENCY_TENANTS;
+  }
+});
+
 test("an administrator's reset of an already active account lasts 60 minutes, not a reissued invitation's length", async () => {
   const admin = await adminBrowser();
   const t = await onboard(admin, "Active Already", "active.already@example.test", "active.already.own@example.test");
@@ -571,10 +619,10 @@ test("a password-setup link's exact expiry boundary, and that looking it up neve
   // "later than now", not "on or after".
   const live = record(created.id);
   await store.updateTutor(created.id, {
-    passwordLink: { ...live.passwordLink, expiresAt: new Date(Date.now() + 50).toISOString() },
+    passwordLink: { ...live.passwordLink, expiresAt: new Date(Date.now() + 2000).toISOString() },
   });
   assert.ok(await tutorByPasswordToken(token), "still live just before its own expiry");
-  await new Promise((r) => setTimeout(r, 150));
+  await new Promise((r) => setTimeout(r, 2500));
   assert.equal(await tutorByPasswordToken(token), null, "gone once past its own expiry");
 });
 

@@ -105,7 +105,11 @@ export async function PATCH(request: Request, { params }: Params) {
       return "error" in result ? failure(result) : NextResponse.json(result.tutor);
     }
     const result = await attachTutorToAgency(session, id, body.tutorId, body.agencyRole);
-    return "error" in result ? failure(result) : NextResponse.json(result.tutor);
+    if ("error" in result) return failure(result);
+    // `invite`, shown once: a reissued link the administrator must pass on,
+    // same as a new tutor's (see POST /api/tutors) - the one already sent
+    // stopped working the moment this one was issued.
+    return NextResponse.json(result.invite ? { ...result.tutor, invite: result.invite } : result.tutor);
   }
 
   return NextResponse.json({ error: "Nothing to change." }, { status: 400 });
