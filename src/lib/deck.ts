@@ -850,17 +850,28 @@ function renderSheet(sheet: Sheet, input: DeckInput): string {
   if (sheet.kind === "reading") {
     // A story's questions come with answers to circle: a beginner can read
     // them long before writing one.
-    // A young child's page gets its choices from the page's own answers,
-    // when they differ: "big" and "small" to circle, never a line to write on.
+    //
+    // A relevant distractor only ever comes from two places: the sheet's own
+    // authored choices, or - when the answer is itself one of the lesson's
+    // words (a vocabulary-recall question, "which animal said moo?") - the
+    // lesson's own word list, the same proven source fill-the-gaps uses.
+    // Another question's answer on the same page is never used as a
+    // distractor: nothing says it is a plausible wrong answer here, and nearby
+    // questions are often about unrelated facts ("is the cow big?" next to
+    // "does the sheep have wool?"), where that produces a nonsense choice.
+    // Without a relevant source, the question falls back to a line to write
+    // on - never a circle among unrelated words.
     const own = sheet.answers ?? [];
+    const isLessonWord = (w: string) => input.card.words.some((x) => x.trim().toLowerCase() === w.trim().toLowerCase());
     const made =
-      !sheet.choices?.length && young && own.length === sheet.items.length && new Set(own.map((a) => a.trim().toLowerCase())).size >= 2
-        ? own.map((a, n) => choicesFor(a, own, sheet.items[n]))
+      !sheet.choices?.length && young && own.length === sheet.items.length
+        ? own.map((a, n) => (isLessonWord(a) ? choicesFor(a, input.card.words, sheet.items[n]) : []))
         : undefined;
     const choices = sheet.choices?.length ? sheet.choices : made;
+    const anyChoices = choices?.some((c) => c.length) ?? false;
     const under = (n: number) => (choices?.[n]?.length ? picks(choices[n]) : `<div class="write"></div>`);
     return `<section class="sheet">${head}<div class="read">${esc(sheet.text ?? "")}</div>${
-      choices?.length ? `<p class="hint-line">Circle the answer.</p>` : ""
+      anyChoices ? `<p class="hint-line">Circle the answer.</p>` : ""
     }${sheet.items
       .map((q, n) => `<p class="q">${n + 1}. ${esc(q)}</p>${under(n)}`)
       .join("")}${
