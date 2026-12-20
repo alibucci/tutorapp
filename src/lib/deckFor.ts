@@ -75,7 +75,8 @@ export async function deckFor(
     title: card.topic || "Lesson",
     card,
     slides: materials.slides,
-    sheets: printable(card),
+    sheets: printable(card, theme),
+    wordPictures: wordPictures(card),
     videos: materials.videos,
     style,
     imageSrc: (name) => (pack ? inline.get(name) : `/api/plan-images/${encodeURIComponent(name)}`),
@@ -89,11 +90,26 @@ export async function deckFor(
  * existed gets one from its words here: it needs no model. A Bible story's
  * are made here from its card and slides, every time.
  */
-export function printable(card: PlanCard): Sheet[] {
+export function printable(card: PlanCard, theme?: DeckTheme): Sheet[] {
   if (card.story) card = withStorySheets(card);
   const sheets = card.materials?.sheets ?? [];
   const search = sheets.some((s) => s.kind === "wordsearch") || card.story ? null : wordSearch(card.topic, card.words);
-  return sheetsToPrint(card, search ? [...sheets, search] : sheets);
+  return sheetsToPrint(card, search ? [...sheets, search] : sheets, theme);
+}
+
+/**
+ * Each lesson word with the emoji its match list gave it, whether or not the
+ * match page is printed: word cards and a young child's choices show it.
+ */
+export function wordPictures(card: PlanCard): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const s of card.materials?.sheets ?? []) {
+    for (const p of s.kind === "match" ? (s.pairs ?? []) : []) {
+      const key = p.word.trim().toLowerCase();
+      if (key && p.emoji.trim() && !out[key]) out[key] = p.emoji.trim();
+    }
+  }
+  return out;
 }
 
 /** "Anna" of "Anna Smith": the tutor's window names who answered, by first name only. */
