@@ -338,7 +338,14 @@ const FARM = {
 const FARM_SHEETS = [
   { id: "c", kind: "wordcards", title: "Farm animals: word cards", items: ["cow", "pig", "Tractor"] },
   { id: "w", kind: "worksheet", title: "Farm animals: fill the gaps", items: ["The ___ says moo.", "The ___ says quack."], answers: ["cow", "duck"] },
-  { id: "r", kind: "reading", title: "Farm animals: read and answer", text: "The cow is big. The duck is small.", items: ["Is the cow big?", "Is the duck big?"], answers: ["big", "small"] },
+  {
+    id: "r",
+    kind: "reading",
+    title: "Farm animals: read and answer",
+    text: "The cow says moo. The duck says quack.",
+    items: ["Which animal says moo?", "Which animal says quack?"],
+    answers: ["cow", "duck"],
+  },
 ];
 const sheetsOf = (html) => html.slice(html.indexOf('<div class="sheets'));
 
@@ -352,7 +359,7 @@ test("young children's sheets: pictures on word cards, circles instead of writin
   assert.equal(options.length, 3, "the answer and two other lesson words");
   assert.ok(options.includes("cow"), "the answer is among them");
   assert.equal(new Set(options).size, 3, "no word twice");
-  assert.match(html, /Circle the answer\./, "the reading questions get choices from the page's own answers");
+  assert.match(html, /Circle the answer\./, "a reading answer that is a lesson word gets choices from the lesson's own words");
   assert.ok(!html.includes('<div class="write"></div>'), "no line to write on");
   assert.match(html, /For the tutor: 1\. cow/, "the tutor's answers stay");
   assert.equal(sheetsOf(renderDeck(deckInput(FARM, { theme: "young", sheets: FARM_SHEETS }))), html, "the same page every time");
@@ -376,6 +383,28 @@ test("a young child's page writes when there is nothing to choose between", () =
   const alone = [{ ...FARM_SHEETS[1] }];
   const lonely = sheetsOf(renderDeck(deckInput({ ...FARM, card: { ...FARM.card, words: ["cow"] } }, { theme: "young", sheets: alone })));
   assert.ok(!lonely.includes("Circle the right word"), "a one-word lesson has no other words to offer");
+});
+
+test("a reading page never circles another question's unrelated answer (H308)", () => {
+  // Two questions about unrelated facts, neither answer a lesson word: "big"
+  // is not a plausible wrong answer for "does the sheep have wool?", and
+  // "wool" is not a plausible wrong answer for "is the cow big or small?".
+  const mixed = [
+    {
+      id: "r2",
+      kind: "reading",
+      title: "Farm animals: read and answer",
+      text: "The cow is big. The sheep has wool.",
+      items: ["Is the cow big or small?", "Does the sheep have wool or feathers?"],
+      answers: ["big", "wool"],
+    },
+  ];
+  const html = sheetsOf(renderDeck(deckInput(FARM, { theme: "young", sheets: mixed })));
+  assert.ok(!html.includes('<p class="pick">'), "no circle options for either question");
+  assert.ok(!html.includes("Circle the answer"), "with no relevant distractor, both questions fall back to writing");
+  const writes = [...html.matchAll(/<div class="write"><\/div>/g)];
+  assert.equal(writes.length, 2, "one write line per question");
+  assert.match(html, /For the tutor: 1\. big &nbsp; 2\. wool/, "the tutor's answer key stays exact");
 });
 
 test("in the app, a young lesson's word cards take their pictures from the match list, printed or not", async () => {
