@@ -153,7 +153,7 @@ export async function adminOverview(now = Date.now()): Promise<{ overview: Admin
   if (pilot && pilot.grace + pilot.paused) {
     attention.push({ text: `${pilot.grace + pilot.paused} pilot ${pilot.grace + pilot.paused === 1 ? "learner is" : "learners are"} past the trial without a confirmed payment`, href: "/admin/billing" });
   }
-  const expiringInvites = tutors.filter((t) => inviteExpiringSoon(t, now));
+  const expiringInvites = tutors.filter((t) => t.active && inviteExpiringSoon(t, now));
   if (expiringInvites.length) {
     attention.push({
       text: `${expiringInvites.length} invitation ${expiringInvites.length === 1 ? "link expires" : "links expire"} within 24 hours, still unused`,
