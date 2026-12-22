@@ -224,16 +224,47 @@ export function looksLikeEmail(address: string): boolean {
   return address.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(address);
 }
 
+/**
+ * How far ahead of an unused invitation's expiry the admin list and the
+ * tutor's own page start flagging it (H246/D- onboarding reliability):
+ * a reset is issued with the admin at the screen (RESET_MINUTES), so only
+ * the long-lived invite link is worth a heads-up before it quietly expires.
+ */
+const INVITE_EXPIRY_WARNING_MS = 24 * 3600_000;
+
+/** Whether an unused invitation link (not a reset) expires within the warning window. */
+export function inviteExpiringSoon(
+  tutor: Pick<Tutor, "passwordLink" | "mustChangePassword">,
+  now = Date.now(),
+): boolean {
+  const link = tutor.passwordLink;
+  if (!link || !tutor.mustChangePassword || link.kind !== "invite") return false;
+  const msLeft = Date.parse(link.expiresAt) - now;
+  return msLeft > 0 && msLeft <= INVITE_EXPIRY_WARNING_MS;
+}
+
+function hoursLeft(ms: number): string {
+  const hours = Math.max(1, Math.round(ms / 3600_000));
+  return `${hours}h`;
+}
+
 /** Where the account stands, in the administrator's words; null once it is the tutor's own. */
 export function accountStatus(
   tutor: Pick<Tutor, "passwordLink" | "mustChangePassword" | "noticeEmail">,
+  now = Date.now(),
 ): string | null {
   const link = tutor.passwordLink;
   // A link and no password of their own: the administrator's invitation or
   // reset. (A tutor's own "forgot password" link leaves their password as is.)
   if (link && tutor.mustChangePassword) {
-    const expired = Date.parse(link.expiresAt) <= Date.now();
-    if (link.kind === "invite") return expired ? "invitation expired" : "invitation not used yet";
+    const msLeft = Date.parse(link.expiresAt) - now;
+    const expired = msLeft <= 0;
+    if (link.kind === "invite") {
+      if (expired) return "invitation expired";
+      return msLeft <= INVITE_EXPIRY_WARNING_MS
+        ? `invitation not used yet — expires in ${hoursLeft(msLeft)}`
+        : "invitation not used yet";
+    }
     return expired ? "sign-in link expired" : "sign-in link not used yet";
   }
   if (tutor.mustChangePassword) return "password not changed yet";
