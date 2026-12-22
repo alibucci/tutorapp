@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { HelpLink } from "@/components/HelpLink";
 import { api } from "@/lib/api";
 
 /**
@@ -47,12 +48,15 @@ export function ExtraHomework({
 
   return (
     <section className="card card-pad space-y-3">
-      <div>
-        <p className="font-semibold">Extra homework</p>
-        <p className="t-small t-muted mt-1">
-          Say what {studentName} should practise, and the games are made from
-          that - in {studentName}&rsquo;s look - and sent straight away.
-        </p>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="font-semibold">Extra homework</p>
+          <p className="t-small t-muted mt-1">
+            Say what {studentName} should practise, and the games are made from
+            that - in {studentName}&rsquo;s look - and sent straight away.
+          </p>
+        </div>
+        <HelpLink topicId="T4" />
       </div>
       <form
         className="space-y-2"

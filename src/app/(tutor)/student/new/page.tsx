@@ -1,4 +1,5 @@
 import { AddStudentForm } from "@/components/AddStudentForm";
+import { HelpLink } from "@/components/HelpLink";
 import { requireSession } from "@/lib/auth";
 import { listStudents } from "@/lib/store";
 
@@ -11,11 +12,14 @@ export default async function NewStudentPage() {
   const existingNames = (await listStudents(session.id)).map((s) => s.name);
   return (
     <div className="stack-lg v2-narrow">
-      <header>
-        <h1 className="t-display">Add a student</h1>
-        <p className="t-body t-muted mt-2">
-          Only the name is needed. Everything else can wait - fill it in on their page when you know it.
-        </p>
+      <header className="flex items-start justify-between gap-3">
+        <div>
+          <h1 className="t-display">Add a student</h1>
+          <p className="t-body t-muted mt-2">
+            Only the name is needed. Everything else can wait - fill it in on their page when you know it.
+          </p>
+        </div>
+        <HelpLink topicId="T1" />
       </header>
       <AddStudentForm existingNames={existingNames} />
     </div>

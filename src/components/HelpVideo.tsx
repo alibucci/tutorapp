@@ -14,15 +14,34 @@ export function HelpVideo({
   poster,
   title,
   chapters,
+  srcCn,
+  posterCn,
 }: {
-  src: string;
-  poster: string;
   title: string;
   chapters?: { id: string; title: string; at: number }[];
+  /** No EN cut yet (H318 §1: Статус Preview, not published here) - CN-only. */
+  src?: string;
+  poster?: string;
+  /** A Mandarin cut of the same film (H318 §5). Its own toggle, next to Play - not a UI locale. */
+  srcCn?: string;
+  posterCn?: string;
 }) {
   const ref = useRef<HTMLVideoElement>(null);
   const [started, setStarted] = useState(false);
   const startAt = useRef(0);
+  const hasToggle = Boolean(src) && Boolean(srcCn);
+  const [lang, setLang] = useState<"en" | "cn">(() => {
+    if (!src) return "cn";
+    if (typeof window === "undefined") return "en";
+    return window.localStorage.getItem("help-video-lang") === "cn" && srcCn ? "cn" : "en";
+  });
+  const playing = lang === "cn" && srcCn ? { src: srcCn, poster: posterCn ?? poster } : { src: src!, poster: poster! };
+
+  function setLangAndRemember(l: "en" | "cn") {
+    setLang(l);
+    setStarted(false);
+    window.localStorage.setItem("help-video-lang", l);
+  }
 
   function play(at?: number) {
     if (at !== undefined) startAt.current = at;
@@ -41,8 +60,9 @@ export function HelpVideo({
       <div className="relative aspect-video w-full overflow-hidden rounded-[var(--radius)] border border-line bg-sunken">
         {started ? (
           <video
+            key={playing.src}
             ref={ref}
-            src={src}
+            src={playing.src}
             controls
             autoPlay
             playsInline
@@ -56,7 +76,7 @@ export function HelpVideo({
         ) : (
           <button type="button" onClick={() => play()} className="group block h-full w-full" aria-label={`Play: ${title}`}>
             {/* eslint-disable-next-line @next/next/no-img-element -- a private poster served by Caddy, already sized */}
-            <img src={poster} alt="" loading="lazy" className="h-full w-full object-cover" />
+            <img src={playing.poster} alt="" loading="lazy" className="h-full w-full object-cover" />
             {/* Bottom-left, so it never covers the film's title on the picture. */}
             <span className="absolute bottom-4 left-4 flex items-center gap-2 rounded-full bg-accent py-2 pl-3 pr-4 font-semibold text-white shadow-lg transition-transform group-hover:scale-105">
               <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden>
@@ -65,6 +85,26 @@ export function HelpVideo({
               Play
             </span>
           </button>
+        )}
+        {hasToggle && (
+          <div className="absolute right-3 top-3 flex overflow-hidden rounded-full border border-line bg-[var(--surface)] text-xs shadow">
+            <button
+              type="button"
+              onClick={() => setLangAndRemember("en")}
+              aria-pressed={lang === "en"}
+              className={`px-3 py-1.5 font-semibold ${lang === "en" ? "bg-accent text-white" : ""}`}
+            >
+              EN
+            </button>
+            <button
+              type="button"
+              onClick={() => setLangAndRemember("cn")}
+              aria-pressed={lang === "cn"}
+              className={`px-3 py-1.5 font-semibold ${lang === "cn" ? "bg-accent text-white" : ""}`}
+            >
+              中文
+            </button>
+          </div>
         )}
       </div>
       {chapters && (

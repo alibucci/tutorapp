@@ -22,6 +22,9 @@ export type HelpFilm = {
   /** No film yet: the steps alone. */
   file?: string;
   poster?: string;
+  /** A Mandarin cut of the same film, when one exists (H318 §5: per-video toggle, not a UI locale). */
+  fileCn?: string;
+  posterCn?: string;
   /** Seconds, for the label. */
   seconds?: number;
   steps: HelpStep[];
@@ -34,7 +37,7 @@ export type HelpAccess = Record<HelpNeeds, boolean>;
 
 /** The topics this tutor sees, each with only the steps that apply to them. */
 export function helpFor(access: HelpAccess): (Omit<HelpFilm, "steps"> & { steps: string[] })[] {
-  return HELP_FILMS.filter((f) => (f.needs ?? []).every((n) => access[n])).map((f) => ({
+  return ALL_FILMS.filter((f) => (f.needs ?? []).every((n) => access[n])).map((f) => ({
     ...f,
     steps: f.steps.flatMap((s) => (typeof s === "string" ? [s] : access[s.needs] ? [s.text] : [])),
   }));
@@ -429,6 +432,90 @@ export const HELP_FILMS: HelpFilm[] = [
   },
 ];
 
+/**
+ * The 16-video core tutorial library (H318): EN+CN tutor topics and the 2 CN
+ * parent videos, mapped onto the existing categories - no new category.
+ *
+ * 5 of the 7 tutor topics ship CN-only for now: their EN cut sits at Статус
+ * Preview in Материалы, not Готово/Approved, per H318 §1 - publishing it as
+ * final here would be exactly what that section says not to do. Their CN
+ * mirror is Готово, so CN plays; EN falls back to steps-only (helpFor/HelpVideo
+ * already handle a film with no `file`). Add `file`/`poster` once Статус is
+ * advanced in Notion - no code change needed then, only this data.
+ */
+const tutorial = (n: string, cn: boolean, en: boolean) => ({
+  ...(en ? { file: `${MEDIA}/tutorials/help-${n}-v1-en.mp4`, poster: `${MEDIA}/tutorials/help-${n}-v1-en.jpg` } : {}),
+  ...(cn ? { fileCn: `${MEDIA}/tutorials/help-${n}-v1-cn.mp4`, posterCn: `${MEDIA}/tutorials/help-${n}-v1-cn.jpg` } : {}),
+});
+
+export const TUTORIAL_FILMS: HelpFilm[] = [
+  {
+    id: "T1", title: "Add & Manage Students", ...tutorial("t1", true, false),
+    why: "A tour of adding a student and keeping their record up to date.",
+    steps: ["Watch the film above - it shows this on the real screen."],
+  },
+  {
+    id: "T2", title: "Preparing a Lesson", needs: ["plans"], ...tutorial("t2", true, false),
+    why: "A tour of building a lesson plan before you teach it.",
+    steps: ["Watch the film above - it shows this on the real screen."],
+  },
+  {
+    id: "T3", title: "Reflection and Debrief", ...tutorial("t3", true, false),
+    why: "A tour of the debrief after a lesson.",
+    steps: ["Watch the film above - it shows this on the real screen."],
+  },
+  {
+    id: "T4", title: "Personalized Homework", ...tutorial("t4", true, false),
+    why: "A tour of how homework is built from the lesson and sent.",
+    steps: ["Watch the film above - it shows this on the real screen."],
+  },
+  {
+    id: "T5", title: "Student Dashboard", ...tutorial("t5", true, false),
+    why: "A tour of a student's own progress view.",
+    steps: ["Watch the film above - it shows this on the real screen."],
+  },
+  {
+    id: "T6", title: "AI Teaching Copilot", ...tutorial("t6", true, true),
+    why: "A tour of the Copilot and what it can do during prep and teaching.",
+    steps: ["Watch the film above - it shows this on the real screen."],
+  },
+  {
+    id: "T7", title: "Printable Teaching Materials", ...tutorial("t7", true, true),
+    why: "A tour of the printable sheets and when to use them.",
+    steps: ["Watch the film above - it shows this on the real screen."],
+  },
+];
+
+const TUTORIAL_CATEGORY: Record<string, HelpCategory> = {
+  T1: "start", T2: "prepare", T3: "teach", T4: "homework", T5: "homework", T6: "resources", T7: "resources",
+};
+
+/**
+ * The 2 CN parent videos (H318 §6): Mandarin by design, for parents, no
+ * EN/CN toggle. Surfaced here for the signed-in tutor's Help Centre, and
+ * separately embedded straight into the parent weekly-note page
+ * (ParentHome) - two different audiences, same two files.
+ */
+export const PARENT_FILMS: HelpFilm[] = [
+  {
+    id: "CNP1", title: "了解孩子的学习进度 (Understanding Your Child's Progress)",
+    file: `${MEDIA}/tutorials/help-pv1-v1-cn.mp4`, poster: `${MEDIA}/tutorials/help-pv1-v1-cn.jpg`, seconds: 49,
+    why: "Shows a parent how to read the weekly note.",
+    steps: ["Watch the film above - it shows this on the real page."],
+  },
+  {
+    id: "CNP2", title: "个性化作业如何帮助孩子学习 (How Personalized Homework Helps Your Child)",
+    file: `${MEDIA}/tutorials/help-pv2-v1-cn.mp4`, poster: `${MEDIA}/tutorials/help-pv2-v1-cn.jpg`, seconds: 46,
+    why: "Shows a parent why the homework their child gets helps them learn.",
+    steps: ["Watch the film above - it shows this on the real page."],
+  },
+];
+
+const PARENT_CATEGORY: Record<string, HelpCategory> = { CNP1: "parents", CNP2: "parents" };
+
+/** Every film the Help Centre can show: the original set plus the tutorial library. */
+const ALL_FILMS: HelpFilm[] = [...HELP_FILMS, ...TUTORIAL_FILMS, ...PARENT_FILMS];
+
 export const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
 
 // ---------------------------------------------------------------------------
@@ -456,6 +543,8 @@ const TOPIC_CATEGORY: Record<string, HelpCategory> = {
   A1: "groups", P1: "groups",
   A9: "parents", A10: "parents", A17: "parents",
   A2: "trouble", A15: "trouble", A16: "trouble",
+  ...TUTORIAL_CATEGORY,
+  ...PARENT_CATEGORY,
 };
 
 /** A topic's category; one not placed yet is getting-started rather than lost. */

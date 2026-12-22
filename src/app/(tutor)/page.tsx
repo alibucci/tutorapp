@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { HelpLink } from "@/components/HelpLink";
 import { Avatar, ChevronRight, MicIcon, PlusIcon, StyleTag } from "@/components/ui";
 import { Greeting } from "@/components/home/Greeting";
 import { ScheduleCard, type ScheduleEntry } from "@/components/home/ScheduleCard";
@@ -177,12 +178,15 @@ export default async function Home() {
         <div className="v2-home-side">
           {copilot && (
             <aside className="card card-pad v2-copilot" aria-labelledby="copilot-title">
-              <div className="flex items-center gap-3">
-                <span aria-hidden className="text-[1.5rem] leading-none text-accent">✦</span>
-                <div>
-                  <h2 id="copilot-title" className="t-subtitle font-semibold">Aloudli Copilot</h2>
-                  <p className="t-caption t-muted">Your teaching assistant for planning, materials and insights.</p>
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <span aria-hidden className="text-[1.5rem] leading-none text-accent">✦</span>
+                  <div>
+                    <h2 id="copilot-title" className="t-subtitle font-semibold">Aloudli Copilot</h2>
+                    <p className="t-caption t-muted">Your teaching assistant for planning, materials and insights.</p>
+                  </div>
                 </div>
+                <HelpLink topicId="T6" label="Watch" />
               </div>
               <Link href="/copilot" className="v2-ask mt-4">
                 <span>Ask Aloudli anything…</span>
