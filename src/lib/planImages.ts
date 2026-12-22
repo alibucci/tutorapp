@@ -1,4 +1,5 @@
 import { PictureError, canDrawPictures, drawPictures } from "./imageGen";
+import { canUsePixabay, searchPhoto } from "./pixabaySearch";
 import { deletePlanImage, getPlan, getTutor, listPlanRevisions, listPlans, savePlanImage, updateTutor } from "./store";
 import { themeFor } from "./deckTheme";
 import { studentsOf, updateCard } from "./plans";
@@ -67,30 +68,47 @@ export function slidePicturesFor(theme: DeckTheme | undefined): boolean {
   return theme === "young" || theme === "primary";
 }
 
+/** Whether a lesson in this look gets Pixabay photos instead: teens and adults (D46), never a child's look. */
+export function photoPicturesFor(theme: DeckTheme | undefined): boolean {
+  return theme === "teen" || theme === "adult";
+}
+
 /** The look a card's pictures are drawn for: as its deck is drawn (deckFor.ts). */
 async function themeOf(plan: Pick<LessonPlan, "studentId" | "groupId">, card: PlanCard): Promise<DeckTheme | undefined> {
   const { students } = await studentsOf(plan);
   return themeFor(card, students.map((s) => s.profile?.age).filter((a): a is number => typeof a === "number"));
 }
 
-/** Whether the tutor can ask for a slide picture on this card at all. */
+/** Whether the tutor can ask for a slide picture on this card at all, drawn or Pixabay. */
 export async function canDrawSlides(plan: Pick<LessonPlan, "studentId" | "groupId">, card: PlanCard): Promise<boolean> {
-  return picturesOn() && slidePicturesFor(await themeOf(plan, card));
+  const theme = await themeOf(plan, card);
+  return (picturesOn() && slidePicturesFor(theme)) || (canUsePixabay() && photoPicturesFor(theme));
 }
 
 /**
  * What still wants a picture on this card, in the order it is drawn: the
- * colouring page, then the slides when the lesson is for children.
+ * colouring page, then the slides - drawn for children, a Pixabay photo for
+ * teens and adults (D46). `provider` says which service fetches it.
  */
-export function wanted(m: LessonMaterials, theme?: DeckTheme): { kind: "slide" | "sheet"; id: string; prompt: string }[] {
-  const out: { kind: "slide" | "sheet"; id: string; prompt: string }[] = [];
+export function wanted(
+  m: LessonMaterials,
+  theme?: DeckTheme,
+): { kind: "slide" | "sheet"; id: string; prompt: string; provider: "wan" | "pixabay" }[] {
+  const out: { kind: "slide" | "sheet"; id: string; prompt: string; provider: "wan" | "pixabay" }[] = [];
   for (const sheet of m.sheets) {
     if (sheet.kind === "coloring" && sheet.picture && !sheet.image) {
-      out.push({ kind: "sheet", id: sheet.id, prompt: COLORING_STYLE(sheet.picture) });
+      out.push({ kind: "sheet", id: sheet.id, prompt: COLORING_STYLE(sheet.picture), provider: "wan" });
     }
   }
-  for (const slide of slidePicturesFor(theme) ? m.slides : []) {
-    if (slide.picture && !slide.image) out.push({ kind: "slide", id: slide.id, prompt: SLIDE_STYLE(slide.picture) });
+  if (slidePicturesFor(theme)) {
+    for (const slide of m.slides) {
+      if (slide.picture && !slide.image) out.push({ kind: "slide", id: slide.id, prompt: SLIDE_STYLE(slide.picture), provider: "wan" });
+    }
+  } else if (photoPicturesFor(theme)) {
+    // The slide's own short, generic scene (no student name or note) is the search query as-is.
+    for (const slide of m.slides) {
+      if (slide.picture && !slide.image) out.push({ kind: "slide", id: slide.id, prompt: slide.picture, provider: "pixabay" });
+    }
   }
   const already = m.slides.filter((s) => s.image).length + m.sheets.filter((s) => s.image).length;
   return out.slice(0, Math.max(0, PER_CARD - already));
@@ -101,7 +119,7 @@ export function wanted(m: LessonMaterials, theme?: DeckTheme): { kind: "slide" |
  * comes. `only` limits it to one slide (a picture asked for again).
  */
 export async function drawForCard(planId: string, cardId: string, only?: string): Promise<void> {
-  if (!canDrawPictures()) return;
+  if (!canDrawPictures() && !canUsePixabay()) return;
   const plan = await getPlan(planId);
   const card = plan?.cards.find((c) => c.id === cardId);
   if (!plan || !card?.materials) return;
@@ -116,25 +134,38 @@ export async function drawForCard(planId: string, cardId: string, only?: string)
       c.building ? { building: { since: new Date().toISOString(), step: `Drawing pictures (${i + 1} of ${todo.length})` } } : null,
     );
     let name: string | undefined;
-    try {
-      // Pictures are priced apart from the plan's writing, still the plan's tutor's.
-      const [image] = await withUsage({ purpose: "image", tutorId: plan.tutorId }, () =>
-        oneAtATime(() => drawPictures(item.prompt, 1)),
-      );
-      name = await savePlanImage(planId, image.data, image.ext);
-    } catch (e) {
-      // Refused or unreachable: this slide keeps its emoji, and the picture
-      // is not counted against the month.
-      console.warn("[plan images]", e instanceof PictureError ? e.message : e);
-      await refund(plan.tutorId);
-      // The service refuses this account outright: the rest would fail too.
-      if (e instanceof Error && /AccessDenied|InvalidApiKey|not set up/i.test(e.message)) break;
-      continue;
+    let credit: { name: string; sourceUrl: string } | undefined;
+    if (item.provider === "pixabay") {
+      const photo = await withUsage({ purpose: "image", tutorId: plan.tutorId }, () => searchPhoto(item.prompt));
+      if (!photo) {
+        // No safe/relevant result, rate-limited, or unreachable: this slide
+        // keeps its emoji - never a broken layout, never a hard failure.
+        await refund(plan.tutorId);
+        continue;
+      }
+      name = await savePlanImage(planId, photo.data, photo.ext);
+      credit = photo.credit;
+    } else {
+      try {
+        // Pictures are priced apart from the plan's writing, still the plan's tutor's.
+        const [image] = await withUsage({ purpose: "image", tutorId: plan.tutorId }, () =>
+          oneAtATime(() => drawPictures(item.prompt, 1)),
+        );
+        name = await savePlanImage(planId, image.data, image.ext);
+      } catch (e) {
+        // Refused or unreachable: this slide keeps its emoji, and the picture
+        // is not counted against the month.
+        console.warn("[plan images]", e instanceof PictureError ? e.message : e);
+        await refund(plan.tutorId);
+        // The service refuses this account outright: the rest would fail too.
+        if (e instanceof Error && /AccessDenied|InvalidApiKey|not set up/i.test(e.message)) break;
+        continue;
+      }
     }
     const saved = await updateCard(planId, cardId, (c) => {
       if (!c.materials) return null;
-      const put = <T extends { id: string; image?: string }>(list: T[]) =>
-        list.map((x) => (x.id === item.id ? { ...x, image: name } : x));
+      const put = <T extends { id: string; image?: string; imageCredit?: typeof credit }>(list: T[]) =>
+        list.map((x) => (x.id === item.id ? { ...x, image: name, ...(credit && { imageCredit: credit }) } : x));
       return {
         materials: {
           ...c.materials,

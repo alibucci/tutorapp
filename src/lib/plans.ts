@@ -34,7 +34,7 @@ import {
   updatePlan,
 } from "./store";
 import * as memoryRules from "./memory";
-import { canDrawSlides, drawForCard, dropUnused, picturesOn } from "./planImages";
+import { canDrawSlides, drawForCard, dropUnused } from "./planImages";
 import { childMemory } from "./planMemory";
 import { learnerFacts, plannerLearner } from "./learnerContext";
 import { approvedPlan, discardedPlan, draftPlan, editedProposal, maskNames } from "./planEngine";
@@ -816,7 +816,8 @@ export async function startBuild(
         });
         step("slides");
         const old = card.materials;
-        const drawing = picturesOn();
+        // Wan for a child's look, Pixabay for a teen's or adult's (F04-T04 stage 1, D46) - either may be off.
+        const drawing = await canDrawSlides(plan, card);
         const ages = students.map((x) => x.profile?.age).filter((n): n is number => typeof n === "number");
         const { recovery } = built;
         // Partial: the lesson is there, but part of it is plain where it was

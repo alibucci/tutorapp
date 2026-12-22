@@ -112,6 +112,7 @@ function slideData(s: Slide, input: DeckInput, variant?: string) {
   const points = texts(s.points);
   const answers = texts(s.answers);
   const passage = text(s.passage);
+  const image = s.image ? input.imageSrc(s.image) ?? "" : s.art ? input.artSrc?.(s.art) ?? "" : "";
   return {
     id: s.id,
     part: s.part,
@@ -119,9 +120,11 @@ function slideData(s: Slide, input: DeckInput, variant?: string) {
     text: s.text ?? "",
     say: s.say ?? "",
     emoji: s.emoji ?? "",
-    image: s.image ? input.imageSrc(s.image) ?? "" : s.art ? input.artSrc?.(s.art) ?? "" : "",
+    image,
     notes: s.notes ?? "",
     harder: s.harder ?? null,
+    // A Pixabay photo (F04-T04 stage 1), never a drawn one: a small, visible credit.
+    ...(image && s.imageCredit?.name && { credit: s.imageCredit.name }),
     ...(layout && { layout }),
     ...(points && { points }),
     ...(terms.length && { terms }),
@@ -199,6 +202,8 @@ button{font:inherit;cursor:pointer}
 .slide{position:relative;width:100%;height:100%;background:var(--panel);color:var(--ink);box-shadow:inset 0 0 0 1.6cqh var(--ground);display:flex;flex-direction:column;
 align-items:center;justify-content:center;text-align:center;gap:2.5cqh;padding:5cqh 6cqw;font-family:var(--font)}
 .slide .part{position:absolute;top:4cqh;left:4cqw;font-size:2.6cqh;font-weight:700;opacity:.55;text-transform:uppercase;letter-spacing:.08em}
+/* A Pixabay photo's credit (F04-T04 stage 1): small, in the corner, never on a drawn picture. */
+.slide .credit{position:absolute;bottom:1.4cqh;right:1.6cqw;font-size:1.8cqh;opacity:.5;pointer-events:none}
 .slide .t{font-size:11cqh;font-weight:800;line-height:1.05;margin:0;overflow-wrap:anywhere}
 .slide .x{font-size:6cqh;line-height:1.25;margin:0;max-width:90%;overflow-wrap:anywhere}
 .slide .pic{max-height:45cqh;max-width:70cqw;border-radius:2cqh;background:#fff;object-fit:contain}
@@ -392,6 +397,9 @@ ${input.live ? `<script>window.ALOUDLI_LIVE=${safeJson(input.live)};</script>\n`
       img.onerror=function(){if(s.emoji)img.replaceWith(e(doc,"div","vis",s.emoji));else img.remove()};return img}
     return s.emoji?e(doc,"div","vis",s.emoji):null;
   }
+  // A Pixabay photo's small, visible credit (F04-T04 stage 1): one per slide,
+  // in the slide's own corner - never on a drawn picture, which has none.
+  function credit(doc,s){return s.credit?e(doc,"div","credit","Photo: "+s.credit):null}
   // Long lists are cut with "+ N more" rather than squeezed past reading size.
   function list(doc,tag,cls,items,max,dense,ref){var l=e(doc,tag,cls+(items.length>dense?" dense":""));
     items.slice(0,max).forEach(function(t,k){var li=e(doc,"li",null,t);li.setAttribute("data-el",ref+"."+k);l.appendChild(li)});
@@ -571,6 +579,7 @@ ${input.live ? `<script>window.ALOUDLI_LIVE=${safeJson(input.live)};</script>\n`
     if(withUp&&s.harder){var hd=e(doc,"div","harder");hd.appendChild(e(doc,"div","tag","Harder"));
       if(s.harder.title)hd.appendChild(e(doc,"p","t2",s.harder.title));if(s.harder.text)hd.appendChild(e(doc,"p","x",s.harder.text));
       if(s.harder.say)hd.appendChild(aSay(doc,s.harder.say));el.appendChild(hd)}
+    var ct=credit(doc,s);if(ct)el.appendChild(ct);
     return el;
   }
   // A slide whose text had to be turned down a long way, or that still
@@ -595,6 +604,7 @@ ${input.live ? `<script>window.ALOUDLI_LIVE=${safeJson(input.live)};</script>\n`
     if(withUp&&s.harder){var hd=e(doc,"div","harder");hd.appendChild(e(doc,"div","tag","Harder"));
       if(s.harder.title)hd.appendChild(e(doc,"p","t2",s.harder.title));if(s.harder.text)hd.appendChild(e(doc,"p","x",s.harder.text));
       if(s.harder.say)hd.appendChild(sayBtn(doc,s.harder.say));el.appendChild(hd)}
+    var ct=credit(doc,s);if(ct)el.appendChild(ct);
     return el;
   }
   function slideEl(doc,k,withUp){
@@ -618,6 +628,7 @@ ${input.live ? `<script>window.ALOUDLI_LIVE=${safeJson(input.live)};</script>\n`
       if(s.harder.say){var hb=doc.createElement("button");hb.className="say";hb.textContent="\\u{1F50A} Listen";
         hb.onclick=function(ev){ev.stopPropagation();speak(s.harder.say)};hd.appendChild(hb)}
       el.appendChild(hd)}
+    var ct=credit(doc,s);if(ct)el.appendChild(ct);
     return el;
   }
   // role: "tutor" for the tutor's own slide, "child" for whatever the class

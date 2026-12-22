@@ -1,8 +1,8 @@
 /**
- * Drawn pictures (F04-T04 stage 1, decision D46): every picture asked of the
- * service carries its visible AI label, and slides are drawn for children's
- * lessons only. No real service is called: fetch is replaced here. Fictional
- * lessons only. Run with `npm test`.
+ * Pictures on slides (F04-T04, decision D46): drawn ones for children always
+ * carry the service's visible AI label; teens and adults get a Pixabay photo
+ * instead, never a drawing made for a child. No real service is called:
+ * fetch is replaced here. Fictional lessons only. Run with `npm test`.
  */
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -12,7 +12,7 @@ import { test } from "node:test";
 
 process.chdir(mkdtempSync(path.join(tmpdir(), "aloudli-pictures-")));
 
-const { slidePicturesFor, wanted } = await import("../src/lib/planImages.ts");
+const { photoPicturesFor, slidePicturesFor, wanted } = await import("../src/lib/planImages.ts");
 
 const materials = {
   slides: [
@@ -25,15 +25,24 @@ const materials = {
   builtAt: "",
 };
 
-test("slides are drawn for children's lessons only; the colouring page for anyone", () => {
+test("slides are drawn for children, a Pixabay photo for teens/adults; the colouring page for anyone", () => {
   for (const theme of ["young", "primary"]) {
     assert.ok(slidePicturesFor(theme));
-    assert.deepEqual(wanted(materials, theme).map((w) => w.id), ["c", "s1"], `${theme}: the colouring page, then the slide without one`);
+    assert.ok(!photoPicturesFor(theme));
+    const w = wanted(materials, theme);
+    assert.deepEqual(w.map((x) => x.id), ["c", "s1"], `${theme}: the colouring page, then the slide without one`);
+    assert.equal(w[1].provider, "wan");
   }
-  for (const theme of ["teen", "adult", undefined]) {
+  for (const theme of ["teen", "adult"]) {
     assert.ok(!slidePicturesFor(theme));
-    assert.deepEqual(wanted(materials, theme).map((w) => w.id), ["c"], `${theme ?? "no look"}: no drawn slide`);
+    assert.ok(photoPicturesFor(theme));
+    const w = wanted(materials, theme);
+    assert.deepEqual(w.map((x) => x.id), ["c", "s1"], `${theme}: the colouring page, then the slide to search a photo for`);
+    assert.equal(w[1].provider, "pixabay");
+    assert.equal(w[1].prompt, "a cow in a field", "the slide's own short scene is the search query as-is");
   }
+  assert.ok(!slidePicturesFor(undefined) && !photoPicturesFor(undefined));
+  assert.deepEqual(wanted(materials, undefined).map((x) => x.id), ["c"], "no look: no slide picture of either kind");
   assert.match(wanted(materials, "young")[1].prompt, /for children learning English/);
 });
 
