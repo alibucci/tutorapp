@@ -283,10 +283,28 @@ export async function attachTutorToAgency(
   }
   // Re-attaching with no role must not silently demote an existing admin.
   if (tutor.agencyId === agencyId && role === undefined) return { tutor };
-  const wasIndependent = !tutor.agencyId;
   const alreadyIn = tutor.agencyId === agencyId;
   const nextRole = readRole(role) ?? "member";
-  const updated = await updateTutor(tutorId, { agencyId, agencyRole: nextRole });
+
+  // A tutor invited before anyone knew they'd be agency staff got the longer
+  // independent length. Mid-onboarding and newly attached, that unused
+  // invitation is reissued now at the agency's own 7 days, not left to run on
+  // the 14 it started with until someone happens to resend it. Decided from
+  // `current` inside this one write, under the record's own lock: a password
+  // set between the read above and this write leaves `current.mustChangePassword`
+  // false, so it is never overwritten with a live invitation link on an
+  // account that is already active.
+  let invite: { link: string; expiresAt: string } | undefined;
+  const updated = await updateTutor(tutorId, (current) => {
+    const patch: Partial<Tutor> = { agencyId, agencyRole: nextRole };
+    if (!current.agencyId && current.passwordLink?.kind === "invite" && current.mustChangePassword) {
+      // The agency length, not current's (still independent, pre-patch).
+      const { token, record } = newPasswordLink("invite", inviteHoursFor({ agencyId }) * 3600_000);
+      patch.passwordLink = record;
+      invite = { link: passwordLinkUrl(token), expiresAt: record.expiresAt };
+    }
+    return patch;
+  });
   if (!updated) return deny(404, "No such tutor.");
   await logAgencyEvent({
     agencyId,
@@ -294,17 +312,7 @@ export async function attachTutorToAgency(
     event: alreadyIn ? "tutor.role" : "tutor.attached",
     tutorId,
   });
-
-  // A tutor invited before anyone knew they'd be agency staff got the longer
-  // independent length. Mid-onboarding and newly attached, that unused
-  // invitation is reissued now at the agency's own 7 days, not left to run on
-  // the 14 it started with until someone happens to resend it.
-  if (wasIndependent && updated.passwordLink?.kind === "invite" && updated.mustChangePassword) {
-    const { token, record } = newPasswordLink("invite", inviteHoursFor(updated) * 3600_000);
-    const reissued = await updateTutor(tutorId, { passwordLink: record });
-    if (reissued) return { tutor: reissued, invite: { link: passwordLinkUrl(token), expiresAt: record.expiresAt } };
-  }
-  return { tutor: updated };
+  return invite ? { tutor: updated, invite } : { tutor: updated };
 }
 
 /**

@@ -13,6 +13,7 @@ import {
 import { getSession, notAdminMessage } from "@/lib/auth";
 import { LIMIT, readJson } from "@/lib/http";
 import { listTutors } from "@/lib/store";
+import type { Tutor } from "@/lib/types";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -23,6 +24,11 @@ function hidden() {
 
 function failure(result: Denied) {
   return NextResponse.json({ error: result.error }, { status: result.status });
+}
+
+/** Never let a hash off the server (GET above already keeps to this shape). */
+function safeTutor(t: Tutor) {
+  return { id: t.id, name: t.name, email: t.email, active: t.active, agencyRole: t.agencyRole };
 }
 
 /**
@@ -98,18 +104,18 @@ export async function PATCH(request: Request, { params }: Params) {
   if (typeof body.tutorId === "string") {
     if (body.attach === false) {
       const result = await detachTutorFromAgency(session, id, body.tutorId);
-      return "error" in result ? failure(result) : NextResponse.json(result.tutor);
+      return "error" in result ? failure(result) : NextResponse.json(safeTutor(result.tutor));
     }
     if (body.agencyRole !== undefined && body.attach !== true) {
       const result = await setTutorAgencyRole(session, id, body.tutorId, body.agencyRole);
-      return "error" in result ? failure(result) : NextResponse.json(result.tutor);
+      return "error" in result ? failure(result) : NextResponse.json(safeTutor(result.tutor));
     }
     const result = await attachTutorToAgency(session, id, body.tutorId, body.agencyRole);
     if ("error" in result) return failure(result);
     // `invite`, shown once: a reissued link the administrator must pass on,
     // same as a new tutor's (see POST /api/tutors) - the one already sent
     // stopped working the moment this one was issued.
-    return NextResponse.json(result.invite ? { ...result.tutor, invite: result.invite } : result.tutor);
+    return NextResponse.json(result.invite ? { ...safeTutor(result.tutor), invite: result.invite } : safeTutor(result.tutor));
   }
 
   return NextResponse.json({ error: "Nothing to change." }, { status: 400 });
