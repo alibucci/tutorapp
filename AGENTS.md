@@ -131,19 +131,35 @@ when every point holds:
    on the server.
 6. The release lock is taken (runbook) and no pilot lesson is under way.
 
-If any point fails, the release is not routine: it waits, or Alibi
-authorizes it explicitly. If no independent reviewer is available, the
-release waits. Urgent security or production fixes keep their existing
-path: Alibi decides.
+Independent review and release authority are symmetric between founders,
+in force from the merge of the PR that adds this paragraph (proposed;
+recorded in the Decision Log as "Founder operational independence").
+Point 3's independent reviewer may be the other founder, or the dedicated
+Quality & Security reviewer account, once Alibi creates it and records its
+GitHub login in deploy/README.md — provided that account did not author or
+co-author the change under review. This is what lets either founder complete a routine
+release without the other's direct involvement, while point 3 itself (no
+self-approval, ever, by anyone, under any account) does not change.
 
-Sensitive (never routine, Alibi's authorization needed for merge and
-release; product-facing ones also Viktor's acceptance): schema, data
-format or migrations; authentication, authorization and security policy;
-billing and payments; anything that reads or changes production data;
-infrastructure, server configuration, scripts/release.sh, deploy/, CI and
-repository settings; activating a feature flag; server secrets;
-destructive operations; anything that sends more personal data to an
-outside AI service.
+If any point fails, the release is not routine: it waits, or a founder who
+did not author the change authorizes it explicitly. If no independent
+reviewer is available, the release waits. Urgent security or production
+fixes keep their existing path: whichever founder did not author the fix
+decides.
+
+Sensitive (never routine; needs explicit authorization for merge and
+release from a founder other than the one who authored the change;
+product-facing ones also need acceptance from whichever founder did not
+implement them): schema, data format or migrations; authentication,
+authorization and security policy; billing and payments; anything that
+reads or changes production data; infrastructure, server configuration,
+scripts/release.sh, deploy/, CI and repository settings; activating a
+feature flag; server secrets; destructive operations; anything that sends
+more personal data to an outside AI service. Architecture authorization
+and infrastructure/production incidents (above, "Shared Notion / GitHub
+protocol") stay Alibi's regardless of this paragraph — this section only
+makes the engineering release workflow symmetric, not architecture or
+infrastructure ownership.
 
 Unchanged by this section: main stays protected (PR, green `checks`, one
 approval); nobody approves their own PR or uses a second account, shared
