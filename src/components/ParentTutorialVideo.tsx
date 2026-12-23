@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
 import { HelpVideo } from "@/components/HelpVideo";
+import { useStoredValue, writeStoredValue } from "@/lib/useStoredValue";
 
 /**
  * One of the two CN parent tutorial videos (H318 §6), on the weekly-note
@@ -28,13 +28,14 @@ export function ParentTutorialVideo({
   poster: string;
 }) {
   const key = `parent-video-seen-${storageKey}-${studentId}`;
-  const [dismissed, setDismissed] = useState(() => typeof window !== "undefined" && window.localStorage.getItem(key) === "1");
+  // null on the server and until mounted, same as "not dismissed" - matches
+  // the server's render, so hydration never disagrees with it (H331).
+  const dismissed = useStoredValue(key) === "1";
 
   if (dismissed) return null;
 
   function dismiss() {
-    window.localStorage.setItem(key, "1");
-    setDismissed(true);
+    writeStoredValue(key, "1");
   }
 
   return (
@@ -44,7 +45,12 @@ export function ParentTutorialVideo({
           <h2 className="t-title">{title}</h2>
           <p className="t-small t-muted mt-1">{why}</p>
         </div>
-        <button type="button" onClick={dismiss} className="t-small t-muted shrink-0" aria-label="Hide this video">
+        <button
+          type="button"
+          onClick={dismiss}
+          className="t-small t-muted grid h-11 w-11 shrink-0 place-items-center -m-2.5"
+          aria-label="Hide this video"
+        >
           ✕
         </button>
       </div>

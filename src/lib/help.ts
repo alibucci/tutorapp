@@ -9,7 +9,7 @@
 export const MEDIA = "/media/help";
 
 /** Who sees a topic: everyone, or the tutors a feature is open to. */
-export type HelpNeeds = "plans" | "stories" | "quote";
+export type HelpNeeds = "plans" | "stories" | "quote" | "copilot";
 
 /** A step, or a step only some tutors see. */
 export type HelpStep = string | { text: string; needs: HelpNeeds };
@@ -439,9 +439,11 @@ export const HELP_FILMS: HelpFilm[] = [
  * 5 of the 7 tutor topics ship CN-only for now: their EN cut sits at Статус
  * Preview in Материалы, not Готово/Approved, per H318 §1 - publishing it as
  * final here would be exactly what that section says not to do. Their CN
- * mirror is Готово, so CN plays; EN falls back to steps-only (helpFor/HelpVideo
- * already handle a film with no `file`). Add `file`/`poster` once Статус is
- * advanced in Notion - no code change needed then, only this data.
+ * mirror is Готово, so it plays on its own, with a "中文 only" label
+ * (HelpVideo's `cnOnly`, H331) since there is no EN/CN toggle to say so
+ * otherwise. Once Статус is advanced in Notion, flip `tutorial(id, cn, en)`'s
+ * `en` to true here to add the EN cut - still a (small) code change to this
+ * file, not data alone.
  */
 const tutorial = (n: string, cn: boolean, en: boolean) => ({
   ...(en ? { file: `${MEDIA}/tutorials/help-${n}-v1-en.mp4`, poster: `${MEDIA}/tutorials/help-${n}-v1-en.jpg` } : {}),
@@ -452,37 +454,63 @@ export const TUTORIAL_FILMS: HelpFilm[] = [
   {
     id: "T1", title: "Add & Manage Students", ...tutorial("t1", true, false),
     why: "A tour of adding a student and keeping their record up to date.",
-    steps: ["Watch the film above - it shows this on the real screen."],
+    steps: [
+      "On the home screen click \"Add student\" and fill in name, age, English level and goal.",
+      "Open the student to edit \"About them\" at any time - the homework theme is made from it.",
+      "Not working with them for now? \"Archive student\" keeps everything and stops their links; \"Restore\" brings it all back.",
+    ],
   },
   {
     id: "T2", title: "Preparing a Lesson", needs: ["plans"], ...tutorial("t2", true, false),
     why: "A tour of building a lesson plan before you teach it.",
-    steps: ["Watch the film above - it shows this on the real screen."],
+    steps: [
+      "Open \"Plans\". Under \"New plan\" choose one child, a saved group or several children, then \"Open the plan\".",
+      "Set the \"Lesson length\" and, if you like, \"What the parents want\", then type a topic or leave it empty and click \"Make the lesson\".",
+      "Open any lesson in the plan and click \"Make the slides\" to write it.",
+    ],
   },
   {
     id: "T3", title: "Reflection and Debrief", ...tutorial("t3", true, false),
     why: "A tour of the debrief after a lesson.",
-    steps: ["Watch the film above - it shows this on the real screen."],
+    steps: [
+      "Click \"Start debrief\" and answer five short questions out loud, or \"Type it instead\".",
+      "Use \"Next prompt\" between questions and \"Finish\" at the end.",
+      "Fix any word the recogniser got wrong, then \"Save debrief\".",
+    ],
   },
   {
     id: "T4", title: "Personalized Homework", ...tutorial("t4", true, false),
     why: "A tour of how homework is built from the lesson and sent.",
-    steps: ["Watch the film above - it shows this on the real screen."],
+    steps: [
+      "After the debrief the games are built by themselves from today's mistakes, in the student's own look, and sent to the student.",
+      "\"Overview of the homework\" plays it exactly as the child does. Not right? \"Build different ones\" before they start.",
+      "Once handed in, \"See the answers\" shows every answer and a score per game.",
+    ],
   },
   {
     id: "T5", title: "Student Dashboard", ...tutorial("t5", true, false),
     why: "A tour of a student's own progress view.",
-    steps: ["Watch the film above - it shows this on the real screen."],
+    steps: [
+      "The student plays on their own link or sign-in, at home, in their own theme.",
+      "\"Family sign-in and private links\" on the student's page is how they and their parent get in.",
+    ],
   },
   {
-    id: "T6", title: "AI Teaching Copilot", ...tutorial("t6", true, true),
+    id: "T6", title: "AI Teaching Copilot", needs: ["copilot"], ...tutorial("t6", true, true),
     why: "A tour of the Copilot and what it can do during prep and teaching.",
-    steps: ["Watch the film above - it shows this on the real screen."],
+    steps: [
+      "Open Copilot, choose the student at the top, and, while preparing a lesson, which one to work on.",
+      "Type a question about that student, or ask for a lesson to be made or changed - it answers only from their own records.",
+      "A drafted lesson or change is shown as a proposal you keep or discard; nothing is sent or published by itself.",
+    ],
   },
   {
-    id: "T7", title: "Printable Teaching Materials", ...tutorial("t7", true, true),
+    id: "T7", title: "Printable Teaching Materials", needs: ["plans"], ...tutorial("t7", true, true),
     why: "A tour of the printable sheets and when to use them.",
-    steps: ["Watch the film above - it shows this on the real screen."],
+    steps: [
+      "Under \"Sheets to print\" tick the ones you want - word cards, fill the gaps, colouring, match the word and the picture, find the words, read and answer - click \"Save\", then \"Print\".",
+      "Each sheet is one A4 page.",
+    ],
   },
 ];
 
@@ -501,13 +529,21 @@ export const PARENT_FILMS: HelpFilm[] = [
     id: "CNP1", title: "了解孩子的学习进度 (Understanding Your Child's Progress)",
     file: `${MEDIA}/tutorials/help-pv1-v1-cn.mp4`, poster: `${MEDIA}/tutorials/help-pv1-v1-cn.jpg`, seconds: 49,
     why: "Shows a parent how to read the weekly note.",
-    steps: ["Watch the film above - it shows this on the real page."],
+    steps: [
+      "页面顶部是本周情况的一段话：孩子做得好的地方，以及还需要加强的地方 (The top of the page is this week in a few sentences: what your child is doing well, and what still needs work).",
+      "往下是本周的课堂记录和已完成的作业，按时间顺序排列 (Below that: this week's lessons and finished homework, in order).",
+      "点亮的部分是老师确认孩子已经掌握的内容 (The highlighted parts are what the tutor has confirmed your child has learned).",
+    ],
   },
   {
     id: "CNP2", title: "个性化作业如何帮助孩子学习 (How Personalized Homework Helps Your Child)",
     file: `${MEDIA}/tutorials/help-pv2-v1-cn.mp4`, poster: `${MEDIA}/tutorials/help-pv2-v1-cn.jpg`, seconds: 46,
     why: "Shows a parent why the homework their child gets helps them learn.",
-    steps: ["Watch the film above - it shows this on the real page."],
+    steps: [
+      "作业是根据这节课孩子说错或答错的地方自动生成的，不是统一的练习册 (Homework is built from the mistakes your child actually made in that lesson, not a generic workbook).",
+      "作业会用孩子自己的主题和喜欢的风格呈现，让他们更愿意完成 (It's presented in your child's own theme and style, so they're more willing to do it).",
+      "完成后可以在这个页面看到分数和每一题的答案 (Once it's done, this page shows the score and every answer).",
+    ],
   },
 ];
 

@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { clock } from "@/lib/help";
+import { useStoredValue, writeStoredValue } from "@/lib/useStoredValue";
 
 /**
  * A how-to film. Until Play is pressed it is only a picture (some browsers
@@ -30,17 +31,17 @@ export function HelpVideo({
   const [started, setStarted] = useState(false);
   const startAt = useRef(0);
   const hasToggle = Boolean(src) && Boolean(srcCn);
-  const [lang, setLang] = useState<"en" | "cn">(() => {
-    if (!src) return "cn";
-    if (typeof window === "undefined") return "en";
-    return window.localStorage.getItem("help-video-lang") === "cn" && srcCn ? "cn" : "en";
-  });
+  /** No EN cut at all (H331): says so, since the film plays without the EN/CN toggle to flag it. */
+  const cnOnly = !src && Boolean(srcCn);
+  // null on the server and until mounted; `lang` then falls back to the same
+  // answer the server gave, so hydration never disagrees with it (H331).
+  const storedLang = useStoredValue("help-video-lang");
+  const lang: "en" | "cn" = src && srcCn && storedLang === "cn" ? "cn" : src ? "en" : "cn";
   const playing = lang === "cn" && srcCn ? { src: srcCn, poster: posterCn ?? poster } : { src: src!, poster: poster! };
 
   function setLangAndRemember(l: "en" | "cn") {
-    setLang(l);
     setStarted(false);
-    window.localStorage.setItem("help-video-lang", l);
+    writeStoredValue("help-video-lang", l);
   }
 
   function play(at?: number) {
@@ -85,6 +86,11 @@ export function HelpVideo({
               Play
             </span>
           </button>
+        )}
+        {cnOnly && (
+          <span className="v2-pill absolute left-3 top-3" title="No English cut of this film yet">
+            中文 only
+          </span>
         )}
         {hasToggle && (
           <div className="absolute right-3 top-3 flex overflow-hidden rounded-full border border-line bg-[var(--surface)] text-xs shadow">
