@@ -713,6 +713,14 @@ export type Tutor = {
    * prompts are then exactly what they were. See teaching.ts.
    */
   teaching?: TeachingPrefs;
+  /**
+   * The tutor's own choice of interface language (multilingual epic,
+   * foundation PR - proposed here, Alibi's decision in review). Interface
+   * text only: never the lesson's teaching language, a student's own
+   * language, or `explanationLanguage` above. A code from
+   * `src/i18n/locales.ts`'s LOCALES; absent means the site's default.
+   */
+  uiLocale?: string;
 };
 
 /** How much homework the tutor usually gives. Absent means the usual amount. */

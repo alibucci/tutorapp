@@ -185,6 +185,14 @@ export const TENANT_DOORS: readonly TenantDoor[] = [
     "a private link's manifest; no records are read",
     "linkManifest",
   ),
+  route(
+    `${APP}/api/preferences/locale/route.ts`,
+    ["POST"],
+    ["tutor-own", "public"],
+    "public",
+    "the interface language cookie, open to anyone including signed-out guests and family links; a signed-in tutor's own uiLocale is also saved on their own record, by session, never by a request-supplied id",
+    "getSession",
+  ),
 
   // --- API routes: the signed-in tutor's own account -------------------------
   route(`${APP}/api/account/route.ts`, ["PATCH", "DELETE"], ["tutor-own"], "tutor-record", "the tutor's own password and sessions", "getSession"),

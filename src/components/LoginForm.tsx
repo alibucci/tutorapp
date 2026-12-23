@@ -1,10 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { LanguageSwitcher } from "./LanguageSwitcher";
 
 export function LoginForm() {
+  const t = useTranslations("LoginForm");
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -25,7 +28,7 @@ export function LoginForm() {
 
     if (!res.ok) {
       const body = (await res.json()) as { error?: string };
-      setError(body.error ?? "Could not sign in.");
+      setError(body.error ?? t("genericError"));
       setBusy(false);
       return;
     }
@@ -44,15 +47,13 @@ export function LoginForm() {
         >
           A
         </span>
-        <h1 className="t-display mt-4">aloudli</h1>
-        <p className="t-body t-muted mt-2">
-          Use the sign-in your tutor or school sent you.
-        </p>
+        <h1 className="t-display mt-4">{t("brand")}</h1>
+        <p className="t-body t-muted mt-2">{t("intro")}</p>
       </div>
 
       <div className="field-group">
         <label className="block">
-          <span className="label">Email or username</span>
+          <span className="label">{t("emailLabel")}</span>
           {/* Plain text, not type=email: children and parents sign in with a
               username. Phones must not capitalise or "correct" it. */}
           <input
@@ -70,7 +71,7 @@ export function LoginForm() {
         </label>
 
         <label className="block">
-          <span className="label">Password</span>
+          <span className="label">{t("passwordLabel")}</span>
           <span className="relative block">
             <input
               type={show ? "text" : "password"}
@@ -88,7 +89,7 @@ export function LoginForm() {
               onClick={() => setShow((v) => !v)}
               className="absolute inset-y-0 right-0 px-4 t-small font-semibold text-accent"
             >
-              {show ? "Hide" : "Show"}
+              {show ? t("hide") : t("show")}
             </button>
           </span>
         </label>
@@ -96,22 +97,25 @@ export function LoginForm() {
 
       {error && (
         <p role="alert" className="note note-warn">
-          {error} If your phone filled the password in for you, check it is the
-          right one - tap Show.
+          {error} {t("passwordHint")}
         </p>
       )}
 
       <button type="submit" disabled={busy} className="btn btn-primary btn-lg btn-block">
-        {busy ? "Signing in…" : "Sign in"}
+        {busy ? t("submitting") : t("submit")}
       </button>
 
       <p className="t-small t-muted text-center">
         <Link href="/forgot" className="font-semibold text-accent touch-link">
-          Forgot your password?
+          {t("forgot")}
         </Link>
         <br />
-        Children and parents: ask your tutor for a new one.
+        {t("familyHint")}
       </p>
+
+      <div className="text-center">
+        <LanguageSwitcher />
+      </div>
     </form>
   );
 }
