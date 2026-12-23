@@ -1,4 +1,4 @@
-import { accountStatus } from "./accountEmail";
+import { accountStatus, inviteExpiringSoon } from "./accountEmail";
 import { agencyTenantsEnabled } from "./agency";
 import { accessOf, billingEnabled, PARTNERS, type Access, type BillingPartner, type BillingRecord } from "./billing";
 import { homeworkDone } from "./homework";
@@ -66,7 +66,7 @@ export function tutorRows(tutors: Tutor[], students: Student[], lessons: Lesson[
     // The login: the issued-link card shows it as what to sign in with.
     email: t.email,
     active: t.active,
-    setup: accountStatus(t),
+    setup: accountStatus(t, now),
     agency: t.agencyId ? (agencyName.get(t.agencyId) ?? "an archived agency") : null,
     students: count.get(t.id) ?? 0,
     lessons30: recent.get(t.id) ?? 0,
@@ -152,6 +152,13 @@ export async function adminOverview(now = Date.now()): Promise<{ overview: Admin
   if (recentMessages) attention.push({ text: `${recentMessages} ${recentMessages === 1 ? "message" : "messages"} written to us this week`, href: "/admin#support-title" });
   if (pilot && pilot.grace + pilot.paused) {
     attention.push({ text: `${pilot.grace + pilot.paused} pilot ${pilot.grace + pilot.paused === 1 ? "learner is" : "learners are"} past the trial without a confirmed payment`, href: "/admin/billing" });
+  }
+  const expiringInvites = tutors.filter((t) => t.active && inviteExpiringSoon(t, now));
+  if (expiringInvites.length) {
+    attention.push({
+      text: `${expiringInvites.length} invitation ${expiringInvites.length === 1 ? "link expires" : "links expire"} within 24 hours, still unused`,
+      href: "/admin?tab=tutors&status=setup",
+    });
   }
 
   return {
@@ -253,7 +260,7 @@ export async function tutorProfile(tutor: Tutor, opts: { names: boolean }, now =
   }
 
   const attention: string[] = [];
-  const setup = accountStatus(tutor);
+  const setup = accountStatus(tutor, now);
   if (!tutor.active) attention.push("Suspended: cannot sign in.");
   if (setup) attention.push(`Setup: ${setup}.`);
   const active = learners.filter((l) => !l.archived);
