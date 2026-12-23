@@ -61,7 +61,8 @@ feature is hidden, not broken. `.env.example` lists every key and what it does.
 | `TELEGRAM_BOT_TOKEN` | Telegram notices |
 | `RESEND_API_KEY` | email notices |
 | `SPEECHSUPER_APP_KEY` + `SPEECHSUPER_SECRET_KEY` | pronunciation checks for adults |
-| `HOMEWORK_PICTURE_AI=on` + `DASHSCOPE_API_KEY` | drawn homework pictures (off by default) |
+| `HOMEWORK_PICTURE_AI=on` + `DASHSCOPE_API_KEY` | drawn homework pictures, children's looks (off by default) |
+| `PIXABAY_PHOTOS=on` + `PIXABAY_API_KEY` | Pixabay photographs for teen/adult slides (off by default; free, does not spend from `PLAN_IMAGES_PER_MONTH`) |
 | `CHRISTIANITY_TUTORS` | which tutors see the Bible-story programme |
 | `PARENT_QUOTE_TUTORS` | which tutors' parent messages quote the child (tried with Victor first) |
 | `LESSON_PLANS_TUTORS` | lesson plans, slides, sheets, offline file, saved groups, library (Victor first) |

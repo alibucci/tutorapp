@@ -123,10 +123,20 @@ export async function drawForCard(planId: string, cardId: string, only?: string)
   const plan = await getPlan(planId);
   const card = plan?.cards.find((c) => c.id === cardId);
   if (!plan || !card?.materials) return;
-  const todo = wanted(card.materials, await themeOf(plan, card)).filter((w) => !only || w.id === only);
+  const available = { wan: canDrawPictures(), pixabay: canUsePixabay() };
+  // Only ever try a provider that is actually on: a colouring sheet (always
+  // "wan") must not block a teen/adult lesson's Pixabay photos just because
+  // Wan itself is off - the common production shape (D46: either may be off).
+  const todo = wanted(card.materials, await themeOf(plan, card)).filter((w) => (!only || w.id === only) && available[w.provider]);
+  // A provider that fails outright (bad key, access denied) stays down for
+  // the rest of this card; the other provider's items still get tried.
+  const down = new Set<"wan" | "pixabay">();
   for (let i = 0; i < todo.length; i++) {
     const item = todo[i];
-    if (!(await spend(plan.tutorId))) {
+    if (down.has(item.provider)) continue;
+    // Pixabay is free (H331: it must not spend from Wan's paid monthly
+    // allowance - the images_free meter already prices it at nothing).
+    if (item.provider === "wan" && !(await spend(plan.tutorId))) {
       console.warn(`[plan images] ${plan.tutorId} has used this month's pictures`);
       break;
     }
@@ -140,7 +150,7 @@ export async function drawForCard(planId: string, cardId: string, only?: string)
       if (!photo) {
         // No safe/relevant result, rate-limited, or unreachable: this slide
         // keeps its emoji - never a broken layout, never a hard failure.
-        await refund(plan.tutorId);
+        // Nothing was spent from the month, so nothing to refund either.
         continue;
       }
       name = await savePlanImage(planId, photo.data, photo.ext);
@@ -157,8 +167,9 @@ export async function drawForCard(planId: string, cardId: string, only?: string)
         // is not counted against the month.
         console.warn("[plan images]", e instanceof PictureError ? e.message : e);
         await refund(plan.tutorId);
-        // The service refuses this account outright: the rest would fail too.
-        if (e instanceof Error && /AccessDenied|InvalidApiKey|not set up/i.test(e.message)) break;
+        // The service refuses this account outright: the rest of its items
+        // would fail too - but a working Pixabay item still gets its turn.
+        if (e instanceof Error && /AccessDenied|InvalidApiKey|not set up/i.test(e.message)) down.add("wan");
         continue;
       }
     }

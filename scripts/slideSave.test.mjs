@@ -34,7 +34,7 @@ function stored() {
       editedAt: "2026-12-03T09:00:00.000Z",
     }),
     made("s4", { part: "story", title: "Noah builds the ark" }, { art: "stories/noah-1.webp" }),
-    made("s5", { part: "activity", title: "Draw it", text: "Look at the picture." }, { image: "own-1.png" }),
+    made("s5", { part: "activity", title: "Draw it", text: "Look at the picture." }, { image: "own-1.png", imageCredit: { name: "Jane", sourceUrl: "https://pixabay.com/photos/1" } }),
     made("s6", { part: "check", layout: "check", title: "Quick quiz", exercise: quiz }, { activityId: "a2" }),
   ];
 }
@@ -103,4 +103,25 @@ test("a changed quiz keeps its id and goes one version up", () => {
   const after = savedSlides(before, body, ctx);
   assert.equal(after[5].check.id, before[5].check.id);
   assert.equal(after[5].check.version, before[5].check.version + 1);
+});
+
+test("a photo's credit travels with it, and goes when the image goes (H331 #3)", () => {
+  const before = stored();
+  // Editing a slide's text must not drop its own photo's credit.
+  const body = sent(before);
+  body[4] = { ...body[4], title: "Draw it now" };
+  const after = savedSlides(before, body, ctx);
+  assert.equal(after[4].image, "own-1.png");
+  assert.deepEqual(after[4].imageCredit, before[4].imageCredit, "the credit stayed with its own unchanged image");
+
+  // A new slide reusing another slide's existing image picks up that image's own credit.
+  const reused = savedSlides(before, [...sent(before), SlideIn.parse({ part: "activity", title: "Also drawn", image: "own-1.png" })], ctx);
+  const fresh = reused.at(-1);
+  assert.equal(fresh.image, "own-1.png");
+  assert.deepEqual(fresh.imageCredit, before[4].imageCredit, "credit follows the image it actually belongs to, not the new slide's own history");
+
+  // The image is cleared: the credit must not survive on its own.
+  const cleared = savedSlides(before, body.map((s, i) => (i === 4 ? { ...s, removeImage: true } : s)), ctx);
+  assert.equal(cleared[4].image, undefined);
+  assert.equal(cleared[4].imageCredit, undefined, "no image left, so no credit for one");
 });

@@ -62,14 +62,84 @@ test("no safe/relevant result: undefined, no broken slide", async () => {
   }
 });
 
-test("repeat query within 24h reuses the cached result, no second request", async () => {
+test("repeat query within 24h reuses the cached search, no second search request", async () => {
   const { calls, restore } = stub([{ id: 2, pageURL: "https://pixabay.com/photos/2", webformatURL: "https://pixabay.com/x/2.jpg", user: "Max" }]);
   try {
     const first = await searchPhoto("a classroom, query C");
-    const before = calls.length;
+    const searchesBefore = calls.filter((u) => u.includes("pixabay.com/api/")).length;
     const second = await searchPhoto("A Classroom, Query C");
-    assert.equal(calls.length, before, "no new request for the same topic, case/spacing aside");
+    const searchesAfter = calls.filter((u) => u.includes("pixabay.com/api/")).length;
+    assert.equal(searchesAfter, searchesBefore, "no new search request for the same topic, case/spacing aside");
+    // One hit on offer both times: the download (not the search) is repeated.
     assert.deepEqual(second, first);
+  } finally {
+    restore();
+  }
+});
+
+test("a second call for the same query, with several hits on offer, gives a different one - a redraw must not repeat the same photo (H331 #6)", async () => {
+  const { calls, restore } = stub([
+    { id: 10, pageURL: "https://pixabay.com/photos/10", webformatURL: "https://pixabay.com/x/10.jpg", user: "A" },
+    { id: 11, pageURL: "https://pixabay.com/photos/11", webformatURL: "https://pixabay.com/x/11.jpg", user: "B" },
+    { id: 12, pageURL: "https://pixabay.com/photos/12", webformatURL: "https://pixabay.com/x/12.jpg", user: "C" },
+  ]);
+  try {
+    const first = await searchPhoto("a farm, query F");
+    const second = await searchPhoto("a farm, query F");
+    const third = await searchPhoto("a farm, query F");
+    const fourth = await searchPhoto("a farm, query F");
+    assert.notDeepEqual(first.credit, second.credit);
+    assert.notDeepEqual(second.credit, third.credit);
+    assert.deepEqual(fourth.credit, first.credit, "wraps back to the first hit after the last");
+    assert.equal(calls.filter((u) => u.includes("pixabay.com/api/")).length, 1, "still only one search request for all four calls");
+  } finally {
+    restore();
+  }
+});
+
+test("a query over 100 characters is cut at a word, not mid-word or silently dropped", async () => {
+  const long = "a ".repeat(60) + "classroom scene";
+  assert.ok(long.length > 100);
+  const { calls, restore } = stub([{ id: 20, pageURL: "https://pixabay.com/photos/20", webformatURL: "https://pixabay.com/x/20.jpg", user: "Q" }]);
+  try {
+    const photo = await searchPhoto(long);
+    assert.ok(photo, "a long scene still returns a photo, not silent failure");
+    const searchUrl = calls.find((u) => u.includes("pixabay.com/api/"));
+    const q = decodeURIComponent(new URL(searchUrl).searchParams.get("q") ?? "");
+    assert.ok(q.length <= 100, `query sent was ${q.length} chars`);
+    assert.ok(!/\s$/.test(q) && long.startsWith(q.trimEnd()), "cut at a word boundary, not mid-word");
+  } finally {
+    restore();
+  }
+});
+
+test("a transient failure (rate limit, server error, bad download) is not cached as 'no result' for 24h (H331 #2)", async () => {
+  const real = globalThis.fetch;
+  let searchStatus = 500;
+  globalThis.fetch = async (url) =>
+    String(url).includes("pixabay.com/api/") ? new Response("", { status: searchStatus }) : new Response(PNG, { status: 200 });
+  try {
+    assert.equal(await searchPhoto("server error, query G"), undefined);
+    searchStatus = 200;
+    const { restore } = stub([{ id: 30, pageURL: "https://pixabay.com/photos/30", webformatURL: "https://pixabay.com/x/30.jpg", user: "R" }]);
+    try {
+      const photo = await searchPhoto("server error, query G");
+      assert.ok(photo, "retried instead of being stuck with the cached failure");
+    } finally {
+      restore();
+    }
+  } finally {
+    globalThis.fetch = real;
+  }
+});
+
+test("a genuine empty answer (no hits) is cached - a second call makes no new search request", async () => {
+  const { calls, restore } = stub([]);
+  try {
+    assert.equal(await searchPhoto("nothing relevant, query H"), undefined);
+    const before = calls.filter((u) => u.includes("pixabay.com/api/")).length;
+    assert.equal(await searchPhoto("nothing relevant, query H"), undefined);
+    assert.equal(calls.filter((u) => u.includes("pixabay.com/api/")).length, before, "a real empty answer is cached too");
   } finally {
     restore();
   }
