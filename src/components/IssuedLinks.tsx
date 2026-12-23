@@ -2,7 +2,15 @@
 
 import { createContext, useCallback, useContext, useState } from "react";
 
-type Issued = { tutorId: string; name: string; login: string; link: string; expiresAt: string };
+type Issued = {
+  tutorId: string;
+  name: string;
+  login: string;
+  link: string;
+  expiresAt: string;
+  /** Shown under the usual explanation, for a reissue where an earlier link just stopped working. */
+  note?: string;
+};
 
 const IssueContext = createContext<(issued: Issued) => void>(() => {});
 
@@ -72,6 +80,7 @@ function LinkCard({ issued, onDone }: { issued: Issued; onDone: () => void }) {
         their own password and confirm their email. Copy it now - a reload loses
         it, and &ldquo;New sign-in link&rdquo; makes another.
       </p>
+      {issued.note && <p className="hint">{issued.note}</p>}
       <div className="mt-3 flex flex-wrap gap-2">
         <button
           onClick={() =>

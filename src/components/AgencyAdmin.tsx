@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { api } from "@/lib/api";
+import { useIssueLink } from "@/components/IssuedLinks";
 import { AGENCY_NAME_MAX, type AgencyRole } from "@/lib/types";
 
 type AgencyTutor = {
@@ -135,6 +136,7 @@ function AgencyCard({
   onProblem: (message: string | null) => void;
 }) {
   const router = useRouter();
+  const issueLink = useIssueLink();
   const [rename, setRename] = useState(agency.name);
   const [tutorId, setTutorId] = useState("");
   const [role, setRole] = useState<AgencyRole>("member");
@@ -166,9 +168,31 @@ function AgencyCard({
 
   async function attach() {
     if (!tutorId) return;
-    if (await send(`/api/agencies/${agency.id}`, "PATCH", { tutorId, attach: true, agencyRole: role })) {
-      setTutorId("");
+    setBusy(true);
+    onProblem(null);
+    const r = await api<{
+      id: string;
+      name: string;
+      email: string;
+      invite?: { link: string; expiresAt: string };
+    }>(`/api/agencies/${agency.id}`, { method: "PATCH", json: { tutorId, attach: true, agencyRole: role } });
+    setBusy(false);
+    if (!r.ok) {
+      onProblem(r.error);
+      return;
     }
+    if (r.data.invite) {
+      issueLink({
+        tutorId: r.data.id,
+        name: r.data.name,
+        login: r.data.email,
+        link: r.data.invite.link,
+        expiresAt: r.data.invite.expiresAt,
+        note: "Their earlier invitation link stopped working the moment this one was issued.",
+      });
+    }
+    setTutorId("");
+    router.refresh();
   }
 
   async function move() {
