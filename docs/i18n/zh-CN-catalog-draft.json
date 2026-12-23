@@ -1,0 +1,165 @@
+{
+  "_note": "Draft EN/ZH-CN catalog for the next wave of the multilingual epic (H330/H335), prepared while PR #198 is under review. Not wired into src/messages yet — that happens in the implementation PR for this slice, after #198 merges. Keys follow PR #198's per-component namespace convention (see src/messages/en.json's LoginForm). Covers: ForgotPage, ForgotForm, PasswordPage, SetPasswordForm, ConfirmEmailPage, ConfirmEmailButton, WelcomePage, WelcomeSetup, PasswordField (shared).",
+  "ForgotPage": {
+    "en": { "title": "Forgot your password?", "adminOnly": "Ask your administrator: they can send you a link to choose a new one.", "familyHint": "Children and parents: ask your tutor, who can make you a new password." },
+    "zh-CN": { "title": "忘记密码了吗？", "adminOnly": "请联系管理员，他们可以给你发一个重新设置密码的链接。", "familyHint": "孩子和家长：请让你的老师为你重新设置密码。" }
+  },
+  "ForgotForm": {
+    "en": {
+      "intro": "Type your email or login. We send a link to the email you confirmed on your account.",
+      "emailLabel": "Email or login",
+      "sending": "Sending…",
+      "submit": "Send me a link",
+      "backToSignIn": "Back to sign in",
+      "genericError": "Could not send the link. Try again."
+    },
+    "zh-CN": {
+      "intro": "请输入你的邮箱或登录名，我们会把链接发送到账户中已确认的邮箱。",
+      "emailLabel": "邮箱或登录名",
+      "sending": "正在发送…",
+      "submit": "给我发送链接",
+      "backToSignIn": "返回登录",
+      "genericError": "链接发送失败，请重试。"
+    }
+  },
+  "PasswordPage": {
+    "en": {
+      "inviteTitle": "Welcome, {firstName}",
+      "resetTitle": "Choose a new password",
+      "inviteBody": "Choose the password you will sign in with. Only you will know it.",
+      "resetBody": "Your old password stops working, and you are signed out everywhere else.",
+      "expiredTitle": "This link no longer works",
+      "expiredBody": "It has expired, was already used, or a newer one replaced it. Ask your administrator for a new link, or if you have a confirmed email, ask for one yourself.",
+      "sendNewLink": "Send me a new link",
+      "signIn": "Sign in"
+    },
+    "zh-CN": {
+      "inviteTitle": "欢迎你，{firstName}",
+      "resetTitle": "设置新密码",
+      "inviteBody": "请设置登录用的密码，只有你自己知道。",
+      "resetBody": "原密码将失效，你在其他地方的登录状态也会被退出。",
+      "expiredTitle": "此链接已失效",
+      "expiredBody": "链接可能已过期、已被使用，或已被更新的链接替换。请联系管理员获取新链接；如果你已确认邮箱，也可以自己申请一个。",
+      "sendNewLink": "给我发送新链接",
+      "signIn": "登录"
+    }
+  },
+  "SetPasswordForm": {
+    "en": {
+      "loginLabel": "Your login:",
+      "passwordLabel": "Password",
+      "saving": "Saving…",
+      "submit": "Save and continue",
+      "genericError": "Could not save the password. Try again."
+    },
+    "zh-CN": {
+      "loginLabel": "你的登录名：",
+      "passwordLabel": "密码",
+      "saving": "正在保存…",
+      "submit": "保存并继续",
+      "genericError": "密码保存失败，请重试。"
+    }
+  },
+  "ConfirmEmailPage": {
+    "en": {
+      "title": "Confirm your email",
+      "firstBody": "This is the address you will use to sign in, reset your password and get homework notices:",
+      "changeBody": "Your account's email changes to:",
+      "notYou": "Did not ask for this? Close this page and nothing changes.",
+      "expiredTitle": "This link no longer works",
+      "expiredBody": "It has expired, was already used, or a newer one replaced it. Sign in and send a new one.",
+      "signIn": "Sign in"
+    },
+    "zh-CN": {
+      "title": "确认你的邮箱",
+      "firstBody": "这将是你用来登录、重置密码和接收作业通知的邮箱地址：",
+      "changeBody": "你账户的邮箱将变更为：",
+      "notYou": "不是你发起的？关闭此页面即可，不会有任何改动。",
+      "expiredTitle": "此链接已失效",
+      "expiredBody": "链接可能已过期、已被使用，或已被更新的链接替换。请登录后重新发送一个。",
+      "signIn": "登录"
+    }
+  },
+  "ConfirmEmailButton": {
+    "en": { "confirming": "Confirming…", "submit": "Confirm this email", "genericError": "Could not confirm the email. Try again." },
+    "zh-CN": { "confirming": "正在确认…", "submit": "确认此邮箱", "genericError": "邮箱确认失败，请重试。" }
+  },
+  "WelcomePage": {
+    "en": {
+      "brand": "Welcome to aloudli",
+      "confirmedTitle": "Email confirmed",
+      "confirmedBody": "That is all. Sign in with your email or login and the password you chose.",
+      "notValidTitle": "Link not valid",
+      "notValidBody": "Sign in, and you can send a new link from there.",
+      "signIn": "Sign in",
+      "noteConfirmed": "Email confirmed.",
+      "noteExpired": "That link has expired or was replaced by a newer one. Send a new one below.",
+      "noteTaken": "That address is already used by another account. Use a different one."
+    },
+    "zh-CN": {
+      "brand": "欢迎使用 aloudli",
+      "confirmedTitle": "邮箱已确认",
+      "confirmedBody": "就这样，用你的邮箱或登录名及设置的密码登录即可。",
+      "notValidTitle": "链接无效",
+      "notValidBody": "请先登录，然后在页面中重新发送一个新链接。",
+      "signIn": "登录",
+      "noteConfirmed": "邮箱已确认。",
+      "noteExpired": "该链接已过期，或已被更新的链接替换。请在下方发送一个新的。",
+      "noteTaken": "该邮箱已被其他账户使用，请换一个。"
+    }
+  },
+  "WelcomeSetup": {
+    "en": {
+      "greeting": "Hello, {firstName}",
+      "twoSteps": "Two quick steps before you start: your own password, then your email.",
+      "oneStep": "One last step: the email you will use if you ever forget your password.",
+      "passwordStepTitle": "Choose your password",
+      "passwordStepHint": "The one you signed in with was given to you, so someone else knows it.",
+      "newPasswordLabel": "New password",
+      "saving": "Saving…",
+      "savePassword": "Save password",
+      "emailStepTitle": "Your email",
+      "emailStepHint": "We send a link to it to make sure it is yours. You can sign in with it, reset your password with it, and get homework notices on it.",
+      "emailLabel": "Email",
+      "sending": "Sending…",
+      "sendLink": "Send the link",
+      "cancel": "Cancel",
+      "checkEmailTitle": "Check your email",
+      "checkEmailBody": "We sent a link to {address}. Open it - on this device or your phone - and this page moves on by itself.",
+      "checkSpam": "Not there in a few minutes? Look in spam.",
+      "sentTo": "Sent to {address}.",
+      "sendAgain": "Send it again",
+      "useDifferent": "Use a different address",
+      "signOut": "Sign out",
+      "genericError": "Could not send the link. Try again."
+    },
+    "zh-CN": {
+      "greeting": "你好，{firstName}",
+      "twoSteps": "开始前还有两步：先设置密码，再确认邮箱。",
+      "oneStep": "最后一步：设置一个邮箱，用于以后忘记密码时找回。",
+      "passwordStepTitle": "设置你的密码",
+      "passwordStepHint": "你用来登录的密码是别人给你的，所以已经有其他人知道它了。",
+      "newPasswordLabel": "新密码",
+      "saving": "正在保存…",
+      "savePassword": "保存密码",
+      "emailStepTitle": "你的邮箱",
+      "emailStepHint": "我们会发送一个链接到此邮箱以确认归属。你可以用它登录、重置密码，并接收作业通知。",
+      "emailLabel": "邮箱",
+      "sending": "正在发送…",
+      "sendLink": "发送链接",
+      "cancel": "取消",
+      "checkEmailTitle": "请查收邮件",
+      "checkEmailBody": "我们已发送链接到 {address}。在此设备或手机上打开它，页面会自动跳转。",
+      "checkSpam": "几分钟内没收到？看看垃圾邮件。",
+      "sentTo": "已发送到 {address}。",
+      "sendAgain": "重新发送",
+      "useDifferent": "换一个邮箱",
+      "signOut": "退出登录",
+      "genericError": "链接发送失败，请重试。"
+    }
+  },
+  "PasswordField": {
+    "en": { "show": "Show", "hide": "Hide", "minLength": "At least {min} characters." },
+    "zh-CN": { "show": "显示", "hide": "隐藏", "minLength": "至少 {min} 个字符。" }
+  }
+}
