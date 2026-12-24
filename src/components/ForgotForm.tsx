@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { api } from "@/lib/api";
 
 export function ForgotForm() {
+  const t = useTranslations("ForgotForm");
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -17,7 +19,7 @@ export function ForgotForm() {
     const result = await api<{ message: string }>(
       "/api/auth/forgot",
       { method: "POST", json: { email: email.trim() } },
-      "Could not send the link. Try again.",
+      t("genericError"),
     );
     setBusy(false);
     if (!result.ok) {
@@ -32,7 +34,7 @@ export function ForgotForm() {
       <div className="stack-sm">
         <p className="note note-accent">{sent}</p>
         <Link href="/login" className="btn btn-quiet btn-block">
-          Back to sign in
+          {t("backToSignIn")}
         </Link>
       </div>
     );
@@ -40,12 +42,9 @@ export function ForgotForm() {
 
   return (
     <form onSubmit={submit} className="stack-sm">
-      <p className="t-body t-muted">
-        Type your email or login. We send a link to the email you confirmed on
-        your account.
-      </p>
+      <p className="t-body t-muted">{t("intro")}</p>
       <label className="block">
-        <span className="label">Email or login</span>
+        <span className="label">{t("emailLabel")}</span>
         <input
           type="text"
           inputMode="email"
@@ -65,10 +64,10 @@ export function ForgotForm() {
         </p>
       )}
       <button disabled={busy} className="btn btn-primary btn-lg btn-block">
-        {busy ? "Sending…" : "Send me a link"}
+        {busy ? t("sending") : t("submit")}
       </button>
       <Link href="/login" className="btn btn-quiet btn-block">
-        Back to sign in
+        {t("backToSignIn")}
       </Link>
     </form>
   );

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { PasswordField } from "@/components/PasswordField";
@@ -20,19 +21,16 @@ type Props = {
  * each one done refreshes the page, which shows the next or lets them in.
  */
 export function WelcomeSetup({ name, login, needsPassword, needsEmail, pending, note }: Props) {
+  const t = useTranslations("WelcomeSetup");
   const router = useRouter();
   const first = name.split(" ")[0] || name;
 
   return (
     <div className="stack">
       <header>
-        <p className="t-eyebrow">Welcome to aloudli</p>
-        <h1 className="t-display mt-2">Hello, {first}</h1>
-        <p className="t-body t-muted mt-2">
-          {needsPassword
-            ? "Two quick steps before you start: your own password, then your email."
-            : "One last step: the email you will use if you ever forget your password."}
-        </p>
+        <p className="t-eyebrow">{t("brand")}</p>
+        <h1 className="t-display mt-2">{t("greeting", { firstName: first })}</h1>
+        <p className="t-body t-muted mt-2">{needsPassword ? t("twoSteps") : t("oneStep")}</p>
       </header>
 
       {needsPassword ? (
@@ -47,6 +45,7 @@ export function WelcomeSetup({ name, login, needsPassword, needsEmail, pending, 
 }
 
 function PasswordStep({ onDone }: { onDone: () => void }) {
+  const t = useTranslations("WelcomeSetup");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -66,24 +65,23 @@ function PasswordStep({ onDone }: { onDone: () => void }) {
 
   return (
     <form onSubmit={submit} className="card card-pad stack-sm">
-      <h2 className="t-title">Choose your password</h2>
-      <p className="t-small t-muted">
-        The one you signed in with was given to you, so someone else knows it.
-      </p>
-      <PasswordField value={password} onChange={setPassword} label="New password" isNew />
+      <h2 className="t-title">{t("passwordStepTitle")}</h2>
+      <p className="t-small t-muted">{t("passwordStepHint")}</p>
+      <PasswordField value={password} onChange={setPassword} label={t("newPasswordLabel")} isNew />
       {error && (
         <p role="alert" className="note note-warn">
           {error}
         </p>
       )}
       <button disabled={busy} className="btn btn-primary btn-lg btn-block">
-        {busy ? "Saving…" : "Save password"}
+        {busy ? t("saving") : t("savePassword")}
       </button>
     </form>
   );
 }
 
 function EmailStep({ login, pending, note }: { login: string; pending: string | null; note?: string }) {
+  const t = useTranslations("WelcomeSetup");
   const router = useRouter();
   const [editing, setEditing] = useState(!pending);
   // A login that is an address may well be theirs: offer it, but let them change it.
@@ -114,7 +112,7 @@ function EmailStep({ login, pending, note }: { login: string; pending: string | 
     const result = await api<{ address: string }>(
       "/api/account/email",
       { method: "PUT", json: { address: to } },
-      "Could not send the link. Try again.",
+      t("genericError"),
     );
     setBusy(false);
     if (!result.ok) {
@@ -122,7 +120,7 @@ function EmailStep({ login, pending, note }: { login: string; pending: string | 
       return;
     }
     setEditing(false);
-    setMessage({ ok: true, text: `Sent to ${result.data.address}.` });
+    setMessage({ ok: true, text: t("sentTo", { address: result.data.address }) });
     router.refresh();
   }
 
@@ -135,13 +133,10 @@ function EmailStep({ login, pending, note }: { login: string; pending: string | 
           void send(address);
         }}
       >
-        <h2 className="t-title">Your email</h2>
-        <p className="t-small t-muted">
-          We send a link to it to make sure it is yours. You can sign in with it,
-          reset your password with it, and get homework notices on it.
-        </p>
+        <h2 className="t-title">{t("emailStepTitle")}</h2>
+        <p className="t-small t-muted">{t("emailStepHint")}</p>
         <label className="block">
-          <span className="label">Email</span>
+          <span className="label">{t("emailLabel")}</span>
           <input
             type="email"
             value={address}
@@ -161,11 +156,11 @@ function EmailStep({ login, pending, note }: { login: string; pending: string | 
           </p>
         )}
         <button disabled={busy} className="btn btn-primary btn-lg btn-block">
-          {busy ? "Sending…" : "Send the link"}
+          {busy ? t("sending") : t("sendLink")}
         </button>
         {pending && (
           <button type="button" onClick={() => setEditing(false)} className="btn btn-quiet btn-block">
-            Cancel
+            {t("cancel")}
           </button>
         )}
       </form>
@@ -174,12 +169,14 @@ function EmailStep({ login, pending, note }: { login: string; pending: string | 
 
   return (
     <section className="card card-pad stack-sm">
-      <h2 className="t-title">Check your email</h2>
+      <h2 className="t-title">{t("checkEmailTitle")}</h2>
       <p className="t-body">
-        We sent a link to <strong className="break-all">{pending}</strong>. Open it - on
-        this device or your phone - and this page moves on by itself.
+        {t.rich("checkEmailBody", {
+          address: pending ?? "",
+          strong: (chunks) => <strong className="break-all">{chunks}</strong>,
+        })}
       </p>
-      <p className="t-small t-muted">Not there in a few minutes? Look in spam.</p>
+      <p className="t-small t-muted">{t("checkSpam")}</p>
       {message && (
         <p role={message.ok ? undefined : "alert"} className={`note ${message.ok ? "note-accent" : "note-warn"}`}>
           {message.text}
@@ -187,10 +184,10 @@ function EmailStep({ login, pending, note }: { login: string; pending: string | 
       )}
       <div className="flex flex-wrap gap-2">
         <button onClick={() => void send(pending ?? address)} disabled={busy} className="btn btn-quiet btn-sm">
-          {busy ? "Sending…" : "Send it again"}
+          {busy ? t("sending") : t("sendAgain")}
         </button>
         <button onClick={() => setEditing(true)} disabled={busy} className="btn btn-quiet btn-sm">
-          Use a different address
+          {t("useDifferent")}
         </button>
       </div>
     </section>
@@ -198,6 +195,7 @@ function EmailStep({ login, pending, note }: { login: string; pending: string | 
 }
 
 function SignOut() {
+  const t = useTranslations("WelcomeSetup");
   const router = useRouter();
   return (
     <button
@@ -210,7 +208,7 @@ function SignOut() {
       }
       className="btn btn-quiet btn-block t-small"
     >
-      Sign out
+      {t("signOut")}
     </button>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { MIN_PASSWORD_LENGTH } from "@/lib/auth-constants";
 
@@ -19,6 +20,7 @@ export function PasswordField({
   /** A password being chosen: the browser may suggest one, and the rule is shown. */
   isNew?: boolean;
 }) {
+  const t = useTranslations("PasswordField");
   const [show, setShow] = useState(false);
   return (
     <label className="block">
@@ -41,10 +43,10 @@ export function PasswordField({
           onClick={() => setShow((v) => !v)}
           className="absolute inset-y-0 right-0 px-4 t-small font-semibold text-accent"
         >
-          {show ? "Hide" : "Show"}
+          {show ? t("hide") : t("show")}
         </button>
       </span>
-      {isNew && <span className="hint">At least {MIN_PASSWORD_LENGTH} characters.</span>}
+      {isNew && <span className="hint">{t("minLength", { min: MIN_PASSWORD_LENGTH })}</span>}
     </label>
   );
 }
