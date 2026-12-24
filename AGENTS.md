@@ -14,11 +14,11 @@ Two founders: Viktor — product, business strategy, sales, partnerships,
 product acceptance, and (as of D29, 3 Dec 2026) authorized technical
 implementation alongside Alibi. Alibi — technical architecture, engineering
 implementation, technical testing, and sole technical ownership:
-architecture, conflict resolution and the authorization of sensitive
-releases stay his regardless of who implements a task. Routine releases
-are shared between both founders under "Releases" below. D29 lets Viktor's Claude Code take
+architecture and conflict resolution stay his regardless of who implements
+a task. Merges and releases are shared equally between both founders under
+"Merging" and "Releases" below. D29 lets Viktor's Claude Code take
 and implement authorized engineering tasks under the same rules as Alibi's
-(task claiming, isolated branches, evidence, no unilateral merge/deploy) —
+(task claiming, isolated branches, evidence, traceable authorship) —
 it does not transfer any of Alibi's architecture authority, and
 it does not grant either founder's Claude standing permission to touch a
 task the other has already claimed. Each founder's Claude Code session
@@ -72,9 +72,9 @@ claiming" above — Viktor's session is no longer categorically barred from
 production engineering work, but claiming a task the other founder is
 already working, or one without the authorization this paragraph requires,
 is still not allowed. Alibi's authorization is still required for anything
-materially altering approved product behavior; architecture, cross-feature
-contracts, schema/migrations and sensitive releases (see "Releases") still
-route through him regardless of who wrote the code.
+materially altering approved product behavior; architecture and
+cross-feature contracts still route through him regardless of who wrote the
+code. Who may merge and release it is a separate question: see "Merging".
 
 Branch/worktree isolation: one branch (or worktree) per task, following
 the existing worktree-agent-* convention; no direct edits to main.
@@ -102,56 +102,75 @@ by whom.
 Never report Done/merged/deployed without verified evidence (passing
 test, commit SHA, or a live check against the actual environment).
 
-Founder approval required for: scope, architecture, commercial terms,
-merges, deployment, and any change touching production data. For merges
-the approval is the formal GitHub review; for routine releases it is the
-"Releases" checklist below, not a separate per-release permission.
+Founder approval required for: scope, architecture, commercial terms, and
+any change touching production data. For merges and releases one founder's
+go-ahead is enough, under "Merging" and "Releases" below.
+
+## Merging (shared, both founders)
+
+Either founder (or their Claude Code, on that founder's instruction) may
+merge their own PR into main without the other's review and without telling
+them, in every area of the code: this includes authentication, billing,
+schema and data format, deploy/ and scripts/release.sh. A review by the
+other founder is welcome whenever the author wants one.
+
+What always holds:
+
+- Changes reach main only through a PR with a green `checks` run. Neither
+  founder can bypass this; an admin can bypass only the approval
+  (`gh pr merge <n> --admin`).
+- Merge your own PRs. Another founder's PR is merged by its author, or by
+  you when they ask.
+- A blocking review that is open on a PR is resolved before it is merged.
+
+### Who changed what
+
+If something breaks, it must be clear whose change it was. So:
+
+- The author of a PR is responsible for it, whether they or their Claude
+  wrote the code. Open it from that founder's own GitHub account; never
+  from the other's account or a shared one.
+- Commits carry the founder's name: set `git config user.name` and
+  `user.email` to that founder's before committing or releasing, in cloud
+  sessions too, never just "Claude". Claude is named in the
+  `Co-Authored-By` line.
+- One PR per task, with a title that says what changes for the user or the
+  system. Do not rewrite main's history or edit `releases.log`.
+- The author of the change that caused a problem fixes it. Anyone who sees
+  the site broken may roll back at once. How to find the change:
+  deploy/README.md, "Finding what broke and whose change it was".
 
 ## Releases (shared, both founders)
 
-Adopted by both founders: in force from the merge of the PR that added this
-section (#187), and recorded in the Decision Log as "Shared founder release
-authority". The step-by-step runbook is deploy/README.md, "Releasing".
+First adopted as D47 (#187); merge and release authority made equal for both
+founders on 24 Dec 2026. The step-by-step runbook is deploy/README.md,
+"Releasing".
 
 A release ships everything on main since the release that is live now, not
 just one PR. Either founder (or their Claude Code, on that founder's
-instruction) may run a routine release without asking the other each time,
-when every point holds:
+instruction) may release without asking the other, when every point holds:
 
 1. It is built from a clean checkout of origin/main, at a commit SHA that
    is named in the release record. No local changes, no other branch.
 2. The `checks` run is green on that SHA.
-3. Every PR merged since the live release has a formal GitHub approval on
-   its final commit from someone other than its author who actually
-   reviewed it. A PR that went in through the admin bypass without that
-   approval makes the release non-routine (see below).
-4. No blocking review or QA finding is open on any of those PRs.
-5. None of them is sensitive (list below), and every product change in
-   them is either accepted by Viktor or behind a feature flag that is off
-   on the server.
-6. The release lock is taken (runbook) and no pilot lesson is under way.
+3. Every product change in it is either accepted by Viktor or behind a
+   feature flag that is off on the server.
+4. The release lock is taken (runbook) and no pilot lesson is under way.
 
-If any point fails, the release is not routine: it waits, or Alibi
-authorizes it explicitly. If no independent reviewer is available, the
-release waits. Urgent security or production fixes keep their existing
-path: Alibi decides.
+If any point fails, the release waits. An urgent security or production fix
+may skip point 3.
 
-Sensitive (never routine, Alibi's authorization needed for merge and
-release; product-facing ones also Viktor's acceptance): schema, data
-format or migrations; authentication, authorization and security policy;
-billing and payments; anything that reads or changes production data;
-infrastructure, server configuration, scripts/release.sh, deploy/, CI and
-repository settings; activating a feature flag; server secrets;
-destructive operations; anything that sends more personal data to an
-outside AI service.
+Merge and release rights do not cover these. They still need Alibi's
+authorization, and the product-facing ones also Viktor's acceptance:
+reading or changing production data by hand; server secrets; changing the
+live server's configuration outside a release; CI and repository settings;
+activating a feature flag; destructive operations; anything that sends more
+personal data to an outside AI service.
 
-Unchanged by this section: main stays protected (PR, green `checks`, one
-approval); nobody approves their own PR or uses a second account, shared
-credentials or tokens to supply an approval; the ruleset and CI are not
-weakened. Either founder may roll back to the previous release at once if
-the post-release check fails, then tells the other. The founder who
-released owns any incident it causes until it is handed over in the AI
-Handoff Log; production data and infrastructure incidents go to Alibi.
+Nobody uses a second account, shared credentials or tokens to supply an
+approval, and the rulesets and CI are not weakened. The founder who released
+rolls back if the post-release check fails, and records it in the AI Handoff
+Log. Production data and infrastructure incidents go to Alibi.
 
 Before starting, check Tasks Tracker and the AI Handoff Log (08) for
 in-flight work by the other founder or their AI, to avoid duplicate or
