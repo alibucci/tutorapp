@@ -1831,8 +1831,10 @@ export type Slide = {
   emoji?: string;
   /** What a picture would show, for the image model. No brands or characters. */
   picture?: string;
-  /** The drawn picture, a file in data/plan-images. */
+  /** The drawn or downloaded picture, a file in data/plan-images. */
   image?: string;
+  /** Set only when `image` is a Pixabay photo (teens/adults, F04-T04 stage 1): who to credit and where it's from. */
+  imageCredit?: { name: string; sourceUrl: string };
   /** A ready-made picture from public/ (the Bible stories: never drawn by a model). */
   art?: string;
   /** For the tutor only: never on the child's screen. */

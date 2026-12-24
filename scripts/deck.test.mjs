@@ -424,3 +424,27 @@ test("in the app, a young lesson's word cards take their pictures from the match
   assert.match(ticked, /<span>🐖<\/span><b>pig<\/b>/, "the picture is there with the match page unticked");
   assert.ok(!ticked.includes("Farm animals: match"));
 });
+
+// --- Pixabay photo credit (F04-T04 stage 1, D46) -------------------------------
+
+test("a slide with a Pixabay photo shows its credit; a drawn one shows none", () => {
+  const slides = [
+    { id: "p1", part: "words", title: "At the market", image: "pix.jpg", imageCredit: { name: "SomePhotographer", sourceUrl: "https://pixabay.com/x" } },
+    { id: "p2", part: "words", title: "At the farm", image: "farm.png" },
+  ];
+  const html = renderDeck(deckInput({ ...FOCUS, slides }));
+  const withCredit = slideOf(at(html, 0).byId("cur"));
+  assert.match(withCredit.textContent, /Photo: SomePhotographer/);
+  const noCredit = slideOf(at(html, 1).byId("cur"));
+  assert.ok(!noCredit.textContent.includes("Photo:"), "a drawn picture never carries a Pixabay credit");
+});
+
+test("a Pixabay photo's credit shows on a laid-out slide too (teen/adult look)", () => {
+  const slides = [
+    { id: "p1", part: "words", title: "At the market", layout: "concept", points: ["Fruit", "Vegetables"], image: "pix.jpg", imageCredit: { name: "Someone", sourceUrl: "https://pixabay.com/x" } },
+  ];
+  const plain = slideOf(at(renderDeck(deckInput({ ...FOCUS, slides })), 0).byId("cur"));
+  assert.match(plain.textContent, /Photo: Someone/, "no look (layEl)");
+  const composed = slideOf(at(renderDeck(deckInput({ ...FOCUS, slides }, { theme: "teen" })), 0).byId("cur"));
+  assert.match(composed.textContent, /Photo: Someone/, "a teen's look (artEl/COMPOSE)");
+});

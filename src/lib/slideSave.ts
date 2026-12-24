@@ -70,6 +70,8 @@ export function savedSlides(stored: Slide[], input: SlideIn[], ctx: { topic: str
   // A picture can only be one this lesson already has: never a path or a
   // file of somebody else's.
   const ownImages = new Set(stored.map((s) => s.image).filter(Boolean));
+  // A Pixabay photo's credit travels with its image, wherever that image goes.
+  const creditByImage = new Map(stored.filter((s) => s.image && s.imageCredit).map((s) => [s.image as string, s.imageCredit]));
   const slides: Slide[] = [];
   for (const s of input) {
     const old = s.id ? before.get(s.id) : undefined;
@@ -79,6 +81,7 @@ export function savedSlides(stored: Slide[], input: SlideIn[], ctx: { topic: str
     const clean = cleanSlide({ ...rest, title: s.title || "", ...(check && { exercise: check.exercise }) }, { topic: ctx.topic, old: old?.check });
     if (!clean) continue;
     const image = s.removeImage ? undefined : s.image && ownImages.has(s.image) ? s.image : old?.image;
+    const imageCredit = image && (image === old?.image ? old?.imageCredit : creditByImage.get(image));
     // A slide edited by hand stays tied to the activity it was written for.
     const next = {
       ...clean,
@@ -86,6 +89,7 @@ export function savedSlides(stored: Slide[], input: SlideIn[], ctx: { topic: str
       ...(old?.art && { art: old.art }),
       ...(old?.activityId && { activityId: old.activityId }),
       ...(image && { image }),
+      ...(imageCredit && { imageCredit }),
     };
     if (old && sameSlide(old, next)) slides.push(old);
     else slides.push({ id: old?.id ?? randomUUID(), ...next, editedAt: ctx.now });
@@ -144,7 +148,7 @@ export function sameTeaching(a: Slide, b: Omit<Slide, "id">): boolean {
 function merged(
   input: SlideIn,
   old: Slide | undefined,
-  ctx: { topic: string; ownImages: Set<string | undefined> },
+  ctx: { topic: string; ownImages: Set<string | undefined>; creditByImage: Map<string, Slide["imageCredit"]> },
   source?: Slide,
   restore?: LiveCheck,
 ) {
@@ -160,12 +164,15 @@ function merged(
   }
   const base = old ?? source;
   const image = input.removeImage ? undefined : input.image && ctx.ownImages.has(input.image) ? input.image : base?.image;
+  // A Pixabay photo's credit travels with its image, wherever that image goes.
+  const imageCredit = image && (image === base?.image ? base?.imageCredit : ctx.creditByImage.get(image));
   return {
     ...clean,
     picture: base?.picture,
     ...(base?.art && { art: base.art }),
     ...(base?.activityId && { activityId: base.activityId }),
     ...(image && { image }),
+    ...(imageCredit && { imageCredit }),
   };
 }
 
@@ -204,6 +211,8 @@ export function applySlideOps(
   | { error: string } {
   const newId = ctx.newId ?? randomUUID;
   const ownImages = new Set(stored.map((s) => s.image).filter(Boolean));
+  // A Pixabay photo's credit travels with its image, wherever that image goes.
+  const creditByImage = new Map(stored.filter((s) => s.image && s.imageCredit).map((s) => [s.image as string, s.imageCredit]));
   const original = new Map(stored.map((s) => [s.id, s]));
   const held = new Map((ctx.held ?? []).map((h) => [h.slide.id, h]));
   let slides = [...stored];
@@ -211,7 +220,7 @@ export function applySlideOps(
   const keys: Record<string, string> = {};
   const refused: { id: string; reason: "changed" | "gone" }[] = [];
   const resolve = (ref: string) => keys[ref] ?? ref;
-  const cleanCtx = { topic: ctx.topic, ownImages };
+  const cleanCtx = { topic: ctx.topic, ownImages, creditByImage };
 
   for (const op of ops) {
     if (op.op === "set") {

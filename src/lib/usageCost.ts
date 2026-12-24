@@ -59,10 +59,10 @@ export const PURPOSE_LABELS: Record<UsagePurpose, string> = {
   other: "Other",
 };
 
-export type UsageProvider = "deepseek" | "dashscope" | "deepgram" | "speechsuper";
+export type UsageProvider = "deepseek" | "dashscope" | "deepgram" | "speechsuper" | "pixabay";
 
 /** What a call is paid by. */
-export type Meter = "tokens" | "images" | "audio_seconds" | "calls";
+export type Meter = "tokens" | "images" | "images_free" | "audio_seconds" | "calls";
 
 /** One paid call, as kept in data/usage/<YYYY-MM>.jsonl. */
 export type UsageEntry = {
@@ -174,6 +174,9 @@ export function costOf(
     }
     case "images":
       return units * priced(env, "PRICE_IMAGE", IMAGE_PRICE);
+    // Pixabay's free tier: always nothing, not a priced meter like Wan's.
+    case "images_free":
+      return 0;
     case "audio_seconds":
       return (units / 60) * priced(env, "PRICE_ASR_PER_MIN", ASR_PER_MIN[call.model] ?? ASR_FALLBACK);
     case "calls":

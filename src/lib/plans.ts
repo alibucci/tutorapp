@@ -816,7 +816,11 @@ export async function startBuild(
         });
         step("slides");
         const old = card.materials;
-        const drawing = picturesOn();
+        // Wan for a child's look, Pixabay for a teen's or adult's (F04-T04 stage 1, D46) - either may be off.
+        // The colouring sheet is Wan-only and theme-independent (wanted()), so
+        // Wan being on alone must still start drawing even for a teen/adult
+        // lesson with Pixabay off, or no look at all.
+        const drawing = picturesOn() || (await canDrawSlides(plan, card));
         const ages = students.map((x) => x.profile?.age).filter((n): n is number => typeof n === "number");
         const { recovery } = built;
         // Partial: the lesson is there, but part of it is plain where it was
@@ -1128,6 +1132,7 @@ export async function startFit(plan: LessonPlan, card: PlanCard): Promise<boolea
                 ...fresh,
                 ...(old.variant && { variant: old.variant }),
                 ...(old.image && { image: old.image }),
+                ...(old.imageCredit && { imageCredit: old.imageCredit }),
                 ...(old.picture && { picture: old.picture }),
                 ...(old.art && { art: old.art }),
               };

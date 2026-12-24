@@ -1,4 +1,5 @@
 import { PictureError, canDrawPictures, drawPictures } from "./imageGen";
+import { canUsePixabay, searchPhoto } from "./pixabaySearch";
 import { deletePlanImage, getPlan, getTutor, listPlanRevisions, listPlans, savePlanImage, updateTutor } from "./store";
 import { themeFor } from "./deckTheme";
 import { studentsOf, updateCard } from "./plans";
@@ -67,30 +68,47 @@ export function slidePicturesFor(theme: DeckTheme | undefined): boolean {
   return theme === "young" || theme === "primary";
 }
 
+/** Whether a lesson in this look gets Pixabay photos instead: teens and adults (D46), never a child's look. */
+export function photoPicturesFor(theme: DeckTheme | undefined): boolean {
+  return theme === "teen" || theme === "adult";
+}
+
 /** The look a card's pictures are drawn for: as its deck is drawn (deckFor.ts). */
 async function themeOf(plan: Pick<LessonPlan, "studentId" | "groupId">, card: PlanCard): Promise<DeckTheme | undefined> {
   const { students } = await studentsOf(plan);
   return themeFor(card, students.map((s) => s.profile?.age).filter((a): a is number => typeof a === "number"));
 }
 
-/** Whether the tutor can ask for a slide picture on this card at all. */
+/** Whether the tutor can ask for a slide picture on this card at all, drawn or Pixabay. */
 export async function canDrawSlides(plan: Pick<LessonPlan, "studentId" | "groupId">, card: PlanCard): Promise<boolean> {
-  return picturesOn() && slidePicturesFor(await themeOf(plan, card));
+  const theme = await themeOf(plan, card);
+  return (picturesOn() && slidePicturesFor(theme)) || (canUsePixabay() && photoPicturesFor(theme));
 }
 
 /**
  * What still wants a picture on this card, in the order it is drawn: the
- * colouring page, then the slides when the lesson is for children.
+ * colouring page, then the slides - drawn for children, a Pixabay photo for
+ * teens and adults (D46). `provider` says which service fetches it.
  */
-export function wanted(m: LessonMaterials, theme?: DeckTheme): { kind: "slide" | "sheet"; id: string; prompt: string }[] {
-  const out: { kind: "slide" | "sheet"; id: string; prompt: string }[] = [];
+export function wanted(
+  m: LessonMaterials,
+  theme?: DeckTheme,
+): { kind: "slide" | "sheet"; id: string; prompt: string; provider: "wan" | "pixabay" }[] {
+  const out: { kind: "slide" | "sheet"; id: string; prompt: string; provider: "wan" | "pixabay" }[] = [];
   for (const sheet of m.sheets) {
     if (sheet.kind === "coloring" && sheet.picture && !sheet.image) {
-      out.push({ kind: "sheet", id: sheet.id, prompt: COLORING_STYLE(sheet.picture) });
+      out.push({ kind: "sheet", id: sheet.id, prompt: COLORING_STYLE(sheet.picture), provider: "wan" });
     }
   }
-  for (const slide of slidePicturesFor(theme) ? m.slides : []) {
-    if (slide.picture && !slide.image) out.push({ kind: "slide", id: slide.id, prompt: SLIDE_STYLE(slide.picture) });
+  if (slidePicturesFor(theme)) {
+    for (const slide of m.slides) {
+      if (slide.picture && !slide.image) out.push({ kind: "slide", id: slide.id, prompt: SLIDE_STYLE(slide.picture), provider: "wan" });
+    }
+  } else if (photoPicturesFor(theme)) {
+    // The slide's own short, generic scene (no student name or note) is the search query as-is.
+    for (const slide of m.slides) {
+      if (slide.picture && !slide.image) out.push({ kind: "slide", id: slide.id, prompt: slide.picture, provider: "pixabay" });
+    }
   }
   const already = m.slides.filter((s) => s.image).length + m.sheets.filter((s) => s.image).length;
   return out.slice(0, Math.max(0, PER_CARD - already));
@@ -101,14 +119,24 @@ export function wanted(m: LessonMaterials, theme?: DeckTheme): { kind: "slide" |
  * comes. `only` limits it to one slide (a picture asked for again).
  */
 export async function drawForCard(planId: string, cardId: string, only?: string): Promise<void> {
-  if (!canDrawPictures()) return;
+  if (!canDrawPictures() && !canUsePixabay()) return;
   const plan = await getPlan(planId);
   const card = plan?.cards.find((c) => c.id === cardId);
   if (!plan || !card?.materials) return;
-  const todo = wanted(card.materials, await themeOf(plan, card)).filter((w) => !only || w.id === only);
+  const available = { wan: canDrawPictures(), pixabay: canUsePixabay() };
+  // Only ever try a provider that is actually on: a colouring sheet (always
+  // "wan") must not block a teen/adult lesson's Pixabay photos just because
+  // Wan itself is off - the common production shape (D46: either may be off).
+  const todo = wanted(card.materials, await themeOf(plan, card)).filter((w) => (!only || w.id === only) && available[w.provider]);
+  // A provider that fails outright (bad key, access denied) stays down for
+  // the rest of this card; the other provider's items still get tried.
+  const down = new Set<"wan" | "pixabay">();
   for (let i = 0; i < todo.length; i++) {
     const item = todo[i];
-    if (!(await spend(plan.tutorId))) {
+    if (down.has(item.provider)) continue;
+    // Pixabay is free (H331: it must not spend from Wan's paid monthly
+    // allowance - the images_free meter already prices it at nothing).
+    if (item.provider === "wan" && !(await spend(plan.tutorId))) {
       console.warn(`[plan images] ${plan.tutorId} has used this month's pictures`);
       break;
     }
@@ -116,25 +144,39 @@ export async function drawForCard(planId: string, cardId: string, only?: string)
       c.building ? { building: { since: new Date().toISOString(), step: `Drawing pictures (${i + 1} of ${todo.length})` } } : null,
     );
     let name: string | undefined;
-    try {
-      // Pictures are priced apart from the plan's writing, still the plan's tutor's.
-      const [image] = await withUsage({ purpose: "image", tutorId: plan.tutorId }, () =>
-        oneAtATime(() => drawPictures(item.prompt, 1)),
-      );
-      name = await savePlanImage(planId, image.data, image.ext);
-    } catch (e) {
-      // Refused or unreachable: this slide keeps its emoji, and the picture
-      // is not counted against the month.
-      console.warn("[plan images]", e instanceof PictureError ? e.message : e);
-      await refund(plan.tutorId);
-      // The service refuses this account outright: the rest would fail too.
-      if (e instanceof Error && /AccessDenied|InvalidApiKey|not set up/i.test(e.message)) break;
-      continue;
+    let credit: { name: string; sourceUrl: string } | undefined;
+    if (item.provider === "pixabay") {
+      const photo = await withUsage({ purpose: "image", tutorId: plan.tutorId }, () => searchPhoto(item.prompt));
+      if (!photo) {
+        // No safe/relevant result, rate-limited, or unreachable: this slide
+        // keeps its emoji - never a broken layout, never a hard failure.
+        // Nothing was spent from the month, so nothing to refund either.
+        continue;
+      }
+      name = await savePlanImage(planId, photo.data, photo.ext);
+      credit = photo.credit;
+    } else {
+      try {
+        // Pictures are priced apart from the plan's writing, still the plan's tutor's.
+        const [image] = await withUsage({ purpose: "image", tutorId: plan.tutorId }, () =>
+          oneAtATime(() => drawPictures(item.prompt, 1)),
+        );
+        name = await savePlanImage(planId, image.data, image.ext);
+      } catch (e) {
+        // Refused or unreachable: this slide keeps its emoji, and the picture
+        // is not counted against the month.
+        console.warn("[plan images]", e instanceof PictureError ? e.message : e);
+        await refund(plan.tutorId);
+        // The service refuses this account outright: the rest of its items
+        // would fail too - but a working Pixabay item still gets its turn.
+        if (e instanceof Error && /AccessDenied|InvalidApiKey|not set up/i.test(e.message)) down.add("wan");
+        continue;
+      }
     }
     const saved = await updateCard(planId, cardId, (c) => {
       if (!c.materials) return null;
-      const put = <T extends { id: string; image?: string }>(list: T[]) =>
-        list.map((x) => (x.id === item.id ? { ...x, image: name } : x));
+      const put = <T extends { id: string; image?: string; imageCredit?: typeof credit }>(list: T[]) =>
+        list.map((x) => (x.id === item.id ? { ...x, image: name, ...(credit && { imageCredit: credit }) } : x));
       return {
         materials: {
           ...c.materials,
