@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { searchHelp, type HelpEntry } from "@/lib/help";
 
 /** The Help Center's search: titles, steps and tips of what this tutor can see. */
 export function HelpSearch({ entries }: { entries: HelpEntry[] }) {
+  const t = useTranslations("HelpSearch");
   const [query, setQuery] = useState("");
   const hits = searchHelp(entries, query);
   const typed = query.trim().length > 1;
@@ -14,14 +16,14 @@ export function HelpSearch({ entries }: { entries: HelpEntry[] }) {
       <input
         type="search"
         className="field v2-help-search"
-        placeholder="Search help - e.g. homework, parents, microphone"
-        aria-label="Search help"
+        placeholder={t("placeholder")}
+        aria-label={t("ariaLabel")}
         value={query}
         onChange={(e) => setQuery(e.target.value)}
       />
       {typed &&
         (hits.length ? (
-          <ul className="card rows" aria-label="Search results">
+          <ul className="card rows" aria-label={t("resultsAriaLabel")}>
             {hits.slice(0, 12).map((e) => (
               <li key={e.href}>
                 <Link
@@ -40,9 +42,7 @@ export function HelpSearch({ entries }: { entries: HelpEntry[] }) {
             ))}
           </ul>
         ) : (
-          <p className="note note-quiet">
-            Nothing in Help matches &ldquo;{query.trim()}&rdquo;. Try another word, or write to us at the bottom of this page.
-          </p>
+          <p className="note note-quiet">{t("noResults", { query: query.trim() })}</p>
         ))}
     </div>
   );

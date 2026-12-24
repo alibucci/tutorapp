@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { getTranslations } from "next-intl/server";
 import { AvatarEditor } from "@/components/AvatarEditor";
 import { faceOf } from "@/lib/avatarLook";
 import { EmailNotices } from "@/components/EmailNotices";
@@ -31,6 +32,8 @@ export default async function AccountPage({
   searchParams: Promise<{ email?: string; section?: string }>;
 }) {
   const { email, section: asked } = await searchParams;
+  const t = await getTranslations("AccountPage");
+  const tSections = await getTranslations("AccountSections");
   const session = await requireSession();
   const tutor = await getTutor(session.id);
   const agency = agencyTenantsEnabled() && tutor?.agencyId ? await getAgency(tutor.agencyId) : null;
@@ -49,7 +52,7 @@ export default async function AccountPage({
           face={face}
           photos={{ needsConsent: false }}
           frameClass="v2-who-avatar v2-avatar-lg"
-          label="Change your picture"
+          label={t("changePicture")}
         />
         <span className="min-w-0">
           <h1 className="t-title">{session.name}</h1>
@@ -65,7 +68,7 @@ export default async function AccountPage({
               href={s.id === "teaching" ? "/account" : `/account?section=${s.id}`}
               aria-current={section === s.id ? "page" : undefined}
             >
-              {s.label}
+              {tSections(s.id)}
             </Link>
           ))}
         </nav>
@@ -74,7 +77,7 @@ export default async function AccountPage({
           {section === "teaching" && tutor && (
             <section className="card card-pad stack" aria-labelledby="teaching-title">
               <h2 id="teaching-title" className="t-subtitle">
-                Teaching preferences
+                {t("teachingTitle")}
               </h2>
               <TeachingForm
                 // Saved values in the key: a save starts the form again from them.
@@ -89,7 +92,7 @@ export default async function AccountPage({
           {section === "profile" && (
             <section className="card card-pad stack" aria-labelledby="profile-title">
               <h2 id="profile-title" className="t-subtitle">
-                Personal profile
+                {t("profileTitle")}
               </h2>
               <div className="flex items-center gap-4">
                 <AvatarEditor
@@ -98,29 +101,29 @@ export default async function AccountPage({
                   face={face}
                   photos={{ needsConsent: false }}
                   frameClass="v2-who-avatar v2-avatar-lg"
-                  label="Change your picture"
+                  label={t("changePicture")}
                 />
-                <p className="t-small t-muted">
-                  Your picture: an illustrated face, your own photo, or your initials. It shows in your workspace; families do not see it.
-                </p>
+                <p className="t-small t-muted">{t("profilePictureHint")}</p>
               </div>
               <dl className="v2-facts">
-                <dt>Name</dt>
+                <dt>{t("nameLabel")}</dt>
                 <dd>{session.name}</dd>
-                <dt>Sign-in email</dt>
+                <dt>{t("signInEmailLabel")}</dt>
                 <dd>
                   {tutor ? (confirmedEmail(tutor) ?? tutor.email) : "—"}{" "}
                   <Link href="/account?section=notices" className="t-small underline">
-                    Change
+                    {t("change")}
                   </Link>
                 </dd>
               </dl>
               <p className="t-small t-muted">
-                To change your name,{" "}
-                <Link href="/help?write=problem" className="underline">
-                  write to us
-                </Link>
-                .
+                {t.rich("changeNameHint", {
+                  writeToUs: (chunks) => (
+                    <Link href="/help?write=problem" className="underline">
+                      {chunks}
+                    </Link>
+                  ),
+                })}
               </p>
             </section>
           )}
@@ -140,7 +143,7 @@ export default async function AccountPage({
               )}
               {canNotify() && <TelegramConnect connectedTo={tutor?.telegram?.name} />}
               {!(mailReady() && tutor) && !canNotify() && (
-                <p className="note note-quiet">No notices can be sent from this server yet.</p>
+                <p className="note note-quiet">{t("noNotices")}</p>
               )}
             </>
           )}
@@ -150,14 +153,14 @@ export default async function AccountPage({
               <PasswordForm />
               <section className="card card-pad stack-sm" aria-labelledby="session-title">
                 <h2 id="session-title" className="t-subtitle">
-                  This browser
+                  {t("sessionTitle")}
                 </h2>
-                <p className="t-small t-muted">Signing out here leaves you signed in on your other devices.</p>
+                <p className="t-small t-muted">{t("signOutHint")}</p>
                 <SignOutButton />
               </section>
               <section className="card card-pad stack-sm" aria-labelledby="devices-title">
                 <h2 id="devices-title" className="t-subtitle">
-                  Other devices
+                  {t("devicesTitle")}
                 </h2>
                 <SignOutOthers />
               </section>
@@ -167,20 +170,18 @@ export default async function AccountPage({
           {section === "agency" && agency && tutor && (
             <section className="card card-pad stack" aria-labelledby="agency-title">
               <h2 id="agency-title" className="t-subtitle">
-                Agency membership
+                {t("agencyTitle")}
               </h2>
               <dl className="v2-facts">
-                <dt>Agency</dt>
+                <dt>{t("agencyLabel")}</dt>
                 <dd>{agency.name}</dd>
-                <dt>Your role</dt>
-                <dd>{tutor.agencyRole === "admin" ? "Admin: sees the agency's counts" : "Member"}</dd>
+                <dt>{t("yourRoleLabel")}</dt>
+                <dd>{tutor.agencyRole === "admin" ? t("roleAdmin") : t("roleMember")}</dd>
               </dl>
-              <p className="t-small t-muted">
-                To leave the agency or change your role, ask its admin.
-              </p>
+              <p className="t-small t-muted">{t("leaveAgencyHint")}</p>
               {tutor.agencyRole === "admin" && (
                 <Link href="/agency" className="btn btn-quiet self-start">
-                  Open the agency
+                  {t("openAgency")}
                 </Link>
               )}
             </section>

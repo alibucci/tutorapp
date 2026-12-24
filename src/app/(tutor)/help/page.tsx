@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { getTranslations } from "next-intl/server";
 import { HelpSearch } from "@/components/HelpSearch";
 import { HelpVideo } from "@/components/HelpVideo";
 import { WriteToUs } from "@/components/WriteToUs";
@@ -16,6 +17,8 @@ export const metadata = { title: "Help" };
  * Signed-in tutors only (the layout and /api/auth/media both check).
  */
 export default async function HelpPage({ searchParams }: { searchParams: Promise<{ write?: string }> }) {
+  const t = await getTranslations("HelpPage");
+  const tCategories = await getTranslations("HelpCategories");
   const topics = helpFor(await helpAccess(await requireSession()));
   // Home's "Contact support" and "Share a suggestion" open the form on the right kind.
   const { write } = await searchParams;
@@ -27,8 +30,8 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
     <article className="space-y-8">
       <header className="space-y-4">
         <div>
-          <h1 className="t-display">Help</h1>
-          <p className="t-muted mt-2">Short films and written steps for everything in aloudli.</p>
+          <h1 className="t-display">{t("title")}</h1>
+          <p className="t-muted mt-2">{t("subtitle")}</p>
         </div>
         <HelpSearch entries={helpEntries(topics)} />
       </header>
@@ -36,14 +39,14 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
       <section className="space-y-3" aria-labelledby="start-here">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 id="start-here" className="t-title">
-            Start here · {CORE_FILM.title}
+            {t("startHere")} · {CORE_FILM.title}
           </h2>
           <span className="t-caption t-muted">{clock(CORE_FILM.seconds)}</span>
         </div>
         <p className="t-small t-muted">{CORE_FILM.why}</p>
         <HelpVideo src={CORE_FILM.file} poster={CORE_FILM.poster} title={CORE_FILM.title} chapters={CORE_CHAPTERS} />
         <details className="v2-more" id="core-steps">
-          <summary>The same, step by step</summary>
+          <summary>{t("stepByStepDetails")}</summary>
           <ol className="mt-3 grid gap-3 lg:grid-cols-2">
             {CORE_CHAPTERS.map((c) => (
               <li key={c.id} id={c.id.toLowerCase()} className="card card-pad">
@@ -64,18 +67,18 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
 
       <section className="space-y-3" aria-labelledby="by-topic">
         <h2 id="by-topic" className="t-title">
-          By topic
+          {t("byTopic")}
         </h2>
         <div className="v2-help-cats">
           {groups.map((g) => (
-            <section key={g.id} className="card card-pad space-y-2" aria-label={g.label}>
-              <h3 className="t-subtitle">{g.label}</h3>
+            <section key={g.id} className="card card-pad space-y-2" aria-label={tCategories(g.id)}>
+              <h3 className="t-subtitle">{tCategories(g.id)}</h3>
               <ul className="space-y-1">
-                {g.items.map((t) => (
-                  <li key={t.id}>
-                    <Link href={`/help/${t.id.toLowerCase()}`} className="v2-help-link">
-                      <span>{t.title}</span>
-                      <span className="t-caption t-muted">{t.seconds ? clock(t.seconds) : "steps"}</span>
+                {g.items.map((topic) => (
+                  <li key={topic.id}>
+                    <Link href={`/help/${topic.id.toLowerCase()}`} className="v2-help-link">
+                      <span>{topic.title}</span>
+                      <span className="t-caption t-muted">{topic.seconds ? clock(topic.seconds) : t("stepsFallback")}</span>
                     </Link>
                   </li>
                 ))}

@@ -16,5 +16,87 @@
   "LanguageSwitcher": {
     "label": "Language",
     "comingSoon": "{language} (coming soon)"
+  },
+  "AccountPage": {
+    "title": "Your account",
+    "changePicture": "Change your picture",
+    "teachingTitle": "Teaching preferences",
+    "profileTitle": "Personal profile",
+    "profilePictureHint": "Your picture: an illustrated face, your own photo, or your initials. It shows in your workspace; families do not see it.",
+    "nameLabel": "Name",
+    "signInEmailLabel": "Sign-in email",
+    "change": "Change",
+    "changeNameHint": "To change your name, <writeToUs>write to us</writeToUs>.",
+    "noNotices": "No notices can be sent from this server yet.",
+    "sessionTitle": "This browser",
+    "signOutHint": "Signing out here leaves you signed in on your other devices.",
+    "devicesTitle": "Other devices",
+    "agencyTitle": "Agency membership",
+    "agencyLabel": "Agency",
+    "yourRoleLabel": "Your role",
+    "roleAdmin": "Admin: sees the agency's counts",
+    "roleMember": "Member",
+    "leaveAgencyHint": "To leave the agency or change your role, ask its admin.",
+    "openAgency": "Open the agency"
+  },
+  "AccountSections": {
+    "teaching": "Teaching preferences",
+    "profile": "Personal profile",
+    "notices": "Notifications",
+    "security": "Privacy & security",
+    "agency": "Agency membership"
+  },
+  "HelpPage": {
+    "title": "Help",
+    "subtitle": "Short films and written steps for everything in aloudli.",
+    "startHere": "Start here",
+    "stepByStepDetails": "The same, step by step",
+    "byTopic": "By topic",
+    "stepsFallback": "steps"
+  },
+  "HelpTopicPage": {
+    "breadcrumbHelp": "Help",
+    "metadataTitle": "Help · {title}",
+    "stepsFallback": "steps",
+    "stepByStep": "Step by step",
+    "tipLabel": "Tip · ",
+    "moreIn": "More in {category}",
+    "previous": "Previous",
+    "next": "Next"
+  },
+  "HelpCategories": {
+    "start": "Getting started",
+    "prepare": "Lesson preparation",
+    "teach": "Teaching & Debrief",
+    "homework": "Homework & Progress",
+    "groups": "Groups & Agency",
+    "resources": "Resources & Copilot",
+    "parents": "Parent communication",
+    "trouble": "Troubleshooting"
+  },
+  "WriteToUs": {
+    "title": "Write to us",
+    "subtitle": "Something not working, or an idea for aloudli? It goes straight to the team.",
+    "thanks": "Thank you - it reached us.",
+    "willReplyTo": "If we need to answer, we write to {email}.",
+    "confirmEmailForReply": "To get an answer by email, confirm your email address under Account.",
+    "writeAnother": "Write another",
+    "whatIsItAbout": "What is it about?",
+    "kindProblem": "Something isn't working",
+    "kindIdea": "A suggestion",
+    "whatHappened": "What happened?",
+    "yourSuggestion": "Your suggestion",
+    "placeholderProblem": "What you did, what you expected, and what happened instead.",
+    "placeholderIdea": "What would make aloudli better for you?",
+    "privacyHint": "Please leave out children's names and other personal details. We see only what you write here and which screen you came from.",
+    "genericError": "It did not go through. Nothing was sent - try again.",
+    "sending": "Sending…",
+    "send": "Send"
+  },
+  "HelpSearch": {
+    "placeholder": "Search help - e.g. homework, parents, microphone",
+    "ariaLabel": "Search help",
+    "resultsAriaLabel": "Search results",
+    "noResults": "Nothing in Help matches \u201c{query}\u201d. Try another word, or write to us at the bottom of this page."
   }
 }

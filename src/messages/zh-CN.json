@@ -1,0 +1,84 @@
+{
+  "AccountPage": {
+    "title": "我的账户",
+    "changePicture": "更换头像",
+    "teachingTitle": "教学偏好",
+    "profileTitle": "个人资料",
+    "profilePictureHint": "你的头像：可以是插画头像、自己的照片，或姓名首字母。头像只在你的工作区显示，家庭看不到。",
+    "nameLabel": "姓名",
+    "signInEmailLabel": "登录邮箱",
+    "change": "修改",
+    "changeNameHint": "如需修改姓名，请<writeToUs>联系我们</writeToUs>。",
+    "noNotices": "此服务器暂不支持发送通知。",
+    "sessionTitle": "当前浏览器",
+    "signOutHint": "在此退出登录不会影响你在其他设备上的登录状态。",
+    "devicesTitle": "其他设备",
+    "agencyTitle": "机构成员资格",
+    "agencyLabel": "机构",
+    "yourRoleLabel": "你的角色",
+    "roleAdmin": "管理员：可查看机构的统计数据",
+    "roleMember": "成员",
+    "leaveAgencyHint": "如需退出机构或更改角色，请联系机构管理员。",
+    "openAgency": "打开机构"
+  },
+  "AccountSections": {
+    "teaching": "教学偏好",
+    "profile": "个人资料",
+    "notices": "通知",
+    "security": "隐私与安全",
+    "agency": "机构成员资格"
+  },
+  "HelpPage": {
+    "title": "帮助中心",
+    "subtitle": "aloudli 的所有功能都配有短片和图文步骤说明。",
+    "startHere": "从这里开始",
+    "stepByStepDetails": "同样内容的图文步骤",
+    "byTopic": "按主题浏览",
+    "stepsFallback": "步骤"
+  },
+  "HelpTopicPage": {
+    "breadcrumbHelp": "帮助中心",
+    "metadataTitle": "帮助 · {title}",
+    "stepsFallback": "步骤",
+    "stepByStep": "步骤说明",
+    "tipLabel": "小提示 · ",
+    "moreIn": "更多「{category}」内容",
+    "previous": "上一篇",
+    "next": "下一篇"
+  },
+  "HelpCategories": {
+    "start": "入门",
+    "prepare": "备课",
+    "teach": "教学与复盘",
+    "homework": "作业与进度",
+    "groups": "班级与机构",
+    "resources": "资源与 Copilot",
+    "parents": "家长沟通",
+    "trouble": "疑难排查"
+  },
+  "WriteToUs": {
+    "title": "联系我们",
+    "subtitle": "遇到问题，或者有好的建议？直接告诉 aloudli 团队。",
+    "thanks": "谢谢，我们已收到。",
+    "willReplyTo": "如需回复，我们会发送到 {email}。",
+    "confirmEmailForReply": "如需通过邮件获得回复，请先在「账户」中确认你的邮箱地址。",
+    "writeAnother": "再写一条",
+    "whatIsItAbout": "这是关于什么的？",
+    "kindProblem": "遇到了问题",
+    "kindIdea": "有个建议",
+    "whatHappened": "发生了什么？",
+    "yourSuggestion": "你的建议",
+    "placeholderProblem": "你做了什么操作、原本期望的结果，以及实际发生的情况。",
+    "placeholderIdea": "怎样才能让 aloudli 对你更好用？",
+    "privacyHint": "请不要包含孩子的姓名或其他个人信息。我们只会看到你在此填写的内容，以及你是从哪个页面进入的。",
+    "genericError": "发送失败，没有发出去，请重试。",
+    "sending": "正在发送…",
+    "send": "发送"
+  },
+  "HelpSearch": {
+    "placeholder": "搜索帮助内容，例如：作业、家长、麦克风",
+    "ariaLabel": "搜索帮助",
+    "resultsAriaLabel": "搜索结果",
+    "noResults": "帮助中心里没有找到与“{query}”匹配的内容。换个词试试，或在本页底部联系我们。"
+  }
+}
