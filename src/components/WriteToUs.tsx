@@ -1,8 +1,9 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { ChipChoice } from "@/components/ChipChoice";
-import { SUPPORT_KINDS, SUPPORT_MAX, SUPPORT_MIN, type SupportKind } from "@/lib/support";
+import { SUPPORT_MAX, SUPPORT_MIN, type SupportKind } from "@/lib/support";
 
 /** The screen the tutor came from, when it was one of ours: the server takes the ids out. */
 function cameFrom(): string | undefined {
@@ -21,6 +22,7 @@ function cameFrom(): string | undefined {
  * along - only what the tutor types and which screen they came from.
  */
 export function WriteToUs({ initialKind = "problem" }: { initialKind?: SupportKind }) {
+  const t = useTranslations("WriteToUs");
   const [kind, setKind] = useState<SupportKind>(initialKind);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -39,11 +41,11 @@ export function WriteToUs({ initialKind = "problem" }: { initialKind?: SupportKi
         body: JSON.stringify({ kind, text, page: cameFrom() }),
       });
       const body = (await res.json().catch(() => ({}))) as { error?: string; replyTo?: string | null };
-      if (!res.ok) throw new Error(body.error ?? "It did not go through. Nothing was sent - try again.");
+      if (!res.ok) throw new Error(body.error ?? t("genericError"));
       setSent({ replyTo: body.replyTo ?? null });
       setText("");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "It did not go through. Nothing was sent - try again.");
+      setError(e instanceof Error ? e.message : t("genericError"));
     } finally {
       setBusy(false);
     }
@@ -53,50 +55,44 @@ export function WriteToUs({ initialKind = "problem" }: { initialKind?: SupportKi
     <section id="write-to-us" className="card card-pad space-y-4 scroll-mt-24" aria-labelledby="write-to-us-title">
       <div>
         <h2 id="write-to-us-title" className="t-title">
-          Write to us
+          {t("title")}
         </h2>
-        <p className="t-small t-muted mt-1">Something not working, or an idea for aloudli? It goes straight to the team.</p>
+        <p className="t-small t-muted mt-1">{t("subtitle")}</p>
       </div>
 
       {sent ? (
         <div className="space-y-3" role="status">
           <p className="note note-accent">
-            Thank you - it reached us.{" "}
-            {sent.replyTo
-              ? `If we need to answer, we write to ${sent.replyTo}.`
-              : "To get an answer by email, confirm your email address under Account."}
+            {t("thanks")}{" "}
+            {sent.replyTo ? t("willReplyTo", { email: sent.replyTo }) : t("confirmEmailForReply")}
           </p>
           <button type="button" className="btn btn-quiet btn-sm" onClick={() => setSent(null)}>
-            Write another
+            {t("writeAnother")}
           </button>
         </div>
       ) : (
         <form onSubmit={submit} className="space-y-4">
           <ChipChoice
-            label="What is it about?"
+            label={t("whatIsItAbout")}
             name="support-kind"
             value={kind}
             onChange={setKind}
-            options={SUPPORT_KINDS.map((k) => ({ value: k.id, label: k.label }))}
+            options={[
+              { value: "problem", label: t("kindProblem") },
+              { value: "idea", label: t("kindIdea") },
+            ]}
           />
           <label className="block">
-            <span className="label">{kind === "problem" ? "What happened?" : "Your suggestion"}</span>
+            <span className="label">{kind === "problem" ? t("whatHappened") : t("yourSuggestion")}</span>
             <textarea
               value={text}
               onChange={(e) => setText(e.target.value)}
               rows={5}
               maxLength={SUPPORT_MAX}
-              placeholder={
-                kind === "problem"
-                  ? "What you did, what you expected, and what happened instead."
-                  : "What would make aloudli better for you?"
-              }
+              placeholder={kind === "problem" ? t("placeholderProblem") : t("placeholderIdea")}
               className="field"
             />
-            <span className="hint">
-              Please leave out children&rsquo;s names and other personal details. We see only what you write here
-              and which screen you came from.
-            </span>
+            <span className="hint">{t("privacyHint")}</span>
           </label>
           {error && (
             <p className="note note-warn" role="alert">
@@ -104,7 +100,7 @@ export function WriteToUs({ initialKind = "problem" }: { initialKind?: SupportKi
             </p>
           )}
           <button className="btn btn-primary" disabled={busy || text.trim().length < SUPPORT_MIN}>
-            {busy ? "Sending…" : "Send"}
+            {busy ? t("sending") : t("send")}
           </button>
         </form>
       )}
