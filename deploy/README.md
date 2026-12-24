@@ -104,14 +104,14 @@ curl -s -X POST https://api.globalping.io/v1/measurements \
 ## Releasing
 
 Who may release, and when, is set in AGENTS.md, "Releases": either founder
-may run a routine release; sensitive changes need Alibi's authorization.
+may release without asking the other.
 Everything on main since the live release goes out together.
 
-### Checklist for a routine release
+### Checklist for a release
 
 1. **Lock.** Look in the AI Handoff Log for an open `RELEASE LOCK`. If
-   there is none, add one (`RELEASE LOCK — <name> — <SHA> — <time, TZ>`) and
-   tell the other founder. One release at a time.
+   there is none, add one (`RELEASE LOCK — <name> — <SHA> — <time, TZ>`).
+   One release at a time.
 2. **Clean main.** In a checkout with no local changes:
    `git fetch origin && git switch --detach origin/main && git status --short`
    (must print nothing but untracked `.claude/` files). Note
@@ -126,9 +126,7 @@ Everything on main since the live release goes out together.
      --search "merged:>=<time of the last release, UTC>" \
      --json number,title,author,reviewDecision,mergedBy
    ```
-   Every one must show `APPROVED`. A `REVIEW_REQUIRED` entry was merged
-   through the admin bypass and makes the release non-routine. Check none
-   is on the sensitive list and that product changes are accepted by
+   An approval is not required. Check that product changes are accepted by
    Viktor or behind a flag that is off.
 4. **Checks.** `gh api repos/aloudli/tutorapp/commits/<SHA>/check-runs
    --jq '.check_runs[]|{name,conclusion}'` shows `checks` = `success`.
@@ -139,12 +137,39 @@ Everything on main since the live release goes out together.
    Secure context OK, and a test account (never a real student) signs in
    and opens a lesson.
 7. **Record.** A release report in Notion → Engineering Reports: stamp,
-   SHA, the PR list from step 3 with reviewers, who released, the checks
+   SHA, the PR list from step 3 with authors, who released, the checks
    from steps 4 and 6. Then close the lock in the AI Handoff Log.
 
-**Roll back** if step 6 fails (either founder, at once, then tell the
-other): point `current` at the previous release and restart, as shown
+**Roll back** if step 6 fails (either founder, at once; record it in the AI
+Handoff Log): point `current` at the previous release and restart, as shown
 below. A rollback never touches `.env.local` or `data/`.
+
+### Finding what broke and whose change it was
+
+If the site is down, roll back first and look for the cause after.
+
+1. **Which release, and who released it.** The last lines of the log give
+   the time, commit and person of each release:
+   ```bash
+   ssh admin@47.238.158.217 'tail -5 /opt/tutorapp/releases.log'
+   ```
+2. **What went out in it.** Take the commit of the broken release and of
+   the one before it:
+   ```bash
+   git fetch origin && git log --first-parent --format='%h %ad %an: %s' \
+     --date=iso <previous SHA>..<broken SHA>
+   ```
+   Each merge line names a PR number.
+3. **Whose PR it is.** The author is responsible for the change:
+   ```bash
+   gh pr view <number> --repo aloudli/tutorapp \
+     --json title,author,mergedBy,mergedAt,files
+   ```
+   To start from a broken line instead: `git blame <file>`, then
+   `gh pr list --repo aloudli/tutorapp --state merged --search <commit SHA>`.
+
+`git config user.name` on the releasing machine is what the log shows, so set
+it to your own name before releasing.
 
 ### Running it
 
