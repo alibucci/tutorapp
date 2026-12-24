@@ -33,7 +33,7 @@ curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' \
   | tee /etc/apt/sources.list.d/caddy-stable.list
 apt update && apt install -y caddy
 
-git clone https://github.com/alibucci/tutorapp /opt/tutorapp
+git clone https://github.com/aloudli/tutorapp /opt/tutorapp
 cd /opt/tutorapp
 npm ci
 cp .env.example .env.local   # fill in all four required values
@@ -122,7 +122,7 @@ Everything on main since the live release goes out together.
    Reports. `git log --oneline --merges <live SHA>..origin/main` gives the
    same list by commit; by PR:
    ```bash
-   gh pr list --repo alibucci/tutorapp --state merged \
+   gh pr list --repo aloudli/tutorapp --state merged \
      --search "merged:>=<time of the last release, UTC>" \
      --json number,title,author,reviewDecision,mergedBy
    ```
@@ -130,7 +130,7 @@ Everything on main since the live release goes out together.
    through the admin bypass and makes the release non-routine. Check none
    is on the sensitive list and that product changes are accepted by
    Viktor or behind a flag that is off.
-4. **Checks.** `gh api repos/alibucci/tutorapp/commits/<SHA>/check-runs
+4. **Checks.** `gh api repos/aloudli/tutorapp/commits/<SHA>/check-runs
    --jq '.check_runs[]|{name,conclusion}'` shows `checks` = `success`.
 5. **Release.** `npm run release` (below). It runs the typecheck and lint
    again, builds, uploads, switches over and rolls back by itself if the
