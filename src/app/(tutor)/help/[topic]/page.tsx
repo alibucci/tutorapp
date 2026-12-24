@@ -48,7 +48,9 @@ export default async function HelpTopicPage({ params }: Params) {
         <p className="t-muted mt-2 max-w-[42rem]">{f.why}</p>
       </header>
 
-      {f.file && f.poster && <HelpVideo src={f.file} poster={f.poster} title={f.title} />}
+      {(f.file ?? f.fileCn) && (
+        <HelpVideo src={f.file} poster={f.poster} srcCn={f.fileCn} posterCn={f.posterCn} title={f.title} />
+      )}
 
       <section className="card card-pad space-y-3">
         <h2 className="t-title">Step by step</h2>

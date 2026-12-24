@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { HelpLink } from "@/components/HelpLink";
 import { SkillList } from "@/components/SkillList";
 import { withIds } from "@/lib/memory";
 import { OBJECTIVE_STATUS_LABEL, milestoneLine, milestoneProgress, objectiveProgress, type ObjectiveStatus } from "@/lib/objectiveProgress";
@@ -51,6 +52,9 @@ export async function ProgressTab({
 
   return (
     <div className="stack-lg">
+      <div className="flex justify-end">
+        <HelpLink topicId="T5" />
+      </div>
       <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Stat n={t.taught} label={t.taught === 1 ? "lesson" : "lessons"} />
         <Stat n={t.homeworkDone} label="homework done" />

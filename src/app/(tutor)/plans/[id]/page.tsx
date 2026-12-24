@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { HelpLink } from "@/components/HelpLink";
 import { FaceIcon } from "@/components/ui";
 import { faceOf } from "@/lib/avatarLook";
 import { notFound } from "next/navigation";
@@ -60,6 +61,7 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
             {plan.archivedAt ? " · archived" : plan.lifecycle === "paused" ? " · paused" : plan.lifecycle === "completed" ? " · completed" : ""}
           </p>
         </div>
+        <HelpLink topicId="T2" />
         <Link href="/plans" className="btn btn-ghost btn-sm">
           All plans
         </Link>

@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { HelpLink } from "@/components/HelpLink";
 import { api } from "@/lib/api";
 import {
   ACTIVITY_LABEL,
@@ -2502,7 +2503,10 @@ function SheetPicker({
 
   return (
     <section className="card card-pad stack-sm">
-      <h2 className="font-semibold">Sheets to print</h2>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="font-semibold">Sheets to print</h2>
+        <HelpLink topicId="T7" />
+      </div>
       <p className="t-small t-muted">Tick the ones you want for this lesson. Each is one A4 page.</p>
       <ul className="stack-sm">
         {sheetKindsFor(card).map((k) => (

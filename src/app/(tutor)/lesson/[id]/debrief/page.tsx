@@ -1,5 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { ChangeStudent } from "@/components/ChangeStudent";
+import { HelpLink } from "@/components/HelpLink";
 import { DebriefModes } from "@/components/DebriefModes";
 import { DebriefRecorder } from "@/components/DebriefRecorder";
 import { LessonCycle } from "@/components/LessonCycle";
@@ -47,9 +48,12 @@ export default async function DebriefPage({
             {lesson.recordedMs ? ` · ${Math.max(1, Math.round(lesson.recordedMs / 60000))} minutes` : ""}
           </p>
         )}
-        <h1 className="t-display">
-          {lesson.kind === "intro" ? "About this child" : reopened ? "Correct the debrief" : "Debrief"}
-        </h1>
+        <div className="flex items-start justify-between gap-3">
+          <h1 className="t-display">
+            {lesson.kind === "intro" ? "About this child" : reopened ? "Correct the debrief" : "Debrief"}
+          </h1>
+          {lesson.kind !== "intro" && <HelpLink topicId="T3" />}
+        </div>
         <p className="t-body t-muted mt-2">
           {reopened
             ? `${lesson.title} · your saved answers. Change what is wrong and save.`

@@ -1,5 +1,7 @@
 import { FamilyBillingCard } from "@/components/billing/FamilyBillingCard";
+import { ParentTutorialVideo } from "@/components/ParentTutorialVideo";
 import { gameScore, homeworkDone, homeworkImageUrl, progressByTopic, resultScore } from "@/lib/homework";
+import { PARENT_FILMS } from "@/lib/help";
 import { forFamily, forFamilyLesson } from "@/lib/familyView";
 import {
   NOT_ENOUGH_COVERAGE,
@@ -108,6 +110,8 @@ export async function ParentHome({
   const tutor = await getTutor(record.tutorId);
   const facts = familyFacts({ times: record.lessonTimes, lessons, timezone: learnerTimezone(record) });
   const first = student.name.trim().split(/\s+/)[0] || student.name;
+  const pv1 = PARENT_FILMS.find((f) => f.id === "CNP1");
+  const pv2 = PARENT_FILMS.find((f) => f.id === "CNP2");
 
   return (
     <div className="stack-lg">
@@ -123,6 +127,18 @@ export async function ParentHome({
           )}
         </h1>
       </header>
+
+      {/* H318 §6: the first-touch explainer for a parent landing here for the first time. */}
+      {pv1?.file && pv1.poster && (
+        <ParentTutorialVideo
+          studentId={record.id}
+          storageKey="pv1"
+          title="How to read this page"
+          why={pv1.why}
+          src={pv1.file}
+          poster={pv1.poster}
+        />
+      )}
 
       {/* E3: the pilot's trial and payment card; nothing for a learner not in it. */}
       <FamilyBillingCard studentId={record.id} />
@@ -224,6 +240,18 @@ export async function ParentHome({
       {summary && <CoverageBasis coverage={summary.coverage} />}
 
       <LessonTimeline items={timeline} />
+
+      {/* H318 §6: "Why this homework helps", next to the homework section it explains. */}
+      {pv2?.file && pv2.poster && (
+        <ParentTutorialVideo
+          studentId={record.id}
+          storageKey="pv2"
+          title="Why this homework helps"
+          why={pv2.why}
+          src={pv2.file}
+          poster={pv2.poster}
+        />
+      )}
 
       <HomeworkHistory lessons={homework} name={student.name} linkKey={linkKey} learning={Boolean(week)} />
     </div>

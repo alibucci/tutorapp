@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { HELP_CATEGORIES, HELP_FILMS, categoryOf, helpEntries, helpFor, searchHelp } from "../src/lib/help.ts";
 
-const everything = { plans: true, stories: true, quote: true };
+const everything = { plans: true, stories: true, quote: true, copilot: true };
 
 test("every topic sits in one of the approved categories", () => {
   const ids = new Set(HELP_CATEGORIES.map((c) => c.id));
@@ -25,7 +25,20 @@ test("search needs every word, puts title matches first, and is empty for nothin
 });
 
 test("a topic for a feature the tutor does not have is not searchable", () => {
-  const entries = helpEntries(helpFor({ plans: false, stories: false, quote: false }));
+  const entries = helpEntries(helpFor({ plans: false, stories: false, quote: false, copilot: false }));
   assert.ok(!entries.some((e) => e.id.startsWith("P")));
   assert.ok(entries.some((e) => e.href === "/help#c1"));
+});
+
+test("T6 (Copilot) needs copilot access; T7 (sheets) needs plans access, like P5", () => {
+  const noCopilot = helpFor({ ...everything, copilot: false }).map((f) => f.id);
+  assert.ok(!noCopilot.includes("T6"));
+  assert.ok(noCopilot.includes("T7"));
+
+  const noPlans = helpFor({ ...everything, plans: false }).map((f) => f.id);
+  assert.ok(!noPlans.includes("T7"));
+  assert.ok(noPlans.includes("T6"));
+
+  assert.ok(helpFor(everything).map((f) => f.id).includes("T6"));
+  assert.ok(helpFor(everything).map((f) => f.id).includes("T7"));
 });
