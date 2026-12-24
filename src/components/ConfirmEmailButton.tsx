@@ -1,11 +1,13 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { api } from "@/lib/api";
 
 /** The one step that confirms an address: a person pressing it, not a link being opened. */
 export function ConfirmEmailButton({ token }: { token: string }) {
+  const t = useTranslations("ConfirmEmailButton");
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -16,7 +18,7 @@ export function ConfirmEmailButton({ token }: { token: string }) {
     const result = await api<{ next: string }>(
       "/api/account/email/confirm",
       { method: "POST", json: { token } },
-      "Could not confirm the email. Try again.",
+      t("genericError"),
     );
     if (!result.ok) {
       setError(result.error);
@@ -35,7 +37,7 @@ export function ConfirmEmailButton({ token }: { token: string }) {
         </p>
       )}
       <button type="button" onClick={confirm} disabled={busy} className="btn btn-primary btn-lg btn-block">
-        {busy ? "Confirming…" : "Confirm this email"}
+        {busy ? t("confirming") : t("submit")}
       </button>
     </div>
   );

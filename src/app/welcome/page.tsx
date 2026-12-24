@@ -1,3 +1,4 @@
+import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { WelcomeSetup } from "@/components/WelcomeSetup";
@@ -8,10 +9,10 @@ export const dynamic = "force-dynamic";
 
 export const metadata = { title: "Set up your account", robots: { index: false, follow: false } };
 
-const NOTES = {
-  confirmed: { ok: true, text: "Email confirmed." },
-  expired: { ok: false, text: "That link has expired or was replaced by a newer one. Send a new one below." },
-  taken: { ok: false, text: "That address is already used by another account. Use a different one." },
+const NOTE_KEYS = {
+  confirmed: { ok: true, key: "noteConfirmed" },
+  expired: { ok: false, key: "noteExpired" },
+  taken: { ok: false, key: "noteTaken" },
 } as const;
 
 /**
@@ -26,7 +27,9 @@ export default async function WelcomePage({
   searchParams: Promise<{ email?: string }>;
 }) {
   const { email } = await searchParams;
-  const note = email === "confirmed" || email === "expired" || email === "taken" ? NOTES[email] : undefined;
+  const t = await getTranslations("WelcomePage");
+  const noteInfo = email === "confirmed" || email === "expired" || email === "taken" ? NOTE_KEYS[email] : undefined;
+  const note = noteInfo && { ok: noteInfo.ok, text: t(noteInfo.key) };
 
   const session = await getSession();
   if (session) redirect(session.role === "admin" ? "/admin" : "/");
@@ -37,14 +40,10 @@ export default async function WelcomePage({
     if (!note) redirect("/login");
     return (
       <Frame>
-        <h1 className="t-display">{note.ok ? "Email confirmed" : "Link not valid"}</h1>
-        <p className="t-body t-muted">
-          {note.ok
-            ? "That is all. Sign in with your email or login and the password you chose."
-            : "Sign in, and you can send a new link from there."}
-        </p>
+        <h1 className="t-display">{note.ok ? t("confirmedTitle") : t("notValidTitle")}</h1>
+        <p className="t-body t-muted">{note.ok ? t("confirmedBody") : t("notValidBody")}</p>
         <Link href="/login" className="btn btn-primary btn-lg btn-block">
-          Sign in
+          {t("signIn")}
         </Link>
       </Frame>
     );

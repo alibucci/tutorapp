@@ -16,5 +16,89 @@
   "LanguageSwitcher": {
     "label": "Language",
     "comingSoon": "{language} (coming soon)"
+  },
+  "ForgotPage": {
+    "title": "Forgot your password?",
+    "adminOnly": "Ask your administrator: they can send you a link to choose a new one.",
+    "familyHint": "Children and parents: ask your tutor, who can make you a new password."
+  },
+  "ForgotForm": {
+    "intro": "Type your email or login. We send a link to the email you confirmed on your account.",
+    "emailLabel": "Email or login",
+    "sending": "Sending…",
+    "submit": "Send me a link",
+    "backToSignIn": "Back to sign in",
+    "genericError": "Could not send the link. Try again."
+  },
+  "PasswordPage": {
+    "inviteTitle": "Welcome, {firstName}",
+    "resetTitle": "Choose a new password",
+    "inviteBody": "Choose the password you will sign in with. Only you will know it.",
+    "resetBody": "Your old password stops working, and you are signed out everywhere else.",
+    "expiredTitle": "This link no longer works",
+    "expiredBody": "It has expired, was already used, or a newer one replaced it. Ask your administrator for a new link, or if you have a confirmed email, ask for one yourself.",
+    "sendNewLink": "Send me a new link",
+    "signIn": "Sign in"
+  },
+  "SetPasswordForm": {
+    "loginLabel": "Your login:",
+    "passwordLabel": "Password",
+    "saving": "Saving…",
+    "submit": "Save and continue",
+    "genericError": "Could not save the password. Try again."
+  },
+  "ConfirmEmailPage": {
+    "title": "Confirm your email",
+    "firstBody": "This is the address you will use to sign in, reset your password and get homework notices:",
+    "changeBody": "Your account's email changes to:",
+    "notYou": "Did not ask for this? Close this page and nothing changes.",
+    "expiredTitle": "This link no longer works",
+    "expiredBody": "It has expired, was already used, or a newer one replaced it. Sign in and send a new one.",
+    "signIn": "Sign in"
+  },
+  "ConfirmEmailButton": {
+    "confirming": "Confirming…",
+    "submit": "Confirm this email",
+    "genericError": "Could not confirm the email. Try again."
+  },
+  "WelcomePage": {
+    "confirmedTitle": "Email confirmed",
+    "confirmedBody": "That is all. Sign in with your email or login and the password you chose.",
+    "notValidTitle": "Link not valid",
+    "notValidBody": "Sign in, and you can send a new link from there.",
+    "signIn": "Sign in",
+    "noteConfirmed": "Email confirmed.",
+    "noteExpired": "That link has expired or was replaced by a newer one. Send a new one below.",
+    "noteTaken": "That address is already used by another account. Use a different one."
+  },
+  "WelcomeSetup": {
+    "brand": "Welcome to aloudli",
+    "greeting": "Hello, {firstName}",
+    "twoSteps": "Two quick steps before you start: your own password, then your email.",
+    "oneStep": "One last step: the email you will use if you ever forget your password.",
+    "passwordStepTitle": "Choose your password",
+    "passwordStepHint": "The one you signed in with was given to you, so someone else knows it.",
+    "newPasswordLabel": "New password",
+    "saving": "Saving…",
+    "savePassword": "Save password",
+    "emailStepTitle": "Your email",
+    "emailStepHint": "We send a link to it to make sure it is yours. You can sign in with it, reset your password with it, and get homework notices on it.",
+    "emailLabel": "Email",
+    "sending": "Sending…",
+    "sendLink": "Send the link",
+    "cancel": "Cancel",
+    "checkEmailTitle": "Check your email",
+    "checkEmailBody": "We sent a link to <strong>{address}</strong>. Open it - on this device or your phone - and this page moves on by itself.",
+    "checkSpam": "Not there in a few minutes? Look in spam.",
+    "sentTo": "Sent to {address}.",
+    "sendAgain": "Send it again",
+    "useDifferent": "Use a different address",
+    "signOut": "Sign out",
+    "genericError": "Could not send the link. Try again."
+  },
+  "PasswordField": {
+    "show": "Show",
+    "hide": "Hide",
+    "minLength": "At least {min} characters."
   }
 }

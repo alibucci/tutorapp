@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { SetPasswordForm } from "@/components/SetPasswordForm";
 import { tutorByPasswordToken } from "@/lib/accountEmail";
@@ -23,6 +24,7 @@ export default async function PasswordPage({
 }) {
   const { token = "" } = await searchParams;
   const tutor = await tutorByPasswordToken(token);
+  const t = await getTranslations("PasswordPage");
 
   return (
     <main data-density="comfortable" className="page flex flex-1 items-center justify-center py-14">
@@ -32,29 +34,25 @@ export default async function PasswordPage({
             <header>
               <p className="t-eyebrow">aloudli</p>
               <h1 className="t-display mt-2">
-                {tutor.passwordLink?.kind === "invite" ? `Welcome, ${tutor.name.split(" ")[0] || tutor.name}` : "Choose a new password"}
+                {tutor.passwordLink?.kind === "invite"
+                  ? t("inviteTitle", { firstName: tutor.name.split(" ")[0] || tutor.name })
+                  : t("resetTitle")}
               </h1>
               <p className="t-body t-muted mt-2">
-                {tutor.passwordLink?.kind === "invite"
-                  ? "Choose the password you will sign in with. Only you will know it."
-                  : "Your old password stops working, and you are signed out everywhere else."}
+                {tutor.passwordLink?.kind === "invite" ? t("inviteBody") : t("resetBody")}
               </p>
             </header>
             <SetPasswordForm token={token} login={tutor.email} />
           </>
         ) : (
           <>
-            <h1 className="t-display">This link no longer works</h1>
-            <p className="t-body t-muted">
-              It has expired, was already used, or a newer one replaced it. Ask
-              your administrator for a new link, or if you have a confirmed
-              email, ask for one yourself.
-            </p>
+            <h1 className="t-display">{t("expiredTitle")}</h1>
+            <p className="t-body t-muted">{t("expiredBody")}</p>
             <Link href="/forgot" className="btn btn-primary btn-lg btn-block">
-              Send me a new link
+              {t("sendNewLink")}
             </Link>
             <Link href="/login" className="btn btn-quiet btn-block">
-              Sign in
+              {t("signIn")}
             </Link>
           </>
         )}

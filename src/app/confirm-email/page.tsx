@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { ConfirmEmailButton } from "@/components/ConfirmEmailButton";
 import { emailByConfirmToken } from "@/lib/accountEmail";
@@ -23,6 +24,7 @@ export default async function ConfirmEmailPage({
 }) {
   const { token = "" } = await searchParams;
   const found = await emailByConfirmToken(token);
+  const t = await getTranslations("ConfirmEmailPage");
 
   return (
     <main data-density="comfortable" className="page flex flex-1 items-center justify-center py-14">
@@ -31,28 +33,19 @@ export default async function ConfirmEmailPage({
           <>
             <header>
               <p className="t-eyebrow">aloudli</p>
-              <h1 className="t-display mt-2">Confirm your email</h1>
-              <p className="t-body t-muted mt-2">
-                {found.kind === "first"
-                  ? "This is the address you will use to sign in, reset your password and get homework notices:"
-                  : "Your account's email changes to:"}
-              </p>
+              <h1 className="t-display mt-2">{t("title")}</h1>
+              <p className="t-body t-muted mt-2">{found.kind === "first" ? t("firstBody") : t("changeBody")}</p>
               <p className="t-subtitle mt-2 break-all">{found.address}</p>
             </header>
             <ConfirmEmailButton token={token} />
-            <p className="t-small t-muted">
-              Did not ask for this? Close this page and nothing changes.
-            </p>
+            <p className="t-small t-muted">{t("notYou")}</p>
           </>
         ) : (
           <>
-            <h1 className="t-display">This link no longer works</h1>
-            <p className="t-body t-muted">
-              It has expired, was already used, or a newer one replaced it.
-              Sign in and send a new one.
-            </p>
+            <h1 className="t-display">{t("expiredTitle")}</h1>
+            <p className="t-body t-muted">{t("expiredBody")}</p>
             <Link href="/login" className="btn btn-primary btn-lg btn-block">
-              Sign in
+              {t("signIn")}
             </Link>
           </>
         )}

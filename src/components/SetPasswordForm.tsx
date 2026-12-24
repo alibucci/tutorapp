@@ -1,11 +1,13 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { PasswordField } from "@/components/PasswordField";
 import { api } from "@/lib/api";
 
 export function SetPasswordForm({ token, login }: { token: string; login: string }) {
+  const t = useTranslations("SetPasswordForm");
   const router = useRouter();
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -18,7 +20,7 @@ export function SetPasswordForm({ token, login }: { token: string; login: string
     const result = await api<{ next: string }>(
       "/api/auth/password",
       { method: "POST", json: { token, password } },
-      "Could not save the password. Try again.",
+      t("genericError"),
     );
     if (!result.ok) {
       setError(result.error);
@@ -34,16 +36,16 @@ export function SetPasswordForm({ token, login }: { token: string; login: string
       {/* Lets a password manager file the new password under the right name. */}
       <input type="text" name="username" value={login} autoComplete="username" readOnly hidden />
       <p className="t-small t-muted">
-        Your login: <strong className="break-all">{login}</strong>
+        {t("loginLabel")} <strong className="break-all">{login}</strong>
       </p>
-      <PasswordField value={password} onChange={setPassword} label="Password" isNew />
+      <PasswordField value={password} onChange={setPassword} label={t("passwordLabel")} isNew />
       {error && (
         <p role="alert" className="note note-warn">
           {error}
         </p>
       )}
       <button disabled={busy} className="btn btn-primary btn-lg btn-block">
-        {busy ? "Saving…" : "Save and continue"}
+        {busy ? t("saving") : t("submit")}
       </button>
     </form>
   );
