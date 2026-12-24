@@ -1,0 +1,20 @@
+{
+  "LoginForm": {
+    "brand": "aloudli",
+    "intro": "Use the sign-in your tutor or school sent you.",
+    "emailLabel": "Email or username",
+    "passwordLabel": "Password",
+    "show": "Show",
+    "hide": "Hide",
+    "genericError": "Could not sign in.",
+    "passwordHint": "If your phone filled the password in for you, check it is the right one - tap Show.",
+    "submit": "Sign in",
+    "submitting": "Signing in…",
+    "forgot": "Forgot your password?",
+    "familyHint": "Children and parents: ask your tutor for a new one."
+  },
+  "LanguageSwitcher": {
+    "label": "Language",
+    "comingSoon": "{language} (coming soon)"
+  }
+}
